@@ -44,9 +44,9 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 38  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 102 – Personalized Recommendations bằng `/speckit-implement`                       | 10 – AI Recommendations                           |
 | 39  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 103 – Mood and Context Recommendations bằng `/speckit-implement`                   | 10 – AI Recommendations                           |
 | 40  | 2026-11-20 | Rà soát và hoàn thiện phần A PA4: sửa use-case model/specifications, ghi Changes.md, chuẩn hóa attribution và xuất PDF                    | PA4 / Toàn bộ 12 nhóm chức năng (010–120)         |
-| 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                          | PA4 / Deployment (D-26)                          |
-| 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                            | Hạ tầng dự án                                    |
-| 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                               | Hạ tầng dự án                                    |
+| 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                           | PA4 / Deployment (D-26)                           |
+| 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                     |
+| 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
 
 ---
 
@@ -6468,12 +6468,12 @@ Báo lại các file đã sửa, kết quả kiểm tra và những việc còn 
 
 ## Mục 41: Hoàn thiện phần D PA4 – Deployment (D-26)
 
-| Trường                   | Nội dung                                                                                                                           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Ngày                     | 2026-11-22                                                                                                                         |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                  |
-| Nhóm tính năng liên quan | PA4 phần D; Deployment (D-26), đối chiếu Container ở phần C                                                                         |
-| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer`                                                                                         |
+| Trường                   | Nội dung                                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-22                                                                                                                        |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                 |
+| Nhóm tính năng liên quan | PA4 phần D; Deployment (D-26), đối chiếu Container ở phần C                                                                       |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer`                                                                                        |
 | Mục đích                 | Đối chiếu yêu cầu và source hiện tại, bổ sung Deployment bằng tiếng Anh, cập nhật checklist và Changes.md, render Mermaid và PDF. |
 
 ### Prompt đã dùng
@@ -6520,15 +6520,15 @@ Khi xong, báo các file đã sửa, kết quả kiểm tra/render/export và nh
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                                                   | Quyết định               | Lý do                                                                                                               |
-| ------------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Mô hình local logical nodes và các dịch vụ cloud        | Dùng                     | Phù hợp launcher demo trong source và yêu cầu phần D; ánh xạ đủ container cùng external service trong section 7.      |
-| Cổng 5173, 5000 và 8000                                 | Dùng sau đối chiếu       | Có căn cứ trong config/scripts; ghi rõ override và bind host, không coi là cổng đã quan sát khi chạy.                 |
-| Nhận định checklist cũ rằng chưa có Container diagram   | Không dùng cho phần D    | Section 7 hiện đã có sơ đồ; phần Deployment được đối chiếu trực tiếp với tài liệu và source hiện tại.                 |
-| HTTPS cho mọi kết nối giữa các tiến trình demo local    | Không dùng               | Cấu hình local dùng HTTP; các kết nối provider dùng HTTPS, Supabase được gọi qua API thay vì direct SQL socket.       |
-| Tên Group 10 team đồng nghĩa peer review đã hoàn tất    | Không dùng               | Chưa có bằng chứng review độc lập; thông tin reviewer chỉ ghi nhóm được phân công.                                   |
-| Kết luận phần D đã sẵn sàng nộp hoặc demo đã chạy đủ     | Không dùng               | Backend còn lỗi entrypoint; listener, JSON/SSE và các đường chạy cloud chưa được kiểm chứng trực tiếp.                |
-| Sửa code, thay đổi phần B/C/E hoặc commit/push           | Không thực hiện          | Phạm vi được giao là tài liệu phần D và cập nhật liên quan.                                                          |
+| Phần                                                  | Quyết định            | Lý do                                                                                                            |
+| ----------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Mô hình local logical nodes và các dịch vụ cloud      | Dùng                  | Phù hợp launcher demo trong source và yêu cầu phần D; ánh xạ đủ container cùng external service trong section 7. |
+| Cổng 5173, 5000 và 8000                               | Dùng sau đối chiếu    | Có căn cứ trong config/scripts; ghi rõ override và bind host, không coi là cổng đã quan sát khi chạy.            |
+| Nhận định checklist cũ rằng chưa có Container diagram | Không dùng cho phần D | Section 7 hiện đã có sơ đồ; phần Deployment được đối chiếu trực tiếp với tài liệu và source hiện tại.            |
+| HTTPS cho mọi kết nối giữa các tiến trình demo local  | Không dùng            | Cấu hình local dùng HTTP; các kết nối provider dùng HTTPS, Supabase được gọi qua API thay vì direct SQL socket.  |
+| Tên Group 10 team đồng nghĩa peer review đã hoàn tất  | Không dùng            | Chưa có bằng chứng review độc lập; thông tin reviewer chỉ ghi nhóm được phân công.                               |
+| Kết luận phần D đã sẵn sàng nộp hoặc demo đã chạy đủ  | Không dùng            | Backend còn lỗi entrypoint; listener, JSON/SSE và các đường chạy cloud chưa được kiểm chứng trực tiếp.           |
+| Sửa code, thay đổi phần B/C/E hoặc commit/push        | Không thực hiện       | Phạm vi được giao là tài liệu phần D và cập nhật liên quan.                                                      |
 
 ### Cách kiểm chứng
 
@@ -6545,13 +6545,13 @@ Khi xong, báo các file đã sửa, kết quả kiểm tra/render/export và nh
 
 ## Mục 42: Thêm CI bằng GitHub Actions cho AuraTune
 
-| Trường                   | Nội dung                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Ngày                     | 2026-11-30                                                                                                      |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                                               |
-| Nhóm tính năng liên quan | Hạ tầng dự án (CI cho frontend, backend và AI service)                                                           |
-| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                       |
-| Mục đích                 | Tự động chạy build và test khi có pull request vào `main` hoặc push lên `main`.                                 |
+| Trường                   | Nội dung                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                      |
+| Người thực hiện          | Lê Công Minh Nhựt                                                               |
+| Nhóm tính năng liên quan | Hạ tầng dự án (CI cho frontend, backend và AI service)                          |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                      |
+| Mục đích                 | Tự động chạy build và test khi có pull request vào `main` hoặc push lên `main`. |
 
 ### Prompt đã dùng
 
@@ -6584,13 +6584,13 @@ CI kỹ  nhất có thể
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                                           | Quyết định  | Lý do                                                                                                  |
-| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
-| npm và `package-lock.json` ở frontend          | Dùng        | Lockfile khớp manifest và cài được từ checkout sạch bằng `npm ci`.                                      |
-| `pnpm-lock.yaml` ở frontend                    | Không dùng  | Importer trong lockfile thiếu dependency nội bộ `auratune: file:../..`.                                  |
-| Fixture Firebase và các test Mood              | Chỉnh sửa   | Bộ test Node cần cấu hình Firebase giả. Các assertion về duration và số bài thuộc giao diện cũ.        |
-| PostgreSQL 17 tạm và fixture PGlite            | Dùng        | Năm ca kiểm tra khóa cần kết nối PostgreSQL độc lập. Bộ test migration chạy trên PGlite trong bộ nhớ.    |
-| Fixture Gemini, Supabase và PyTorch bản CPU    | Dùng        | Test playlist dùng phản hồi giả. Smoke test chạy nhánh fallback khi Gemini key để trống.                 |
+| Phần                                        | Quyết định | Lý do                                                                                                 |
+| ------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| npm và `package-lock.json` ở frontend       | Dùng       | Lockfile khớp manifest và cài được từ checkout sạch bằng `npm ci`.                                    |
+| `pnpm-lock.yaml` ở frontend                 | Không dùng | Importer trong lockfile thiếu dependency nội bộ `auratune: file:../..`.                               |
+| Fixture Firebase và các test Mood           | Chỉnh sửa  | Bộ test Node cần cấu hình Firebase giả. Các assertion về duration và số bài thuộc giao diện cũ.       |
+| PostgreSQL 17 tạm và fixture PGlite         | Dùng       | Năm ca kiểm tra khóa cần kết nối PostgreSQL độc lập. Bộ test migration chạy trên PGlite trong bộ nhớ. |
+| Fixture Gemini, Supabase và PyTorch bản CPU | Dùng       | Test playlist dùng phản hồi giả. Smoke test chạy nhánh fallback khi Gemini key để trống.              |
 
 ### Cách kiểm chứng
 
@@ -6605,18 +6605,18 @@ CI kỹ  nhất có thể
 
 ## Mục 43: Bổ sung kiểm thử tích hợp Supabase và Firebase trong CI
 
-| Trường                   | Nội dung                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| Ngày                     | 2026-11-30                                                                                        |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                                 |
-| Nhóm tính năng liên quan | Hạ tầng dự án (CI, xác thực và cơ sở dữ liệu)                                                       |
-| Công cụ AI               | Codex (GPT-6)                                                                                     |
+| Trường                   | Nội dung                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                         |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                  |
+| Nhóm tính năng liên quan | Hạ tầng dự án (CI, xác thực và cơ sở dữ liệu)                                                      |
+| Công cụ AI               | Codex (GPT-6)                                                                                      |
 | Mục đích                 | Kiểm tra Supabase và Firebase Auth bằng dịch vụ local, thêm smoke test chạy thủ công trên staging. |
 
 ### Prompt đã dùng
 
 ```text
-Bổ sung tất cả
+Bổ sung tất cả CI tôi đã yêu cầu.
 ```
 
 ### Tóm tắt phản hồi của AI
@@ -6627,12 +6627,12 @@ Bổ sung tất cả
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                                | Quyết định | Lý do                                                                                   |
-| ----------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
-| Supabase local và Firebase Emulator | Dùng       | Kiểm tra đường gọi thật qua REST/RPC và Firebase Admin bằng dữ liệu giả.                  |
-| Schema fixture từ các migration     | Chỉnh sửa  | Cần bảng catalog bigint sẵn có và thứ tự migration đáp ứng các phụ thuộc giữa bảng.      |
-| Smoke test trên staging             | Dùng       | Kiểm tra cấu hình cloud bằng tài khoản thử nghiệm trong workflow chạy thủ công.          |
-| Credentials và dữ liệu production   | Không dùng | Kiểm thử PR chỉ cần stack local. Kiểm thử cloud dùng project staging riêng.              |
+| Phần                                | Quyết định | Lý do                                                                               |
+| ----------------------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| Supabase local và Firebase Emulator | Dùng       | Kiểm tra đường gọi thật qua REST/RPC và Firebase Admin bằng dữ liệu giả.            |
+| Schema fixture từ các migration     | Chỉnh sửa  | Cần bảng catalog bigint sẵn có và thứ tự migration đáp ứng các phụ thuộc giữa bảng. |
+| Smoke test trên staging             | Dùng       | Kiểm tra cấu hình cloud bằng tài khoản thử nghiệm trong workflow chạy thủ công.     |
+| Credentials và dữ liệu production   | Không dùng | Kiểm thử PR chỉ cần stack local. Kiểm thử cloud dùng project staging riêng.         |
 
 ### Cách kiểm chứng
 
