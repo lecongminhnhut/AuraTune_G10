@@ -11,13 +11,13 @@ export const isMockMode = () => {
 /**
  * Retrieve personalized recommendations for the current authenticated user.
  * Connects to GET /api/v1/recommendations/personalized?type=${type}&limit=${limit}
- * Dynamically switches to mock adapter when VITE_USE_MOCKS=true or offline fallback.
+ * Supports the explicit VITE_USE_MOCKS development adapter.
  *
  * @param {object} [params]
  * @param {'all' | 'song' | 'album' | 'artist' | 'playlist'} [params.type='all']
  * @param {number} [params.limit=20]
  * @param {string} [params.token]
- * @param {boolean} [params.allowFallback=true]
+ * @param {boolean} [params.allowFallback=false]
  * @param {object} [params.options]
  * @returns {Promise<object>}
  */
@@ -25,7 +25,8 @@ export async function getPersonalizedRecommendations({
   type = 'all',
   limit = 20,
   token = null,
-  allowFallback = true,
+  allowFallback = false,
+  signal,
   options = {},
 } = {}) {
   if (isMockMode()) {
@@ -48,13 +49,13 @@ export async function getPersonalizedRecommendations({
     const res = await apiFetch(endpoint, {
       method: 'GET',
       headers,
+      signal,
     });
 
     const json = await res.json();
     return json;
   } catch (err) {
-    console.warn('Backend recommendation API call failed, attempting mock fallback:', err.message);
-    if (allowFallback !== false) {
+    if (allowFallback && !signal?.aborted && err.name !== 'AbortError') {
       return getMockPersonalizedRecommendations({ type, limit, options });
     }
     throw err;
