@@ -49,6 +49,8 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
 | 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                       | 10 – AI Recommendations                           |
 | 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                 | 12 – AI Conversational Agent                     |
+| 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                 | 12 – AI Conversational Agent                     |
+| 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -6748,3 +6750,126 @@ Báo cáo model đã dùng, test đã chạy và kết quả từng ca. Ghi rõ 
 - [x] 123 dùng Gemini thật để phát, tạm dừng và phát tiếp bài ID 2, thêm Morning Coffee (ID 3) đúng một lần vào hàng chờ và thích bài ID 2. Player đổi trạng thái theo lệnh. Supabase có một bản ghi lượt thích.
 - [x] Kiểm tra lệnh xóa hàng chờ qua fallback sau lỗi 404. Hộp `[y/N]` xuất hiện khi hàng chờ còn nguyên. Chọn Hủy giữ hàng chờ, chọn Đồng ý mới xóa. Ca hỏi thông tin khi Gemini trả 404 hoặc timeout vẫn giữ audio đang phát và không phát lệnh. Mock SSE gửi hai sự kiện cùng ID chỉ thực thi một lần.
 - [x] 95 ca backend liên quan, 37 ca frontend và 30 ca Python đều qua. Frontend build thành công. Chi tiết từng ca nằm trong `docs/test/120_AI_Conversational_Agent_evidence.md`.
+
+---
+
+## Mục 46: Bổ sung đặc tả AI Host thao tác trong AuraTune
+
+| Trường                   | Nội dung                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                         |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                     |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-specify`                                                   |
+| Mục đích                 | Đặc tả cách AI Host nhận mục tiêu, thực hiện các bước trong AuraTune và kiểm tra kết quả. |
+
+### Prompt đã dùng
+
+```text
+$speckit-specify Bổ sung spec 120 để AI Host trở thành agent thao tác trong AuraTune. Mình muốn giao việc cho agent như khi giao việc cho Codex: nói mục tiêu bằng câu bình thường, để agent tự xem trạng thái hiện tại, chọn các bước cần làm, thực hiện và kiểm tra kết quả. Ví dụ, với “Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu”, agent cần tự tìm bài trong catalog, cập nhật hàng chờ và xác nhận bài nào đang phát.
+
+Đọc và cập nhật các spec 121, 122, 123 trong `specs/120-ai-conversational-agent/`. Đối chiếu với các chức năng AuraTune đang có để xác định phạm vi. Lượt này chỉ sửa đặc tả.
+
+1. Xác định các thao tác agent hỗ trợ
+
+Lập bảng thao tác có thể giao cho agent, gồm phát nhạc, hàng chờ, tìm kiếm, khám phá, playlist, thư viện, album, nghệ sĩ, lịch sử nghe và điều hướng. Với mỗi thao tác, ghi feature sở hữu, dữ liệu agent cần đọc, trạng thái có thể thay đổi và cách kiểm tra kết quả. Ghi rõ thao tác nào có thể nối vào luồng hiện tại, thao tác nào còn phụ thuộc feature khác và thao tác nào để sau. Ưu tiên trải nghiệm của tài khoản người nghe. Để phạm vi Artist Studio và Admin thành quyết định riêng.
+
+2. Bổ sung lệnh nhanh `/` và skill `$`
+
+- `/` mở danh sách lệnh nhanh. Giữ hành vi của `/help` và `/clear`. Đề xuất thêm `/pause`, `/resume`, `/next` và `/queue`. Ghi rõ mỗi lệnh làm gì, nhận tham số nào và hiện kết quả ở đâu.
+- `$` mở danh sách skill có sẵn của AuraTune. Skill là một quy trình có thể dùng lại, ví dụ `$focus nhạc không lời, giữ bài đang phát`, `$playlist Đi làm, 5 bài indie Việt` hoặc `$clean-queue bỏ bài trùng, giữ lần xuất hiện đầu tiên`. Với mỗi skill, ghi mô tả, đầu vào bắt buộc hoặc tùy chọn, giá trị mặc định, các bước thực hiện và kết quả mong đợi.
+- Chọn mục gợi ý chỉ điền nội dung vào ô chat. Agent bắt đầu khi người dùng gửi. Nếu gõ sai tên hoặc chọn mục chưa khả dụng, UI giải thích và gợi ý lựa chọn hợp lệ. Dấu `/` hoặc `$` trong câu thường, đường dẫn hay số tiền không được kích hoạt lệnh.
+- Bản đầu dùng skill dựng sẵn. Ghi việc tự tạo, chỉnh sửa và chia sẻ skill thành quyết định phạm vi riêng.
+
+3. Bổ sung hành vi vào từng spec
+
+- 121 sở hữu giao diện chat, danh sách gợi ý và tiến độ. Cho phép tìm, chọn và gửi lệnh hoặc skill bằng bàn phím. Với yêu cầu nhiều bước, cho người dùng thấy bước đang chạy, bước đã xong, bước chờ xác nhận và bước lỗi. Người dùng có thể dừng các bước chưa chạy. Giữ quy tắc về lịch sử hội thoại trong phiên.
+- 122 sở hữu nhận diện mục tiêu, tách yêu cầu nhiều bước, đọc tham số và hiểu tham chiếu như “bài này”, “bài thứ hai” hay “playlist vừa tạo”. Ràng buộc người dùng nhập, chẳng hạn “đừng đổi bài đang phát”, được ưu tiên hơn mặc định của skill. “Bật nhạc đi” có thể dùng mặc định hiện có. Khi có hai playlist cùng tên hoặc mục được nhắc đến đã thay đổi, agent cần làm rõ trước khi sửa.
+- 123 sở hữu thực thi và kiểm tra kết quả. Agent chỉ dùng quyền của tài khoản đăng nhập. Mỗi bước kiểm tra lại mục tiêu trước khi thay đổi và đọc lại trạng thái sau khi chạy. Ghi rõ thao tác nào chạy ngay, thao tác nào cần xem trước hoặc xác nhận, nhất là xóa dữ liệu, xóa cả hàng chờ, đổi quyền chia sẻ và chỉnh sửa hàng loạt. Nếu một bước lỗi, báo phần đã xong và kiểm tra trạng thái trước khi thử lại phần còn thiếu. Ví dụ, nếu playlist đã tạo nhưng bước thêm bài lỗi, thử lại trên chính playlist đó. Khi chat hoặc một bước không liên quan đến phát nhạc gặp lỗi, bài đang phát vẫn tiếp tục.
+
+4. Viết ca nghiệm thu có thể chạy lại
+
+Thêm user stories, acceptance scenarios và quickstart. Mỗi ca ghi trạng thái ban đầu, câu người dùng nhập và kết quả cần kiểm tra trên UI hoặc API. Bao gồm ít nhất:
+
+- Một yêu cầu bằng câu thường đi từ tìm nhạc đến cập nhật hàng chờ và phát bài.
+- Một lệnh nhanh `/pause` làm player chuyển sang tạm dừng.
+- Một skill `$focus` có tham số và giữ nguyên bài đang phát.
+- Một lệnh nối tiếp chọn “bài thứ hai” từ kết quả vừa tìm.
+- Một skill dọn hàng chờ cho xem trước thay đổi, rồi kiểm tra cả Hủy và Xác nhận.
+- Một workflow tạo playlist thành công nhưng thêm bài lỗi, sau đó thử lại mà vẫn chỉ có một playlist và mỗi bài chỉ xuất hiện một lần.
+- Một lệnh hoặc skill trỏ tới dữ liệu ngoài quyền tài khoản, và một ca chat lỗi trong lúc nhạc đang phát.
+
+Giữ mã yêu cầu hiện có, dùng cùng cấu trúc và ngôn ngữ với các spec trong repo. Ghi những quyết định còn cần team chốt. Để phần chọn model, công cụ, API và kiến trúc thực thi cho implementation plan.
+```
+
+### Tóm tắt phản hồi của AI
+
+- 121 bổ sung menu lệnh nhanh và skill. Chọn gợi ý điền vào ô chat, gửi mới bắt đầu chạy. Spec mô tả phím điều hướng, lịch sử trong phiên, trạng thái từng bước và cách dừng bước chưa chạy.
+- 122 bổ sung quy tắc tách mục tiêu thành bước có thứ tự, đọc tham số và xử lý tham chiếu như “bài thứ hai”. Ràng buộc trong câu lệnh được ưu tiên hơn mặc định của skill. Agent hỏi khi có nhiều mục trùng tên hoặc mục được nhắc đã thay đổi.
+- 123 lập bảng 21 nhóm thao tác dựa trên các chức năng người nghe hiện có. Mỗi hàng ghi feature sở hữu, dữ liệu cần đọc, trạng thái có thể đổi, cách kiểm tra và yêu cầu xác nhận.
+- Cập nhật user stories, acceptance scenarios, quickstart và checklist của cả ba spec. Các ca mô tả luồng tìm rồi phát, lệnh và skill, xác nhận sửa dữ liệu, thử lại sau lỗi từng bước và kiểm tra quyền tài khoản.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                               | Quyết định                     | Lý do                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------- |
+| Cấu trúc spec và mã FR, SC hiện có                                 | Dùng                           | Giữ được tham chiếu từ các tài liệu trong repo.                                         |
+| Lệnh nhanh, skill dựng sẵn và các ca nghiệm thu                    | Bổ sung                        | Quy định hành vi người nghe có thể kiểm tra qua chat, player, hàng chờ và thư viện.     |
+| Thông báo lưu playlist và theo dõi nghệ sĩ trong chat hiện có      | Đối chiếu và chỉnh sửa yêu cầu | Spec 123 yêu cầu đọc lại dữ liệu từ feature sở hữu trước khi báo thành công.            |
+| Artist Studio, Admin và chức năng tự tạo, chỉnh sửa, chia sẻ skill | Để sau                         | Bản đầu ưu tiên thao tác của người nghe. Mỗi phần mở rộng cần quyết định phạm vi riêng. |
+| Model, công cụ, API và kiến trúc thực thi                          | Để cho implementation plan     | Lượt này tập trung vào hành vi và tiêu chí nghiệm thu.                                  |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu với player, hàng chờ, search, playlist, thư viện, album, nghệ sĩ, lịch sử nghe và routing hiện có.
+- [x] Kiểm tra 21 hàng trong bảng thao tác, toàn bộ mã FR và SC cũ, liên kết nội bộ và cấu trúc bảng Markdown.
+- [x] Rà ba checklist đặc tả, mỗi checklist đạt 16/16. Chạy `git diff --check` đạt.
+- [ ] Chạy các quickstart trên UI hoặc API sau khi triển khai hành vi mới.
+
+---
+
+## Mục 47: Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123
+
+| Trường                   | Nội dung                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                                        |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-clarify`                                                                          |
+| Mục đích                 | Chốt điều kiện nghiệm thu bản đầu, cách thử lại khi playlist đã được chỉnh tay và hành vi khi bài đích lỗi phát. |
+
+### Prompt đã dùng
+
+```text
+$speckit-clarify
+```
+
+Chuỗi phản hồi làm rõ tuần tự:
+
+- Câu 1: `A` (Bản đầu phải đạt nghiệm thu `$clean-queue`).
+- Câu 2: `A` (Thử lại giữ chỉnh sửa tay tương thích và hỏi trước khi ghi đè).
+- Câu 3: `A` (Báo lỗi bài đích, giữ hoặc khôi phục bài cũ nếu có thể và chờ người nghe chọn bước tiếp theo).
+
+### Tóm tắt phản hồi của AI
+
+- `check-prerequisites.sh --json --paths-only` xác định Feature 123 là spec đang hoạt động. Ba câu hỏi được hỏi lần lượt, mỗi câu trả lời được ghi vào phiên làm rõ ngày 2026-11-30.
+- FR-013 yêu cầu bản đầu đạt cả Hủy và Xác nhận của `$clean-queue`. Group 050 phải cho phép xóa lần xuất hiện trùng phía sau và giữ đúng lần đầu.
+- FR-015 yêu cầu Thử lại trên chính playlist đã tạo, giữ chỉnh sửa tay tương thích và chỉ thêm bài còn thiếu. Nếu cần khôi phục bài người nghe vừa xóa hoặc đảo thứ tự họ vừa sửa, agent hỏi trước khi ghi.
+- FR-008 yêu cầu báo bài đích lỗi và trạng thái thực tế của player. Agent giữ hoặc khôi phục bài cũ ở vị trí trước đó nếu player cho phép. Phát bài thay thế cần lựa chọn rõ của người nghe.
+- Cập nhật quickstart 123 với ca thử lại sau khi người nghe thêm hoặc xóa bài, và ca bài đích không phát được với hai tình huống khôi phục bài cũ.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                   | Quyết định    | Lý do                                                                                             |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `$clean-queue` trong bản đầu           | Dùng (A)      | Ca nghiệm thu phải kiểm tra được cả Hủy và Xác nhận với hàng chờ có bài trùng.                    |
+| Thử lại khi playlist đã được chỉnh tay | Chỉnh sửa (A) | Tiếp tục phần còn thiếu trên playlist gốc và giữ quyền quyết định của người nghe khi có xung đột. |
+| Tự phát bài khác khi bài đích lỗi      | Bỏ (A)        | Người nghe quyết định có thử lại hay chọn bài khác.                                               |
+| Mã FR và SC hiện có                    | Dùng          | Giữ tham chiếu giữa spec, quickstart và các tài liệu liên quan.                                   |
+
+### Cách kiểm chứng
+
+- [x] Xác nhận có đúng ba mục hỏi đáp trong phiên 2026-11-30 và đối chiếu chúng với FR-013, FR-015, FR-008.
+- [x] Kiểm tra bảng quickstart có 18 ca, cấu trúc bảng hợp lệ và các mã FR, SC được giữ nguyên.
+- [x] Rà checklist spec 123, kết quả 16/16 trước và sau lượt làm rõ. Chạy `git diff --check` đạt.
+- [ ] Chạy nghiệm thu trên bản triển khai, gồm ca hàng chờ có bài trùng với Group 050, ca Thử lại sau chỉnh sửa tay và ca lỗi phát bài đích.
