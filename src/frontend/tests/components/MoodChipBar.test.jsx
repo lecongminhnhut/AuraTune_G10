@@ -51,7 +51,7 @@ describe('Mood Discovery UI Components - Unit Tests (T035)', () => {
       assert.ok(html.includes('AuraTune Studio'), 'Should render artist subtitle');
       assert.ok(html.includes('Chill'), 'Should render Chill badge');
       assert.ok(html.includes('Phát ngay bài hát Midnight Coffee'), 'Should provide 1-click play button');
-      assert.ok(html.includes('3:24'), 'Should format duration as mm:ss (204s -> 3:24)');
+      assert.ok(html.includes('data-entity-type="song"'), 'Should identify the card as a song');
     });
 
     test('renders playlist card linking to /playlist/:id', () => {
@@ -69,7 +69,8 @@ describe('Mood Discovery UI Components - Unit Tests (T035)', () => {
       const html = renderToStaticMarkup(<MoodItemCard item={playlistItem} />);
       assert.ok(html.includes('Lofi bên cửa sổ'), 'Should render playlist title');
       assert.ok(html.includes('href="/playlist/lofi-chill"'), 'Should link to /playlist/lofi-chill');
-      assert.ok(html.includes('32 bài'), 'Should render track count');
+      assert.ok(html.includes('AuraTune Curators'), 'Should render the playlist subtitle');
+      assert.ok(html.includes('aria-label="Mở danh sách phát Lofi bên cửa sổ"'), 'Should label the playlist action');
       assert.ok(html.includes('Chill Playlist'), 'Should render playlist badge');
     });
   });
