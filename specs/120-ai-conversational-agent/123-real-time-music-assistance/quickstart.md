@@ -11,6 +11,36 @@ Run these cases against the listener experience after the applicable operations 
 3. Use a fresh conversation and reset playback, queue, and the test account's affected collections between cases, except for follow-up, confirmation, and Retry within a case. Turn shuffle and repeat off. For the duplicate case, seed the queue directly through the 050 test fixture with two occurrences of the same catalog track. Ordinary queue additions enforce distinct tracks.
 4. Use test controls to hold or fail the specified step independently of audio. Initial release acceptance requires Group 050 occurrence-level queue removal and both paths in case 4. The unavailable-item case in [121](../121-conversational-interface/quickstart.md) covers an unavailable dependency.
 
+### Run locally
+
+Use Node.js 24, Python 3.13, the test catalog and an isolated Supabase/Firebase configuration. Install dependencies from the repository root. CI uses CPU PyTorch for AI tests. On Windows, replace `python` below with `py -3.13` if using the Python launcher.
+
+```bash
+npm ci
+npm --prefix src/frontend ci
+npm --prefix src/backend ci
+npm --prefix src/database ci
+python -m pip install -r src/ai-service/requirements.txt pytest
+```
+
+Run each server in its own terminal from the repository root. Use the URL printed by Vite.
+
+```bash
+python -m uvicorn main:app --app-dir src/ai-service --port 8000
+npm run dev:backend
+npm run dev:frontend
+```
+
+For current regression suites, run the commands below. The expanded v2 fixture cases exercise the [Phase 1 contract](contracts/README.md) after implementation. For the playlist fault fixture, drop a successful add response or fail the owning adapter after the first verified write. Keep catalog reads, subsequent readback and audio active.
+
+```bash
+npm --prefix src/frontend test
+npm --prefix src/backend test
+python -m pytest -q src/ai-service/tests
+```
+
+Use the browser network inspector or the existing SSE tests to capture planning events and inspect authenticated owner reads. Capture the player track ID, media state and elapsed time, and queue order before sending. Observe the expected effect in the player or owning API rather than relying on chat text. Use the deployed version only for legacy baseline checks. See the [2026-11-30 evidence](../../../docs/test/120_AI_Conversational_Agent_evidence.md).
+
 ## Validation Scenarios
 
 | Case | Initial state | User input and actions | Expected checks |
@@ -33,5 +63,10 @@ Run these cases against the listener experience after the applicable operations 
 | 16. Retry after compatible playlist edit (FR-015) | Case 6 fixture and fault, `Đi làm` absent, I1 will be verified before the failure, and unrelated track X is playable. | Send `$playlist Đi làm, 5 bài indie Việt` to reproduce the failure. In the playlist UI, add X. Remove the fault and choose Retry in chat. | The original playlist contains I1, X, I2, I3, I4, I5, once each. Chat confirms the completed result. |
 | 17. Retry after conflicting playlist edit (FR-015) | Case 6 fixture and fault, `Đi làm` absent, and I1 will be verified before the failure. | Send `$playlist Đi làm, 5 bài indie Việt`. After the partial failure, remove I1 manually. Remove the fault and choose Retry in chat. | Chat asks whether to restore I1 or continue according to the listener's edit. The playlist stays empty while waiting and retains its original identity. |
 | 18. Requested track fails to start (FR-008, FR-009, SC-003) | C is playing well before its end, Q is upcoming, and the study catalog returns A then B. Configure A's audio to fail to start after the queue update while keeping C playable. Repeat with C's restoration also unavailable. | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. Check chat and player before sending anything else. | Chat reports the verified queue update and A's failed playback. C continues or resumes at its previous position when available. When C cannot be restored, chat reports the actual playback state. Neither Q nor B starts as a substitute. |
+| 19. Gemini 404 and timeout (FR-008, FR-009, FR-014) | C is playing, Q is upcoming and a test key is configured. In an isolated FastAPI process, set `GEMINI_MODEL=gemini-auratune-test-missing` and restart for the 404 run. Restore the normal model and restart with `GEMINI_CHAT_TIMEOUT_SECONDS=0.01` for the timeout run. | Send `Bài đang phát là gì?` in each run. Inspect v2 `done.source`. Run once with a working model as a provenance control. | Fallback reports `local_fallback` and `model_not_found` or `timeout`. No Gemini model/response ID or executable plan on these fallback replies. C keeps playing with increasing elapsed time, Q stays queued and the mutation count remains zero. The control reports `gemini`, the model and `responseId` when returned. |
+| 20. Duplicate or incomplete planning stream (FR-008, FR-009, FR-014) | C is playing and the test SSE fixture proposes a queue add. | Send a natural-language queue request. Deliver a duplicate plan frame followed by one valid `done`. Reset and repeat with EOF or terminal error before `done`. | The complete stream applies the queue effect once. The incomplete stream applies zero effects, shows a retryable planning error where applicable and performs no automatic replay. Audio continues in both runs. |
+| 21. Cancel and confirm queue clear (FR-006, FR-013) | C is playing and upcoming entries are A and B. | Send `Xóa hàng chờ`. Inspect the preview and choose Hủy. Resubmit with the same fresh state and choose Đồng ý/Xác nhận. | The preview names A and B. Hủy leaves both upcoming. Explicit approval removes both. Chat verifies the empty upcoming list and C continues. |
+| 22. Concurrent same-key playlist create (FR-005, FR-009, FR-015) | No receipt or playlist for the test run. The Group 060 store and authenticated readback are available. | Submit `$playlist Đi làm, 5 bài indie Việt`. In the test HTTP adapter send two same-session create attempts with that single operation key, with one response lost. Read the receipt and continue the add step. | Both attempts resolve one playlist identity. The receipt and authorized detail identify the same newly created playlist. The workflow verifies five distinct ordered tracks. A different canonical body with the same key returns 409. |
+| 23. Manual player change and Stop (FR-006, FR-008, FR-014) | C is playing. The study fixture returns A and B. Hold execution after the queue is updated and before `player.play` starts. | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. Manually play Q while the final step is held, then release the hold. Choose Dừng while that step is waiting. | Chat preserves completed search/queue outcomes and asks before applying the stale playback step. After Stop the final step is stopped. Q remains the active track. Any delayed media events from an older generation cannot override Q. |
 
 See [121](../121-conversational-interface/quickstart.md) for keyboard selection and Stop, and [122](../122-music-intent-understanding/quickstart.md) for follow-ups by ordinal and stale or duplicate targets.
