@@ -52,6 +52,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                 | 12 – AI Conversational Agent                     |
 | 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
 | 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                     |
+| 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -6944,3 +6945,58 @@ Dừng sau Phase 1 của `speckit-plan`. Chưa tạo `tasks.md` hay sửa mã �
 - [x] Thực hiện Constitution Check trước và sau Phase 1. File constitution còn là mẫu, nên các mục kiểm tra dựa trên đặc tả đã chốt, Team Contract và quy ước API của repo.
 - [x] Dùng JSON Schema Draft 2020-12 để kiểm tra 14 ví dụ hợp lệ và 8 ca phải bị từ chối. Kiểm tra liên kết tài liệu, thứ tự 23 ca quickstart và chạy `git diff --check`.
 - [ ] Chạy các ca UI/API trên bản triển khai. Lượt này dừng ở tài liệu Phase 1.
+
+---
+
+## Mục 49: Lập danh sách task cho workflow v2 của AI Host
+
+| Trường                   | Nội dung                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                            |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                     |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                        |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-tasks` và `humanizer:humanizer` khi ghi nhật ký        |
+| Mục đích                 | Chia công việc cho workflow v2 của AI Host theo thứ tự triển khai và cách kiểm chứng. |
+
+### Prompt đã dùng
+
+```text
+$speckit-tasks $speckit-tasks
+
+Sinh danh sách công việc cho bản mở rộng AI Host của AuraTune với SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance. Dùng plan 123 làm nguồn chính. Đọc spec, research, data model, contracts và quickstart của 123, cùng phần tích hợp mới trong plan 121 và 122.
+
+Chỉ cập nhật tasks.md của 123. Giữ các task cũ và trạng thái đã ghi. Thêm phần riêng cho bản mở rộng, dùng mã task tiếp theo và để các task mới ở trạng thái chưa hoàn thành. Nếu hướng dẫn cũ mâu thuẫn với plan mới, ghi rõ phần nào áp dụng cho luồng cũ và phần nào áp dụng cho workflow v2. Chưa triển khai hay sửa mã ứng dụng.
+
+Sắp task theo thứ tự phụ thuộc:
+
+1. Nền tảng workflow v2: schema, kiểm tra phiên đăng nhập, lọc dữ liệu gửi Gemini, tương thích SSE cũ và giữ provider/model/responseId. Kiểm tra frame trùng và luồng ngắt trước done. Agent chỉ chạy khi đã nhận đủ kế hoạch hợp lệ.
+2. Giao diện và nhận diện 121–122: menu / và $ dùng bàn phím, chọn gợi ý chỉ điền ô chat, giữ /help và /clear, kiểm tra tham số, ưu tiên ràng buộc người dùng và xử lý tham chiếu. Chạy /pause qua cùng bộ thực thi và xác minh trạng thái player.
+3. Catalog, player và hàng chờ: tìm nhạc → thêm hàng chờ → phát bài đầu; $focus giữ bài đang phát; xem trước và xác nhận xóa hàng chờ. Đưa hỗ trợ định danh từng lần xuất hiện của Group 050 và cả hai ca Hủy/Xác nhận của $clean-queue vào điều kiện phát hành bản đầu.
+4. Playlist: $playlist tạo playlist riêng tư, xác minh ID rồi mới thêm bài. Tách task cho khóa chống tạo trùng, kiểm tra phiên bản trước khi ghi, đọc lại sau lỗi và thử lại phần còn thiếu trên chính playlist đó. Kiểm tra cả phản hồi bị mất và chỉnh sửa tay giữa hai lần thử.
+5. Các thao tác còn lại của người nghe: thư viện, album, nghệ sĩ, lịch sử và điều hướng. Ghi rõ phụ thuộc của từng nhóm theo plan 123. Artist Studio, Admin và skill tự tạo vẫn thuộc phạm vi riêng.
+
+Mỗi task cần nêu kết quả bàn giao, file hoặc thư mục dự kiến sửa, mã FR liên quan, phụ thuộc và cách kiểm chứng bằng contract, UI hoặc API. Chỉ đánh dấu [P] cho task thực sự có thể làm song song. Gắn các ca quickstart với task tương ứng, gồm Gemini 404/timeout, SSE trùng, từ chối xác nhận, đổi bài giữa chừng và thử lại sau lỗi ghi playlist. Giữ phạm vi quyền của tài khoản người nghe và kiểm tra nhạc vẫn phát khi lỗi không liên quan đến player.
+
+Ghi rõ phần nào còn chờ team chốt nguồn dữ liệu để lọc “không lời” và “indie Việt”, cùng quyết định về mặc định 5 bài và tối đa 20 bài. Các ca dùng fixture có thể triển khai trước. Nghiệm thu bộ lọc trên catalog thật cần nguồn dữ liệu đã thống nhất.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy `setup-tasks.sh --json` cho Feature 123. Đối chiếu plan, spec, data model, contract, quickstart và phần tích hợp trong plan 121, 122. Thêm 45 task chưa hoàn thành, từ T042 đến T086, vào `specs/120-ai-conversational-agent/123-real-time-music-assistance/tasks.md`.
+- Nhóm đầu dành cho schema, xác thực phiên và luồng SSE v2. Kế đến là menu lệnh, nhận diện yêu cầu và ca `/pause` kiểm tra trạng thái thật của player. Danh sách xếp luồng tìm rồi phát, `$focus` và xác nhận hàng chờ trước phần thử lại playlist. Album, nghệ sĩ, thư viện, lịch sử và điều hướng phụ thuộc vào khả năng đọc lại kết quả từ từng feature.
+- Các task nghiệm thu bao gồm Gemini 404 hoặc timeout, SSE trùng hoặc ngắt trước `done`, từ chối xác nhận và đổi bài trong lúc còn bước chờ. Ca mất phản hồi playlist kiểm tra việc đọc lại dữ liệu đã ghi trước khi thử lại.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                              | Quyết định                | Lý do                                                                                                                                             |
+| --------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T001–T041                         | Giữ làm lịch sử           | Các task của workflow v2 bắt đầu từ T042 và dùng contract mới.                                                                                    |
+| Xác nhận và dọn hàng chờ          | Bổ sung task phát hành    | Group 050 cần định danh từng lần xuất hiện của bài. Ca Hủy và Xác nhận của `$clean-queue` đều phải đạt.                                           |
+| Thử lại sau khi ghi playlist      | Tách thành các task riêng | Cần lưu khóa tạo, kiểm tra phiên bản trước khi ghi và đọc lại chính playlist đã tạo để chỉ thêm bài còn thiếu.                                    |
+| Bộ lọc catalog và giới hạn số bài | Chờ team chốt             | Cần chọn nguồn dữ liệu cho “không lời” và “indie Việt”, rồi chốt có giữ mặc định 5 bài, tối đa 20 bài hay không. Các ca fixture có thể làm trước. |
+
+### Cách kiểm chứng
+
+- [x] So sánh với bản cũ để xác nhận nội dung và trạng thái của 41 task trước đó. Kiểm tra dãy ID T042–T086, nhãn user story, đường dẫn và thứ tự phụ thuộc. Có 8 task đánh dấu `[P]`.
+- [x] Đối chiếu đủ FR-001–FR-016 của Feature 123 và 23 ca quickstart. Chạy `git diff --check` đạt.
+- [ ] Chạy các ca UI/API và ghi bằng chứng khi triển khai workflow v2.
