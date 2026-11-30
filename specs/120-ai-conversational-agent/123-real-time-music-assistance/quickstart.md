@@ -2,135 +2,36 @@
 
 ## Overview
 
-This guide details runnable verification scenarios to validate that **Feature 123: Real-Time Music Assistance** correctly coordinates player actions, queue manipulations, interactive confirmations, rich preview cards, and library updates without ever interrupting background audio playback.
-
----
+Run these cases against the listener experience after the applicable operations in [spec.md](spec.md#listener-operation-matrix) are available. Compare chat with the player, queue, library, history or destination page. Where an owning feature offers an authenticated read API, the same account's readback is also valid evidence for saved state.
 
 ## Prerequisites & Environment Setup
 
-1. **Node.js**: Ensure Node.js >= 18 is installed.
-2. **Start Frontend Application**:
-   ```bash
-   cd src/frontend
-   npm install
-   npm run dev
-   ```
-3. Open `http://localhost:5173` in a modern browser.
-
----
+1. Use a configured AuraTune test environment with frontend, backend, catalog and AI Host available. For local setup, follow the repository's [runtime instructions](../../../docs/design/architecture/system-architecture.md). Use dedicated test accounts A and B.
+2. Seed playable catalog records. A and B below are also used as **track labels** and are distinct from the accounts. For the study query, ensure exactly two eligible matches, tracks A then B, with evidence they are instrumental and suitable for study. Also include a vocal study track to check the instrumental exclusion. Use C as the starting track with enough time left to finish each check and Q as an unrelated upcoming song. For playlist cases, prepare five distinct playable Indie Việt tracks I1–I5 returned in that order.
+3. Use a fresh conversation and reset playback, queue, and the test account's affected collections between cases, except for follow-up, confirmation, and Retry within a case. Turn shuffle and repeat off. For the duplicate case, seed the queue directly through the 050 test fixture with two occurrences of the same catalog track. Ordinary queue additions enforce distinct tracks.
+4. Use test controls to hold or fail the specified step independently of audio. Initial release acceptance requires Group 050 occurrence-level queue removal and both paths in case 4. The unavailable-item case in [121](../121-conversational-interface/quickstart.md) covers an unavailable dependency.
 
 ## Validation Scenarios
 
-### Scenario 1: Core Playback Controls via Conversation (FR-002, SC-001)
+| Case | Initial state | User input and actions | Expected checks |
+| --- | --- | --- | --- |
+| 1. Search, queue and play (FR-002, FR-009, FR-014, FR-016) | C playing, upcoming Q, study fixture available. | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. | In chat, verify ordered search results A then B, the completed queue update, and then verified playback of A. Player shows A playing and its elapsed time advances. Queue panel shows Q then B. |
+| 2. Quick pause and resume (FR-002, FR-009, SC-001) | C is playing. | Send `/pause`. After verification send `/pause` again, then `/resume`. | C pauses in place and chat confirms. The second pause leaves C paused. Resume continues C from its paused position and chat reports C playing. |
+| 3. Focus skill (FR-007–FR-009) | C playing, queue empty, study fixture available. | Send `$focus nhạc không lời, giữ bài đang phát`. | A and B appear once each, in order, and no vocal track is queued. C stays active and elapsed time advances without a reset. Chat reports two additions and the shortfall against five. |
+| 4. Review duplicate cleanup (FR-006, FR-013) | C playing; upcoming entries A, B, A represent two occurrences of the same A. | Send `$clean-queue bỏ bài trùng, giữ lần xuất hiện đầu tiên`. Inspect preview and choose Hủy. Resubmit and choose Xác nhận. | The preview identifies the third entry and retained order A, B. Queue stays A, B, A while waiting and after Hủy. After approval it becomes A, B, the first occurrence remains, C continues, and chat confirms the verified removals. |
+| 5. Stale approval and clear queue (FR-006, FR-013) | C playing, A and B upcoming. | Send `Xóa hàng chờ`. While the preview waits, add Q manually. Choose Xác nhận on the old preview. If a new preview appears, confirm it. | Old approval makes no changes. The new preview accounts for Q and requires its own approval. After approval the upcoming queue is empty and C keeps playing. |
+| 6. Retry a partially filled playlist (FR-009, FR-014, FR-015) | C playing, playlist `Đi làm` absent for A, and Indie Việt fixture available. Arrange for creation to succeed and adding to fail after I1 is saved. | Send `$playlist Đi làm, 5 bài indie Việt`. Inspect library after failure, remove the fault, and select Retry on the failed workflow. | After failure, one private playlist exists, contains I1, and chat shows completed creation and partial or failed adding. After retry the same playlist identity contains I1–I5 once each in order. The account still has exactly one newly created playlist and chat links to it with the verified count. C continues throughout. |
+| 7. Retry after a lost acknowledgement (FR-009, FR-015) | Same setup as case 6, but all five tracks commit before the add result is lost. | Send `$playlist Đi làm, 5 bài indie Việt`, then choose Retry after restoring verification. | The playlist identity and membership are already correct. Verify Retry reports completion with one playlist and five distinct saved tracks. |
+| 8. Target outside account permissions (FR-005, FR-011) | A is signed in with C playing. B owns a private playlist and has not shared it with A. Record B's playlist membership. | As A send `Thêm bài này vào playlist <private playlist link>` and, in another run, `$focus từ playlist <private playlist link>, giữ bài đang phát`. Use B's link in both prompts. | Chat shows an unavailable or denied result without disclosing contents. A's library and queue are unchanged and C keeps playing. In B's session, verify that B's playlist membership stayed the same. |
+| 9. Chat or catalog step failure (FR-008, SC-003) | C playing, Q upcoming. Fail chat delivery or only the catalog read in separate runs. | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. | Chat shows a delivery or search failure, as applicable. Queue and play steps are unstarted. C remains playing and elapsed time advances without a reset. Q remains upcoming. |
+| 10. Queue and volume compound request (FR-002, FR-014) | C playing at 40%, upcoming queue empty. Catalog has a distinct playable study match A. | Send `Thêm bài A vào hàng chờ rồi đặt âm lượng 60%`, using A's catalog title. | Queue shows A before chat reports the volume step. Player shows 60% and C keeps playing. |
+| 11. Playlist card and playback (FR-002, FR-004, FR-009) | A visible playlist named `Lofi học bài` contains playable A then B. | Send `Phát playlist Lofi học bài`. Inspect its card and use its pause control. | The card identifies the playlist and the player starts A. Using the card's pause control pauses the same player without changing the selected track. |
+| 12. Catalog miss (FR-007, FR-008) | C playing, Q upcoming, catalog contains no song named `XYZ123NotReal`. | Send `Phát bài XYZ123NotReal`. | Chat reports no match. C continues and Q remains upcoming. |
+| 13. Like and normal history counting (FR-002, FR-010) | C is playing and unliked. A is longer than 30 seconds, is playable, and has no history entry in this test. | Send `Thích bài này`, then `Phát bài A` using its catalog title. Let A play for at least 30 seconds and open Lịch sử nghe. | The liked-song collection contains C. Player shows A playing. Exactly one history entry for this qualifying play of A appears under the signed-in account. |
+| 14. Playlist visibility and delete preview (FR-005, FR-013) | A owns a private `Đi làm` with two known tracks. C is playing. | Send `Đổi playlist Đi làm sang công khai`, then approve its preview. Send `Xóa playlist Đi làm` and choose Hủy. Repeat and approve. | The first preview shows Private → Public and any affected access. Verify public visibility only after approval. The delete preview identifies the playlist and affected entries. Cancel retains it. A new approval removes it from the owner's library. C continues playing. |
+| 15. Bulk edit an existing playlist (FR-013) | A owns `Đi làm` with I1, I2. I3 and I4 are playable. | Send `Thêm hai bài I3 và I4 vào playlist Đi làm`, substituting their catalog titles. Inspect the preview, then approve. | The preview shows two additions to the existing playlist. Before approval the order is I1, I2. After approval the same playlist contains I1, I2, I3, I4. |
+| 16. Retry after compatible playlist edit (FR-015) | Case 6 fixture and fault, `Đi làm` absent, I1 will be verified before the failure, and unrelated track X is playable. | Send `$playlist Đi làm, 5 bài indie Việt` to reproduce the failure. In the playlist UI, add X. Remove the fault and choose Retry in chat. | The original playlist contains I1, X, I2, I3, I4, I5, once each. Chat confirms the completed result. |
+| 17. Retry after conflicting playlist edit (FR-015) | Case 6 fixture and fault, `Đi làm` absent, and I1 will be verified before the failure. | Send `$playlist Đi làm, 5 bài indie Việt`. After the partial failure, remove I1 manually. Remove the fault and choose Retry in chat. | Chat asks whether to restore I1 or continue according to the listener's edit. The playlist stays empty while waiting and retains its original identity. |
+| 18. Requested track fails to start (FR-008, FR-009, SC-003) | C is playing well before its end, Q is upcoming, and the study catalog returns A then B. Configure A's audio to fail to start after the queue update while keeping C playable. Repeat with C's restoration also unavailable. | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. Check chat and player before sending anything else. | Chat reports the verified queue update and A's failed playback. C continues or resumes at its previous position when available. When C cannot be restored, chat reports the actual playback state. Neither Q nor B starts as a substitute. |
 
-- **Steps**:
-  1. Start any song playing in AuraTune.
-  2. Open the AI Host terminal dialog.
-  3. Type `"tạm dừng nhạc"` and press `Enter`.
-  4. Verify:
-     - Tool execution line appears: `● playback("pause")` with green dot.
-     - Audio pauses immediately (< 1,000ms).
-     - Response confirms: `"Đã tạm dừng."`
-  5. Type `"tiếp tục phát"` and press `Enter`.
-  6. Verify:
-     - Tool line appears: `● playback("resume")`.
-     - Audio resumes playing immediately.
-
----
-
-### Scenario 2: Adjust Volume Dynamically (FR-002)
-
-- **Steps**:
-  1. In the open chat terminal, type `"đặt âm lượng 40%"` and press `Enter`.
-  2. Verify:
-     - Tool line appears: `● set_volume(40)` -> `⎿ Âm lượng 40%`.
-     - Master volume slider on bottom player updates to 40%.
-     - Host confirms: `"Đã chỉnh âm lượng về 40%."`
-
----
-
-### Scenario 3: Queue Management and Compound Action (FR-002, FR-014)
-
-- **Steps**:
-  1. In the open chat terminal, type `"thêm nhạc năng lượng vào hàng chờ, âm lượng 60%"` and press `Enter`.
-  2. Verify:
-     - Tool 1 executes: `● queue_add(...)` -> `⎿ Đã thêm N bài vào hàng chờ`.
-     - Tool 2 executes sequentially: `● set_volume(60)` -> `⎿ Âm lượng 60%`.
-     - Open Queue Panel (`QueuePanel.jsx`) and verify the newly added tracks appear in upcoming queue.
-     - Ongoing track audio continues uninterrupted throughout execution.
-
----
-
-### Scenario 4: Destructive Queue Clearance with Interactive Confirmation (FR-013)
-
-- **Steps**:
-  1. Ensure the playback queue has at least 1 upcoming song.
-  2. In the chat terminal, type `"xóa hàng chờ"` and press `Enter`.
-  3. Verify:
-     - Tool execution suspends in `confirm` state (amber dot `●`).
-     - Interactive prompt renders: `? Xóa tất cả bài trong hàng chờ? [y/N]` with buttons `y · Đồng ý` and `n · Hủy`.
-     - The queue remains untouched while awaiting input.
-  4. Press `n` (or click `n · Hủy`).
-  5. Verify:
-     - Tool marks as `skipped` with `⎿ Đã hủy theo yêu cầu`.
-     - The queue remains intact.
-  6. Re-type `"xóa hàng chờ"`, press `Enter`, then press `y`.
-  7. Verify:
-     - Tool marks as `ok` with `⎿ Đã xóa hàng chờ`.
-     - Queue panel reflects an empty queue.
-
----
-
-### Scenario 5: Embedded Interactive Preview Card for Playlists (FR-004)
-
-- **Steps**:
-  1. In the chat terminal, type `"phát lofi chill để code"` and press `Enter`.
-  2. Verify:
-     - Tool line executes: `● play_playlist(...)`.
-     - Audio begins streaming tracks from the resolved playlist.
-     - Upon completion, an embedded compact `PlaylistCard` widget is rendered inside the chat log showing album art, title, track count, and active play/pause button.
-     - Clicking the play/pause button on the card toggles playback directly.
-
----
-
-### Scenario 6: Catalog Miss Failure Isolation (FR-008, SC-003)
-
-- **Steps**:
-  1. While a track is actively playing, type a command for a non-existent track: `"phát bài XYZ123NotReal"`.
-  2. Verify:
-     - Tool executes with rose error dot: `● Không có bài nào phát được`.
-     - Assistant responds with a friendly explanation and suggests alternatives.
-     - **Critical check**: The currently playing song **NEVER stops, pauses, or glitches**.
-
----
-
-### Scenario 7: Library Favorite Toggle (`like_track`) (FR-002, FR-005, SC-002)
-
-- **Steps**:
-  1. Logged in as User A, listen to Track 1.
-  2. In chat, type `"thích bài này"` and press `Enter`.
-  3. Verify:
-     - Tool executes: `● like_track("...")` -> `⎿ Đã thêm vào Bài hát đã thích`.
-     - Heart icon on bottom player turns filled/active.
-  4. Verify as Guest (logged out):
-     - Attempting `"thích bài này"` yields: `⎿ Cần đăng nhập để thích bài hát`.
-
----
-
-### Scenario 8: Automatic Listening History Registration (FR-010, SC-005)
-
-- **Steps**:
-  1. Command assistant: `"phát nhạc chill"`.
-  2. Allow the track to play for > 15 seconds.
-  3. Navigate to `/history` ("Lịch sử nghe").
-  4. Verify the newly played track is registered in the listening history stream.
-
----
-
-## Automated Verification
-
-```bash
-# Run unit & component tests for agent tools
-cd src/frontend
-npm run test -- agentTools.test.js
-```
+See [121](../121-conversational-interface/quickstart.md) for keyboard selection and Stop, and [122](../122-music-intent-understanding/quickstart.md) for follow-ups by ordinal and stale or duplicate targets.
