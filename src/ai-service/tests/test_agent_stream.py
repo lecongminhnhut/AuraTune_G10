@@ -1,0 +1,81 @@
+import asyncio
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+import agent
+
+
+def read_turn(prompt):
+    async def collect():
+        return [json.loads(frame.splitlines()[1][6:]) async for frame in agent.stream_agent(prompt)]
+
+    return asyncio.run(collect())
+
+
+@pytest.fixture(autouse=True)
+def local_catalog(monkeypatch):
+    monkeypatch.setattr(agent.settings, "GEMINI_API_KEY", "mock")
+    monkeypatch.setattr(agent, "load_supabase_catalog", lambda *_: [
+        {"song_id": "2", "title": "Glad To Be Stuck Inside", "artist": "HoliznaCC0", "genre": "lofi"}
+    ])
+
+
+def test_emits_only_one_valid_tool_and_reports_gemini_source(monkeypatch):
+    async def generate(_prompt, _context, _tracks, collector):
+        collector.queue_add(["2", "2", "unknown"])
+        collector.queue_add(["2"])
+        collector.like_track("unknown")
+        return SimpleNamespace(text="Mình đã gửi yêu cầu thêm bài vào hàng chờ.",
+                               model_version="fixture-model", response_id="fixture-response")
+
+    monkeypatch.setattr(agent, "generate_reply", generate)
+    events = read_turn("Thêm bài vào hàng chờ")
+    assert [(event["name"], event["args"]) for event in events if event["type"] == "tool_call"] == [
+        ("queue_add", {"trackIds": ["2"]})
+    ]
+    assert sum(event["type"] == "text" for event in events) > 1
+    assert events[-1] == {
+        "type": "done", "totalDurationMs": events[-1]["totalDurationMs"],
+        "provider": "gemini", "model": "fixture-model", "responseId": "fixture-response",
+    }
+
+
+def test_real_adapter_reads_function_calls_from_the_provider_response(monkeypatch):
+    response = SimpleNamespace(
+        text=None, model_version="fixture-model", response_id="fixture-response",
+        function_calls=[SimpleNamespace(name="play_tracks", args={"track_ids": ["2"]})],
+    )
+    provider = MagicMock()
+    call = AsyncMock(return_value=response)
+    provider.aio.__aenter__.return_value.models.generate_content = call
+    monkeypatch.setattr(agent, "get_gemini_client", lambda: provider)
+
+    events = read_turn("Phát bài Glad To Be Stuck Inside")
+    assert call.call_args.kwargs["config"].automatic_function_calling.disable
+    assert [(event["name"], event["args"]) for event in events if event["type"] == "tool_call"] == [
+        ("play_tracks", {"trackIds": ["2"]})
+    ]
+    assert events[-1]["provider"] == "gemini"
+
+
+@pytest.mark.parametrize("reason", ["model_not_found", "timeout"])
+def test_provider_failure_discards_speculative_calls(monkeypatch, reason):
+    class NotFound(Exception):
+        code = 404
+
+    async def generate(_prompt, _context, _tracks, collector):
+        collector.clear_queue()
+        if reason == "model_not_found":
+            raise NotFound()
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(agent, "generate_reply", generate)
+    monkeypatch.setattr(agent.settings, "GEMINI_CHAT_TIMEOUT_SECONDS", 0.01)
+    events = read_turn("Xin chào bạn")
+    assert not any(event["type"] == "tool_call" for event in events)
+    assert events[-1]["type"] == "done"
+    assert events[-1]["provider"] == "local_fallback"
+    assert events[-1]["reason"] == reason
