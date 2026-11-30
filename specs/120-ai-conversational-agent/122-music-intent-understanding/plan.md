@@ -145,6 +145,15 @@ src/
 
 ## 6. Architecture & Data Flow
 
+### Workflow Expansion Integration (2026-11-30)
+
+This subsection governs the expanded workflow. The historical analysis endpoint below remains the legacy adapter. See the [123 implementation plan](../123-real-time-music-assistance/plan.md) and [v2 contract](../123-real-time-music-assistance/contracts/README.md).
+
+- Maintain the validated command/skill registry and intent rules. The browser deterministically parses the leading token, arguments and explicit constraints for registered inputs. `$playlist` reads a name before the first unquoted comma. Enforce count, input type and current dependency availability before a step can run. `$focus` respects an explicit keep-current constraint. `/pause` means the desired state `paused`, including when the player is already paused.
+- For natural-language turns, the FastAPI/Gemini planner proposes a bounded ordered list of allowlisted operations using typed references. Validate the plan in Express. A provider cannot turn guesses about state or access into write permissions or approval. The browser runner in 123 decides which step is ready, then resolves its refs from actual execution results and revalidates them.
+- Bind ordinals to the displayed list, and “playlist vừa tạo” to the verified created ID. Detect duplicate names or stale refs using current accessible feature state. Ask before editing, preserving hard user constraints. Forward only allowlisted PII-filtered context to Gemini. Retain fallback support for known rule inputs and explicit unavailability for unresolved intent.
+- Use [v2 fixtures](../123-real-time-music-assistance/contracts/workflow-v2.examples.json) for schema and decoder tests. Existing `POST /api/v1/agent/intent/analyze` clients keep their current single-intent response. Phase 1 contract checks should cover planner order, malformed/unsupported plans and exclusivity of deterministic registry and provider routes. (122 FR-001–014.)
+
 ### Architectural Overview
 
 ```mermaid
