@@ -1,4 +1,4 @@
-import { supabase } from '../../database/supabaseClient.js';
+import { indexCatalog, loadCatalog } from './catalogRepository.js';
 
 /**
  * Mood Catalog Repository (Feature 103)
@@ -226,126 +226,52 @@ export function setUseInMemory(value) {
   useInMemoryOnly = Boolean(value);
 }
 
-export async function findSongById(id) {
-  if (!id) return null;
-
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('songs')
-        .select('*')
-        .eq('id', id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
-
-      if (!error && data) {
-        return {
-          id: data.id,
-          song_id: data.id,
-          title: data.title,
-          subtitle: data.artist || 'AuraTune Artist',
-          artist: data.artist,
-          artist_id: data.artist_id || 'unknown-artist',
-          album: data.album,
-          album_id: data.album_id,
-          genre: data.genre,
-          duration: data.duration || 180,
-          audio_url: `/api/v1/songs/${data.id}/stream`,
-          image_url: data.cover || data.image_url || 'ocean',
-          is_active: data.is_active !== false,
-          deleted_at: data.deleted_at || null,
-        };
-      }
-    } catch {
-      // Fall through to in-memory fixtures
-    }
-  }
-
-  const found = MOOD_SONG_CATALOG.find(
-    (s) => (s.id === id || s.song_id === id) && s.is_active && !s.deleted_at
-  );
-  return found || null;
+export async function loadMoodCatalog() {
+  if (useInMemoryOnly) return indexCatalog({
+    song: MOOD_SONG_CATALOG,
+    playlist: MOOD_PLAYLIST_CATALOG.filter((row) => row.status === 'Public'),
+  });
+  return loadCatalog();
 }
 
-export async function findPlaylistById(id) {
-  if (!id) return null;
-
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('playlists')
-        .select('*')
-        .eq('id', id)
-        .eq('status', 'Public')
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
-
-      if (!error && data) {
-        return {
-          id: data.id,
-          title: data.title,
-          subtitle: data.is_official ? 'AuraTune Curators' : (data.creator_name || 'Người dùng AuraTune'),
-          description: data.description || '',
-          track_count: data.track_count || 10,
-          is_official: Boolean(data.is_official),
-          cover: data.cover || 'ocean',
-          image_url: data.image_url || data.cover || 'ocean',
-          status: data.status,
-          is_active: data.is_active !== false,
-          deleted_at: data.deleted_at || null,
-        };
-      }
-    } catch {
-      // Fall through to in-memory fixtures
-    }
-  }
-
-  const found = MOOD_PLAYLIST_CATALOG.find(
-    (p) => p.id === id && p.is_active && !p.deleted_at && p.status === 'Public'
-  );
-  return found || null;
-}
-
-export async function findEntity(type, id) {
-  if (!type || !id) return null;
-
-  // STRICT ENTITY BOUNDARY (FR-003): Only 'song' and 'playlist'.
-  // Albums and Artists are explicitly rejected!
-  if (type === 'song') {
-    return findSongById(id);
-  }
-  if (type === 'playlist') {
-    return findPlaylistById(id);
-  }
-
-  return null;
-}
-
-export async function getSongsByMoodTag(tag, limit = 20) {
-  const norm = (tag || '').trim().toLowerCase();
-  const matched = MOOD_SONG_CATALOG.filter(
-    (s) => s.is_active && !s.deleted_at && s.mood_tags?.includes(norm)
-  );
-  return matched.slice(0, limit);
-}
-
-export async function getPublicMoodPlaylists(tag, limit = 10) {
-  const norm = (tag || '').trim().toLowerCase();
-  const matched = MOOD_PLAYLIST_CATALOG.filter(
-    (p) => p.is_active && !p.deleted_at && p.status === 'Public' && (norm === '' || p.mood_tags?.includes(norm))
-  );
-  return matched.slice(0, limit);
-}
-
-export default {
-  MOOD_SONG_CATALOG,
-  MOOD_PLAYLIST_CATALOG,
-  findSongById,
-  findPlaylistById,
-  findEntity,
-  getSongsByMoodTag,
-  getPublicMoodPlaylists,
-  setUseInMemory,
+const MOOD_GENRES = {
+  chill: ['lofi', 'chill', 'rnb', 'soulrnb'],
+  energetic: ['vpop', 'pop', 'dance', 'edm', 'rock'],
+  melancholy: ['indie', 'ballad', 'blues'],
+  focus: ['lofi', 'chill', 'ambient', 'instrumental', 'soundtrack'],
+  study_work: ['lofi', 'chill', 'ambient', 'instrumental', 'soundtrack'],
+  workout: ['vpop', 'dance', 'edm', 'rock', 'hiphop'],
+  late_night: ['lofi', 'indie', 'ballad', 'jazz', 'soulrnb'],
+  travel_commute: ['indie', 'vpop', 'pop', 'rnb', 'soulrnb', 'soundtrack'],
 };
+
+const genreKey = (genre) => genre?.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function getMoodCandidates(catalog, tag, types) {
+  const songs = new Map();
+  for (const song of catalog.song.values()) {
+    const score = Array.isArray(song.mood_tags) && song.mood_tags.length
+      ? Number(song.mood_tags.includes(tag)) * 2
+      : Number(MOOD_GENRES[tag].includes(genreKey(song.genre)));
+    if (score > 0) songs.set(song.id, {
+      type: 'song', id: song.id, score, popularity: song.total_plays || 0,
+    });
+  }
+
+  const playlists = [];
+  if (types.includes('playlist')) {
+    for (const playlist of catalog.playlist.values()) {
+      const ids = playlist.song_ids || [];
+      const share = ids.length ? ids.filter((id) => songs.has(id)).length / ids.length : 0;
+      const score = Array.isArray(playlist.mood_tags) && playlist.mood_tags.length
+        ? Number(playlist.mood_tags.includes(tag)) * 2
+        : share >= 0.5 ? share : 0;
+      if (score > 0) playlists.push({
+        type: 'playlist', id: playlist.id, score,
+        popularity: ids.reduce((sum, id) => sum + (songs.get(id)?.popularity || 0), 0),
+      });
+    }
+  }
+  const matches = [...(types.includes('song') ? songs.values() : []), ...playlists];
+  return matches.sort((a, b) => b.score - a.score || b.popularity - a.popularity || a.id.localeCompare(b.id));
+}

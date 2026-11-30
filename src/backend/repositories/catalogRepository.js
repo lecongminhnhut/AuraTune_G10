@@ -1,5 +1,6 @@
 import { supabase } from '../../database/supabaseClient.js';
-import { demoSongs } from '../data/demoSongs.js';
+import { normalizeSong } from './songRepository.js';
+import { fromPlaylistRow } from './playlistRepository.js';
 
 // Master catalog fixtures aligned with src/frontend/src/utils/mockData.js
 export const CATALOG_SONGS = [
@@ -47,163 +48,117 @@ export const CATALOG_PLAYLISTS = [
 ];
 
 let useInMemoryOnly = process.env.NODE_ENV === 'test';
-const SCHEMA_FALLBACK_CODES = new Set(['42P01', '42703', 'PGRST205', 'PGRST200']);
+export const CATALOG_TYPES = ['song', 'album', 'artist', 'playlist'];
 
 export function setUseInMemory(value) {
   useInMemoryOnly = Boolean(value);
 }
 
-export async function findEntity(type, id) {
-  if (!type || !id) return null;
+const FIXTURES = {
+  song: CATALOG_SONGS,
+  album: CATALOG_ALBUMS,
+  artist: CATALOG_ARTISTS,
+  playlist: CATALOG_PLAYLISTS,
+};
 
-  switch (type) {
-    case 'song':
-      return findSongById(id);
-    case 'album':
-      return findAlbumById(id);
-    case 'artist':
-      return findArtistById(id);
-    case 'playlist':
-      return findPlaylistById(id);
-    default:
-      return null;
+export function isAvailable(entity) {
+  return entity && entity.is_active !== false && !entity.deleted_at && !entity.admin_restricted
+    && !['hidden', 'inactive', 'deleted'].includes(entity.status?.toLowerCase());
+}
+
+export function indexCatalog(entities) {
+  return Object.fromEntries(Object.entries(entities).map(([type, rows]) => [
+    type, new Map(rows.filter(isAvailable).map((row) => [String(row.id), row])),
+  ]));
+}
+
+async function readRows(table, columns, order, filter = (query) => query) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await filter(supabase.from(table).select(columns).order(order))
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
   }
 }
 
-export async function findSongById(id) {
-  if (!id) return null;
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('songs')
-        .select('*')
-        .eq('id', id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
+async function readPublicArtists() {
+  try {
+    return await readRows('artist_profile_public', 'id,name,biography,image_url', 'id');
+  } catch (error) {
+    // Older deployments have no public artist profile route backed by this view.
+    if (error.code === 'PGRST205' || error.code === '42P01') return [];
+    throw error;
+  }
+}
 
-      if (!error && data) return data;
-      if (error && !SCHEMA_FALLBACK_CODES.has(error.code)) {
-        console.warn('Error querying songs from Supabase:', error.message);
-      }
-    } catch {
-      // Fallback
+/** Read a request-local snapshot of the public catalog. Keep bigint IDs lossless. */
+export async function loadCatalog() {
+  if (useInMemoryOnly) return indexCatalog(FIXTURES);
+  if (!supabase) throw new Error('Supabase catalog is not configured');
+
+  const songColumns = '*, catalog_id:song_id::text, album_ref:album_id::text';
+  const [songRows, albumRows, artists, playlistRows] = await Promise.all([
+    readRows('songs', songColumns + ', manager_ref:management_artist_id::text', 'song_id')
+      .catch((error) => {
+        if (error.code !== '42703') throw error;
+        return readRows('songs', songColumns, 'song_id');
+      }),
+    readRows('albums', '*, catalog_id:album_id::text, artist_ref:artist_id::text, artists(name)', 'album_id'),
+    readPublicArtists(),
+    readRows('playlists', '*, catalog_id:playlist_id::text, playlist_songs(song_ref:song_id::text)', 'playlist_id',
+      (query) => query.eq('status', 'Public')),
+  ]);
+
+  const publicArtistIds = new Set(artists.map((row) => row.id));
+  const albumsById = new Map(albumRows.filter(isAvailable).map((row) => [row.catalog_id, row]));
+  const songs = songRows.filter((row) => isAvailable(row) &&
+    (!row.manager_ref || (row.artist_preference === 'active' && publicArtistIds.has(row.manager_ref))))
+    .map((row) => {
+      const album = albumsById.get(row.album_ref);
+      const song = normalizeSong({
+        ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
+        albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
+      });
+      return {
+        ...song, id: song.song_id, image_url: song.cover_url,
+        total_plays: Number(row.total_plays) || 0, mood_tags: row.mood_tags,
+      };
+    }).filter((song) => song.is_active);
+  const songsById = new Map(songs.map((song) => [song.id, song]));
+  const albumTracks = new Map();
+  const artistTracks = new Map();
+  for (const song of songs) {
+    for (const [groups, id] of [[albumTracks, song.album_id], [artistTracks, song.artist_id]]) {
+      if (!id) continue;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(song.id);
     }
   }
+  const playlists = playlistRows.filter(isAvailable).map((row) => {
+    const playlist = fromPlaylistRow({ ...row, playlist_id: row.catalog_id });
+    const songIds = (row.playlist_songs || []).map((link) => link.song_ref).filter((id) => songsById.has(id));
+    return {
+      id: playlist.id, title: playlist.title, description: playlist.description, status: playlist.status,
+      is_official: playlist.is_official, image_url: playlist.cover_url, mood_tags: row.mood_tags,
+      track_count: songIds.length, song_ids: songIds,
+    };
+  }).filter((playlist) => playlist.track_count > 0);
 
-  const song = CATALOG_SONGS.find((s) => (s.id === id || s.song_id === id) && s.is_active !== false && !s.deleted_at);
-  return song || null;
+  return indexCatalog({
+    song: songs,
+    album: [...albumsById.values()].filter((row) => albumTracks.has(row.catalog_id)).map((row) => ({
+      id: row.catalog_id, title: row.title, subtitle: row.artists?.name,
+      artist_id: row.artist_ref, image_url: row.image_url,
+      release_year: Number(String(row.release_date || '').slice(0, 4)) || null,
+      song_ids: albumTracks.get(row.catalog_id) || [],
+      track_count: albumTracks.get(row.catalog_id)?.length || 0,
+    })),
+    artist: artists.map((row) => ({
+      ...row, bio: row.biography, song_ids: artistTracks.get(row.id) || [],
+    })),
+    playlist: playlists,
+  });
 }
-
-export async function findAlbumById(id) {
-  if (!id) return null;
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('albums')
-        .select('*')
-        .eq('id', id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
-
-      if (!error && data) return data;
-    } catch {}
-  }
-  const album = CATALOG_ALBUMS.find((a) => a.id === id && a.is_active !== false && !a.deleted_at);
-  return album || null;
-}
-
-export async function findArtistById(id) {
-  if (!id) return null;
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('artists')
-        .select('*')
-        .eq('id', id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
-
-      if (!error && data) return data;
-    } catch {}
-  }
-  const artist = CATALOG_ARTISTS.find((a) => a.id === id && a.is_active !== false && !a.deleted_at);
-  return artist || null;
-}
-
-export async function findPlaylistById(id) {
-  if (!id) return null;
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('playlists')
-        .select('*')
-        .eq('id', id)
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .maybeSingle();
-
-      if (!error && data) return data;
-    } catch {}
-  }
-  const playlist = CATALOG_PLAYLISTS.find((p) => p.id === id && p.is_active !== false && !p.deleted_at);
-  return playlist || null;
-}
-
-/**
- * Retrieve platform-wide popular songs ordered by total_plays DESC
- */
-export async function getPopularSongs(limit = 10) {
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('songs')
-        .select('*')
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .order('total_plays', { ascending: false })
-        .limit(limit);
-
-      if (!error && data && data.length > 0) return data;
-    } catch {}
-  }
-
-  return CATALOG_SONGS.filter((s) => s.is_active !== false && !s.deleted_at)
-    .sort((a, b) => (b.total_plays || 0) - (a.total_plays || 0))
-    .slice(0, limit);
-}
-
-/**
- * Retrieve official starter playlists (is_official = true)
- */
-export async function getOfficialPlaylists(limit = 10) {
-  if (supabase && !useInMemoryOnly) {
-    try {
-      const { data, error } = await supabase
-        .from('playlists')
-        .select('*')
-        .eq('is_active', true)
-        .eq('is_official', true)
-        .is('deleted_at', null)
-        .limit(limit);
-
-      if (!error && data && data.length > 0) return data;
-    } catch {}
-  }
-
-  return CATALOG_PLAYLISTS.filter((p) => p.is_official && p.is_active !== false && !p.deleted_at)
-    .slice(0, limit);
-}
-
-export default {
-  findEntity,
-  findSongById,
-  findAlbumById,
-  findArtistById,
-  findPlaylistById,
-  getPopularSongs,
-  getOfficialPlaylists,
-  setUseInMemory,
-};

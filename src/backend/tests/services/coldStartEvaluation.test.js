@@ -72,8 +72,8 @@ describe('Cold-Start Evaluation - Unit Tests (T019 - US2)', () => {
       follows: ['hoang-dung'],
     });
 
-    // 2. User purges history and removes likes/follows
-    signalRepo.clearInMemorySignals(newUser);
+    // 2. Clearing history leaves likes and follows in the user's library.
+    signalRepo.setInMemorySignals(newUser, { likes: ['t1'], follows: ['hoang-dung'] });
 
     // 3. Next recommendation request must transition immediately to cold-start
     const result = await getPersonalizedRecommendations(newUser, {

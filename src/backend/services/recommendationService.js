@@ -1,151 +1,77 @@
 import { getUserPreferenceSignals } from '../repositories/preferenceSignalRepository.js';
-import { getPopularSongs, getOfficialPlaylists } from '../repositories/catalogRepository.js';
+import { CATALOG_TYPES, loadCatalog } from '../repositories/catalogRepository.js';
 import { hydrateCandidates } from './catalogHydrationService.js';
 import { getRecommendations as fetchAiRecommendations } from '../clients/aiServiceClient.js';
 
-/**
- * Service for Personalized Recommendations (Feature 102)
- * Handles signal extraction, cold-start evaluation, AI microservice inference with 2.5s timeout,
- * graceful degradation fallback, catalog hydration, and deduplication.
- */
+const outageMessage = 'Hiển thị nội dung thịnh hành do hệ thống gợi ý đang bảo trì';
+
 export async function getPersonalizedRecommendations(
   userId,
-  {
-    type = 'all',
-    limit = 20,
-    aiClient = fetchAiRecommendations,
-    usePopularFallback = false,
-  } = {}
+  { type = 'all', limit = 20, aiClient = fetchAiRecommendations, usePopularFallback = false } = {},
 ) {
-  if (!userId) {
-    throw new Error('User ID is required for recommendations');
-  }
+  if (!userId) throw new Error('User ID is required for recommendations');
 
-  // 1. Retrieve user preference signals strictly scoped to authenticated user
-  const signals = await getUserPreferenceSignals(userId);
-
-  const { qualifying_plays_count = 0, liked_song_ids = [], followed_artist_ids = [] } = signals;
-
-  // 2. Cold-Start Check (US2 / FR-005): < 3 plays AND 0 likes AND 0 follows
-  const isColdStart =
-    usePopularFallback ||
+  const [signals, catalog] = await Promise.all([getUserPreferenceSignals(userId), loadCatalog()]);
+  const requestedTypes = type === 'all' ? CATALOG_TYPES : [type];
+  const { history_count, qualifying_plays_count, liked_song_ids, followed_artist_ids } = signals;
+  const isColdStart = usePopularFallback || history_count === 0 ||
     (qualifying_plays_count < 3 && liked_song_ids.length === 0 && followed_artist_ids.length === 0);
 
-  if (isColdStart) {
-    const fallbackItems = await buildPopularFallback({ type, limit });
-    return {
-      userId,
-      items: fallbackItems,
-      isFallback: true,
-      fallbackReason: 'COLD_START',
-      message: null,
-    };
-  }
-
-  // 3. Sufficient signals: invoke internal AI microservice (US1 & US3)
-  const requestedTypes = type === 'all' ? ['song', 'album', 'artist', 'playlist'] : [type];
-
-  try {
-    const aiResponse = await aiClient({
-      userId,
-      signals: {
-        played_song_ids: signals.played_song_ids || [],
-        liked_song_ids: signals.liked_song_ids || [],
-        followed_artist_ids: signals.followed_artist_ids || [],
-      },
-      requestedTypes,
-      limit: Math.max(limit * 2, 30),
-    });
-
-    const candidates = aiResponse?.candidates || [];
-    const filteredCandidates =
-      type === 'all' ? candidates : candidates.filter((c) => c.type === type);
-
-    // Hydrate candidates and filter inactive/deleted items (FR-008, FR-015)
-    let hydratedItems = await hydrateCandidates(filteredCandidates, { isFallback: false });
-
-    // If AI service candidates yielded 0 active items after hydration, fallback gracefully
-    if (hydratedItems.length === 0) {
-      const fallbackItems = await buildPopularFallback({ type, limit });
-      return {
+  if (!isColdStart) {
+    try {
+      const response = await aiClient({
         userId,
-        items: fallbackItems,
-        isFallback: true,
-        fallbackReason: 'AI_SERVICE_UNAVAILABLE',
-        message: 'Hiển thị nội dung thịnh hành do hệ thống gợi ý đang bảo trì',
-      };
+        signals,
+        requestedTypes,
+        limit: Math.min(50, Math.max(limit * 2, 30)),
+        catalog: {
+          songs: [...catalog.song.values()].map(({ id, artist_id, genre, total_plays }) => ({
+            id, artist_id, genre, total_plays,
+          })),
+          collections: requestedTypes.filter((kind) => kind !== 'song').flatMap((kind) =>
+            [...catalog[kind].values()].map(({ id, artist_id, song_ids }) => ({
+              id, type: kind, artist_id, song_ids,
+            }))),
+        },
+      });
+
+      const items = await hydrateCandidates(response.candidates, { catalog, types: requestedTypes, limit });
+      if (items.length > 0) {
+        return { userId, items, isFallback: false, fallbackReason: null, message: null };
+      }
+    } catch (error) {
+      console.warn('Personalized recommendation inference failed:', error.message);
     }
-
-    if (hydratedItems.length > limit) {
-      hydratedItems = hydratedItems.slice(0, limit);
-    }
-
-    return {
-      userId,
-      items: hydratedItems,
-      isFallback: false,
-      fallbackReason: null,
-      message: null,
-    };
-  } catch (error) {
-    // US3 / EF-01: AI downtime or timeout (> 2.5s) resilience
-    console.warn(
-      `AI Service inference failed or timed out for user ${userId}: ${error.message}. Serving popular fallback.`
-    );
-
-    const fallbackItems = await buildPopularFallback({ type, limit });
-    return {
-      userId,
-      items: fallbackItems,
-      isFallback: true,
-      fallbackReason: 'AI_SERVICE_UNAVAILABLE',
-      message: 'Hiển thị nội dung thịnh hành do hệ thống gợi ý đang bảo trì',
-    };
   }
+
+  const items = await hydrateCandidates(popularCandidates(catalog, type), {
+    catalog, isFallback: true, limit,
+  });
+  return {
+    userId,
+    items,
+    isFallback: true,
+    fallbackReason: isColdStart ? 'COLD_START' : 'AI_SERVICE_UNAVAILABLE',
+    message: isColdStart ? null : outageMessage,
+  };
 }
 
-/**
- * Builds popular fallback items from platform-wide popular songs and official playlists
- */
-async function buildPopularFallback({ type = 'all', limit = 20 } = {}) {
-  const candidateList = [];
+function popularCandidates(catalog, type) {
+  const rank = (kind, popularity) => [...catalog[kind].values()]
+    .sort((a, b) => popularity(b) - popularity(a))
+    .map(({ id }) => ({ type: kind, id }));
 
-  if (type === 'all' || type === 'song') {
-    const popSongs = await getPopularSongs(limit);
-    popSongs.forEach((song) => {
-      candidateList.push({ type: 'song', id: song.id || song.song_id });
-    });
+  const collectionPopularity = (item) => (item.song_ids || [])
+    .reduce((sum, id) => sum + (catalog.song.get(id)?.total_plays || 0), 0);
+
+  if (type === 'all') {
+    const songs = rank('song', (item) => item.total_plays || 0);
+    const playlists = rank('playlist', collectionPopularity)
+      .filter(({ id }) => catalog.playlist.get(id).is_official);
+    return songs.flatMap((song, index) => playlists[index] ? [song, playlists[index]] : [song])
+      .concat(playlists.slice(songs.length));
   }
-
-  if (type === 'all' || type === 'playlist') {
-    const offPlaylists = await getOfficialPlaylists(limit);
-    offPlaylists.forEach((playlist) => {
-      candidateList.push({ type: 'playlist', id: playlist.id });
-    });
-  }
-
-  if (type === 'album') {
-    // Fallback popular albums if type is explicitly 'album'
-    candidateList.push(
-      { type: 'album', id: 'al-25' },
-      { type: 'album', id: 'al-mot-van-nam' },
-      { type: 'album', id: 'al-lofi-cua-so' }
-    );
-  }
-
-  if (type === 'artist') {
-    // Fallback popular artists if type is explicitly 'artist'
-    candidateList.push(
-      { type: 'artist', id: 'hoang-dung' },
-      { type: 'artist', id: 'vu' },
-      { type: 'artist', id: 'auratune-studio' }
-    );
-  }
-
-  const hydrated = await hydrateCandidates(candidateList, { isFallback: true });
-  return hydrated.slice(0, limit);
+  return rank(type, type === 'song' ? (item) => item.total_plays || 0 : collectionPopularity);
 }
 
-export default {
-  getPersonalizedRecommendations,
-};
+export default { getPersonalizedRecommendations };
