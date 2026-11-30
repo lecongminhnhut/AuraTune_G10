@@ -41,8 +41,9 @@ for index in "${!sources[@]}"; do
   cp "$source_file" "$stack/migrations/${version}_$(basename "$source_file")"
 done
 
+# Keep Supabase Auth up so `supabase status` exports the local Data API keys.
 supabase start --workdir "$workspace" \
-  --exclude gotrue,realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+  --exclude realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
   > "$workspace/start.log" || { cat "$workspace/start.log"; exit 1; }
 export AURATUNE_LOCAL_SUPABASE_STATUS="$workspace/status.json"
 supabase status --workdir "$workspace" -o json > "$AURATUNE_LOCAL_SUPABASE_STATUS"
