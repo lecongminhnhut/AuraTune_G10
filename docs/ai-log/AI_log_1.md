@@ -53,6 +53,8 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
 | 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                     |
 | 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                     |
+| 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                     |
+| 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -7000,3 +7002,109 @@ Ghi rõ phần nào còn chờ team chốt nguồn dữ liệu để lọc “kh
 - [x] So sánh với bản cũ để xác nhận nội dung và trạng thái của 41 task trước đó. Kiểm tra dãy ID T042–T086, nhãn user story, đường dẫn và thứ tự phụ thuộc. Có 8 task đánh dấu `[P]`.
 - [x] Đối chiếu đủ FR-001–FR-016 của Feature 123 và 23 ca quickstart. Chạy `git diff --check` đạt.
 - [ ] Chạy các ca UI/API và ghi bằng chứng khi triển khai workflow v2.
+
+---
+
+## Mục 50: Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`
+
+| Trường                   | Nội dung                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                   |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-analyze` và `humanizer:humanizer` khi ghi nhật ký |
+| Mục đích                 | Tìm chỗ spec, plan, contract và task v2 chưa khớp trước khi triển khai.          |
+
+### Prompt đã dùng
+
+```text
+$speckit-analyze
+
+Rà soát tính nhất quán của workflow v2 cho AI Host với SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance.
+
+Dùng spec.md, plan.md và tasks.md của 123 làm nguồn chính. Đối chiếu thêm research.md, data-model.md, contracts/, quickstart.md và phần tích hợp workflow v2 trong plan 121 và 122. Chỉ phân tích và báo cáo, chưa sửa tài liệu hay mã ứng dụng.
+
+Ưu tiên kiểm tra:
+
+1. Phạm vi rà soát. Dùng T042–T086 cho workflow v2. T001–T041 là lịch sử luồng cũ. Báo nếu quy tắc cũ về SSE tool_call, xác nhận, Retry hoặc lịch sử nghe có thể bị áp dụng nhầm cho v2.
+
+2. Truy vết yêu cầu. Nối từng FR-001–FR-016 của 123 với quyết định trong plan, task triển khai và cách kiểm chứng. Kiểm tra đủ 23 ca quickstart. Chỉ tính là có coverage khi task mô tả được hành vi cần kiểm tra, kể cả khi mã FR đã xuất hiện trong task.
+
+3. Contract và hành vi. Đối chiếu điều kiện bắt đầu sau done, frame SSE trùng hoặc thiếu, provider/model/responseId, quyền của tài khoản, bản xem trước đã cũ và việc đọc lại trạng thái trước khi báo thành công. Kiểm tra các luồng /pause, $focus, $playlist và $clean-queue từ đầu vào đến kết quả.
+
+4. Thứ tự triển khai. Tìm phụ thuộc thiếu hoặc vòng lặp, task [P] đụng cùng file, và task nghiệm thu chạy trước phần triển khai cần thiết. Kiểm tra Group 050 và cả Hủy lẫn Xác nhận của $clean-queue là điều kiện phát hành bản đầu. Kiểm tra các tích hợp album, nghệ sĩ, thư viện và lịch sử được bật theo mức sẵn sàng đã ghi trong plan.
+
+5. Phục hồi sau lỗi. Kiểm tra Retry dùng lại đúng playlist và khóa tạo, chỉ thêm bài còn thiếu và xử lý chỉnh sửa tay. Đối chiếu ca đổi bài giữa chừng, Stop, lỗi phát bài đích và Gemini 404/timeout. Lỗi ngoài player phải giữ nhạc đang phát, còn một lượt lỗi hoặc phát lại SSE không được tạo hiệu ứng trùng.
+
+Ghi riêng hai quyết định đang chờ team: nguồn catalog cho “không lời” và “indie Việt”, cùng mức mặc định 5 bài và tối đa 20 bài. Chỉ rõ task nào vẫn làm được với fixture và phần nào cần quyết định trước khi nghiệm thu trên dữ liệu thật.
+
+Báo cáo theo mức độ Critical, High, Medium và Low. Với mỗi phát hiện, dẫn file và dòng, mã FR/task/ca quickstart nếu có, tác động và đề xuất sửa nhỏ nhất. Kết thúc bằng bảng coverage, các việc cần xử lý trước $speckit-implement và các quyết định có thể chốt sau.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Rà 45 task v2 từ T042 đến T086. T001–T041 ghi lại luồng cũ. Báo cáo đối chiếu riêng các quy tắc về SSE, xác nhận, thử lại và lịch sử nghe.
+- Có 0 phát hiện Critical, 5 High, 7 Medium và 1 Low. Năm điểm High gồm kiểm tra hiệu ứng của kế hoạch theo ý định ban đầu, nguồn playlist cho `$focus`, thứ tự bài khi thử lại, bằng chứng xóa playlist sau khi mất phản hồi và cách đo SC-004.
+- Cả 16 FR có task tham chiếu. Khi đối chiếu hành vi và cách nghiệm thu, 9 FR đủ và 7 FR còn thiếu một phần. Cả 23 ca quickstart đã có task tương ứng.
+- Bản đầu vẫn cần Group 050 định danh từng lần xuất hiện của bài và đạt cả Hủy lẫn Xác nhận cho `$clean-queue`. Báo cáo ghi riêng hai câu hỏi về nguồn nhãn catalog và số bài của skill.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                    | Quyết định            | Lý do                                                                               |
+| ----------------------- | --------------------- | ----------------------------------------------------------------------------------- |
+| T042–T086               | Dùng để rà soát       | Đây là các task dành cho workflow v2.                                               |
+| Ánh xạ FR và quickstart | Kiểm tra theo hành vi | Đọc cả mô tả task và kết quả kiểm tra dự kiến trước khi tính coverage.              |
+| Năm phát hiện High      | Đề xuất sửa tài liệu  | Mỗi phát hiện có vị trí trong repo và phần cần sửa trước khi triển khai toàn bộ v2. |
+
+### Cách kiểm chứng
+
+- [x] Chạy `check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` và xác nhận đúng thư mục Feature 123.
+- [x] Kiểm tra đủ 23 ca trong bảng truy vết, thứ tự các phụ thuộc đã khai báo và đường dẫn của 8 task `[P]` trong từng pha.
+- [x] Kiểm tra working tree sau lượt phân tích. Lượt rà soát chỉ tạo báo cáo trong chat.
+
+---
+
+## Mục 51: Chốt bảy lựa chọn và cập nhật tài liệu workflow v2
+
+| Trường                   | Nội dung                                                                   |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                 |
+| Người thực hiện          | Lê Công Minh Nhựt                                                          |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122             |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                 |
+| Mục đích                 | Đưa lựa chọn đã duyệt vào spec, plan, contract, task và các ca quickstart. |
+
+### Prompt đã dùng
+
+```text
+đề xuất trắc nghiệm
+```
+
+```text
+1A, 2A, 3A, 4B, 5A, 6A, 7A
+```
+
+```text
+co
+```
+
+### Tóm tắt phản hồi của AI
+
+- Sau khi người dùng chọn bảy phương án và đồng ý cập nhật, sửa tài liệu Feature 123 và phần tích hợp trong plan 122. Bổ sung ca soát ý định trước khi chạy, lấy bài từ playlist được phép, chèn bài thiếu khi thử lại và xử lý `404` sau khi mất phản hồi xóa.
+- Quickstart tăng từ 23 lên 28 ca. Ca SC-004 dùng 20 lượt với dữ liệu cố định, chia đều giữa đề xuất cá nhân và nhạc thịnh hành. Mốc đạt là 19 lượt xác minh được bài thực sự phát.
+- Chốt mặc định 5 bài, tối đa 20 bài cho `$focus` và `$playlist`. Để nghiệm thu trên catalog thật, nhóm phụ trách catalog còn cần xác nhận tên trường hoặc tag cho “không lời” và “indie Việt”.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                  | Quyết định    | Lý do                                                                                                                                               |
+| ------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kiểm tra ý định và nguồn của `$focus` | Dùng 1A và 2A | Kiểm tra toàn bộ kế hoạch trước khi chạy. Với nguồn playlist, đọc theo quyền tài khoản và lọc bài theo thứ tự playlist.                             |
+| Thử lại playlist và mất phản hồi xóa  | Dùng 3A và 4B | Dùng phiên bản hiện tại để chèn bài còn thiếu, giữ chỉnh sửa tay tương thích. Nếu mất phản hồi xóa mà đọc lại chưa đủ bằng chứng, ghi `unverified`. |
+| SC-004                                | Dùng 5A       | Chia 20 lượt thành hai nhóm 10 và xác minh playback qua media.                                                                                      |
+| Nhãn catalog và số bài                | Dùng 6A và 7A | Dùng trường hoặc tag chính thức khi chạy catalog thật. Fixture dùng nhãn rõ. Hai skill giữ mức 5/20.                                                |
+
+### Cách kiểm chứng
+
+- [x] Kiểm tra schema Draft 2020-12 với 16 ví dụ hợp lệ và 3 ca từ chối.
+- [x] Đối chiếu đủ 28 ca quickstart, danh sách prompt và hai nhóm dữ liệu của SC-004. Xác nhận 86 ID task và trạng thái các task cũ. Chạy `git diff --check` đạt.
+- [ ] Chạy nghiệm thu UI/API và benchmark SC-004 trên bản triển khai. Chờ xác nhận trường hoặc tag trước khi nghiệm thu bộ lọc trên catalog thật.
