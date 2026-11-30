@@ -31,7 +31,4 @@
 
 ## Notes
 
-- All 3 clarifications resolved on 2026-10-30:
-  1. Supported music intent categories: Extended scope including library actions (FR-002)
-  2. Strategy for ambiguous / multi-intent / incomplete requests: Smart heuristic defaults (FR-005)
-  3. Structured intent delivery and routing architecture: Centralized AI Agent Orchestrator pattern (FR-007)
+- Agent scope update reviewed on 2026-11-30. User Stories 6–8 and the [quickstart](../quickstart.md) cover step order, argument defaults and overrides, ordinal follow-ups, stale targets, and duplicate playlist names. The skill definitions include inputs and verified outcomes. The specification is ready for planning.
