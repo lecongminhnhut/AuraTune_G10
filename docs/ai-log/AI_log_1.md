@@ -45,6 +45,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 39  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 103 – Mood and Context Recommendations bằng `/speckit-implement`                   | 10 – AI Recommendations                           |
 | 40  | 2026-11-20 | Rà soát và hoàn thiện phần A PA4: sửa use-case model/specifications, ghi Changes.md, chuẩn hóa attribution và xuất PDF                    | PA4 / Toàn bộ 12 nhóm chức năng (010–120)         |
 | 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                          | PA4 / Deployment (D-26)                          |
+| 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                            | Hạ tầng dự án                                    |
 
 ---
 
@@ -6538,3 +6539,63 @@ Khi xong, báo các file đã sửa, kết quả kiểm tra/render/export và nh
 - [ ] Sau khi sửa entrypoint, xác minh listener thực tế và demo tích hợp frontend/API/AI, gồm cả đường gọi trực tiếp, proxy, JSON và SSE.
 - [ ] Xác minh Supabase persistence, Firebase token exchange, Cloudinary upload/playback và Gemini inference; tách kết quả normal path khỏi fallback.
 - [ ] Hoàn tất independent team review đối với sơ đồ và môi trường demo chạy thực tế; không coi thông tin Reviewed by là bằng chứng phê duyệt.
+
+---
+
+## Mục 42: Thêm CI bằng GitHub Actions cho AuraTune
+
+| Trường                   | Nội dung                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                                      |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                               |
+| Nhóm tính năng liên quan | Hạ tầng dự án (CI cho frontend, backend và AI service)                                                           |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                       |
+| Mục đích                 | Tự động chạy build và test khi có pull request vào `main` hoặc push lên `main`.                                 |
+
+### Prompt đã dùng
+
+```text
+Hãy thêm CI cho AuraTune bằng GitHub Actions. Mục tiêu là chạy build và test tự động khi có pull request vào `main` hoặc khi push lên `main`.
+
+Đọc các file cấu hình và script trong repo trước khi viết `.github/workflows/ci.yml`. Chọn phiên bản Node.js và Python tương thích với dependencies và test hiện có. Kiểm tra workflow trên runner Linux từ một checkout sạch.
+
+- Frontend (`src/frontend`): chạy `npm ci`, `npm test` và `npm run build`. Thư mục này có cả `package-lock.json` lẫn `pnpm-lock.yaml`. Kiểm tra cách repo đang cài dependencies và dùng nhất quán một package manager trong CI.
+- Backend (`src/backend`): chạy `npm ci` và `npm test` trong thư mục backend. Kiểm tra điều kiện chạy của các bài test cần PostgreSQL hoặc Docker. Nếu có bài test bị skip, ghi rõ tên và lý do trong báo cáo.
+- AI service (`src/ai-service`): kiểm tra cách cài dependencies từ `requirements.txt` và chạy các test pytest có thể chạy độc lập. Dùng mock hoặc fixture sẵn có cho các bài test cần dịch vụ bên ngoài.
+
+Để job báo lỗi khi build hoặc test thất bại. Dùng cấu hình dành riêng cho test và giữ workflow trong phạm vi kiểm tra code. Các job phải chạy được mà không cần `.env` từ máy cá nhân hay thông tin đăng nhập production.
+
+Sau khi triển khai, liệt kê các file đã sửa, các lệnh đã chạy, kết quả và phần còn cần xác nhận trên GitHub Actions.
+```
+
+```text
+CI kỹ  nhất có thể
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đọc manifest, lockfile, script test và tài liệu chạy của ba dịch vụ. Chọn Node.js 24 LTS vì các gói Firebase trong lockfile frontend yêu cầu từ 24.12.0, và Python 3.13 theo tài liệu AI service.
+- Thêm `.github/workflows/ci.yml` với ba job độc lập trên `ubuntu-24.04`. Các bước cài đặt, test và build làm job thất bại nếu trả mã lỗi. Workflow chỉ cần quyền đọc repository và dùng cấu hình riêng cho test.
+- Lần chạy sạch đầu tiên có 12 tệp test frontend lỗi tại `import.meta.env` của Vite. Thêm fixture Firebase cho `src/frontend/tests/jsx-loader.mjs` tại `src/frontend/tests/fixtures/firebase.mjs` để test chạy bằng Node.
+- Sau khi thêm fixture, sửa ba ca test Mood trong `src/frontend/tests/components/MoodChipBar.test.jsx` và `src/frontend/tests/components/MoodDiscoverySection.test.jsx`. Hai ca card kiểm tra thông tin đang hiện trên giao diện. Ca render dùng `AppStoreProvider`, còn bài test cache mock `fetch` và kiểm tra chỉ có một request.
+- Backend cài thêm dependency trong `src/database` vì các repository import client từ đó. PostgreSQL 17 tạm chạy năm ca kiểm tra giao dịch đồng thời. Bổ sung lượt kiểm tra migration bằng PGlite.
+- AI service cài PyTorch bản CPU và toàn bộ `requirements.txt`. Suite pytest dùng fixture sẵn có cho Gemini và Supabase. Chạy thêm `pip check` và script kiểm tra fallback với `GEMINI_API_KEY` để trống.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                           | Quyết định  | Lý do                                                                                                  |
+| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
+| npm và `package-lock.json` ở frontend          | Dùng        | Lockfile khớp manifest và cài được từ checkout sạch bằng `npm ci`.                                      |
+| `pnpm-lock.yaml` ở frontend                    | Không dùng  | Importer trong lockfile thiếu dependency nội bộ `auratune: file:../..`.                                  |
+| Fixture Firebase và các test Mood              | Chỉnh sửa   | Bộ test Node cần cấu hình Firebase giả. Các assertion về duration và số bài thuộc giao diện cũ.        |
+| PostgreSQL 17 tạm và fixture PGlite            | Dùng        | Năm ca kiểm tra khóa cần kết nối PostgreSQL độc lập. Bộ test migration chạy trên PGlite trong bộ nhớ.    |
+| Fixture Gemini, Supabase và PyTorch bản CPU    | Dùng        | Test playlist dùng phản hồi giả. Smoke test chạy nhánh fallback khi Gemini key để trống.                 |
+
+### Cách kiểm chứng
+
+- [x] Chạy các lệnh của job trong container Linux x86_64 từ snapshot sạch của commit `7ce8ca3` cùng các file thay đổi. Runtime kiểm tra là Node.js `24.22.3`, npm `11.19.1` và Python `3.13.18`.
+- [x] Frontend chạy `npm ci`, `npm test` và `npm run build`. 154/154 test đạt, 0 skip. Build thành công và Vite cảnh báo một bundle lớn hơn 500 kB.
+- [x] Chạy `npm ci` trong `src/backend` và `src/database`. Chạy `npm test` trong backend với `NODE_ENV=test` và `FOLLOW_PG_CONTAINER` trỏ tới PostgreSQL 17 tạm. 285/285 test đạt, gồm đủ năm ca đồng thời, 0 skip. `npm run test:artist-migrations` đạt thêm 8/8 test.
+- [x] AI service chạy `python -m pip install --index-url https://download.pytorch.org/whl/cpu torch`, `python -m pip install -r requirements.txt pytest` và `python -m pip check`. `python -m pytest -ra tests` đạt 24/24, 0 skip. `python test_agent.py` nhận 15 chunk SSE từ nhánh fallback và kết thúc thành công.
+- [x] Chạy `actionlint` cho `.github/workflows/ci.yml` và `git diff --check`, cả hai đều đạt.
+- [ ] Xác nhận cả ba job trên GitHub Actions khi mở pull request vào `main` và xác nhận trigger push sau khi workflow có mặt trên `main`. Workflow chưa được push trong phiên này.
