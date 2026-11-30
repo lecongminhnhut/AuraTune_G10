@@ -67,7 +67,7 @@ export default function MoodItemCard({ item, onPlaySong }) {
       <div className="relative mb-3 aspect-square w-full overflow-hidden rounded-xl bg-zinc-900">
         {isSong
           ? <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-          : <CoverArt variant={image_url} title={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+          : <CoverArt variant={image_url} coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined} title={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
 
         {/* Badge */}
         {badge && (
