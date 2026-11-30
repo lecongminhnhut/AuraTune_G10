@@ -79,6 +79,45 @@
       }
     },
     {
+      "workflowId": "w-focus-playlist",
+      "planId": "w-focus-playlist-1",
+      "steps": [
+        {
+          "stepId": "inspect",
+          "op": "player.read",
+          "dependsOn": [],
+          "args": {}
+        },
+        {
+          "stepId": "readQueue",
+          "op": "queue.read",
+          "dependsOn": ["inspect"],
+          "args": {}
+        },
+        {
+          "stepId": "source",
+          "op": "playlist.get",
+          "dependsOn": ["readQueue"],
+          "args": {
+            "playlistId": "250",
+            "selection": { "limit": 5, "instrumental": true }
+          }
+        },
+        {
+          "stepId": "queue",
+          "op": "queue.add",
+          "dependsOn": ["source"],
+          "args": {
+            "tracks": { "stepId": "source", "output": "tracks" }
+          }
+        }
+      ],
+      "constraints": {
+        "keepCurrentPlayback": true,
+        "instrumental": true
+      }
+    },
+    {
       "workflowId": "w-playlist",
       "planId": "w-playlist-1",
       "steps": [
@@ -343,6 +382,16 @@
       "workflowId": "w-playlist",
       "stepId": "add",
       "decision": "retry"
+    }
+  ],
+  "PlaylistTrackAddRequest": [
+    {
+      "songIds": ["102", "104", "105"],
+      "placements": [
+        { "songId": "102", "beforeSongId": "103" },
+        { "songId": "104", "beforeSongId": null },
+        { "songId": "105", "beforeSongId": null }
+      ]
     }
   ]
 }
