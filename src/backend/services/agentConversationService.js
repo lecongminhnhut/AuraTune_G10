@@ -1,4 +1,5 @@
 import agentConfig from '../config/agentConfig.js';
+import { sanitizePrompt } from './piiSanitizerService.js';
 
 /**
  * Validates prompt text.
@@ -100,64 +101,78 @@ async function streamFromAIService(url, payload, sseEmitter, signal) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let forwardedOutput = false;
 
-  while (true) {
-    if (signal?.aborted || sseEmitter.isClosed()) {
-      await reader.cancel();
-      break;
-    }
-
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() || '';
-
-    for (const part of parts) {
-      if (!part.trim()) continue;
-      const lines = part.split('\n');
-      let eventType = 'message';
-      let dataStr = '';
-
-      for (const line of lines) {
-        if (line.startsWith('event:')) {
-          eventType = line.slice(6).trim();
-        } else if (line.startsWith('data:')) {
-          dataStr = line.slice(5).trim();
-        }
+  try {
+    while (true) {
+      if (signal?.aborted || sseEmitter.isClosed()) {
+        await reader.cancel();
+        break;
       }
 
-      if (dataStr) {
-        let parsed = null;
-        try {
-          parsed = JSON.parse(dataStr);
-        } catch {
-          parsed = dataStr;
-        }
+      const { done, value } = await reader.read();
+      if (done) break;
 
-        if (eventType === 'thinking') {
-          sseEmitter.sendThinking(parsed?.text || dataStr);
-        } else if (eventType === 'tool_call') {
-          if (typeof sseEmitter.sendToolCall === 'function') {
-            sseEmitter.sendToolCall(parsed);
-          } else if (typeof sseEmitter.sendRaw === 'function') {
-            sseEmitter.sendRaw('tool_call', parsed);
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() || '';
+
+      for (const part of parts) {
+        if (!part.trim()) continue;
+        const lines = part.split('\n');
+        let eventType = 'message';
+        let dataStr = '';
+
+        for (const line of lines) {
+          if (line.startsWith('event:')) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataStr = line.slice(5).trim();
           }
-        } else if (eventType === 'text') {
-          sseEmitter.sendText(parsed?.delta || dataStr);
-        } else if (eventType === 'done') {
-          sseEmitter.sendDone(parsed?.totalDurationMs || 0);
-          return true;
-        } else if (eventType === 'error') {
-          sseEmitter.sendError(parsed?.message || 'Lỗi từ AI Host', parsed?.code);
-          return true;
+        }
+
+        if (dataStr) {
+          let parsed = null;
+          try {
+            parsed = JSON.parse(dataStr);
+          } catch {
+            parsed = dataStr;
+          }
+
+          if (eventType === 'thinking') {
+            sseEmitter.sendThinking(parsed?.text || dataStr);
+          } else if (eventType === 'tool_call') {
+            forwardedOutput = true;
+            if (typeof sseEmitter.sendToolCall === 'function') {
+              sseEmitter.sendToolCall(parsed);
+            } else if (typeof sseEmitter.sendRaw === 'function') {
+              sseEmitter.sendRaw('tool_call', parsed);
+            }
+          } else if (eventType === 'text') {
+            forwardedOutput = true;
+            sseEmitter.sendText(parsed?.delta || dataStr);
+          } else if (eventType === 'done') {
+            sseEmitter.sendDone(parsed?.totalDurationMs || 0, parsed);
+            return true;
+          } else if (eventType === 'error') {
+            sseEmitter.sendError(parsed?.message || 'Lỗi từ AI Host', parsed?.code);
+            sseEmitter.end?.();
+            return true;
+          }
         }
       }
     }
-  }
 
-  return true;
+    if (signal?.aborted || sseEmitter.isClosed()) return true;
+    throw new Error('AI service stream ended before done');
+  } catch (error) {
+    if (!forwardedOutput || signal?.aborted) throw error;
+    sseEmitter.sendError('Kết nối AI Host bị gián đoạn', 'AI_SERVICE_ERROR');
+    sseEmitter.end?.();
+    return true;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 /**
@@ -166,7 +181,7 @@ async function streamFromAIService(url, payload, sseEmitter, signal) {
  */
 export async function streamConversation({ prompt, context = {}, user = null, sseEmitter, signal }) {
   const startedAt = Date.now();
-  const validatedPrompt = validatePrompt(prompt);
+  const validatedPrompt = sanitizePrompt(validatePrompt(prompt));
 
   // Attempt external AI Brain Service first
   if (agentConfig.aiAgentServiceUrl) {
@@ -208,7 +223,7 @@ export async function streamConversation({ prompt, context = {}, user = null, ss
 
   const totalDurationMs = Date.now() - startedAt;
   if (!sseEmitter.isClosed() && !signal?.aborted) {
-    sseEmitter.sendDone(totalDurationMs);
+    sseEmitter.sendDone(totalDurationMs, { provider: 'backend_fallback' });
   }
 }
 

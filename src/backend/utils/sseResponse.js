@@ -44,8 +44,8 @@ export function createSSEResponse(res) {
     sendError: (message, code = 'AI_SERVICE_UNAVAILABLE') => {
       send('error', { type: 'error', message, code });
     },
-    sendDone: (totalDurationMs) => {
-      send('done', { type: 'done', totalDurationMs });
+    sendDone: (totalDurationMs, { provider, model, responseId, reason } = {}) => {
+      send('done', { type: 'done', totalDurationMs, provider, model, responseId, reason });
       if (!res.writableEnded) {
         res.end();
       }

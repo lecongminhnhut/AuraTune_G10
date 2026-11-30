@@ -66,7 +66,7 @@ export async function streamAgentChat(req, res) {
   const sseEmitter = createSSEResponse(res);
 
   const abortController = new AbortController();
-  req.on('close', () => {
+  res.on('close', () => {
     abortController.abort();
   });
 
@@ -75,6 +75,7 @@ export async function streamAgentChat(req, res) {
     if (!sseEmitter.isClosed()) {
       sseEmitter.sendError('Yêu cầu xử lý quá thời gian quy định (15s)', 'AI_SERVICE_TIMEOUT');
       sseEmitter.end();
+      abortController.abort();
     }
   }, agentConfig.agentTimeoutMs);
 
