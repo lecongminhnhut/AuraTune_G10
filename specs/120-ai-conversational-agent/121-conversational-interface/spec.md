@@ -17,6 +17,11 @@
 - Q: What message formatting and content capabilities should the conversational interface support for user and AI messages in v1? (FR-007) → A: Markdown formatted text (Option A). AI responses render standard Markdown formatting (bold, italics, lists, links), while user inputs remain plain text.
 - Q: What failure recovery behavior should occur when message transmission fails or the AI service is unreachable? (FR-009) → A: Inline failure status with "Retry" action (Option A). Failed messages remain visible in the chat stream with an error badge and retry button; an inline system notice is displayed if the AI host is unreachable without disrupting background music playback.
 
+### Agent Scope Update
+
+- Feature 121 owns the composer, quick command and skill suggestions, and workflow progress and controls. [Feature 122](../122-music-intent-understanding/spec.md) resolves the goal, inputs, and references. [Feature 123](../123-real-time-music-assistance/spec.md) reports verified outcomes and determines when a step needs confirmation or can be retried.
+- `/clear` resets the visible conversation to the welcome banner and resets its reference context. The same session retains its prompt recall history, including `/clear`. Recall fills the composer and can be edited or sent. Closing and reopening the panel during the same session retains its conversation. Reloading, signing out, or switching accounts clears the in-memory conversation, references, workflow progress, and recall history.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Start and View Conversation (Priority: P1)
@@ -84,11 +89,41 @@ As an authenticated listener, I want my conversation content to remain strictly 
 
 ---
 
+### User Story 5 - Discover and Send Commands or Skills by Keyboard (Priority: P1)
+
+As a listener, I want to find a quick command or built-in skill, fill it into chat, and choose when to send it.
+
+**Why this priority**: A listener can discover what AI Host supports and enter parameters before any action begins.
+
+**Independent Test**: Use only the keyboard to pause a playing track through the command list and select a focus skill without submitting it.
+
+**Acceptance Scenarios**:
+
+1. **Given** track A is playing and the composer is empty, **When** I type `/pa`, highlight `/pause` with the arrow keys and press Enter, **Then** the composer contains `/pause` and the track keeps playing. **When** I press Enter again, **Then** AI Host sends one command, the player pauses on A, and chat confirms the paused state.
+2. **Given** track A is playing, **When** I type `$fo`, select `$focus` with Tab and append `nhạc không lời, giữ bài đang phát`, **Then** the draft is editable and the player and queue are unchanged until Send. After Send, chat shows the workflow and its verified result.
+3. **Given** the composer is ready, **When** I submit `/pausse`, `$focsu`, or a listed but unavailable skill, **Then** chat explains the invalid or unavailable item and offers valid alternatives, and neither the player nor my library changes. **When** I type `So sánh rock/pop`, `/library/liked`, or `Ngân sách $10`, **Then** neither suggestion menu opens. A leading `$10` also leaves the menus closed.
+
+---
+
+### User Story 6 - Follow, Confirm, and Stop Agent Work (Priority: P1)
+
+As a listener, I want to see progress and decide whether pending changes should go ahead.
+
+**Why this priority**: A workflow can affect multiple parts of AuraTune and may complete only part of the request.
+
+**Independent Test**: Run a multi-step request with controllable timing, then exercise both a confirmation prompt and Stop before a later step starts.
+
+**Acceptance Scenarios**:
+
+1. **Given** a test catalog contains two playable study tracks and the upcoming queue is empty, **When** I send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`, **Then** chat displays separate search, queue, and play steps as they run and complete. If the play step fails, chat marks that step as failed and still shows the verified queue update.
+2. **Given** track A is playing and the upcoming queue contains a duplicate, **When** I send `$clean-queue bỏ bài trùng, giữ lần xuất hiện đầu tiên`, **Then** chat shows the proposed removals and kept order with a waiting-for-confirmation label. **When** I choose Hủy, the queue stays unchanged. When I submit again and choose Xác nhận, the step completes after the updated queue is verified.
+3. **Given** the search step of the request in scenario 1 has completed and the queue step is held before it starts, **When** I press Escape or choose Dừng while the suggestions are closed, **Then** the completed search remains visible, chat labels the pending queue and play steps as stopped, and neither pending step runs.
+
 ### Edge Cases
 
 - **Rapid message submission**: What happens if the user presses the send button multiple times rapidly? The system must disable the send action immediately upon first trigger until the current dispatch cycle completes or fails, preventing duplicate identical messages.
 - **Excessively long input**: What happens if a user inputs an excessively long block of text (e.g., thousands of characters)? The input field must enforce a reasonable maximum character limit with a visible counter or clear truncation warning.
-- **Session expiration mid-conversation**: What happens if the user's authentication token expires while an interaction is underway? The system must gracefully notify the user that their session has expired and provide a path to re-authenticate without losing current context.
+- **Session expiration mid-conversation**: The system prompts for sign-in when the session cannot be renewed. Unstarted steps stop and access to the old conversation ends when the session ends.
 - **Temporary latency spikes**: What happens if the AI agent takes longer than normal to reply? The processing indicator must remain active with an optional status update, and if a defined timeout threshold is reached, transition gracefully to a retryable timeout error state.
 
 ## Requirements *(mandatory)*
@@ -102,17 +137,36 @@ As an authenticated listener, I want my conversation content to remain strictly 
 - **FR-005**: System MUST disable duplicate message submission while an existing message is in transit or being processed.
 - **FR-006**: System MUST reject empty messages or whitespace-only messages and prevent dispatch.
 - **FR-007**: System MUST support standard Markdown rendering in AI responses (including bold, italics, bullet lists, and links) while capturing, sanitizing, and displaying user messages as plain text.
-- **FR-008**: System MUST maintain the active conversational session in client memory, support clearing the view to the initial state via the `/clear` command, and preserve up to 30 recent prompts navigable via Up/Down arrow keys.
+- **FR-008**: System MUST keep the conversation and up to 30 distinct recent prompts in memory for the active session. `/clear` restores the initial view and resets conversation references while keeping prompt recall. With suggestions closed, Up/Down recall follows existing behavior at an empty composer or at the start of the draft.
 - **FR-009**: When the AI service is disabled or unreachable (`aiAvailable = false`), the system MUST display a suspended status (`● tạm ngưng`), present an inline explanatory alert, and disable text input while ensuring background music streaming continues uninterrupted.
 - **FR-010**: System MUST isolate all conversation data strictly by the authenticated user's account ID, preventing any cross-user data leakage.
 - **FR-011**: System MUST ensure that AI service unavailability or chat error states do not block, crash, or interrupt background music playback or platform navigation.
 - **FR-012**: System MUST automatically scroll the message view to the latest incoming message upon receipt of user input or AI response.
+- **FR-013**: The composer MUST show a filterable quick command list for `/` and a built-in skill list for `$`, with names, descriptions, and availability. Up/Down highlights a result. Enter or Tab selects a highlighted available item, and Tab can select the first available result of a partially typed name. Escape closes the list before acting on the workflow or panel. Selection by keyboard, click, or touch only fills the command or skill token and preserves any parameter text. It closes the list and returns focus to the draft. Send or Enter without an active selection submits the draft, except during text composition. Shift+Enter inserts a newline.
+- **FR-014**: The composer MUST apply the entry rules below and show an inline explanation and valid alternatives for unknown names, invalid arguments, or unavailable entries. Highlighting or attempting to select an unavailable suggestion MUST expose that explanation. Such entries MUST NOT start a workflow or fall through to a music action.
+- **FR-015**: For a multi-step request, the chat MUST display each step's purpose and status as pending, running, completed, waiting for clarification, waiting for confirmation, failed, or stopped. Completed steps show what was verified. For a partial result, the summary identifies what completed, failed, and did not run, with Retry for retryable work as determined by 123. A preview and its confirmation controls appear beside the affected step.
+- **FR-016**: Chat MUST offer Dừng while a workflow has unstarted steps and support Escape when the suggestion list is closed. Stop prevents unstarted steps from running and dismisses pending approval. The final progress reflects any step already in flight once its outcome is known. Chat MUST provide keyboard-accessible Xác nhận and Hủy, with `y` and `n` while the composer is empty and no suggestions are open. Generic Enter activates the focused control, with Hủy initially focused.
+
+### Quick Commands
+
+| Command | Parameters | Behavior and result |
+| --- | --- | --- |
+| `/help` | None | Displays the built-in shortcut guide inline in chat without asking the AI service. Keeps the existing list of keyboard shortcuts and includes the quick commands and skill picker. |
+| `/clear` | None | Restores the welcome banner and resets conversation references as in FR-008. Prompt recall and playback continue. |
+| `/pause` | None | Pauses the current track at its position. The player shows paused and chat names the track. If already paused, chat reports that state. If no track is loaded, chat explains that there is nothing to pause. |
+| `/resume` | None | Resumes the loaded track from its paused position. The player shows playing and chat names the track. If already playing or no track is loaded, chat reports that state. |
+| `/next` | None | Uses the player's existing Next behavior to advance. Chat names the track verified as playing, or explains that there is no next playable track or the transition failed. |
+| `/queue` | None | Shows the current track separately from the ordered upcoming tracks in chat, with an empty state when no tracks are upcoming. The queue and playback are read-only for this command. |
+
+The first non-whitespace character of the draft must be the trigger. An isolated trigger opens its list. A leading trigger followed by a name made of letters, digits, or hyphens, beginning with a letter, filters the list until the first whitespace. A known AuraTune path, URL, file path with a path separator or extension, quoted example, or currency expression is ordinary text. Characters embedded in sentences or parameters are literal. Match an exact name at send time, even if the menu is closed. Enter on a fully typed `/help` or `/clear` submits it if no suggestion has been highlighted. Submitting a trigger alone shows usage. See [Built-in Skills](../122-music-intent-understanding/spec.md#built-in-skills) for parameters and outcomes.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Conversation**: Represents a single continuous conversational dialogue thread between an authenticated listener and the AI Conversational Agent. Associated directly with a unique `user_id`, a creation timestamp, and an updated timestamp.
 - **Message**: Represents an individual communicative exchange within a conversation. Attributes include a unique message identifier, conversation reference, sender role (`user` or `assistant`), content payload (plain text for user messages; Markdown-formatted string for AI responses), timestamp, and delivery status (`sending`, `delivered`, `failed`).
 - **User Session**: Represents the authenticated listener context establishing the identity boundary under which messages are exchanged.
+- **Suggestion**: A named quick command or built-in skill with a description and an availability state.
+- **Workflow Progress**: The user-visible steps, status, proposed changes, and verified results for a submitted request.
 
 ## Success Criteria *(mandatory)*
 
@@ -123,6 +177,8 @@ As an authenticated listener, I want my conversation content to remain strictly 
 - **SC-003**: 100% of user messages and AI responses are displayed in accurate chronological order within the active conversation view.
 - **SC-004**: Zero instances of cross-account conversation data leakage occur between distinct authenticated users.
 - **SC-005**: In 100% of simulated AI service outage scenarios, an informative non-blocking notice is presented, and audio playback continues without interruption.
+- **SC-006**: All six quick commands and all available built-in skills can be found, selected and sent using a keyboard alone. No selection triggers an action before Send.
+- **SC-007**: In all confirmation, stop, and partial-failure acceptance cases, chat shows the verified outcome of each attempted step and which steps remain or were stopped.
 
 ## Assumptions
 
@@ -130,5 +186,5 @@ As an authenticated listener, I want my conversation content to remain strictly 
 - Natural language intent understanding and entity parsing from messages are delegated to spec `122-music-intent-understanding`.
 - Direct real-time player actions (e.g., modifying the queue, auto-playing songs) triggered by conversation are delegated to spec `123-real-time-music-assistance`.
 - User authentication and identity validation are provided by Group 010 (`011-local-authentication` / `013-session-management`).
-- The underlying AI language model, prompt engineering, and external AI provider connections are handled by the AuraTune AI backend service and do not require client-side model orchestration.
+- Suggestion and workflow controls apply to the authenticated listener experience. The initial release uses AuraTune's shipped skill catalog.
 - The platform's persistent bottom player and audio playback engine (Group 040) operate independently from the conversation thread view.

@@ -31,4 +31,4 @@
 
 ## Notes
 
-- All clarifications resolved in Session 2026-10-30. Specification is complete and ready for `$speckit-plan`.
+- Agent scope update reviewed on 2026-11-30. User Stories 5–6 and the [quickstart](../quickstart.md) cover keyboard selection, submit-only execution, unavailable and literal inputs, progress, confirmation, Stop, and chat failure while audio plays. The specification is ready for planning.
