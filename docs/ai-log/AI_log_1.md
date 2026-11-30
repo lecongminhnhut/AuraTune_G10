@@ -48,6 +48,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                     |
 | 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
 | 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                       | 10 – AI Recommendations                           |
+| 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                 | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -6694,3 +6695,56 @@ Chạy các test liên quan và ghi lại kết quả theo từng mã 101, 102, 
 - [x] 103 qua API và UI trên cả hai môi trường khi đổi tag, chọn tag trống hoặc AI mất kết nối. Ca mở playlist công khai và đổi tag khi yêu cầu trước còn chờ đã qua trên Supabase cục bộ.
 - [x] Các ca liên quan dùng mock đạt 77 backend và 20 frontend. Toàn bộ suite đạt 280 backend, 154 frontend và 26 Python. Năm ca đồng thời của tính năng follow được bỏ qua trong lượt backend cô lập. Frontend build thành công. Kết quả từng ca được ghi trong `docs/test/100_AI_Recommendations_evidence.md`.
 - [ ] Kiểm tra lại đề xuất nghệ sĩ và playlist trên Supabase dùng chung khi có view `artist_profile_public` và dữ liệu playlist công khai.
+
+---
+
+## Mục 45: Sửa luồng chat Gemini và nghiệm thu 121–123
+
+| Trường                   | Nội dung                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| Ngày                     | 2026-11-30                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                             |
+| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                             |
+| Mục đích                 | Xác nhận chat và lệnh trên UI đi qua Gemini, kiểm tra nhận diện ý định và xử lý khi model gặp lỗi. |
+
+### Prompt đã dùng
+
+```text
+Nhánh fix/120-gemini-chat-streaming
+
+Ưu tiên xác nhận một lượt chat đi qua Gemini và một lệnh chạy thành công trên UI. PA4 ghi nhận model mặc định gemini-2.5-flash trả 404 với key mới. AI Host có fallback cục bộ, nên chỉ thấy chữ chạy trên UI chưa đủ để xác nhận Gemini hoạt động. Bằng chứng PA4 (docs/test/PA4_Section_E_evidence.md:103) · Mã AI Host (src/ai-service/agent.py:155)
+
+Sửa và nghiệm thu feat 120 trên nhánh fix/120-gemini-chat-streaming. Đọc spec và quickstart của 121–123 trong specs/120-ai-conversational-agent/, cùng ghi nhận PA4 tại docs/test/PA4_Section_E_evidence.md.
+
+- Kiểm tra GEMINI_MODEL với key test và chọn model hỗ trợ function calling. Nếu lỗi 404 tái hiện, cập nhật model mặc định và giữ khả năng ghi đè qua biến môi trường.
+- 121: Gửi một câu chat tiếng Việt từ UI. Kiểm tra phản hồi SSE hiển thị dần và kết thúc đúng. Ghi lại dấu hiệu xác nhận lượt đó dùng Gemini.
+- 122: Thử một câu có tên bài hát, một câu mơ hồ và một câu chào. Kiểm tra intent, dữ liệu trích xuất và việc câu chào không kích hoạt thao tác.
+- 123: Dùng bài có thật trong catalog để thử phát hoặc tạm dừng, thêm vào hàng chờ và thích bài. Kiểm tra trạng thái player, queue và thư viện sau mỗi lệnh. Với lệnh xóa cả hàng chờ, kiểm tra hộp xác nhận xuất hiện trước khi thực thi.
+- Mô phỏng Gemini trả 404 hoặc timeout. Kiểm tra fallback hoặc Retry, nhạc đang phát vẫn tiếp tục và lệnh không bị thực thi hai lần.
+
+Báo cáo model đã dùng, test đã chạy và kết quả từng ca. Ghi rõ lượt nào dùng Gemini thật và lượt nào chạy qua fallback. Nếu thiếu key test, ghi ca Gemini là chưa nghiệm thu.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Kiểm tra trực tiếp `gemini-2.5-flash` và `gemini-3.1-flash-lite` với key đang cấu hình. Cả hai trả function call. Lỗi 404 ghi trong PA4 chưa tái hiện với model mặc định và key này.
+- FastAPI chuyển function call từ phản hồi Gemini thành lệnh cho UI và kiểm tra ID bài hát với catalog Supabase. Frame `done` ghi nguồn phản hồi, model và mã phản hồi của Gemini khi API trả mã này.
+- Sửa lỗi giao diện khi lệnh SSE thiếu nhãn của mock. UI bỏ qua sự kiện có ID đã xử lý và luôn hỏi trước khi xóa hàng chờ. Khi Gemini lỗi, các lệnh đã thu trong lượt lỗi được bỏ trước khi chạy fallback.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                            | Quyết định | Lý do                                                                                           |
+| ------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| Model mặc định và `GEMINI_MODEL` | Dùng       | `gemini-2.5-flash` trả function call với key đã thử. Biến môi trường vẫn dùng để chọn model khác. |
+| Lệnh phát, thêm hàng chờ và thích bài | Chỉnh sửa | Dùng ID thật từ Supabase để UI tìm đúng bài và lưu lượt thích qua API.                        |
+| Nguồn phản hồi SSE và xử lý lỗi  | Chỉnh sửa  | Phân biệt Gemini với fallback. Khi luồng lỗi sau khi đã thực thi lệnh, UI ẩn nút Thử lại.        |
+| Fallback sang mock trong trình duyệt | Bỏ     | Giữ mock trong chế độ test hoặc demo được bật rõ ràng. UI dùng fallback do backend gửi khi có.  |
+
+### Cách kiểm chứng
+
+- [x] 121 gửi câu chat tiếng Việt từ UI. Phản hồi hiện dần qua 70 frame `text` rồi kết thúc bằng một frame `done` có `provider: "gemini"`, `model: "gemini-2.5-flash"` và `responseId: "GDMNa5XZL66HjuMP9KC9uQY"`. Lượt chat có 0 lệnh.
+- [x] 122 gọi API nhận diện theo luật. Câu có tên bài trả đúng Glad To Be Stuck Inside và HoliznaCC0. Câu “bật nhạc lên” dùng `personalized_or_trending`. Câu “chào bạn” trả `general_chitchat` và `dialogue_response`.
+- [x] 123 dùng Gemini thật để phát, tạm dừng và phát tiếp bài ID 2, thêm Morning Coffee (ID 3) đúng một lần vào hàng chờ và thích bài ID 2. Player đổi trạng thái theo lệnh. Supabase có một bản ghi lượt thích.
+- [x] Kiểm tra lệnh xóa hàng chờ qua fallback sau lỗi 404. Hộp `[y/N]` xuất hiện khi hàng chờ còn nguyên. Chọn Hủy giữ hàng chờ, chọn Đồng ý mới xóa. Ca hỏi thông tin khi Gemini trả 404 hoặc timeout vẫn giữ audio đang phát và không phát lệnh. Mock SSE gửi hai sự kiện cùng ID chỉ thực thi một lần.
+- [x] 95 ca backend liên quan, 37 ca frontend và 30 ca Python đều qua. Frontend build thành công. Chi tiết từng ca nằm trong `docs/test/120_AI_Conversational_Agent_evidence.md`.

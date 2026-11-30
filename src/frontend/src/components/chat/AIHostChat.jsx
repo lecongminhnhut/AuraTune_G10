@@ -212,6 +212,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     })
 
   const runPrompt = async (prompt) => {
+    if (abortRef.current) return
     // Challenge unauthenticated visitors per FR-001
     if (!currentUser) {
       setEntries((previous) => [
@@ -274,6 +275,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     }
 
     try {
+      const receivedCalls = new Set()
       for await (const event of runAgent(prompt, { context, signal: controller.signal })) {
         if (controller.signal.aborted) break
         if (!event) continue
@@ -284,19 +286,24 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
             thinking: [...entry.thinking, event.text]
           }))
         } else if (event.type === 'tool_call') {
+          if (!event.id || receivedCalls.has(event.id)) continue
+          receivedCalls.add(event.id)
+          const needsConfirmation = event.confirm || event.name === 'clear_queue'
           endThinking()
           updateEntry(runId, (entry) => ({
             ...entry,
             items: [
               ...entry.items,
-              { call: event, state: event.confirm ? 'confirm' : 'running', output: '' }
+              { call: event, state: needsConfirmation ? 'confirm' : 'running', output: '' }
             ]
           }))
-          if (event.confirm && !(await askConfirm(controller.signal))) {
+          if (needsConfirmation && !(await askConfirm(controller.signal))) {
             updateItem(runId, event.id, { state: 'skipped', output: 'Đã hủy theo yêu cầu' })
             if (controller.signal.aborted) break
             continue
           }
+          if (controller.signal.aborted) break
+          updateEntry(runId, (entry) => ({ ...entry, retryPrompt: null }))
           updateItem(runId, event.id, { state: 'running' })
           const result = executeTool(event, contextRef.current)
           updateItem(runId, event.id, {
@@ -341,9 +348,11 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
         endedAt: Date.now()
       }))
     } finally {
-      abortRef.current = null
-      setRunning(false)
-      inputRef.current?.focus({ preventScroll: true })
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setRunning(false)
+        inputRef.current?.focus({ preventScroll: true })
+      }
     }
   }
 
@@ -692,13 +701,15 @@ export function AgentRunEntry({
             </span>
             <span>
               <span className="font-semibold text-zinc-100">{call.name}</span>
-              <span className="text-zinc-500">{call.label.slice(call.name.length)}</span>
+              <span className="text-zinc-500">
+                {call.label?.slice(call.name.length) ?? `(${Object.values(call.args || {}).map((value) => JSON.stringify(value)).join(', ')})`}
+              </span>
             </span>
           </p>
           {state === 'confirm' ? (
             <div className="ml-4 mt-1 rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2">
               <p className="text-amber-100">
-                ? {call.confirm} <span className="text-zinc-500">[y/N]</span>
+                ? {typeof call.confirm === 'string' ? call.confirm : 'Xóa tất cả bài trong hàng chờ?'} <span className="text-zinc-500">[y/N]</span>
               </p>
               <div className="mt-2 flex gap-2">
                 <button

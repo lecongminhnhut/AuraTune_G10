@@ -5,6 +5,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { AgentRunEntry } from '../../src/components/chat/AIHostChat.jsx'
 
 describe('AIHostChatRetry (T026 - US3 Retry & Degradation - FR-009)', () => {
+  test('renders a live queue directive with boolean confirmation and no mock label', () => {
+    const html = renderToStaticMarkup(<AgentRunEntry
+      run={{
+        status: 'running', startedAt: 1, thinkingEndedAt: 2, thinking: [], text: '',
+        items: [{ call: { id: 'call-1', name: 'clear_queue', args: {}, confirm: true }, state: 'confirm' }]
+      }}
+      now={3}
+      store={{}}
+    />)
+    assert.ok(html.includes('Xóa tất cả bài trong hàng chờ?'))
+    assert.ok(html.includes('[y/N]'))
+  })
+
   test('AgentRunEntry renders inline error and clickable "Thử lại" button with retryPrompt', () => {
     const errorRun = {
       id: 'run-1',

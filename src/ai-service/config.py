@@ -17,6 +17,7 @@ for p in env_paths:
 class Settings:
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_CHAT_TIMEOUT_SECONDS: float = float(os.getenv("GEMINI_CHAT_TIMEOUT_SECONDS", "8"))
     # Feature 064. gemini-2.5-flash is no longer served to new API keys (404). Playlist generation
     # uses Flash-Lite (about 2 s for the whole catalog); a comma-separated list is tried in order.
     GEMINI_PLAYLIST_MODEL: str = os.getenv("GEMINI_PLAYLIST_MODEL", "gemini-3.1-flash-lite,gemini-flash-lite-latest")

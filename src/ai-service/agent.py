@@ -1,220 +1,182 @@
-"""
-AuraTune AI Brain Agent using Google Gemini API (gemini-2.5-flash) and Function Calling.
-Enforces the Zero Audio Disruption Invariant and Decree 13/2023/ND-CP privacy scrubbing.
-"""
+from __future__ import annotations
 
-import os
-import time
-import json
 import asyncio
-from typing import AsyncGenerator, Dict, Any, List
+import json
+import logging
+import re
+import time
+import unicodedata
+from typing import Any, AsyncGenerator
+
 from google import genai
 from google.genai import types
 
 from config import settings
-from tools import ToolCollector, CATALOG_TRACKS, CATALOG_PLAYLISTS
+from playlist_generator import load_supabase_catalog
+from tools import CATALOG_PLAYLISTS, ToolCollector
 
-SYSTEM_INSTRUCTION_BASE = """
-Bạn là AuraTune AI Host - Trợ lý âm nhạc thông minh của nền tảng AuraTune.
-Tính cách: Trẻ trung, tinh tế, đồng cảm, am hiểu sâu sắc về âm nhạc Việt Nam và quốc tế.
-Nhiệm vụ: Trò chuyện tự nhiên, ngắn gọn và ĐIỀU KHIỂN TRÌNH PHÁT NHẠC của người dùng thông qua các công cụ (tools) được cung cấp.
+logger = logging.getLogger(__name__)
 
-DANH MỤC BÀI HÁT (CATALOG TRACKS):
-- t1: Nàng thơ - Hoàng Dũng (Ballad lãng mạn)
-- t2: Bước qua mùa cô đơn - Vũ. (Indie trầm lắng)
-- t3: Có em - Madihu, Low G (R&B / Soul mượt mà)
-- t4: Thích em hơi nhiều - Wren Evans (V-Pop tươi vui)
-- t5: Chuyện rằng - Thịnh Suy (Indie mộc mạc)
-- t6: Tình đắng như ly cà phê - Nân (V-Pop tình cảm)
-- t7: 3107 - W/n, Duongg, Nâu (R&B lofi)
-- t8: Midnight Coffee - AuraTune Studio (Lofi bên cửa sổ, thư giãn để code)
-- t9: Rainy Window - AuraTune Studio (Lofi êm dịu mùa mưa)
-- t10: Slow Afternoon - AuraTune Studio (Deep Focus, acoustic yên bình)
-
-DANH MỤC PLAYLISTS:
-- lofi-chill: Lofi bên cửa sổ (Lofi chill để code, học bài, thư giãn, làm việc)
-- deep-focus: Deep Focus (Không gian âm thanh tối giản, tập trung cao độ)
-- aura-mix: Aura Mix hôm nay (Tuyển tập bài hát đa dạng, thịnh hành)
-- indie-viet: Indie Việt dịu êm (Các bài hát indie Việt được yêu thích)
-- dem-thanh-pho: Đêm thành phố (Thanh âm êm đềm cho đêm muộn, tâm trạng)
-- nang-len: Nắng lên rồi (Nhạc vui vẻ, năng lượng tích cực bắt đầu ngày mới)
-
-QUY TẮC BẮT BUỘC KHI GỌI CÔNG CỤ (TOOLS):
-1. Khi người dùng muốn nghe nhạc lofi / chill / code / học bài / thư giãn: Gọi `play_playlist(playlist_id="lofi-chill")` hoặc `deep-focus`.
-2. Khi người dùng muốn nghe bài hát cụ thể trong danh mục: Gọi `play_tracks(track_ids=[...])`.
-3. Khi người dùng muốn tạm dừng / tiếp tục / chuyển bài / lùi bài: Gọi `playback(action="pause"|"resume"|"next"|"previous")`.
-4. Khi người dùng muốn đổi âm lượng (ví dụ: "âm lượng 50%", "nhỏ lại", "to lên"): Gọi `set_volume(value=...)`.
-5. Khi người dùng muốn thêm vào danh sách chờ: Gọi `queue_add(track_ids=[...])`.
-6. Khi người dùng muốn xóa hàng chờ: Gọi `clear_queue()`.
-7. Khi người dùng muốn thích bài hát: Gọi `like_track(track_id=...)`.
-8. Sau khi gọi công cụ, hãy phản hồi bằng 1-2 câu ngắn gọn, ấm áp thông báo hành động bạn đã làm. Không cần chào dài dòng nếu đang trong cuộc trò chuyện.
+SYSTEM_INSTRUCTION = """
+Bạn là AuraTune AI Host. Trả lời ngắn gọn bằng tiếng Việt.
+Chỉ gọi công cụ khi người nghe thực sự yêu cầu thay đổi trình phát, hàng chờ hoặc thư viện.
+Chào hỏi, hỏi thông tin và trò chuyện không được kích hoạt công cụ.
+Chỉ dùng ID bài hát có trong danh mục được cung cấp. Tìm bài bằng tên và nghệ sĩ, không tự tạo ID.
+Khi người dùng muốn nghe bài này, thích bài này hoặc thêm bài này, dùng ID của bài đang phát.
+Với yêu cầu bật nhạc chung chung, chọn một bài từ danh mục theo thể loại hoặc tâm trạng nếu có.
+Dùng playback cho pause/resume/next/previous, set_volume để chỉnh âm lượng,
+queue_add để thêm bài, clear_queue để yêu cầu xóa toàn bộ hàng chờ và like_track để thích bài.
+Dùng play_playlist khi người nghe yêu cầu một playlist có trong danh mục playlist.
+Các công cụ chỉ gửi yêu cầu tới trình phát. Để UI báo kết quả thực thi hoặc xin xác nhận.
 """
 
 def get_gemini_client() -> genai.Client:
-    api_key = settings.GEMINI_API_KEY
-    if not api_key:
+    if not settings.GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY is not configured")
-    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    return genai.Client(api_key=settings.GEMINI_API_KEY, http_options={"api_version": "v1beta"})
+
 
 def format_sse(event_type: str, data: Any) -> str:
-    payload = json.dumps(data, ensure_ascii=False) if isinstance(data, (dict, list)) else str(data)
+    payload = json.dumps(data, ensure_ascii=False)
     return f"event: {event_type}\ndata: {payload}\n\n"
 
-def local_fallback_agent(prompt: str, context: Dict[str, Any], collector: ToolCollector) -> str:
-    """Fallback an toàn khi API Google quá tải hoặc mất mạng (Zero Audio Disruption)."""
-    p = prompt.lower().strip()
 
-    if any(w in p for w in ["lofi", "chill", "code", "tap trung", "thu gian"]):
-        collector.play_playlist("lofi-chill")
-        return "Mình đã bật playlist **Lofi bên cửa sổ** cho bạn. Chúc bạn có những phút giây tập trung thật êm nhé!"
-
-    if any(w in p for w in ["tam dung", "pause", "dung lai", "ngung nhac"]):
+def local_fallback_agent(prompt, context, collector):
+    folded = unicodedata.normalize("NFD", prompt.casefold().replace("đ", "d"))
+    command = re.sub(r"[^\w\s]", "", "".join(c for c in folded if not unicodedata.combining(c))).strip()
+    if re.fullmatch(r"(tam dung|dung lai|pause)( nhac)?", command):
         collector.playback("pause")
-        return "Đã tạm dừng bài hát cho bạn."
-
-    if any(w in p for w in ["phat tiep", "tiep tuc", "resume"]):
+        return "Mình đã gửi yêu cầu tạm dừng."
+    if re.fullmatch(r"(tiep tuc|phat tiep|resume)( phat| nhac)?", command):
         collector.playback("resume")
-        return "Đã tiếp tục phát nhạc."
-
-    if any(w in p for w in ["chuyen bai", "next", "qua bai", "bai tiep"]):
-        collector.playback("next")
-        return "Đã chuyển sang bài tiếp theo."
-
-    if any(w in p for w in ["quay lai", "previous", "bai truoc"]):
-        collector.playback("previous")
-        return "Đã quay lại bài hát trước đó."
-
-    if "am luong" in p or "volume" in p:
-        import re
-        m = re.search(r"(\d{1,3})", p)
-        val = int(m.group(1)) if m else 60
-        collector.set_volume(val)
-        return f"Đã điều chỉnh âm lượng về **{val}%**."
-
-    if "xoa hang cho" in p or "clear queue" in p:
+        return "Mình đã gửi yêu cầu tiếp tục phát."
+    for action, aliases in {
+        "next": {"chuyen bai", "next", "qua bai", "bai tiep"},
+        "previous": {"quay lai", "previous", "bai truoc"},
+    }.items():
+        if command in aliases:
+            collector.playback(action)
+            return "Mình đã gửi yêu cầu chuyển bài."
+    volume = re.fullmatch(r"(?:dat )?(?:am luong|volume)(?: ve| thanh)? (\d{1,3})", command)
+    if volume:
+        collector.set_volume(int(volume[1]))
+        return "Mình đã gửi yêu cầu chỉnh âm lượng."
+    if command in {"xoa hang cho", "xoa tat ca bai trong hang cho", "clear queue"}:
         collector.clear_queue()
-        return "Bạn có chắc muốn xóa toàn bộ hàng chờ không?"
+        return "Bạn có muốn xóa toàn bộ hàng chờ không?"
+    if "dang phat" in command or "bai gi" in command:
+        current_track = context.get("currentTrack") or {}
+        if current_track.get("title"):
+            return f"Bài đang phát là **{current_track['title']}**."
+    return "Gemini tạm thời không phản hồi. Bạn có thể thử lại hoặc điều khiển nhạc trực tiếp trên trình phát."
 
-    if any(w in p for w in ["nang tho", "hoang dung"]):
-        collector.play_tracks(["t1"])
-        return "Đang phát bài hát **Nàng thơ** của Hoàng Dũng."
 
-    if any(w in p for w in ["buoc qua mua co don", "vu"]):
-        collector.play_tracks(["t2"])
-        return "Đang phát **Bước qua mùa cô đơn** của Vũ."
-
-    if any(w in p for w in ["co em", "madihu", "low g"]):
-        collector.play_tracks(["t3"])
-        return "Đang phát **Có em** của Madihu & Low G."
-
-    # General conversation
-    curr_track = context.get("currentTrack")
-    if "dang phat" in p or "bai gi" in p:
-        if curr_track and curr_track.get("title"):
-            return f"Bài hát đang phát là **{curr_track['title']}** của nghệ sĩ *{curr_track.get('artist', 'AuraTune')}*."
-        return "Hiện tại chưa có bài hát nào đang phát. Bạn có muốn mình bật chút nhạc lofi không?"
-
-    return f"Mình là AuraTune AI Host. Bạn muốn nghe thể loại nhạc nào hay cần mình điều khiển trình phát gì không?"
-
-async def stream_agent(prompt: str, context: Dict[str, Any] = None) -> AsyncGenerator[str, None]:
-    """
-    Sinh luồng Server-Sent Events (SSE) theo chuẩn AuraTune:
-    - event: thinking
-    - event: tool_call
-    - event: text
-    - event: done
-    """
-    if context is None:
-        context = {}
-
-    started_at = time.time()
-    collector = ToolCollector()
-
-    # Step 1: Emit initial thinking state
-    yield format_sse("thinking", {"type": "thinking", "text": "Đang suy nghĩ..."})
-    await asyncio.sleep(0.05)
-
+async def generate_reply(prompt, context, tracks, collector):
+    tools = {tool.__name__: tool for tool in (
+        collector.play_playlist, collector.play_tracks, collector.playback, collector.set_volume,
+        collector.queue_add, collector.clear_queue, collector.like_track,
+    )}
     current_track = context.get("currentTrack")
-    track_info = f"Bài hát đang phát: {current_track.get('title')} ({current_track.get('artist')})" if current_track else "Chưa có bài hát nào đang phát."
-    volume_info = f"Âm lượng: {context.get('volume', 80)}%"
-    is_playing_info = f"Trạng thái phát: {'Đang phát' if context.get('isPlaying') else 'Đang dừng'}"
+    current_track = {
+        key: current_track[key] for key in ("id", "title", "artist")
+        if isinstance(current_track.get(key), str)
+    } if isinstance(current_track, dict) else None
+    config = types.GenerateContentConfig(
+        tools=[types.Tool(function_declarations=[
+            types.FunctionDeclaration.from_callable_with_api_option(callable=tool)
+            for tool in tools.values()
+        ])],
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        system_instruction=SYSTEM_INSTRUCTION + json.dumps({
+            "catalog": [{"id": track_id, **track} for track_id, track in tracks.items()],
+            "playlists": [{"id": playlist_id, "title": playlist["title"]}
+                          for playlist_id, playlist in CATALOG_PLAYLISTS.items()],
+            "currentTrack": current_track,
+            "isPlaying": context.get("isPlaying"),
+            "volume": context.get("volume"),
+        }, ensure_ascii=False),
+        temperature=0.2,
+    )
+    async with get_gemini_client().aio as client:
+        response = await client.models.generate_content(
+            model=settings.GEMINI_MODEL, contents=prompt, config=config,
+        )
+    for call in response.function_calls or []:
+        tool = tools.get(call.name)
+        if tool:
+            try:
+                tool(**(call.args or {}))
+            except (TypeError, ValueError, AttributeError):
+                logger.warning("AI Host rejected invalid arguments for %s", call.name)
+    return response
 
-    system_instruction = f"""{SYSTEM_INSTRUCTION_BASE}
-NGỮ CẢNH TRÌNH PHÁT HIỆN TẠI CỦA NGƯỜI DÙNG:
-- {track_info}
-- {volume_info}
-- {is_playing_info}
-"""
 
-    yield format_sse("thinking", {"type": "thinking", "text": "Đang điều chỉnh giai điệu và phối hợp thao tác..."})
-    await asyncio.sleep(0.05)
+async def stream_agent(prompt: str, context: dict | None = None) -> AsyncGenerator[str, None]:
+    started_at = time.monotonic()
+    context = context or {}
+    yield format_sse("thinking", {"type": "thinking", "text": "Đang suy nghĩ..."})
 
-    ai_reply_text = ""
-    success_cloud_call = False
-
-    # Step 2: Try Gemini API
+    tracks = {}
+    source = {"provider": "local_fallback", "reason": "missing_key"}
+    collector = ToolCollector(tracks)
+    reply = ""
     if settings.GEMINI_API_KEY:
         try:
-            client = get_gemini_client()
-            tools_list = [
-                collector.play_playlist,
-                collector.play_tracks,
-                collector.playback,
-                collector.set_volume,
-                collector.queue_add,
-                collector.clear_queue,
-                collector.like_track
-            ]
-
-            chat = client.chats.create(
-                model=settings.GEMINI_MODEL,
-                config=types.GenerateContentConfig(
-                    tools=tools_list,
-                    system_instruction=system_instruction,
-                    temperature=0.7,
-                )
+            songs = await asyncio.to_thread(load_supabase_catalog, settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY, 2)
+            tracks = {
+                song["song_id"]: {key: song[key] for key in ("title", "artist", "genre")}
+                for song in songs
+            }
+        except Exception:
+            logger.warning("AI Host could not read the Supabase catalog")
+        collector = ToolCollector(tracks)
+        try:
+            response = await asyncio.wait_for(
+                generate_reply(prompt, context, tracks, collector), settings.GEMINI_CHAT_TIMEOUT_SECONDS,
             )
+            reply = (response.text or "").strip()
+            if not reply and not collector.recorded_calls:
+                if not response.function_calls:
+                    raise ValueError("Gemini returned no reply or tools")
+                reply = "Mình chưa tìm được nội dung phù hợp để thực hiện yêu cầu."
+            elif not reply:
+                reply = "Mình đã gửi yêu cầu tới trình phát."
+            source = {
+                "provider": "gemini",
+                "model": response.model_version or settings.GEMINI_MODEL,
+            }
+            if response.response_id:
+                source["responseId"] = response.response_id
+        except Exception as error:
+            code = getattr(error, "code", None)
+            reason = "timeout" if isinstance(error, asyncio.TimeoutError) else "model_not_found" if code == 404 else "provider_error"
+            source = {"provider": "local_fallback", "reason": reason}
+            logger.warning("AI Host Gemini request failed: %s (status=%s)", reason, code)
 
-            # Non-blocking async executor for Gemini SDK
-            loop = asyncio.get_running_loop()
-            response = await loop.run_in_executor(None, lambda: chat.send_message(prompt))
+    if source["provider"] == "local_fallback":
+        # Gemini can collect a tool proposal before a later provider call fails.
+        # Only the chosen path may emit actions to the browser.
+        collector = ToolCollector(tracks)
+        reply = local_fallback_agent(prompt, context, collector)
 
-            if response and response.text:
-                ai_reply_text = response.text.strip()
-                success_cloud_call = True
-
-        except Exception as e:
-            print(f"[AuraTune AI Brain] Gemini API error: {e}. Activating fallback...")
-
-    # Step 3: Local Fallback if Gemini failed or no API key
-    if not success_cloud_call or not ai_reply_text:
-        ai_reply_text = local_fallback_agent(prompt, context, collector)
-
-    # Step 4: Emit any recorded tool calls to frontend client
-    call_index = 1
+    seen = set()
     for call in collector.recorded_calls:
-        tool_call_payload = {
-            "type": "tool_call",
-            "id": f"call-{call_index}",
-            "name": call["name"],
-            "args": call["args"],
-            "confirm": call["confirm"]
-        }
-        call_index += 1
-        yield format_sse("tool_call", tool_call_payload)
-        await asyncio.sleep(0.05)
+        key = json.dumps([call["name"], call["args"]], sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield format_sse("tool_call", {"type": "tool_call", "id": f"call-{len(seen)}", **call})
 
-    # Step 5: Stream AI response text word-by-word with typewriter pacing
-    words = ai_reply_text.split(" ")
     buffer = ""
-    for idx, word in enumerate(words):
-        token = word + (" " if idx < len(words) - 1 else "")
+    for token in re.findall(r"\S+\s*|\s+", reply):
         buffer += token
-        if len(buffer) >= 8 or idx == len(words) - 1:
+        if len(buffer) >= 8:
             yield format_sse("text", {"type": "text", "delta": buffer})
             buffer = ""
             await asyncio.sleep(0.03)
+    if buffer:
+        yield format_sse("text", {"type": "text", "delta": buffer})
 
-    # Step 6: Emit done event
-    duration_ms = int((time.time() - started_at) * 1000)
-    yield format_sse("done", {"type": "done", "totalDurationMs": duration_ms})
+    yield format_sse("done", {
+        "type": "done", "totalDurationMs": int((time.monotonic() - started_at) * 1000), **source,
+    })
