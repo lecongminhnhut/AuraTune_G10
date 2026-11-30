@@ -51,6 +51,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                 | 12 – AI Conversational Agent                     |
 | 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                 | 12 – AI Conversational Agent                     |
 | 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
+| 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -6873,3 +6874,73 @@ Chuỗi phản hồi làm rõ tuần tự:
 - [x] Kiểm tra bảng quickstart có 18 ca, cấu trúc bảng hợp lệ và các mã FR, SC được giữ nguyên.
 - [x] Rà checklist spec 123, kết quả 16/16 trước và sau lượt làm rõ. Chạy `git diff --check` đạt.
 - [ ] Chạy nghiệm thu trên bản triển khai, gồm ca hàng chờ có bài trùng với Group 050, ca Thử lại sau chỉnh sửa tay và ca lỗi phát bài đích.
+
+---
+
+## Mục 48: Lập kế hoạch kỹ thuật cho bản mở rộng AI Host
+
+| Trường                   | Nội dung                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                           |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                    |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                                |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-plan` và `humanizer:humanizer` khi ghi nhật ký                        |
+| Mục đích                 | Lập kế hoạch để AI Host nhận yêu cầu, chạy từng bước và kiểm tra kết quả trong quyền của người nghe. |
+
+### Prompt đã dùng
+
+```text
+$speckit-plan
+
+Lập kế hoạch kỹ thuật cho bản mở rộng AI Host của AuraTune. Mục tiêu là để người nghe giao việc bằng câu thường, lệnh nhanh `/` hoặc skill `$`. Agent cần tự chọn các bước, thực hiện trong quyền của tài khoản và kiểm tra trạng thái thật trước khi báo kết quả.
+
+Chạy workflow với `SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance`. Dùng 123 làm kế hoạch thực thi chính. Đọc spec và plan hiện có của 121, 122, 123, constitution của repo và các contract liên quan. Cập nhật phần tích hợp trong plan 121 và 122 nếu giao diện, nhận diện yêu cầu hoặc contract thay đổi. Nếu spec còn thiếu một quyết định nghiệp vụ ảnh hưởng đến thiết kế, ghi câu hỏi cần chốt và phần kế hoạch bị ảnh hưởng.
+
+### Thiết kế cần làm rõ
+
+1. Theo dấu một yêu cầu từ ô chat đến kết quả thật. Vẽ luồng qua frontend, Express, FastAPI/Gemini và các API tính năng. Chỉ ra nơi đọc trạng thái player, hàng chờ và thư viện, nơi chọn bước tiếp theo, và nơi kiểm tra kết quả. Đối chiếu với luồng SSE đã nghiệm thu và giữ khả năng phân biệt Gemini thật với fallback qua `provider`, `model` và `responseId`.
+
+2. Thiết kế lệnh `/` và skill `$`. Lệnh `/` dùng cho thao tác nhanh và giữ hành vi hiện có của `/help` và `/clear`. Skill `$` là quy trình có thể dùng lại với đầu vào, mặc định và ràng buộc do người dùng nhập. Lập kế hoạch cho danh sách gợi ý bằng bàn phím, kiểm tra tham số và bước xác nhận. Chọn gợi ý chỉ điền vào ô chat. Dùng `/pause`, `$focus` và `$playlist` làm ví dụ xuyên suốt trong các contract. Giữ phạm vi skill dựng sẵn cho bản đầu.
+
+3. Lập bảng các hành động theo feature sở hữu. Với mỗi hành động, ghi API hoặc state hiện có sẽ tái sử dụng, dữ liệu đầu vào, quyền cần kiểm tra, điều kiện xác nhận và trạng thái cần đọc lại sau khi chạy. Ưu tiên tìm kiếm, player, hàng chờ và playlist. Ghi phụ thuộc nào cần hoàn tất trước khi hỗ trợ thêm album, nghệ sĩ, thư viện hoặc lịch sử. Giữ phạm vi quyền của người nghe cho bản đầu.
+
+4. Thiết kế cách chạy nhiều bước và phục hồi khi lỗi. Ghi contract cho yêu cầu, bước, kết quả và sự kiện SSE. Làm rõ cách xử lý khi người dùng đổi bài giữa chừng, hủy bước đang chờ, từ chối xác nhận hoặc mất kết nối sau khi API có thể đã ghi dữ liệu. Khi thử lại, kiểm tra trạng thái trước để tránh tạo playlist hoặc thêm bài hai lần. Nếu một bước lỗi, UI báo rõ bước nào đã xong và bước nào còn lại. Nhạc đang phát tiếp tục khi lỗi không liên quan đến phát nhạc.
+
+### Đầu ra
+
+Cập nhật `plan.md`, `research.md`, `data-model.md`, `contracts/` và `quickstart.md` theo workflow Spec Kit. Thực hiện Constitution Check trước và sau thiết kế. Trong plan, sắp thứ tự triển khai theo phụ thuộc và dẫn mã FR từ spec để từng phần có thể kiểm chứng.
+
+Quickstart cần có các ca sau:
+- Tìm nhạc bằng câu thường, thêm vào hàng chờ và phát bài đầu.
+- Dùng `/pause` và kiểm tra player tạm dừng.
+- Chạy `$focus nhạc không lời, giữ bài đang phát` và kiểm tra cả hàng chờ lẫn player.
+- Tạo playlist thành công, mô phỏng lỗi khi thêm bài rồi thử lại trên chính playlist đó.
+- Kiểm tra cả Hủy và Đồng ý ở bước xác nhận xóa hàng chờ.
+- Mô phỏng Gemini 404 hoặc timeout và xác minh audio vẫn phát, nguồn fallback được ghi rõ và lệnh không chạy lại.
+
+Dừng sau Phase 1 của `speckit-plan`. Chưa tạo `tasks.md` hay sửa mã ứng dụng. Báo các tài liệu đã cập nhật, quyết định kỹ thuật chính và câu hỏi còn cần team chốt.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy `setup-plan.sh --json` với thư mục Feature 123. Dùng `plan.md` của 123 làm kế hoạch chính và cập nhật phần tích hợp trong plan 121, 122. Bảng thao tác ghi API hoặc state sẽ dùng, quyền cần kiểm tra và cách đọc lại kết quả. Thứ tự triển khai bám phụ thuộc giữa các feature và dẫn mã FR.
+- Sơ đồ mô tả đường đi của một yêu cầu từ React qua Express đến FastAPI/Gemini. Trong luồng v2, trình duyệt nhận kế hoạch qua SSE rồi chạy từng bước. Chat lấy kết quả từ player hoặc API sở hữu dữ liệu. Trường `provider` phân biệt Gemini với fallback, còn `model` và `responseId` ghi thông tin về lượt gọi Gemini khi có.
+- `data-model.md` và contract mô tả trạng thái từng bước, hủy bước đang chờ và thử lại khi API có thể đã ghi dữ liệu. Agent đọc lại trước khi chạy tiếp. Group 050 cần định danh từng lần xuất hiện của bài hát để `$clean-queue` giữ đúng lần đầu. Đây là điều kiện nghiệm thu bản đầu.
+- Cập nhật `research.md`, `contracts/` và `quickstart.md` của 123. Quickstart có 23 ca, gồm lỗi Gemini 404 hoặc timeout, SSE trùng hoặc ngắt trước `done`, và hai yêu cầu tạo playlist dùng cùng khóa.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                             | Quyết định                                 | Lý do                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/agent/chat` và luồng SSE hiện có   | Dùng, thêm giao thức v2                    | Client cũ giữ cách đọc hiện tại. Client v2 chờ `done` khớp với kế hoạch rồi mới chạy và giữ thông tin nguồn phản hồi.                                   |
+| Lệnh nhanh và skill dựng sẵn                     | Dùng chung contract thực thi               | `/pause`, `$focus` và `$playlist` dùng bước đã định nghĩa sẵn. Chọn gợi ý chỉ điền ô chat.                                                              |
+| Xác nhận thay đổi hàng chờ và playlist           | Gắn với phiên bản trạng thái               | Nếu hàng chờ hoặc playlist thay đổi sau khi người nghe xem trước, agent đọc lại và xin xác nhận cho nội dung mới.                                       |
+| Thử lại sau khi mất phản hồi tạo playlist        | Dùng `Idempotency-Key` và đọc lại playlist | Group 060 lưu khóa và ID playlist trong cùng giao dịch. Khi thử lại, agent tìm playlist theo khóa, kiểm tra bài đã lưu rồi thêm phần còn thiếu.         |
+| Lọc “không lời”, “indie Việt” và giới hạn số bài | Chờ team chốt                              | Cần nguồn dữ liệu catalog để kiểm tra hai bộ lọc trên dữ liệu thật. Kế hoạch giữ mức đề xuất mặc định 5 bài, tối đa 20 bài cho `$focus` và `$playlist`. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu plan với spec 121–123, mã của luồng SSE đang dùng, các API sở hữu dữ liệu và kết quả nghiệm thu trong `docs/test/120_AI_Conversational_Agent_evidence.md`.
+- [x] Thực hiện Constitution Check trước và sau Phase 1. File constitution còn là mẫu, nên các mục kiểm tra dựa trên đặc tả đã chốt, Team Contract và quy ước API của repo.
+- [x] Dùng JSON Schema Draft 2020-12 để kiểm tra 14 ví dụ hợp lệ và 8 ca phải bị từ chối. Kiểm tra liên kết tài liệu, thứ tự 23 ca quickstart và chạy `git diff --check`.
+- [ ] Chạy các ca UI/API trên bản triển khai. Lượt này dừng ở tài liệu Phase 1.
