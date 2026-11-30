@@ -46,6 +46,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 40  | 2026-11-20 | Rà soát và hoàn thiện phần A PA4: sửa use-case model/specifications, ghi Changes.md, chuẩn hóa attribution và xuất PDF                    | PA4 / Toàn bộ 12 nhóm chức năng (010–120)         |
 | 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                          | PA4 / Deployment (D-26)                          |
 | 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                            | Hạ tầng dự án                                    |
+| 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                               | Hạ tầng dự án                                    |
 
 ---
 
@@ -6599,3 +6600,44 @@ CI kỹ  nhất có thể
 - [x] AI service chạy `python -m pip install --index-url https://download.pytorch.org/whl/cpu torch`, `python -m pip install -r requirements.txt pytest` và `python -m pip check`. `python -m pytest -ra tests` đạt 24/24, 0 skip. `python test_agent.py` nhận 15 chunk SSE từ nhánh fallback và kết thúc thành công.
 - [x] Chạy `actionlint` cho `.github/workflows/ci.yml` và `git diff --check`, cả hai đều đạt.
 - [ ] Xác nhận cả ba job trên GitHub Actions khi mở pull request vào `main` và xác nhận trigger push sau khi workflow có mặt trên `main`. Workflow chưa được push trong phiên này.
+
+---
+
+## Mục 43: Bổ sung kiểm thử tích hợp Supabase và Firebase trong CI
+
+| Trường                   | Nội dung                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                        |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                 |
+| Nhóm tính năng liên quan | Hạ tầng dự án (CI, xác thực và cơ sở dữ liệu)                                                       |
+| Công cụ AI               | Codex (GPT-6)                                                                                     |
+| Mục đích                 | Kiểm tra Supabase và Firebase Auth bằng dịch vụ local, thêm smoke test chạy thủ công trên staging. |
+
+### Prompt đã dùng
+
+```text
+Bổ sung tất cả
+```
+
+### Tóm tắt phản hồi của AI
+
+- Thêm job tích hợp vào `.github/workflows/ci.yml`. Job dựng Supabase local bằng Docker, áp các migration hiện hành lên schema fixture và chạy Firebase Auth Emulator với project `demo-auratune-ci`.
+- Bài test đọc hồ sơ nghệ sĩ, gọi RPC theo dõi/hủy theo dõi qua backend và kiểm tra client ẩn danh bị chặn. Luồng Firebase kiểm tra token lỗi, email chưa xác minh, điều khoản, session ghi vào Supabase và logout.
+- Thêm `.github/workflows/staging-smoke.yml` chạy thủ công từ `main`, dùng tài khoản thử nghiệm của môi trường `staging`. Ghi cách cấu hình và kiểm tra popup Google/Facebook thật trong `docs/test/ci-integration.md`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                | Quyết định | Lý do                                                                                   |
+| ----------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| Supabase local và Firebase Emulator | Dùng       | Kiểm tra đường gọi thật qua REST/RPC và Firebase Admin bằng dữ liệu giả.                  |
+| Schema fixture từ các migration     | Chỉnh sửa  | Cần bảng catalog bigint sẵn có và thứ tự migration đáp ứng các phụ thuộc giữa bảng.      |
+| Smoke test trên staging             | Dùng       | Kiểm tra cấu hình cloud bằng tài khoản thử nghiệm trong workflow chạy thủ công.          |
+| Credentials và dữ liệu production   | Không dùng | Kiểm thử PR chỉ cần stack local. Kiểm thử cloud dùng project staging riêng.              |
+
+### Cách kiểm chứng
+
+- [x] Áp schema fixture, 12 migration hiện hành và seed trên PostgreSQL 17 từ database rỗng. View công khai chỉ trả về nghệ sĩ công khai và giữ nguyên ID bigint.
+- [x] Chạy smoke test với phản hồi giả lập, kiểm tra ca thành công, ca từ chối key đặc quyền, ca RLS bị lộ và ca sai session vẫn gọi logout.
+- [x] Chạy `actionlint`, kiểm tra cú pháp Bash và Node, rồi chạy `git diff --check`.
+- [ ] Xác nhận job tích hợp trên GitHub Actions trong PR riêng, sau khi PR #77 đã merge.
+- [ ] Cấu hình môi trường staging và chạy smoke test cloud. Kiểm tra riêng luồng Google/Facebook trên trình duyệt staging.
