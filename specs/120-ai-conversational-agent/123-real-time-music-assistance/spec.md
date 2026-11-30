@@ -25,6 +25,13 @@
 - Q: How should Retry handle manual playlist edits after a `$playlist` failure? (FR-015) → A: Preserve compatible edits and add only the missing tracks. If retrying as requested would restore a track the listener removed or undo their ordering, ask the listener how to proceed before editing.
 - Q: May AI Host automatically play a different queued track when the requested track fails to start? (FR-008) → A: No. Report the failed track, keep or restore the previous playback if possible, and wait for the listener to choose the next action.
 
+### Decisions Confirmed After Analysis
+
+- Verify the whole plan against the listener's original intent before executing any step. Ask for clarification or obtain a valid replacement plan when a proposed effect exceeds the request.
+- For `$focus` with a playlist source, read the authorized playlist and filter its tracks in playlist order before updating the queue.
+- Retry may insert a missing track in the middle of a playlist when it can preserve compatible manual changes. If a delete response is lost and owning reads cannot prove the deletion, report the result as `unverified`.
+- SC-004 uses 20 fixed end-to-end cases. Production filters use official catalog fields or tags confirmed by the catalog owner. The default and maximum for `$focus` and `$playlist` are five and 20 tracks, respectively.
+
 ### Agent Scope Update
 
 - [Feature 121](../121-conversational-interface/spec.md) owns the chat interface and workflow controls. [Feature 122](../122-music-intent-understanding/spec.md) owns understanding the goal and deriving the steps. Feature 123 owns live-state checks, permission checks, execution, and verification. The implementation plan will choose the model, tools, APIs, and execution architecture.
@@ -172,7 +179,7 @@ As a listener, I want Retry to complete the missing part of a workflow using wha
 
 ### Functional Requirements
 
-- **FR-001**: System MUST accept the goal, ordered steps, dependencies, and constraints resolved by [Feature 122](../122-music-intent-understanding/spec.md) and validate them before execution.
+- **FR-001**: System MUST accept the goal, ordered steps, dependencies, and constraints resolved by [Feature 122](../122-music-intent-understanding/spec.md) and validate them before execution. Validate every proposed effect against the original goal and explicit constraints before running any step. Reject a conflicting plan and obtain a valid replacement or ask for clarification.
 - **FR-002**: System MUST execute listener actions according to the operation matrix. A read or suggestion request MUST leave playback, queue, and library unchanged unless the listener also requests an action.
 - **FR-003**: System MUST carry out each supported action through its owning AuraTune feature and respect that feature's behavior and access rules.
 - **FR-004**: System MUST provide 121 with a verified result and the details needed to display a progress entry or interactive track or playlist card. Failures MUST identify the affected step, what completed, and the available recovery action.
@@ -180,13 +187,13 @@ As a listener, I want Retry to complete the missing part of a workflow using wha
 - **FR-006**: Immediately before each change, system MUST re-read the relevant state to check the target identity, availability, permission, and prerequisites. If a change invalidates the intended target or an approved preview, execution waits for an updated choice or approval.
 - **FR-007**: System MUST request clarification through 122 when required details or a reliable target are missing. Defaults specified in 122 apply only within the listener's explicit constraints. A required unavailable capability MUST be reported before running dependent changes.
 - **FR-008**: System MUST keep the current track playing at its current position through chat errors and failures unrelated to playback. If a requested track fails to start, system MUST verify and report the failed target and actual playback state. It MUST keep or restore the previous track and its playback position when the player can do so. Starting a substitute requires the listener's explicit choice.
-- **FR-009**: After each action, system MUST read the affected state from the owning feature and compare it with the intended outcome. A command acknowledgement, change request, or unverified chat message is insufficient evidence. If the result cannot be verified, report it as unverified and pause dependent execution.
+- **FR-009**: After each action, system MUST read the affected state from the owning feature and compare it with the intended outcome. A command acknowledgement, change request, or unverified chat message is insufficient evidence. If the result cannot be verified, report it as unverified and pause dependent execution. After a lost playlist deletion response, a 404 that could reflect loss of access is insufficient evidence of deletion.
 - **FR-010**: Assisted playback MUST use the normal 071 listening-history counting rules, including the threshold for a qualifying play. One qualifying play produces one entry in the listener's history.
 - **FR-011**: System MUST isolate execution and retry to the active listener account and playback session. If the session ends or changes, unstarted steps MUST stop and the old workflow becomes unavailable to the next account.
 - **FR-012**: Feature 123 MUST supply outcomes to the chat interface in 121 and use the goal and references resolved by 122.
 - **FR-013**: System MUST show a preview and wait for explicit approval for every operation marked **Confirm** in the matrix. Include the target, count and entries affected where applicable, plus before and after state or permissions. Hủy, Stop, or approval of a stale preview MUST make no changes from that preview. A stale preview requires a fresh review and confirmation if changes are still needed. The initial release MUST support `$clean-queue` through Group 050 and pass both the Cancel and Confirm acceptance paths.
 - **FR-014**: System MUST run the workflow in dependency order and report a status for each step. Stop cancels all unstarted steps, including pending confirmations. A step already in progress may finish, and its verified outcome remains visible. A failed, cancelled, or unverified step prevents later steps in that workflow from starting until the listener resumes a retryable failure or submits a new request.
-- **FR-015**: Retry MUST re-read the relevant target and state, carry forward earlier verified results, and attempt only the missing effects. For an incomplete playlist, use the same playlist and add only the missing tracks in the requested relative order, preserving compatible manual additions and ordering. If completing the request would restore a verified track the listener removed or override an ordering edit, ask how to proceed before editing the playlist. If playlist creation may have succeeded and its result cannot be uniquely established, pause for review rather than creating a second playlist. Retry MUST apply any current authorization and confirmation rules.
+- **FR-015**: Retry MUST re-read the relevant target and state, carry forward earlier verified results, and attempt only the missing effects. For an incomplete playlist, use the same playlist and add only the missing tracks in the requested relative order, preserving compatible manual additions and ordering. This includes inserting a missing middle track when the current order allows it. If completing the request would restore a verified track the listener removed or override an ordering edit, ask how to proceed before editing the playlist. If playlist creation may have succeeded and its result cannot be uniquely established, pause for review rather than creating a second playlist. Retry MUST apply any current authorization and confirmation rules.
 - **FR-016**: For the search-to-queue-to-play workflow, system MUST use the first result in the selected result order as the playback target. Playing that first match MUST preserve the other upcoming entries in their relative order, including existing unrelated entries, unless the listener asks for a replacement or reorder covered by the matrix.
 
 ### Listener Operation Matrix
@@ -225,10 +232,10 @@ Existing chat handlers cover some playback and queue controls. The playlist-save
 | --- | --- |
 | Whether agent actions should extend to Artist Studio and, separately, to Admin | Listener operations only, including for accounts with a higher role. Studio authoring and Admin operations each require their own scope decision. |
 | Whether listeners can create, edit, and share their own skills | Shipped skills only. Custom skill authoring, editing, and sharing are separate scope. |
-| Whether to adjust the default and maximum track counts for shipped skills | `$focus` and `$playlist` propose five tracks by default and a maximum of 20 per run. |
+| Which official catalog fields or tags establish “không lời” and “indie Việt” on real tracks | The catalog owner must confirm the concrete fields or tags before production filter acceptance. Fixture work can use explicit labels. |
 | When to enable collaborative permission changes and history deletion through chat | Initial scope covers owner-approved visibility changes and leaves member access management and history deletion in their dedicated features. |
 
-The proposed skill defaults, including the default count of five and private playlist creation, are defined in [Feature 122](../122-music-intent-understanding/spec.md#built-in-skills).
+The skill defaults, including five tracks by default, a maximum of 20, and private playlist creation, are defined in [Feature 122](../122-music-intent-understanding/spec.md#built-in-skills).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -244,7 +251,7 @@ The proposed skill defaults, including the default count of five and private pla
 - **SC-001**: Under normal conditions, an accepted pause or resume command changes the player state within 1 second after the command is validated.
 - **SC-002**: 100% of music assistance actions are validated against user authorization rules; 0 unauthorized library or queue mutations occur across accounts.
 - **SC-003**: In 100% of failed chat, catalog lookup, and other non-playback scenarios, the currently playing audio continues uninterrupted. In all tests of a failed transition to a requested track, chat reports the target failure and no substitute begins automatically.
-- **SC-004**: At least 95% of ambiguous requests with smart defaults (e.g., "bật nhạc đi") initiate a valid music stream without halting or throwing unhandled errors.
+- **SC-004**: At least 19 of 20 fixed end-to-end v2 requests that use a broad playback default initiate verified media playback without an unhandled error. Run 10 cases with eligible personalized results and 10 cases with the trending fallback.
 - **SC-005**: 100% of qualifying assisted plays produce exactly one history entry under the owning feature's counting rules.
 - **SC-006**: Every cancellation or stale-approval test leaves affected data unchanged by the pending change. Initial release acceptance includes verified `$clean-queue` cancellation and confirmation with a duplicate-entry fixture. Successful playlist retries retain the original playlist and exactly one occurrence of each requested track in the agreed result. All retry tests with conflicting manual edits wait for the listener's decision before editing.
 

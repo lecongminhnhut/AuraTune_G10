@@ -46,7 +46,8 @@
 
 | Question | Affected work | Baseline until confirmed |
 | --- | --- | --- |
-| Which owning catalog fields or curated tags establish “không lời” and “indie Việt” for production data? | Strict catalog filter in the search adapter, the search-to-play and `$focus` slice, and the `$playlist` fixture and production sign-off. | Require evidence. Use fixtures with explicit labels for contract verification. Show unavailability and keep dependent writes pending when evidence is absent. |
-| Should the default and maximum for `$focus` and `$playlist` remain 5 and 20? | Registry validation and quickstart expected counts. | Use the values already recorded in spec 122. |
+| Which official catalog fields or tags establish “không lời” and “indie Việt” for production data? | T057/T062/T071 filter paths and T085 production acceptance. | The catalog owner must confirm the specific fields or tags. Use explicit fixture labels for contract verification. Show unavailability and keep dependent writes pending when evidence is absent. |
+
+The confirmed limits match spec 122: five tracks by default and a maximum of 20 for `$focus` and `$playlist`.
 
 The initial design does not require selecting scope for Studio, Admin, custom skills, collaboration management, or history deletion. Those decisions belong to later scope reviews.
