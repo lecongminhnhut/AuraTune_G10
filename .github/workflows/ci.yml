@@ -88,6 +88,33 @@ jobs:
       - name: Test artist visibility migration
         run: npm run test:artist-migrations
 
+  integration:
+    name: Supabase and Firebase integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            src/backend/package-lock.json
+            src/database/package-lock.json
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.76.17
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: src/backend
+      - name: Install shared database dependencies
+        run: npm ci
+        working-directory: src/database
+      - name: Test against local Supabase and Firebase Auth
+        run: bash src/backend/tests/integration/services/run-local.sh
+
   ai-service:
     name: AI service
     runs-on: ubuntu-24.04

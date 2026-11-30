@@ -115,7 +115,7 @@ app.use(followTransportError);
 
 export { app };
 
-app.listen(PORT, () => {
+export const server = app.listen(PORT, () => {
   console.log(`🚀 AuraTune Backend Server is running on http://localhost:${PORT}`);
   console.log(`🔐 Auth API base URL: http://localhost:${PORT}/api/v1/auth`);
 });
