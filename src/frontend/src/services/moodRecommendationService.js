@@ -4,7 +4,7 @@
  * Includes 5-minute in-memory cache (AF-01) and mock fallback toggle.
  */
 
-import { apiFetch } from './sessionApiClient.js';
+import { apiFetch, currentAuthIdentity } from './sessionApiClient.js';
 import {
   mockGetMoodContextTags,
   mockGetMoodContextRecommendations,
@@ -48,8 +48,8 @@ export async function getMoodContextTags() {
     const data = await res.json();
     return data;
   } catch (err) {
-    console.warn('Backend getMoodContextTags failed, falling back to mock:', err.message);
-    return mockGetMoodContextTags();
+    console.warn('Could not load mood tags:', err.message);
+    throw err;
   }
 }
 
@@ -62,7 +62,9 @@ export async function getMoodContextRecommendations(
   { type = 'all', limit = 20, signal = null, bypassCache = false } = {}
 ) {
   const normTag = (tag || '').trim().toLowerCase();
-  const cacheKey = `${normTag}:${type}:${limit}`;
+  const identity = isMockMode() ? 'mock' : currentAuthIdentity();
+  const cacheKey = identity ? `${identity}:${normTag}:${type}:${limit}` : null;
+  if (signal?.aborted) throw new DOMException('Yêu cầu đã bị hủy', 'AbortError');
 
   // Check 5-minute in-memory cache for instant switching (< 50ms)
   if (!bypassCache && moodCache.has(cacheKey)) {
@@ -98,8 +100,12 @@ export async function getMoodContextRecommendations(
     }
 
     const data = await res.json();
-    if (data.success) {
+    if (signal?.aborted || currentAuthIdentity() !== identity) {
+      throw new DOMException('Phiên làm việc đã thay đổi', 'AbortError');
+    }
+    if (cacheKey && data.success && !data.data?.is_service_degraded) {
       moodCache.set(cacheKey, { data, timestamp: Date.now() });
+      if (moodCache.size > 64) moodCache.delete(moodCache.keys().next().value);
     }
     return data;
   } catch (err) {
@@ -109,9 +115,7 @@ export async function getMoodContextRecommendations(
       throw abortError;
     }
 
-    console.warn('Backend getMoodContextRecommendations failed, falling back to mock:', err.message);
-    const fallbackRes = await mockGetMoodContextRecommendations(normTag, { type, limit });
-    return fallbackRes;
+    throw err;
   }
 }
 

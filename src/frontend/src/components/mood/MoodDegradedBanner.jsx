@@ -3,7 +3,7 @@ import { AlertCircle, ArrowUpRight } from 'lucide-react';
 import { Link, navigate } from '../../utils/navigation.jsx';
 
 export default function MoodDegradedBanner({
-  message = 'Hệ thống gợi ý AI đang bận. Đang hiển thị danh sách phát tâm trạng phổ biến.',
+  message = 'Dịch vụ gợi ý tâm trạng tạm thời không khả dụng.',
   fallbackShortcuts = [],
 }) {
   return (

@@ -20,6 +20,7 @@ from agent import stream_agent, get_gemini_client
 from playlist_generator import PlaylistGenerationUnavailable, gemini_caller, generate_playlist as generate_ai_playlist, load_supabase_catalog
 from tools import CATALOG_TRACKS, CATALOG_PLAYLISTS
 from semantic_engine import SemanticEngine
+from recommendations import (MoodMatch, PreferenceSignals, RecommendationCatalog, rank_mood, rank_personalized)
 
 app = FastAPI(
     title="AuraTune AI Brain Service",
@@ -39,17 +40,13 @@ class AgentChatRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=1000, description="Nội dung yêu cầu từ người dùng")
     context: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Ngữ cảnh trình phát nhạc")
 
-class PreferenceSignals(BaseModel):
-    played_song_ids: List[str] = Field(default_factory=list)
-    liked_song_ids: List[str] = Field(default_factory=list)
-    followed_artist_ids: List[str] = Field(default_factory=list)
-
 class RecommendRequest(BaseModel):
     purpose: Optional[str] = None
     query: Optional[str] = None
     offset: int = Field(default=0, ge=0)
     user_id: Optional[str] = None
-    signals: Optional[PreferenceSignals] = Field(default_factory=PreferenceSignals)
+    signals: PreferenceSignals = Field(default_factory=PreferenceSignals)
+    catalog: RecommendationCatalog = Field(default_factory=RecommendationCatalog)
     requested_types: List[str] = Field(default=["song", "album", "artist", "playlist"])
     limit: int = Field(default=30, ge=1, le=50)
 
@@ -184,104 +181,33 @@ async def recommend(req: RecommendRequest, request: Request):
         except Exception as error:
             print("Semantic provider unavailable")
             return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
-    candidates = []
-    types = set(req.requested_types) if req.requested_types else {"song", "album", "artist", "playlist"}
-
-    # Base candidates from catalog
-    if "song" in types:
-        for tid in ["t1", "t2", "t3", "t8", "t9", "t10", "t4", "t5", "t7"]:
-            if tid in CATALOG_TRACKS:
-                candidates.append({"type": "song", "id": tid, "score": 0.95})
-
-    if "playlist" in types:
-        for pid in ["lofi-chill", "aura-mix", "deep-focus", "indie-viet"]:
-            if pid in CATALOG_PLAYLISTS:
-                candidates.append({"type": "playlist", "id": pid, "score": 0.90})
-
-    if "artist" in types:
-        for aid in ["hoang-dung", "vu", "auratune-studio", "madihu"]:
-            candidates.append({"type": "artist", "id": aid, "score": 0.85})
-
-    if "album" in types:
-        for alid in ["al-25", "al-mot-van-nam", "al-lofi-cua-so", "al-deep-focus"]:
-            candidates.append({"type": "album", "id": alid, "score": 0.80})
-
-    # Limit results
-    candidates = candidates[: req.limit]
-
+    if request.headers.get("X-Internal-Secret") != settings.AI_INTERNAL_SECRET:
+        raise HTTPException(status_code=401, detail="Unauthorized")
     return {
         "status": "success",
-        "model_version": "v1.2.0-als-vector",
-        "candidates": candidates
+        "model_version": "catalog-affinity-v1",
+        "candidates": rank_personalized(req.catalog, req.signals, req.requested_types, req.limit),
     }
+
 
 class MoodRecommendRequest(BaseModel):
-    user_id: Optional[str] = None
-    tag: str = Field(..., description="Mood or context tag")
-    type: Optional[str] = Field(default="all", description="Entity filter: all, song, playlist")
+    tag: str
+    type: str = "all"
     limit: int = Field(default=20, ge=1, le=50)
+    matches: list[MoodMatch] = Field(default_factory=list)
 
-MOOD_CATALOG_MAPPING = {
-    "chill": [
-        {"type": "song", "id": "t8", "score": 0.98},
-        {"type": "song", "id": "t9", "score": 0.95},
-        {"type": "playlist", "id": "lofi-chill", "score": 0.92},
-        {"type": "song", "id": "t1", "score": 0.90},
-    ],
-    "energetic": [
-        {"type": "song", "id": "t4", "score": 0.96},
-        {"type": "song", "id": "t5", "score": 0.94},
-        {"type": "playlist", "id": "aura-mix", "score": 0.91},
-    ],
-    "melancholy": [
-        {"type": "song", "id": "t2", "score": 0.95},
-        {"type": "song", "id": "t3", "score": 0.92},
-        {"type": "song", "id": "t7", "score": 0.89},
-    ],
-    "focus": [
-        {"type": "song", "id": "t10", "score": 0.97},
-        {"type": "playlist", "id": "deep-focus", "score": 0.94},
-        {"type": "song", "id": "t8", "score": 0.91},
-    ],
-    "study_work": [
-        {"type": "playlist", "id": "deep-focus", "score": 0.96},
-        {"type": "song", "id": "t10", "score": 0.93},
-        {"type": "song", "id": "t8", "score": 0.90},
-    ],
-    "workout": [
-        {"type": "song", "id": "t4", "score": 0.97},
-        {"type": "song", "id": "t5", "score": 0.95},
-        {"type": "playlist", "id": "aura-mix", "score": 0.92},
-    ],
-    "late_night": [
-        {"type": "playlist", "id": "lofi-chill", "score": 0.97},
-        {"type": "song", "id": "t8", "score": 0.94},
-        {"type": "song", "id": "t9", "score": 0.92},
-    ],
-    "travel_commute": [
-        {"type": "song", "id": "t1", "score": 0.95},
-        {"type": "playlist", "id": "indie-viet", "score": 0.93},
-        {"type": "song", "id": "t3", "score": 0.90},
-    ],
-}
 
 @app.post("/ai/recommend/mood")
-async def recommend_mood(req: MoodRecommendRequest):
-    tag = req.tag.strip().lower()
-    items = MOOD_CATALOG_MAPPING.get(tag, [])
-
-    # Filter strictly to songs and playlists only
-    if req.type and req.type != "all":
-        items = [item for item in items if item.get("type") == req.type]
-
-    candidates = items[: req.limit]
-
+async def recommend_mood(req: MoodRecommendRequest, request: Request):
+    if request.headers.get("X-Internal-Secret") != settings.AI_INTERNAL_SECRET:
+        raise HTTPException(status_code=401, detail="Unauthorized")
     return {
         "status": "success",
-        "tag": tag,
-        "model_version": "v1.3.0-mood-context-vector",
-        "candidates": candidates
+        "tag": req.tag.strip().lower(),
+        "model_version": "catalog-mood-v1",
+        "candidates": rank_mood(req.matches, req.type, req.limit),
     }
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -87,7 +87,7 @@ export default function HomePage() {
           actionTo="/explore"
         />
         <div className="mt-4">
-          <RecommendationFeed limit={5} type="song" onPlaySong={(song) => { const track = store.findTrack(song.target_id || song.id); if (track) player.playTrack(track, publicTracks) }} />
+          <RecommendationFeed limit={5} type="song" />
         </div>
       </section>
 

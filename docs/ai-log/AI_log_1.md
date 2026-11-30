@@ -47,6 +47,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                           | PA4 / Deployment (D-26)                           |
 | 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                     |
 | 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
+| 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                       | 10 – AI Recommendations                           |
 
 ---
 
@@ -6641,3 +6642,55 @@ Bổ sung tất cả CI tôi đã yêu cầu.
 - [x] Chạy `actionlint`, kiểm tra cú pháp Bash và Node, rồi chạy `git diff --check`.
 - [ ] Xác nhận job tích hợp trên GitHub Actions trong PR riêng, sau khi PR #77 đã merge.
 - [ ] Cấu hình môi trường staging và chạy smoke test cloud. Kiểm tra riêng luồng Google/Facebook trên trình duyệt staging.
+
+---
+
+## Mục 44: Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101
+
+| Trường                   | Nội dung                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                      |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                               |
+| Nhóm tính năng liên quan | 10 – AI Recommendations, Feature 101, 102 và 103                                               |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                       |
+| Mục đích                 | Đưa catalog Supabase vào luồng đề xuất và đối chiếu thống kê nghe với lịch sử của tài khoản thử. |
+
+### Prompt đã dùng
+
+```text
+Nhánh fix/100-recommendations-real-catalog
+
+Việc chính là sửa 102–103 để đề xuất dùng catalog Supabase thật, rồi chạy lại 101 để xác nhận bản sửa schema hoạt động. Mã hiện tại của AI service (src/ai-service/main.py:177)
+
+Hoàn thiện feat 100 trên nhánh fix/100-recommendations-real-catalog. Đọc docs/PA/feature-status-by-member.md và các spec, contract, quickstart của 101–103 trong specs/100-ai-recommendations/.
+
+- 102: Thay danh sách ID demo bằng đề xuất từ catalog Supabase, dựa trên lượt nghe đủ 30 giây, bài đã thích và nghệ sĩ đang theo dõi của tài khoản đăng nhập. Giữ contract cho bài hát, album, nghệ sĩ và playlist. Kiểm tra fallback nội dung phổ biến khi lịch sử trống, vừa bị xóa hoặc AI service bị lỗi.
+- 103: Dùng mood/context đã chọn để tìm bài hát và playlist phù hợp trong catalog. Kiểm tra kết quả cập nhật khi đổi tag. Khi không có bài phù hợp hoặc AI service gặp lỗi, hiển thị trạng thái và gợi ý tag khác theo spec.
+- Dùng lại logic kiểm tra catalog hiện có để lọc mục trùng, đã ẩn, đã xóa hoặc không còn tồn tại. Thử với hai tài khoản có dữ liệu khác nhau để kiểm tra cách ly kết quả.
+- Chạy lại 101 qua API và UI với Supabase. Đối chiếu tổng thời lượng và thứ hạng thể loại với lịch sử của tài khoản test. Kiểm tra thêm tài khoản có lịch sử trống.
+
+Chạy các test liên quan và ghi lại kết quả theo từng mã 101, 102, 103. Ghi rõ ca nào đã chạy với Supabase thật, ca nào dùng mock và ca nào còn thiếu cấu hình.
+```
+
+### Tóm tắt phản hồi của AI
+
+- 102 đọc lượt nghe từ 30 giây, bài đã thích và nghệ sĩ đang theo dõi của tài khoản đăng nhập. FastAPI xếp hạng bài hát, album, nghệ sĩ và playlist từ catalog Supabase. Lịch sử trống hoặc vừa bị xóa dùng danh sách phổ biến, kể cả khi tài khoản vẫn còn lượt thích và theo dõi. Khi AI mất kết nối, Home hiện thông báo cùng các bài phổ biến.
+- 103 lấy kết quả theo chip đang chọn. Bài hát dùng tag trực tiếp hoặc thể loại. Playlist chưa có tag riêng cần ít nhất một nửa số bài còn khả dụng khớp tag. UI hủy yêu cầu cũ khi đổi tag và hiện chip thay thế khi danh sách trống hoặc AI gặp lỗi.
+- Hai luồng dùng chung bước tra catalog để bỏ mục trùng, mục đã ẩn, đã xóa hoặc thiếu. 101 được chạy lại qua API và tab Thống kê để đối chiếu với lịch sử lưu trong Supabase.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                               | Quyết định | Lý do                                                                                              |
+| ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| Truy vấn và kiểm tra catalog       | Chỉnh sửa  | Dùng khóa của schema thật và kiểm tra trạng thái trước khi trả mục đề xuất.                        |
+| Danh sách ID demo ở hai endpoint AI | Bỏ         | Bộ xếp hạng dùng ID và metadata do backend đọc từ Supabase. Fixture demo vẫn dùng trong test mock. |
+| Khớp mood theo thể loại và playlist | Dùng       | Catalog dùng chung có thể loại bài hát. Thành phần playlist cho biết playlist khớp tag nào.        |
+| Fixture Supabase cục bộ            | Chỉnh sửa  | Bổ sung bảng bài đã thích và các cột metadata cần cho ca kiểm tra trang chi tiết.                  |
+
+### Cách kiểm chứng
+
+- [x] 101 qua API và UI trên Supabase dùng chung và cục bộ. Tài khoản A có 240 giây, Soundtrack đứng đầu với 150 giây. Thêm một lượt Soul-RnB 135 giây làm tổng tăng lên 375 giây và Soul-RnB lên hạng nhất với 225 giây. Tài khoản B hiện thông báo chưa đủ dữ liệu.
+- [x] 102 qua trên Supabase cục bộ với hai tài khoản, mốc 29/30 giây, đủ bốn loại kết quả và ca lọc mục không khả dụng. Supabase dùng chung trả bài hát và album thật. Hai môi trường đều trả danh sách phổ biến khi lịch sử trống, vừa xóa hoặc AI mất kết nối.
+- [x] 103 qua API và UI trên cả hai môi trường khi đổi tag, chọn tag trống hoặc AI mất kết nối. Ca mở playlist công khai và đổi tag khi yêu cầu trước còn chờ đã qua trên Supabase cục bộ.
+- [x] Các ca liên quan dùng mock đạt 77 backend và 20 frontend. Toàn bộ suite đạt 280 backend, 154 frontend và 26 Python. Năm ca đồng thời của tính năng follow được bỏ qua trong lượt backend cô lập. Frontend build thành công. Kết quả từng ca được ghi trong `docs/test/100_AI_Recommendations_evidence.md`.
+- [ ] Kiểm tra lại đề xuất nghệ sĩ và playlist trên Supabase dùng chung khi có view `artist_profile_public` và dữ liệu playlist công khai.

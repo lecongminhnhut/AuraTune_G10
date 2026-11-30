@@ -91,13 +91,14 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
         <div className="relative aspect-square w-full">
           {type === 'artist' ? (
             <div className="mx-auto h-full w-full overflow-hidden rounded-full shadow-xl">
-              <ArtistAvatar artist={{ cover: image_url, name: title }} />
+              <ArtistAvatar artist={{ cover: image_url, imageUrl: image_url, name: title }} />
             </div>
           ) : type === 'song' ? (
             <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full rounded-lg shadow-xl" />
           ) : (
             <CoverArt
               variant={image_url}
+              coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined}
               title={title}
               showLabel={type !== 'song'}
               className="h-full w-full rounded-lg shadow-xl"

@@ -7,6 +7,7 @@ import { aiConfig } from '../config/aiConfig.js';
 export async function getRecommendations({
   userId,
   signals = {},
+  catalog,
   requestedTypes = ['song', 'album', 'artist', 'playlist'],
   limit = 30,
   timeoutMs = aiConfig.aiServiceTimeoutMs,
@@ -33,6 +34,7 @@ export async function getRecommendations({
           followed_artist_ids: signals.followed_artist_ids || [],
         },
         requested_types: requestedTypes,
+        catalog,
         limit,
       }),
       signal: controller.signal,
@@ -69,6 +71,7 @@ export async function getMoodRecommendations({
   type = 'all',
   limit = 20,
   userId = null,
+  matches,
   timeoutMs = aiConfig.aiServiceTimeoutMs,
   baseUrl = aiConfig.aiServiceUrl,
   fetchImpl = fetch,
@@ -90,6 +93,7 @@ export async function getMoodRecommendations({
         tag,
         type,
         limit,
+        matches,
       }),
       signal: controller.signal,
     });

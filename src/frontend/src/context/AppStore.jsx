@@ -4,6 +4,7 @@ import {
   authApi,
   configureAuthContext,
   currentAuthIdentity,
+  sessionIdentity,
 } from '../services/sessionApiClient.js'
 import { useArtistFollowing } from '../hooks/useArtistFollowing.js'
 import { getAlbumDetails, getArtistAlbums } from '../services/albumDetailsService.js'
@@ -216,6 +217,7 @@ export const formatTotalDuration = (seconds) => {
     useEffect(() => {
       configureAuthContext({
         getAccessToken: () => stateRef.current.session?.token || null,
+        getSessionIdentity: () => sessionIdentity(stateRef.current.session),
         refreshSession: async () => {
           try {
             const response = await authApi.refresh()

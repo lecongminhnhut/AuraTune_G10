@@ -11,7 +11,9 @@ CREATE TABLE public.artists (
 CREATE TABLE public.albums (
   album_id bigint PRIMARY KEY,
   artist_id bigint REFERENCES public.artists (artist_id),
-  title text NOT NULL
+  title text NOT NULL,
+  release_date date,
+  image_url text
 );
 
 CREATE TABLE public.songs (
@@ -20,7 +22,16 @@ CREATE TABLE public.songs (
   title text NOT NULL,
   genre text,
   duration integer,
+  audio_url text,
+  image_url text,
   total_plays bigint DEFAULT 0
+);
+
+CREATE TABLE public.user_liked_songs (
+  user_id text REFERENCES public.users (user_id),
+  song_id bigint REFERENCES public.songs (song_id),
+  liked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, song_id)
 );
 
 CREATE TABLE public.playlists (

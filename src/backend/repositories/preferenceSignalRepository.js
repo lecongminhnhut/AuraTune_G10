@@ -66,29 +66,30 @@ export async function getUserPreferenceSignals(userId, options = {}) {
     throw new Error('User ID is required to retrieve preference signals');
   }
 
-  if (supabase && !useInMemoryOnly && !options.useInMemory) {
+  if (!useInMemoryOnly && !options.useInMemory) {
+    if (!supabase) throw new Error('Supabase preference storage is not configured');
     try {
-      // 1. Qualifying listening history: 30 seconds, or 90% of a short track.
       const historyPromise = supabase
         .from('listening_history')
-        .select('song_id, duration_listened, played_at, songs(duration)')
+        .select('song_id::text, duration_listened')
         .eq('user_id', userId)
         .gt('duration_listened', 0)
         .gte('played_at', new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString())
         .not('song_id', 'is', null)
-        .order('played_at', { ascending: false });
+        .order('played_at', { ascending: false })
+        .order('history_id', { ascending: false });
 
       // 2. Liked songs
       const likesPromise = supabase
         .from('user_liked_songs')
-        .select('song_id')
+        .select('song_id::text')
         .eq('user_id', userId)
         .not('song_id', 'is', null);
 
       // 3. Followed artists
       const followsPromise = supabase
         .from('user_follows_artist')
-        .select('artist_id')
+        .select('artist_id::text')
         .eq('user_id', userId)
         .not('artist_id', 'is', null);
 
@@ -100,15 +101,7 @@ export async function getUserPreferenceSignals(userId, options = {}) {
 
       const failed = [historyRes, likesRes, followsRes].find((result) => result.error);
       if (failed) throw failed.error;
-      const qualifyingPlays = (historyRes.data || []).filter((row) => {
-        const rawDuration = Array.isArray(row.songs) ? row.songs[0]?.duration : row.songs?.duration;
-        const trackDuration = typeof rawDuration === 'number' ? rawDuration : (() => {
-          if (typeof rawDuration !== 'string') return null;
-          if (/^\d+(\.\d+)?$/.test(rawDuration.trim())) return Number(rawDuration);
-          return rawDuration.split(':').map(Number).reduce((sum, part) => sum * 60 + part, 0);
-        })();
-        return row.duration_listened >= 30 || (trackDuration > 0 && trackDuration < 30 && row.duration_listened >= trackDuration * 0.9);
-      });
+      const qualifyingPlays = (historyRes.data || []).filter((row) => row.duration_listened >= 30);
       const likedSongs = likesRes.data || [];
       const followedArtists = followsRes.data || [];
       const playedSongIds = [...new Set(qualifyingPlays.map((r) => r.song_id).filter(Boolean))];
@@ -116,6 +109,7 @@ export async function getUserPreferenceSignals(userId, options = {}) {
       const followedArtistIds = [...new Set(followedArtists.map((r) => r.artist_id).filter(Boolean))];
       return {
         user_id: userId,
+        history_count: historyRes.data.length,
         played_song_ids: playedSongIds,
         qualifying_plays_count: qualifyingPlays.length,
         liked_song_ids: likedSongIds,
@@ -130,9 +124,10 @@ export async function getUserPreferenceSignals(userId, options = {}) {
 }
 
 function getInMemoryPreferenceSignals(userId) {
-  const userPlays = inMemoryPlayedHistory.filter(
-    (h) => h.user_id === userId && (h.listened_duration ?? h.listened ?? 0) >= 30 && h.song_id
+  const history = inMemoryPlayedHistory.filter(
+    (h) => h.user_id === userId && h.song_id && (h.listened_duration ?? h.listened ?? 0) > 0
   );
+  const userPlays = history.filter((h) => (h.listened_duration ?? h.listened) >= 30);
 
   const playedSongIds = [...new Set(userPlays.map((h) => h.song_id))];
 
@@ -148,6 +143,7 @@ function getInMemoryPreferenceSignals(userId) {
 
   return {
     user_id: userId,
+    history_count: history.length,
     played_song_ids: playedSongIds,
     qualifying_plays_count: userPlays.length,
     liked_song_ids: likedSongIds,

@@ -1,4 +1,4 @@
-import { findEntity } from '../repositories/catalogRepository.js';
+import { CATALOG_TYPES, isAvailable, loadCatalog } from '../repositories/catalogRepository.js';
 
 /**
  * Catalog Hydration Service (Feature 102 - FR-008, FR-015)
@@ -6,18 +6,12 @@ import { findEntity } from '../repositories/catalogRepository.js';
  * any inactive, deleted, or nonexistent entities.
  */
 
-export async function hydrateCandidate(candidate, { isFallback = false } = {}) {
-  const { type, id } = candidate || {};
-  if (!type || !id) return null;
+export async function hydrateCandidate(candidate, options = {}) {
+  const [item] = await hydrateCandidates([candidate], options);
+  return item ?? null;
+}
 
-  const entity = await findEntity(type, id);
-  if (!entity) return null;
-
-  // Silently drop inactive or deleted entities (FR-008)
-  if (entity.is_active === false || entity.deleted_at) {
-    return null;
-  }
-
+function formatCandidate(type, entity, { isFallback }) {
   let badge = 'Gợi ý';
   if (isFallback) {
     if (type === 'song') {
@@ -38,7 +32,7 @@ export async function hydrateCandidate(candidate, { isFallback = false } = {}) {
     '';
 
   const imageUrl = entity.image_url || entity.cover || null;
-  const targetId = entity.id || entity.song_id || id;
+  const targetId = String(entity.id);
 
   let extra = {};
   if (type === 'song') {
@@ -80,21 +74,24 @@ export async function hydrateCandidate(candidate, { isFallback = false } = {}) {
 /**
  * Hydrate an array of candidates, filtering missing/inactive and deduplicating by type:id
  */
-export async function hydrateCandidates(candidates = [], options = {}) {
+export async function hydrateCandidates(candidates, {
+  catalog, types = CATALOG_TYPES, limit = Infinity, isFallback = false, format = formatCandidate,
+} = {}) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return [];
+  const entities = catalog ?? await loadCatalog();
   const hydratedList = [];
   const seen = new Set();
 
   for (const candidate of candidates) {
-    const key = `${candidate.type}:${candidate.id}`;
-    if (seen.has(key)) {
-      continue;
-    }
-
-    const item = await hydrateCandidate(candidate, options);
-    if (item) {
-      seen.add(key);
-      hydratedList.push(item);
-    }
+    if (!candidate?.id || !types.includes(candidate.type)) continue;
+    const { type, id } = candidate;
+    const key = `${type}:${id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entity = entities[type]?.get(String(id));
+    if (!isAvailable(entity)) continue;
+    hydratedList.push(format(type, entity, { isFallback }));
+    if (hydratedList.length >= limit) break;
   }
 
   return hydratedList;
