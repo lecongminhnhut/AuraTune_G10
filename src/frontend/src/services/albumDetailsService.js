@@ -29,8 +29,8 @@ const assertEnvelope = (payload, response, mapData = (data) => data) => {
   throw error
 }
 
-export async function getAlbumDetails(albumId) {
-  const response = await apiFetch(`/albums/${encodeURIComponent(albumId)}`)
+export async function getAlbumDetails(albumId, { signal } = {}) {
+  const response = await apiFetch(`/albums/${encodeURIComponent(albumId)}`, { cache: 'no-store', signal })
   const payload = await response.json()
   return assertEnvelope(payload, response, mapAlbumDetails)
 }

@@ -4,7 +4,7 @@ import Icon from '../common/Icon.jsx'
 import CoverArt from './CoverArt.jsx'
 import { navigate } from '../../utils/navigation.jsx'
 
-export default function PlaylistCard({ playlist, onNavigate = navigate, onPlayPlaylist, compact = false, isPlaying = false }) {
+export default function PlaylistCard({ playlist, onNavigate = navigate, onPlayPlaylist, compact = false, isPlaying = false, showRecommendationLabel = true }) {
   const [hovered, setHovered] = useState(false)
 
   if (compact) {
@@ -13,9 +13,9 @@ export default function PlaylistCard({ playlist, onNavigate = navigate, onPlayPl
         <div className="flex items-center gap-3">
           <CoverArt variant={playlist.cover} className="h-14 w-14 shrink-0 rounded-lg [&_span]:text-4xl" />
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-200"><Sparkles size={11} aria-hidden="true" /> AI Gợi ý</span>
+            {showRecommendationLabel && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-200"><Sparkles size={11} aria-hidden="true" /> AI Gợi ý</span>}
             <p className="mt-1 truncate text-[13px] font-semibold text-white">{playlist.title}</p>
-            <p className="mt-1 text-[10px] text-zinc-400">{playlist.count} bài hát · {playlist.duration}</p>
+            <p className="mt-1 text-[10px] text-zinc-400">{playlist.count} bài hát{playlist.duration ? ' · ' + playlist.duration : ''}</p>
           </div>
         </div>
         <button type="button" onClick={() => onPlayPlaylist(playlist)} aria-label={`${isPlaying ? 'Tạm dừng' : 'Phát'} playlist ${playlist.title}`} className="mt-3 flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-sky-200 text-xs font-bold text-slate-950 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">

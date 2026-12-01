@@ -6,6 +6,17 @@
 
 import { findSongById } from '../repositories/songRepository.js';
 import { demoSongs } from '../data/demoSongs.js';
+import { resolveAudioSource } from '../utils/audioSource.js';
+
+export async function workflowSongEvidence(song) {
+  const source = song.is_active === true ? await resolveAudioSource(song) : null;
+  return {
+    playable: Boolean(source),
+    catalogSource: song.source === 'database' ? 'database' : 'demo',
+    // Search rankings and missing lyrics do not establish strict filter eligibility.
+    filterEvidence: null,
+  };
+}
 
 // Demo Playlists metadata aligned with frontend mockData
 export const DEMO_PLAYLISTS = [
