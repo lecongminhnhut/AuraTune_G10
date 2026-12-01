@@ -55,6 +55,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                     |
 | 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                     |
 | 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                     |
+| 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -7108,3 +7109,67 @@ co
 - [x] Kiểm tra schema Draft 2020-12 với 16 ví dụ hợp lệ và 3 ca từ chối.
 - [x] Đối chiếu đủ 28 ca quickstart, danh sách prompt và hai nhóm dữ liệu của SC-004. Xác nhận 86 ID task và trạng thái các task cũ. Chạy `git diff --check` đạt.
 - [ ] Chạy nghiệm thu UI/API và benchmark SC-004 trên bản triển khai. Chờ xác nhận trường hoặc tag trước khi nghiệm thu bộ lọc trên catalog thật.
+
+---
+
+## Mục 52: Triển khai workflow v2 cho AI Host bằng `$speckit-implement`
+
+| Trường                   | Nội dung                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                         |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                  |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                     |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement` và `humanizer:humanizer` khi ghi nhật ký |
+| Mục đích                 | Triển khai và kiểm thử workflow v2 của AI Host theo danh sách task Feature 123.    |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục Feature 120 — AI Conversational Agent trên nhánh hiện tại.
+Khi chạy prerequisite check, đặt SPECIFY_FEATURE_DIRECTORY thành
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+và SPECIFY_FEATURE_NO_PERSIST=1.
+
+Đọc spec.md, plan.md, tasks.md, contracts/ và quickstart.md của 123,
+cùng các phần tích hợp liên quan trong 121 và 122. Đối chiếu code hiện có,
+sau đó triển khai các task Workflow v2 còn mở từ T042 đến T086 theo dependency.
+Dùng T001–T041 làm baseline để kiểm tra tương thích với client legacy.
+
+Xác minh v2 chỉ thực thi sau khi nhận terminal SSE `done` khớp với plan
+đã validate. Kiểm tra quyền theo session và ý định gốc trước khi thực thi.
+Chỉ báo thao tác thành công sau khi đọc lại trạng thái thực tế từ player,
+queue hoặc API sở hữu dữ liệu. Kiểm tra Retry không tạo thao tác trùng
+và lỗi chat hoặc Gemini không làm gián đoạn bài đang phát.
+
+Chạy test liên quan sau mỗi phase và chỉ đánh [X] khi task đã được xác minh.
+Nếu chưa có field hoặc tag chính thức cho “không lời” hoặc “indie Việt”,
+tiếp tục phần dùng fixture và ghi rõ các bước kiểm chứng production còn chờ.
+Cuối lượt, báo task đã xong, lệnh test kèm kết quả và task còn bị chặn.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy prerequisite check với thư mục Feature 123 và `SPECIFY_FEATURE_NO_PERSIST=1`. Checklist đạt 16/16. Triển khai trên nhánh `fix/120-gemini-chat-streaming` và đánh dấu 43 task đã qua kiểm thử, từ T042 đến T084. Các ca hồi quy dùng T001–T041 làm mốc.
+- Nối ô chat với bộ lập kế hoạch và thực thi v2. Kiểm thử Chromium cho luồng tìm nhạc, thêm vào hàng chờ rồi phát bài đầu, lệnh `/pause`, skill `$focus` giữ bài đang phát và yêu cầu nối tiếp “bài thứ hai”. Cả Hủy và Xác nhận của `$clean-queue` đều được kiểm bằng ID từng lần xuất hiện.
+- Thêm migration `012_playlist_workflows.sql` cho biên nhận tạo playlist và kiểm tra phiên bản khi ghi. Ca mất phản hồi xác nhận Retry dùng lại playlist cũ, chỉ thêm bài còn thiếu và giữ các chỉnh sửa tay tương thích.
+- Lượt gọi Gemini thật bằng `gemini-3.1-flash-lite` trả kế hoạch hợp lệ kèm `responseId`. Lượt chạy lại với model mặc định gặp HTTP 429. Kiểm thử lỗi chat, catalog và Gemini xác nhận bài hiện tại vẫn phát khi sự cố không liên quan đến player.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                             | Quyết định                        | Lý do                                                                                                                                                   |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kế hoạch qua SSE                 | Chờ `done` khớp với plan đã duyệt | Agent kiểm tra phiên và ý định ban đầu. Frame trùng hoặc stream ngắt giữa chừng không làm thao tác chạy lại.                                            |
+| Lệnh nhanh và skill              | Dùng chung bộ thực thi            | Chọn gợi ý chỉ điền ô chat. Khi người nghe gửi, mỗi bước đọc lại player, hàng chờ hoặc API sở hữu dữ liệu trước khi báo kết quả.                        |
+| Dọn hàng chờ                     | Xác nhận theo phiên bản hàng chờ  | `$clean-queue` giữ đúng lần xuất hiện đầu tiên. Nếu hàng chờ đổi sau khi xem trước, người nghe phải duyệt lại.                                          |
+| Thử lại playlist                 | Dùng lại khóa tạo và ID playlist  | Agent đọc biên nhận và danh sách bài đã lưu, rồi thêm phần còn thiếu theo phiên bản hiện tại. Phản hồi xóa bị mất kèm `404` chưa đủ để xác nhận đã xóa. |
+| Bộ lọc catalog trên dữ liệu thật | Giữ T085 và T086 ở trạng thái mở  | Cần trường hoặc tag chính thức cho “không lời” và “indie Việt” trước khi chạy các ca 1, 3, 6 và 25 trên catalog đã duyệt.                               |
+
+### Cách kiểm chứng
+
+- [x] Chạy `npm --prefix src/frontend test` và `npm --prefix src/backend test` trên Node 24.23.0. Frontend qua 165 ca, backend qua 291 ca. Năm ca Group 092 cần Docker nên được bỏ qua trong lượt này.
+- [x] Chạy `py -3.13 -m pytest -q src/ai-service/tests`, qua 33 ca. Kiểm tra Gemini 404 và timeout có nguồn `local_fallback` và không sinh bước cho câu hỏi bài đang phát.
+- [x] Chạy `npm --prefix src/frontend run test:agent-workflow:browser`, qua 25 ca. SC-004 đạt 20/20 với fixture, gồm 10 lượt cá nhân hóa và 10 lượt thịnh hành.
+- [x] Chạy migration trong PGlite, kiểm tra build frontend và `git diff --check`. Ghi kết quả vào `docs/test/120_AI_Conversational_Agent_evidence.md`.
+- [ ] Sau khi nhóm catalog chốt trường hoặc tag, chạy các ca bộ lọc trên dữ liệu đã duyệt và nghiệm thu phát hành trên Supabase kiểm thử.
