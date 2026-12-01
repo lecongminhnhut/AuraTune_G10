@@ -7,12 +7,17 @@ export const songStreamUrl = (trackId) => `${API_BASE_URL}/songs/${encodeURIComp
 export const trackAudioUrl = (track) => track.audioUrl || songStreamUrl(track.id)
 
 export async function fetchCatalogSongs({ signal, fetchImpl = fetch } = {}) {
-  const response = await fetchImpl(`${API_BASE_URL}/songs?limit=200`, { signal, headers: { Accept: 'application/json' } })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok || !payload?.success || !Array.isArray(payload.data)) {
-    throw new Error(payload?.message || 'Không tải được kho nhạc.')
+  const songs = []
+  const limit = 200
+  for (let offset = 0; ; offset += limit) {
+    const response = await fetchImpl(`${API_BASE_URL}/songs?limit=${limit}&offset=${offset}`, { signal, headers: { Accept: 'application/json' } })
+    const payload = await response.json().catch(() => null)
+    if (!response.ok || !payload?.success || !Array.isArray(payload.data)) {
+      throw new Error(payload?.message || 'Không tải được kho nhạc.')
+    }
+    songs.push(...payload.data)
+    if (payload.data.length < limit) return songs
   }
-  return payload.data
 }
 
 // Metadata of one catalog song (GET /api/v1/songs/:id); null when it cannot be loaded.
@@ -27,7 +32,7 @@ export async function fetchSongMetadata(songId) {
   }
 }
 
-// Songs of the Supabase catalog have numeric ids; demo tracks (t1…t10) keep their data in the app.
+// Songs returned by the live catalog use numeric database identifiers.
 export const isCatalogSongId = (id) => /^\d{1,18}$/.test(String(id ?? ''))
 
 // Feature 044 (T031): lyrics of one catalog song (GET /api/v1/songs/:id/lyrics).

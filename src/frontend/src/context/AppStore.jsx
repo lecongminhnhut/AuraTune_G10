@@ -9,62 +9,25 @@ import {
 import { useArtistFollowing } from '../hooks/useArtistFollowing.js'
 import { getAlbumDetails, getArtistAlbums } from '../services/albumDetailsService.js'
 import { logoutFirebase } from '../services/firebaseAuth.js'
-import { albums, artists, getAlbum, getArtist, playlists as officialPlaylists } from '../utils/mockData.js'
 import { formatTime, getDurationSeconds } from '../utils/playback.js'
 import { playlistApi } from '../services/playlistApi.js'
 import { fromApiHistoryEntry, historyApi } from '../services/historyApi.js'
 import { fetchCatalogSongs, fetchSongMetadata, isCatalogSongId } from '../services/songApi.js'
 
-// Toàn bộ dữ liệu ở đây là dữ liệu demo lưu trong localStorage của trình duyệt.
-// Khi có backend, các hàm trong store sẽ được thay bằng lời gọi API tương ứng.
-const STORAGE_KEY = 'auratune-demo-state-v1'
-const SESSION_HOURS = 24
-const MAX_FAILED_LOGINS = 5
-const LOCK_MINUTES = 15
+// Persist only local UI state; catalog and account data are loaded from the backend.
+const STORAGE_KEY = 'auratune-state-v2'
 export const LIKED_PLAYLIST_ID = 'liked'
 
 // Hàm băm minh họa để không lưu mật khẩu dạng chữ thường trong localStorage.
 // Không dùng cho môi trường thật: backend phải băm bằng bcrypt/Argon2 (spec 011 FR-006).
-export const demoHash = (value) => {
-  let hash = 5381
-  for (const char of value) hash = ((hash << 5) + hash + char.charCodeAt(0)) | 0
-  return `demo$${(hash >>> 0).toString(16)}`
-}
-
-const daysAgo = (days, hours = 0) => new Date(Date.now() - (days * 24 + hours) * 3600 * 1000).toISOString()
-
-const seedUsers = [
-  { id: 'u-demo', email: 'demo@auratune.vn', displayName: 'Người nghe Demo', passwordHash: demoHash('Aura1234'), role: 'user', createdAt: daysAgo(30), banned: false },
-  { id: 'u-artist', email: 'artist@auratune.vn', displayName: 'AuraTune Studio', passwordHash: demoHash('Aura1234'), role: 'artist', artistId: 'auratune-studio', createdAt: daysAgo(60), banned: false },
-  { id: 'u-admin', email: 'admin@auratune.vn', displayName: 'Quản trị viên', passwordHash: demoHash('Aura1234'), role: 'admin', createdAt: daysAgo(90), banned: false },
-  { id: 'u-minh-anh', email: 'minhanh@example.com', displayName: 'Minh Anh', passwordHash: demoHash('Aura1234'), role: 'user', createdAt: daysAgo(12), banned: false },
-  { id: 'u-linh', email: 'linh@example.com', displayName: 'Linh Nguyễn', passwordHash: demoHash('Aura1234'), role: 'user', createdAt: daysAgo(8), banned: false },
-]
-
 const emptyLibrary = () => ({ playlists: [], likedIds: [], savedAlbumIds: [], follows: [], history: [] })
-
-const seedHistory = [
-  ['t1', 0, 1, 261], ['t8', 0, 3, 204], ['t9', 0, 4, 178], ['t2', 1, 2, 248], ['t1', 1, 5, 261],
-  ['t3', 2, 1, 224], ['t10', 2, 6, 252], ['t5', 3, 2, 120], ['t8', 4, 1, 204], ['t4', 5, 3, 192],
-].map(([trackId, days, hours, listened], index) => ({ id: `h-seed-${index}`, trackId, playedAt: daysAgo(days, hours), listened }))
 
 const createInitialState = () => ({
   version: 1,
-  users: seedUsers,
+  users: [],
   session: null,
   loginAttempts: {},
-  libraries: {
-    'u-demo': { ...emptyLibrary(), likedIds: ['t1', 't8'], follows: [{ artistId: 'hoang-dung', followedAt: daysAgo(6) }, { artistId: 'auratune-studio', followedAt: daysAgo(2) }], history: seedHistory },
-  },
-  comments: {
-    t1: [
-      { id: 'c-1', trackId: 't1', userId: 'u-minh-anh', author: 'Minh Anh', text: 'Nghe bài này mỗi tối, thấy bình yên lạ.', createdAt: daysAgo(1) },
-      { id: 'c-2', trackId: 't1', userId: 'u-linh', author: 'Linh Nguyễn', text: 'Giai điệu dễ thương quá 💜', createdAt: daysAgo(0, 5) },
-    ],
-    t8: [{ id: 'c-3', trackId: 't8', userId: 'u-minh-anh', author: 'Minh Anh', text: 'Bản lofi hợp để code nhất!', createdAt: daysAgo(0, 2) }],
-  },
-  studioTracks: [],
-  trackStatus: {},
+  libraries: {},
   // Bài trong danh mục Supabase (phát từ Tìm kiếm, đọc lại từ lịch sử) để trình phát và Lịch sử nhận ra sau khi tải lại trang.
   knownTracks: {},
   aiAvailable: true,
@@ -558,10 +521,26 @@ export const formatTotalDuration = (seconds) => {
   }, [])
   // ---------- Danh mục bài hát (gồm bài nghệ sĩ tải lên trong Studio) ----------
   const allTracks = catalogTracks
-  const trackStatus = (trackId) => state.trackStatus[trackId] ?? 'active'
-  const publicTracks = useMemo(() => allTracks.filter((track) => (state.trackStatus[track.id] ?? 'active') === 'active'), [allTracks, state.trackStatus])
+  const artists = useMemo(() => {
+    const rows = new Map()
+    for (const track of allTracks) {
+      if (track.artistId && track.artist && !rows.has(track.artistId)) rows.set(track.artistId, { id: track.artistId, name: track.artist, isPublic: true, imageUrl: null })
+    }
+    return [...rows.values()]
+  }, [allTracks])
+  const albums = useMemo(() => {
+    const rows = new Map()
+    for (const track of allTracks) {
+      if (track.albumId && track.album && !rows.has(track.albumId)) rows.set(track.albumId, { id: track.albumId, title: track.album, artistId: track.artistId, artistName: track.artist, releaseDate: track.releaseDate || '', coverArt: track.coverUrl || null, cover: track.coverUrl || null })
+    }
+    return [...rows.values()]
+  }, [allTracks])
+  const getArtist = useCallback((id) => artists.find((artist) => artist.id === String(id)) ?? null, [artists])
+  const getAlbum = useCallback((id) => albums.find((album) => album.id === String(id)) ?? null, [albums])
+  const trackStatus = () => 'active'
+  const publicTracks = allTracks
   const findTrack = useCallback((id) => allTracks.find((track) => track.id === String(id)) ?? (isCatalogSongId(id) ? state.knownTracks?.[id] : null) ?? null, [allTracks, state.knownTracks])
-  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && (state.trackStatus[trackId] ?? 'active') === 'active' && Boolean(findTrack(trackId)), [state.trackStatus, findTrack])
+  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && Boolean(findTrack(trackId)), [findTrack])
 
   const loadAlbumDetails = useCallback(async (albumId) => {
     const requestId = ++albumRequestSequence.current
@@ -632,7 +611,7 @@ export const formatTotalDuration = (seconds) => {
 
   const findPlaylistById = useCallback((id) => {
     if (id === LIKED_PLAYLIST_ID) return likedPlaylist ? describePlaylist(likedPlaylist) : null
-    const playlist = officialPlaylists.find((item) => item.id === id) ?? userPlaylistsVisible.find((item) => item.id === id)
+    const playlist = userPlaylistsVisible.find((item) => item.id === id)
     return describePlaylist(playlist)
   }, [likedPlaylist, userPlaylistsVisible, describePlaylist])
 
@@ -1116,7 +1095,7 @@ export const formatTotalDuration = (seconds) => {
   const isFollowing = (artistId) => library.follows.some((item) => item.artistId === artistId)
 
   // ---------- Lịch sử nghe (G07 / spec 101) ----------
-  // Tài khoản backend: ghi vào Supabase qua /users/me/history; tài khoản demo: lưu trong localStorage như trước.
+  // Listening history is persisted through the authenticated backend API.
   const recordPlay = useCallback((trackId, listenedSeconds = 0) => {
     if (!stateRef.current.session) return null
     const id = uid('h')
@@ -1170,46 +1149,6 @@ export const formatTotalDuration = (seconds) => {
     return Promise.resolve(true)
   }, [updateLibrary, toast])
 
-  // ---------- Bình luận ----------
-  const addComment = useCallback((trackId, text) => {
-    const user = stateRef.current.users.find((item) => item.id === stateRef.current.session?.userId)
-    if (!user || !text.trim()) return false
-    const comment = { id: uid('c'), trackId, userId: user.id, author: user.displayName, text: text.trim(), createdAt: new Date().toISOString() }
-    setState((previous) => ({ ...previous, comments: { ...previous.comments, [trackId]: [...(previous.comments[trackId] ?? []), comment] } }))
-    return true
-  }, [])
-
-  const deleteComment = useCallback((trackId, commentId) => setState((previous) => ({ ...previous, comments: { ...previous.comments, [trackId]: (previous.comments[trackId] ?? []).filter((comment) => comment.id !== commentId) } })), [])
-
-  // ---------- Artist Studio ----------
-  const uploadTrack = useCallback(({ title, albumTitle, genre, duration, fileName }) => {
-    const user = stateRef.current.users.find((item) => item.id === stateRef.current.session?.userId)
-    const artist = getArtist(user?.artistId)
-    if (!artist) return null
-    const track = {
-      id: uid('st'), title: title.trim(), artist: artist.name, artistId: artist.id, album: albumTitle.trim() || 'Single', albumId: null,
-      genre, duration, added: 'Vừa xong', cover: ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet'][Math.floor(Math.random() * 7)],
-      plays: '0', playCount: 0, releaseDate: new Date().toISOString().slice(0, 10), fileName, uploadedBy: user.id,
-    }
-    setState((previous) => ({ ...previous, studioTracks: [track, ...previous.studioTracks] }))
-    return track
-  }, [])
-
-  const updateStudioTrack = useCallback((trackId, patch) => setState((previous) => ({ ...previous, studioTracks: previous.studioTracks.map((track) => track.id === trackId ? { ...track, ...patch } : track) })), [])
-  const deleteStudioTrack = useCallback((trackId) => setState((previous) => ({
-    ...previous,
-    studioTracks: previous.studioTracks.filter((track) => track.id !== trackId),
-    trackStatus: isCatalogSongId(trackId) ? { ...previous.trackStatus, [trackId]: 'removed' } : previous.trackStatus,
-  })), [])
-
-  const setTrackStatus = useCallback((trackId, status) => setState((previous) => ({ ...previous, trackStatus: { ...previous.trackStatus, [trackId]: status } })), [])
-
-  // ---------- Quản trị ----------
-  const setUserBanned = useCallback((userId, banned) => setState((previous) => ({ ...previous, users: previous.users.map((user) => user.id === userId ? { ...user, banned } : user) })), [])
-  const setUserRole = useCallback((userId, role) => setState((previous) => ({ ...previous, users: previous.users.map((user) => user.id === userId ? { ...user, role, artistId: role === 'artist' ? (user.artistId ?? null) : user.artistId } : user) })), [])
-  const setAiAvailable = useCallback((aiAvailable) => setState((previous) => ({ ...previous, aiAvailable })), [])
-  const resetDemo = useCallback(() => setState(createInitialState()), [])
-
   // ---------- Hộp thoại dùng chung ----------
   const openCreatePlaylist = useCallback((initialTrackId = null) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', initialTrackId }, addToPlaylistTrack: null })), [])
   const openEditPlaylist = useCallback((playlist) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'edit', playlist } })), [])
@@ -1220,7 +1159,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, allTracks, publicTracks, catalogLoaded, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider,
@@ -1229,9 +1168,7 @@ export const formatTotalDuration = (seconds) => {
     setFollow, isFollowing, followingList,
     recordPlay, updateListened, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
     remoteHistoryHasMore: remoteHistoryOwnerId === currentUser?.id && Boolean(remoteHistoryCursor), remoteHistoryLoadingMore, rememberTracks,
-    comments: state.comments, addComment, deleteComment,
-    uploadTrack, updateStudioTrack, deleteStudioTrack, setTrackStatus,
-    setUserBanned, setUserRole, aiAvailable: state.aiAvailable, setAiAvailable, resetDemo,
+    aiAvailable: state.aiAvailable,
     openCreatePlaylist, openEditPlaylist, closePlaylistDialog, openAddToPlaylist, closeAddToPlaylist, setQueueOpen,
   }
 

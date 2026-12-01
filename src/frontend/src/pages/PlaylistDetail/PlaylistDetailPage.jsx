@@ -7,24 +7,37 @@ import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
 import { LIKED_PLAYLIST_ID, formatAddedAt, formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { normalizeText } from '../../utils/aiMockData.js'
-import { navigate } from '../../utils/navigation.jsx'
+import { normalizeText } from '../../utils/textNormalization.js'
+import { navigate, useLocation } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { searchMetadata } from '../../services/searchApi.js'
 import { formatTime } from '../../utils/playback.js'
+import { getDurationSeconds } from '../../utils/playback.js'
 
 export default function PlaylistDetailPage({ playlistId }) {
   const store = useStore()
   const player = usePlayer()
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const generatedTracks = playlistId === 'recommended'
+    ? (params.get('ids') || '').split(',').filter(Boolean).map((id) => store.findTrack(id)).filter((track) => track && store.isPlayable(track.id))
+    : []
+  const generatedPlaylist = generatedTracks.length ? {
+    id: 'recommended', title: params.get('title') || 'Tuyển tập dành cho bạn',
+    description: 'Tuyển tập tạm thời từ các bài hát đang có trong catalog AuraTune.',
+    trackIds: generatedTracks.map((track) => track.id), songs: generatedTracks, count: generatedTracks.length,
+    duration: formatTotalDuration(generatedTracks.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)),
+    cover: generatedTracks[0]?.cover || 'aurora', owner: 'AuraTune',
+  } : null
   const [following, setFollowing] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
   const [remotePlaylist, setRemotePlaylist] = useState(null)
   const [loadingPlaylist, setLoadingPlaylist] = useState(false)
-  const playlist = store.findPlaylistById(playlistId) ?? remotePlaylist
+  const playlist = store.findPlaylistById(playlistId) ?? generatedPlaylist ?? remotePlaylist
   useEffect(() => {
-    if (store.findPlaylistById(playlistId) || playlistId === LIKED_PLAYLIST_ID) { setRemotePlaylist(null); return }
+    if (store.findPlaylistById(playlistId) || playlistId === LIKED_PLAYLIST_ID || playlistId === 'recommended') { setRemotePlaylist(null); return }
     let active = true
     setLoadingPlaylist(true)
     const load = (initial = false) => playlistApi.get(playlistId).then((row) => {

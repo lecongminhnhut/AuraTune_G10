@@ -1,15 +1,10 @@
 /**
  * Mood & Context Recommendation API Service (Feature 103)
  * Connects Frontend UI to `/api/v1/recommendations/mood-context`.
- * Includes 5-minute in-memory cache (AF-01) and mock fallback toggle.
+ * Includes 5-minute in-memory cache (AF-01).
  */
 
 import { apiFetch, currentAuthIdentity } from './sessionApiClient.js';
-import {
-  mockGetMoodContextTags,
-  mockGetMoodContextRecommendations,
-} from './mock/mockMoodRecommendationService.js';
-
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const moodCache = new Map();
 
@@ -17,22 +12,10 @@ export function clearMoodCache() {
   moodCache.clear();
 }
 
-export function isMockMode() {
-  return (
-    typeof import.meta !== 'undefined' &&
-    import.meta.env &&
-    import.meta.env.VITE_USE_MOCKS === 'true'
-  );
-}
-
 /**
  * Retrieve the 8 curated preset tags taxonomy
  */
 export async function getMoodContextTags() {
-  if (isMockMode()) {
-    return mockGetMoodContextTags();
-  }
-
   try {
     const res = await apiFetch('/recommendations/mood-context/tags', {
       method: 'GET',
@@ -62,7 +45,7 @@ export async function getMoodContextRecommendations(
   { type = 'all', limit = 20, signal = null, bypassCache = false } = {}
 ) {
   const normTag = (tag || '').trim().toLowerCase();
-  const identity = isMockMode() ? 'mock' : currentAuthIdentity();
+  const identity = currentAuthIdentity();
   const cacheKey = identity ? `${identity}:${normTag}:${type}:${limit}` : null;
   if (signal?.aborted) throw new DOMException('Yêu cầu đã bị hủy', 'AbortError');
 
@@ -73,14 +56,6 @@ export async function getMoodContextRecommendations(
       return cached.data;
     }
     moodCache.delete(cacheKey);
-  }
-
-  if (isMockMode()) {
-    const mockRes = await mockGetMoodContextRecommendations(normTag, { type, limit });
-    if (mockRes.success) {
-      moodCache.set(cacheKey, { data: mockRes, timestamp: Date.now() });
-    }
-    return mockRes;
   }
 
   try {
@@ -123,5 +98,4 @@ export default {
   getMoodContextTags,
   getMoodContextRecommendations,
   clearMoodCache,
-  isMockMode,
 };

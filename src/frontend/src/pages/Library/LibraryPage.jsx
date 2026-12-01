@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoginRequired, PageHeader, SectionHeading, chip
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
-import { normalizeText } from '../../utils/aiMockData.js'
+import { normalizeText } from '../../utils/textNormalization.js'
 
 const grid = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
