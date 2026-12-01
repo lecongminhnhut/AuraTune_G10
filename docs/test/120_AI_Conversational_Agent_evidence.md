@@ -62,4 +62,59 @@ Gọi API đã xác thực `POST /api/v1/agent/intent/analyze` bằng bộ phân
 - Chat lỗi, catalog lỗi, frame trùng, stream thiếu `done` và plan vượt ý định đều được kiểm khi audio đang phát. Hai cohort SC-004 trên fixture đạt 10/10 cá nhân hóa và 10/10 thịnh hành. Ca lịch sử xác minh một lượt phát đủ ngưỡng tạo đúng một bản ghi theo luồng 071.
 - Planner Python gọi Gemini thật cho luồng tìm → xếp hàng → phát. Lượt `gemini-3.1-flash-lite` trả `responseId` `_0kOa7rkB4nj4t4PhYqXwAI` và kế hoạch qua kiểm tra của backend. Lượt thử model không tồn tại và timeout trả `local_fallback` với `model_not_found` và `timeout`, không kèm kế hoạch cho câu hỏi bài đang phát. Lượt chạy lại bằng model mặc định gặp HTTP 429.
 
-T085 và T086 còn mở. Fixture đã chứng minh các bộ lọc và đường từ chối khi thiếu bằng chứng. Cần nhóm catalog xác nhận trường hoặc tag cho “không lời” và “indie Việt” rồi chạy các ca 1, 3, 6 và 25 bằng dữ liệu đã duyệt. Migration `012_playlist_workflows.sql` đã chạy trong PGlite. Nghiệm thu phát hành dùng Supabase kiểm thử và các phiên người nghe riêng theo quickstart.
+T085 và T086 còn mở. Migration `012_playlist_workflows.sql` đã chạy trong PGlite. Nghiệm thu phát hành dùng Supabase kiểm thử và các phiên người nghe riêng theo quickstart.
+
+## T085 · Bằng chứng bộ lọc catalog
+
+Catalog owner đã xác nhận hai nguồn sau trong lượt xử lý T085. Migration `013_catalog_workflow_filters.sql` bổ sung cột, bảng tag và hàm đọc theo `song_id`. API `GET /api/v1/songs/:id?view=workflow` trả `filterEvidence` cho bài catalog phát được.
+
+| Bộ lọc | Nguồn đã xác nhận | Cách đọc |
+| --- | --- | --- |
+| Không lời | `songs.is_instrumental` | `true` là đạt, `false` là có lời, `NULL` là chưa phân loại. |
+| Indie Việt | `song_catalog_tags` với `tag_key = 'indie-viet'` | `matches = true` là đạt, `false` là đã duyệt và không thuộc nhóm. Thiếu bản ghi là chưa phân loại. |
+
+Backend chỉ trả các thuộc tính có giá trị boolean từ hai nguồn này. Khi không đọc được nguồn hoặc cả hai giá trị đều chưa có, `filterEvidence` là `null`. Thông tin `genre`, lời bài hát trống và điểm xếp hạng không cấp bằng chứng. Workflow giữ bộ lọc ở trạng thái không khả dụng khi không có bằng chứng để xác minh kết quả.
+
+| Môi trường đã chạy | Bằng chứng |
+| --- | --- |
+| Node 24, `workflowCatalogEvidence.test.js`, `songStream.test.js`, `songLyrics.test.js` | 25 ca qua. PGlite chạy migration và truy vấn với vai trò backend. Kiểm tra cả giá trị đạt, không đạt, chưa phân loại và lỗi đọc nguồn. |
+| Chromium và audio từ fixture | 5 ca qua, gồm bốn luồng tương ứng quickstart 1, 3, 6, 25 và ca lỗi khi audio đang phát. Fixture xác minh thứ tự queue, bài đang phát và Retry trên cùng ID playlist. |
+
+### Bộ dữ liệu đề xuất cho Supabase kiểm thử
+
+Dùng Supabase cục bộ tách biệt theo thiết lập trong `src/backend/tests/integration/services/run-local.sh`, áp dụng thêm migration `012` và `013` trong môi trường đó. Dùng một tài khoản người nghe thử, media phát được và chỉ nạp các bản ghi catalog owner duyệt. Các ID dưới đây là mã đề xuất để đối chiếu khi chuẩn bị dữ liệu. Cần ghi ID thực tế nếu dùng bản ghi có sẵn.
+
+| ID đề xuất | Dữ liệu cần chuẩn bị |
+| --- | --- |
+| `85101` (A), `85102` (B), `85103` (V) | Ba ứng viên cho nhạc học. A và B có `is_instrumental = true`, V có `false`. Catalog trả cả ba làm ứng viên và A xếp trước B. |
+| `85104` (C), `85105` (Q) | C là bài đang phát đầu ca. Q có sẵn trong hàng chờ của ca 1. |
+| `85111`–`85115` (I1–I5), `85116`, `85117` | Ứng viên cho Indie Việt. I1–I5 có `indie-viet` với `matches = true` theo thứ tự I1 đến I5. `85116` có `matches = false`, `85117` chưa có tag. Cả hai phải có mặt trong tập ứng viên để kiểm được việc loại trừ. |
+| `85201` | Playlist nguồn `Học bài` mà người nghe thử được đọc, theo thứ tự `[85102, 85103, 85101]`. |
+
+| Ca quickstart | Trạng thái cần đọc lại khi chạy trên Supabase kiểm thử |
+| --- | --- |
+| 1 | Kết quả hợp lệ theo thứ tự `[85101, 85102]`. Player phát `85101` và thời gian phát tăng. Hàng chờ còn `[85105, 85102]`. |
+| 3 | Hàng chờ có `[85101, 85102]`, mỗi bài một lần. Chat báo thêm 2 trên mặc định 5 bài. `85104` vẫn phát, thời gian tăng và không về đầu bài. |
+| 6 | Tạo một playlist riêng tư `Đi làm`. Trong bộ kiểm thử, ghi `85111` qua API playlist rồi mô phỏng lỗi ở phần thêm bài. Đọc lại và ghi ID playlist cùng danh sách `[85111]`. Sau Retry, cùng ID đó chứa `[85111, 85112, 85113, 85114, 85115]` đúng một lần mỗi bài. `85104` vẫn phát. |
+| 25 | Đọc playlist nguồn qua phiên người nghe. Hàng chờ có `[85102, 85101]` theo thứ tự playlist, đã loại `85103`. `85104` vẫn phát. |
+
+### Supabase kiểm thử · 2026-12-01
+
+| Kiểm tra | Kết quả thực tế |
+| --- | --- |
+| Docker và Supabase CLI | Docker Desktop chạy Linux engine `29.4.3`. `npx --yes supabase@2.76.17` dùng đúng phiên bản CI. Stack `auratune-t085-20261201044101-9503` đang chạy tại `http://127.0.0.1:54351`, với workspace `%TEMP%\auratune-t085-20261201044101-9503`. |
+| Migration và baseline | Đã áp dụng đúng thứ tự trong `run-local.sh`, tiếp theo là `012_playlist_workflows.sql` và `013_catalog_workflow_filters.sql`. Lịch sử migration của database ghi hai bản này ở `0014` và `0015`. Baseline thử nghiệm được bổ sung riêng `songs.lyrics` và identity của `playlists.playlist_id` để chạy truy vấn semantic và API tạo playlist. |
+| Tích hợp phiên người nghe | `src/backend/tests/integration/services/local.integration.mjs` chạy với Supabase thật và Firebase Auth Emulator `15.37.0`. Qua 5/5, gồm exchange token, xác minh phiên, đọc qua PostgREST và kiểm tra ranh giới quyền. |
+| Nguồn lọc qua PostgREST | RPC `song_workflow_filter_evidence` trả `200` và `null` cho ID đề xuất `85101` vì bài chưa có trong stack. Vai trò `anon` nhận `401`, lỗi PostgreSQL `42501`. |
+| Smoke UI và API | Phiên người nghe nhận `204` từ `/agent/session`. Tìm kiếm semantic qua API trả `200` với danh sách trống ở nhánh keyword fallback. Chromium gửi `$focus` và hiển thị nội dung chưa tìm được bài có bằng chứng catalog. API tạo playlist riêng tư rỗng trả cùng ID `4` khi gửi lại khóa, biên nhận và API đọc playlist cùng trả ID đó. API đọc có `ETag`. |
+
+Tại lần kiểm tra, stack có 0 bài, 0 bản ghi tag và 0 playlist `Học bài`. Xác nhận của catalog owner hiện áp dụng cho hai nguồn phân loại. Chưa có danh sách bản ghi, giá trị phân loại và media đã duyệt để nạp. Các kết quả trên xác minh môi trường và đường xử lý khi thiếu dữ liệu.
+
+| Ca quickstart | Trạng thái nghiệm thu | Điều kiện còn thiếu |
+| --- | --- | --- |
+| 1 | Chưa chạy | Cần ID và media đã duyệt cho A, B, V và hai bài C, Q để đo bài đang phát, thứ tự queue và thời gian phát trước/sau. |
+| 3 | Chưa chạy | Cần A, B đã duyệt đạt `is_instrumental`, V không đạt và C phát được. Smoke catalog trống chỉ xác minh thông báo thiếu bằng chứng. |
+| 6 | Chưa chạy | Cần I1–I5 có tag `indie-viet` đạt, ứng viên không đạt, ứng viên chưa phân loại và C phát được. Cần đọc playlist sau khi lưu I1 và sau Retry để ghi cùng ID và thứ tự từng bài. |
+| 25 | Chưa chạy | Cần playlist `Học bài` mà người nghe thử được quyền đọc, với B, V, A theo thứ tự, cùng phân loại và media đã duyệt. Cần C phát được để đo trước/sau. |
+
+Giữ stack hoạt động để nạp dữ liệu và tiếp tục nghiệm thu. T085 còn mở. T086 dùng lại bằng chứng từng ca sau khi cả bốn ca đạt trên Supabase kiểm thử.
