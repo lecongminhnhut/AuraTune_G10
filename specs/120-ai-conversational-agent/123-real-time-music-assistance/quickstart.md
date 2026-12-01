@@ -31,13 +31,28 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-For current regression suites, run the commands below. The expanded v2 fixture cases exercise the [Phase 1 contract](contracts/README.md) after implementation. For the playlist fault fixture, drop a successful add response or fail the owning adapter after the first verified write. Keep catalog reads, subsequent readback and audio active.
+Run the regression suites below. The v2 fixture cases exercise the [workflow contract](contracts/README.md). For the playlist fault fixture, drop a successful add response or fail the owning adapter after the first verified write. Keep catalog reads, subsequent readback and audio active.
 
 ```bash
 npm --prefix src/frontend test
 npm --prefix src/backend test
 python -m pytest -q src/ai-service/tests
 ```
+
+Run the workflow v2 browser suite from the repository root. It starts its own Vite server,
+uses two isolated session fixtures and serves playable test audio to Chromium. It
+intercepts only the feature and planner API responses. The player, chat, queue
+storage and route transitions are the application components.
+
+```bash
+npm --prefix src/frontend exec -- playwright install chromium
+npm --prefix src/frontend run test:agent-workflow:browser
+```
+
+The backend suite exercises migration `012_playlist_workflows.sql` in PGlite.
+For an integration run with a dedicated Supabase test database, apply that
+migration after the Group 060 and Group 013 migrations. Use the dedicated
+accounts and approved catalog records for the production-facing checks in T085.
 
 Use the browser network inspector or the existing SSE tests to capture planning events and inspect authenticated owner reads. Capture the player track ID, media state and elapsed time, and queue order before sending. Observe the expected effect in the player or owning API rather than relying on chat text. Use the deployed version only for legacy baseline checks. See the [2026-11-30 evidence](../../../docs/test/120_AI_Conversational_Agent_evidence.md).
 

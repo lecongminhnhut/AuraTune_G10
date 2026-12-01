@@ -46,3 +46,20 @@ Gọi API đã xác thực `POST /api/v1/agent/intent/analyze` bằng bộ phân
 - 37 ca frontend liên quan qua. Có ca render lệnh thực nhận từ SSE khi payload chỉ có cờ xác nhận và thiếu nhãn của mock.
 - `py -3.13 -m pytest -q src/ai-service/tests` qua 30 ca. Ca mới kiểm tra function call trả từ Gemini SDK giả, lệnh trùng và việc bỏ lệnh đã ghi nhận khi provider trả 404 hoặc timeout.
 - Frontend build thành công.
+
+## Workflow v2 · 2026-12-01
+
+| Lệnh hoặc môi trường | Kết quả |
+| --- | --- |
+| `npm --prefix src/frontend test` trên Node 24.23.0 | 165 ca qua. |
+| `npm --prefix src/backend test` trên Node 24.23.0, cấu hình test cô lập | 291 ca qua. 5 ca hồi quy Group 092 dùng PostgreSQL qua Docker được bỏ qua vì Docker daemon chưa chạy. |
+| `py -3.13 -m pytest -q src/ai-service/tests` | 33 ca qua. |
+| `npm --prefix src/frontend run test:agent-workflow:browser` trên Node 24.23.0 | 25 ca qua. Chromium phát audio thật từ fixture, dùng phản hồi API có kiểm soát cho planner và tính năng sở hữu dữ liệu. |
+| `npm --prefix src/frontend run build` | Build thành công. |
+
+- Chromium xác minh chọn lệnh chỉ điền draft, pause/resume giữ đúng bài và vị trí, tìm rồi xếp hàng và phát bài đầu, và “bài thứ hai” lấy từ thứ tự đã hiển thị. Cả Hủy lẫn Xác nhận của `$clean-queue` được kiểm bằng ID từng lần xuất hiện. Preview xóa hàng chờ đã cũ phải được duyệt lại.
+- Ca playlist có mất phản hồi tạo hoặc thêm bài, chỉnh sửa tay tương thích và xung đột, chèn bài giữa, 412 khi revision cũ, và 404 không đủ bằng chứng sau khi mất phản hồi xóa. Test Express/PGlite dùng hai yêu cầu tạo cùng khóa, bỏ phản hồi đầu và kiểm lại biên nhận, ID và quyền của phiên.
+- Chat lỗi, catalog lỗi, frame trùng, stream thiếu `done` và plan vượt ý định đều được kiểm khi audio đang phát. Hai cohort SC-004 trên fixture đạt 10/10 cá nhân hóa và 10/10 thịnh hành. Ca lịch sử xác minh một lượt phát đủ ngưỡng tạo đúng một bản ghi theo luồng 071.
+- Planner Python gọi Gemini thật cho luồng tìm → xếp hàng → phát. Lượt `gemini-3.1-flash-lite` trả `responseId` `_0kOa7rkB4nj4t4PhYqXwAI` và kế hoạch qua kiểm tra của backend. Lượt thử model không tồn tại và timeout trả `local_fallback` với `model_not_found` và `timeout`, không kèm kế hoạch cho câu hỏi bài đang phát. Lượt chạy lại bằng model mặc định gặp HTTP 429.
+
+T085 và T086 còn mở. Fixture đã chứng minh các bộ lọc và đường từ chối khi thiếu bằng chứng. Cần nhóm catalog xác nhận trường hoặc tag cho “không lời” và “indie Việt” rồi chạy các ca 1, 3, 6 và 25 bằng dữ liệu đã duyệt. Migration `012_playlist_workflows.sql` đã chạy trong PGlite. Nghiệm thu phát hành dùng Supabase kiểm thử và các phiên người nghe riêng theo quickstart.
