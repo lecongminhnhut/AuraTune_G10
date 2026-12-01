@@ -4,6 +4,10 @@ const ok = (res, data, status = 200, message = 'Playlist request completed.') =>
 export async function handle(req, res) {
   try {
     const data = await req.operation(req);
+    if (req.playlistRevision !== undefined) {
+      res.set('ETag', service.playlistEtag(req.playlistRevision));
+      res.set('Cache-Control', 'private, no-store');
+    }
     return ok(res, data, req.successStatus || 200, req.successMessage);
   } catch (error) {
     const status = error.status || (error.code === 'STORAGE_UNAVAILABLE' ? 503 : 500);
@@ -16,13 +20,34 @@ export async function handle(req, res) {
 export const operations = {
   list: (req) => service.listLibrary(req.user.id),
   publicList: () => service.listPublicPlaylists(),
-  get: (req) => service.getPlaylist(req.params.id, req.user?.id),
-  create: (req) => service.createPlaylist(req.user.id, req.body),
-  update: (req) => service.updatePlaylist(req.params.id, req.user.id, req.body || {}),
-  remove: async (req) => { await service.deletePlaylist(req.params.id, req.user.id); return { id: req.params.id }; },
-  addSongs: (req) => service.addSongs(req.params.id, req.user.id, req.body?.songIds),
-  removeSong: (req) => service.removeSong(req.params.id, req.user.id, req.params.songId),
-  reorderSongs: (req) => service.reorderSongs(req.params.id, req.user.id, req.body?.songIds),
+  get: async (req) => {
+    if (req.query.view !== 'workflow') return service.getPlaylist(req.params.id, req.user?.id);
+    const { revision, detail } = await service.getWorkflowPlaylist(req.user, req.params.id);
+    req.playlistRevision = revision;
+    return detail;
+  },
+  receipt: (req) => service.getWorkflowPlaylistReceipt(req.user, req.params.key),
+  create: (req) => Object.hasOwn(req.headers, 'idempotency-key')
+    ? service.createWorkflowPlaylist(req.user, req.get('Idempotency-Key'), req.body)
+    : service.createPlaylist(req.user.id, req.body),
+  update: (req) => req.playlistConditional
+    ? service.mutateWorkflowPlaylist(req.user, req.params.id, 'edit', req.get('If-Match'), req.body || {})
+    : service.updatePlaylist(req.params.id, req.user.id, req.body || {}),
+  remove: async (req) => {
+    if (req.playlistConditional) return service.mutateWorkflowPlaylist(req.user, req.params.id, 'delete', req.get('If-Match'));
+    await service.deletePlaylist(req.params.id, req.user.id);
+    return { id: req.params.id };
+  },
+  addSongs: (req) => req.playlistConditional
+    ? service.mutateWorkflowPlaylist(req.user, req.params.id, 'add', req.get('If-Match'), req.body || {})
+    : service.addSongs(req.params.id, req.user.id, req.body?.songIds),
+  removeSong: (req) => req.playlistConditional
+    ? service.mutateWorkflowPlaylist(req.user, req.params.id, 'remove', req.get('If-Match'), { songIds: [req.params.songId] })
+    : service.removeSong(req.params.id, req.user.id, req.params.songId),
+  removeSongs: (req) => service.mutateWorkflowPlaylist(req.user, req.params.id, 'remove', req.get('If-Match'), req.body || {}),
+  reorderSongs: (req) => req.playlistConditional
+    ? service.mutateWorkflowPlaylist(req.user, req.params.id, 'reorder', req.get('If-Match'), req.body || {})
+    : service.reorderSongs(req.params.id, req.user.id, req.body?.songIds),
   liked: (req) => service.listLiked(req.user.id),
   like: (req) => service.setLiked(req.user.id, req.params.songId, true),
   unlike: (req) => service.setLiked(req.user.id, req.params.songId, false),
