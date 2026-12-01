@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:agent-workflow:browser": "node --test --test-concurrency=1 e2e/agentWorkflow*.spec.js",
     "test:artist-profile": "node --import ./tests/register-loader.js --test src/services/artistProfileService.test.js src/pages/Artist/ArtistPage.identity.test.jsx",
     "test": "node --import ./tests/register-loader.js --test \"tests/**/*.test.jsx\" \"tests/**/*.test.js\" \"src/**/*.test.js\" \"src/**/*.test.jsx\"",
     "test:follow": "node --import ./tests/register-loader.js --test src/services/sessionApiClient.follow.test.js src/services/followArtistService.test.js src/hooks/useArtistFollowing.test.js src/hooks/useArtistFollowing.session.test.js src/components/artist/FollowButton.follow.test.jsx src/components/artist/FollowButton.unfollow.test.jsx src/pages/Artist/FollowingPage.test.jsx"
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "playwright": "1.64.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "vite": "^5.4.11"
