@@ -1,372 +1,127 @@
-# Implementation Plan: Real-Time Music Assistance (Feature 123)
+# Implementation Plan: Verified AI Host Workflows (Feature 123)
 
-**Branch**: `feat/123-real-time-music-assistance` | **Date**: 2026-11-03 | **Spec**: [spec.md](./spec.md)
+**Branch**: `fix/120-gemini-chat-streaming` | **Date**: 2026-11-30 | **Spec**: [123](spec.md)
 
-**Input**: Feature specification from `/specs/120-ai-conversational-agent/123-real-time-music-assistance/spec.md`
+**Input**: [Conversational Interface 121](../121-conversational-interface/spec.md), [Music Intent Understanding 122](../122-music-intent-understanding/spec.md), and [verified Gemini/SSE baseline](../../../docs/test/120_AI_Conversational_Agent_evidence.md).
 
----
+## Summary
 
-## 1. Summary
+Extend AI Host from streaming individual directives to executing a validated, ordered workflow. Feature 121 owns submission, suggestions and progress. Feature 122 owns parsing and plan proposals. Feature 123 advances steps once dependencies are verified and delegates effects to the player or authorized feature APIs. Use the existing SSE endpoint for natural-language planning. Quick commands and built-in skills use the same execution contract with deterministic parsing. The initial catalog of actions is for authenticated listeners.
 
-Feature 123 implements the **Real-Time Music Assistance** execution engine for the AuraTune AI Conversational Agent (Group 120). Operating downstream from Intent Understanding (Feature 122), it translates recognized musical intents into concrete client actions across three core domains:
-1. **Core Playback Controls**: `play_tracks`, `play_playlist`, `playback` (`pause`, `resume`, `next`, `previous`), and `set_volume`.
-2. **Queue Management & Discovery Streaming**: `queue_add`, `play_next`, and streaming mood recommendations into the active playback queue.
-3. **Personal Library Interactions**: `like_track`, `save_to_playlist`, and `follow_artist` within authenticated listener permissions.
+## Technical Context
 
-The technical approach standardizes a **Client-Side Tool Dispatching Architecture** centered around `src/frontend/src/components/chat/agentTools.js`. The backend AI Orchestrator returns structured tool directives over the SSE stream, which `AIHostChat.jsx` dispatches sequentially to local player contexts (`PlayerContext.jsx`, `AppStore.jsx`) and platform REST endpoints. Irreversible destructive operations (`clear_queue`) enforce a strict **Destructive-Only Confirmation Policy** requiring interactive listener approval (`[y/N]`) before execution. Successful playlist actions embed a compact, interactive `PlaylistCard` widget directly inside the dialogue thread. In strict adherence to FR-008 and SC-003, all action handlers enforce the **Zero Audio Disruption Invariant**: catalog misses or service errors fail safely without ever interrupting active audio playback.
+| Area | Choice |
+| --- | --- |
+| Language and dependencies | React 18/Vite and fetch SSE on the web, Node.js 24/Express, Python 3.13/FastAPI and existing Gemini SDK integration. Keep the configurable model used in the [baseline](../../../docs/test/120_AI_Conversational_Agent_evidence.md). |
+| Storage | Conversation and execution journal in browser session memory. PostgreSQL/Supabase owns persistent feature data and minimal creation receipts. Group 040/050 owns the versioned queue/player snapshot. |
+| Testing | Existing Node test runners and Python pytest, contract fixtures, authenticated integration tests, and Chromium UI/media checks. See [quickstart](quickstart.md). |
+| Platform and scale | AuraTune web, one active workflow per chat session, sequential steps, shipped commands/skills and the caps in spec 122. |
+| Performance and fault isolation | Keep the 121 feedback target of 300 ms and 123 pause/resume target of 1 second after validation. Model timeout bounds planning only. Human confirmation and media verification have separate lifecycles. |
+| Constraints | User-scoped APIs and backend authorization, PII minimization, additive SSE negotiation, independent persistent audio, and Group 050 occurrence-level cleanup as a release gate. |
 
----
+## Constitution Check
 
-## 2. Technical Context
+The [repository constitution](../../../.specify/memory/constitution.md) is an unfilled template. Its sample principles do not establish project gates. The checks below use the approved specs, [Team Contract](../../../docs/management/team-contract.md) and [API conventions](../../../docs/design/api/api-conventions.md).
 
-**Language/Version**:
-- Frontend: JavaScript (ES Modules, JSX, React 18), Node.js >= 18
-- Backend: JavaScript / Node.js (ES Modules) or Python 3.11 (FastAPI)
-- Database: PostgreSQL (reference schema in `docs/design/database/README.md`)
+| Gate | Before Phase 0 | After Phase 1 |
+| --- | --- | --- |
+| Product scope and group ownership | Pass. 121/122/123 define listener scope and named feature owners. | Pass. The [adapter table](#actions-by-owning-feature) keeps owner APIs authoritative. |
+| Account isolation and data handling | Pass. Reuse Group 013 and plan strict access checks. | Pass at design level. The contract binds the workflow to the session, excludes account content from provider context, and rechecks access before writes. |
+| Compatibility and verification | Pass. Preserve the existing SSE behavior and reference live evidence. | Pass at design level. Protocol negotiation and the [quickstart](quickstart.md) distinguish planning, actual effects, and fault recovery. |
 
-**Primary Dependencies**:
-- Frontend: React 18, Tailwind CSS 3, `lucide-react`, `src/frontend/src/components/chat/agentTools.js`, `PlayerContext.jsx`, `AppStore.jsx`, `PlaylistCard.jsx`
-- Backend: Express.js (or NestJS / FastAPI), `jsonwebtoken`
-- Testing: Vitest, React Testing Library, Supertest
+No constitution exception or additional project is required. Production readiness depends on the listed feature integration gates and future runtime acceptance.
 
-**Storage**:
-- Client component state: Audio element in `PlayerContext`, active queue in memory
-- PostgreSQL Database: `user_liked_songs`, `playlist_songs`, `listening_history` (registered upon assisted playback start)
+## Project Structure
 
-**Testing**:
-- Unit Tests: Vitest for `agentTools.js` individual tool functions and defensive parameter validation
-- Component Tests: React Testing Library for interactive `[y/N]` confirmation prompts and embedded `PlaylistCard` widget interactions in `AIHostChat.jsx`
-- Contract Tests: Supertest verifying `POST /api/v1/agent/assistance/execute` and library REST endpoints
-- Audio Continuity Tests: Automated non-regression tests proving that failed tool executions preserve 100% active audio streaming (SC-003)
+- [Research](research.md) records Phase 0 decisions and their alternatives.
+- [Data model](data-model.md), [contracts](contracts/README.md), and [quickstart](quickstart.md) define Phase 1.
+- Frontend integration uses `src/frontend/src/components/chat`, `utils/agentService.js`, `hooks/useAudioPlayer.js`, `context/AppStore.jsx` and existing feature services.
+- Express integration uses `src/backend/routes/agentRoutes.js`, its controller/service, Group 013 session validation, and owning feature routers/services.
+- AI integration uses `src/ai-service/agent.py` and the FastAPI stream endpoint. Group 060 persistence changes belong in its repositories and `src/database/migrations`.
 
-**Target Platform**:
-- Web application on modern desktop and mobile browsers (Chrome, Edge, Firefox, Safari)
-
-**Project Type**:
-- Full-stack Web Application (Client Tool Dispatcher + Backend Action Orchestrator)
-
-**Performance Goals**:
-- Playback commands dispatched to player controllers in < **1,000 milliseconds** from intent resolution (SC-001)
-- 100% of failed assistance attempts preserve active background music playback without interruption (SC-003)
-- 100% of assisted playback sessions register listening events in `listening_history` (SC-005)
-
-**Constraints**:
-- Strict compliance with Vietnamese Decree 13/2023/ND-CP: user authorization verified before library or queue mutations (FR-005, SC-002)
-- Zero disruption to background audio streaming and platform navigation (FR-008)
-- Irreversible queue clearing strictly requires interactive confirmation (`[y/N]`) (FR-013)
-- Must NOT perform natural language intent parsing or render chat shell UI directly, respecting boundaries with Feature 121 and 122 (FR-012)
-
-**Scale/Scope**:
-- 1 feature (Feature 123) within Group 120. Tool dispatching engine + 1 REST action coordination endpoint (`POST /api/v1/agent/assistance/execute`).
-
----
-
-## 3. Current Implementation Baseline vs Planned Work
-
-| Component / Layer | What Currently Exists | What Will Be Implemented in Feature 123 | What Needs Future Confirmation |
-|---|---|---|---|
-| **Client Tool Handlers** | Prototype `agentTools.js` implementing `play_playlist`, `play_tracks`, `playback`, `set_volume`, `queue_add`, `clear_queue`, `like_track`, `navigate`. | Harden `agentTools.js`: add strict parameter validation, catalog pre-flight verification, defensive error handling, and unit test coverage. | Collaborative playlist permission edge cases. |
-| **Interactive Confirmation** | Prototype inline confirmation in `AIHostChat.jsx` awaiting `y`/`n` buttons or keystrokes for `clear_queue`. | Formalize confirmation lifecycle in `data-model.md` and contract schema; ensure accessible focus trap during prompt. | Future multi-action bulk undo options. |
-| **Embedded Rich Widgets** | Prototype `PlaylistCard` rendered when `run.playlistId` is present. | Standardize `EmbeddedWidget` payload contract; support compact album cards and track cards. | Custom themes or expansion to full player view. |
-| **Backend Integration** | Prototype mock generator yielding simulated tool calls in `agentService.js`. | Connect real backend AI Orchestrator delivering structured `tool_call` events over SSE stream (`POST /api/v1/agent/chat`). | Production webhook callbacks for async tool execution if needed. |
-| **Listening History** | Basic player events in `PlayerContext`. | Guarantee `POST /api/v1/users/me/history` is dispatched upon AI-assisted playback start (FR-010, SC-005). | Offline listening history synchronization. |
-
----
-
-## 4. Constitution Check
-
-Checking compliance against repository principles, Team Contract, Proposal, and Project Plan:
-
-| Gate | Status | Notes |
-|---|---|---|
-| **No New Product Scope** | **PASS** | Bounded strictly to 3 action categories in `spec.md` (playback controls, queue management, library interactions). Excludes external model training. |
-| **Group Ownership Boundary** | **PASS** | Group 120 (Nhựt) owns Real-Time Music Assistance. Coordinates with Player/Queue (Huy, Groups 040/050) and Library (Khoa, Group 060) without violating boundaries. |
-| **Data Privacy & Isolation** | **PASS** | Library mutations strictly guarded by Bearer JWT; unauthenticated requests rejected with 401; zero cross-account player control (FR-011, SC-002). |
-| **No Secrets Committed** | **PASS** | Zero credentials or tokens hardcoded in source. |
-| **Language & Conventions** | **PASS** | Documentation in English Markdown; diagrams in Mermaid; API conventions match OpenAPI 3.0 standards. |
-| **Test-First & Verifiable** | **PASS** | Unit, component, contract, and audio continuity test plans defined in [quickstart.md](./quickstart.md) and Section 8. |
-
----
-
-## 5. Project Structure
-
-### Documentation (`specs/120-ai-conversational-agent/123-real-time-music-assistance/`)
-
-```text
-specs/120-ai-conversational-agent/123-real-time-music-assistance/
-├── spec.md                          # Feature specification (Source of truth)
-├── plan.md                          # This implementation plan
-├── research.md                      # Phase 0 architectural research & decisions
-├── data-model.md                    # Phase 1 data model & state machines
-├── quickstart.md                    # Phase 1 validation scenarios
-├── checklists/
-│   └── requirements.md              # Quality checklist
-├── contracts/
-│   ├── README.md                    # Contracts overview & examples
-│   └── real-time-music-assistance-api.json # OpenAPI 3.0.3 specification
-└── ui/
-    ├── 02-music-assistance-conversation.png
-    └── 05-host-unavailable-fallback.png
-```
-
-### Source Code Layout (`src/`)
-
-```text
-src/
-├── backend/
-│   └── src/
-│       ├── controllers/
-│       │   └── assistanceController.js    # Handles POST /api/v1/agent/assistance/execute
-│       ├── routes/
-│       │   └── assistanceRoutes.js        # Route definitions for assistance coordination
-│       ├── services/
-│       │   └── musicAssistanceService.js  # Validates catalog entities & constructs tool directives
-│       └── middlewares/
-│           └── authMiddleware.js          # JWT verification & req.user assignment
-│
-└── frontend/
-    └── src/
-        ├── components/
-        │   ├── chat/
-        │   │   ├── AIHostChat.jsx         # Renders tool call items & confirmation dialog
-        │   │   └── agentTools.js          # Client-side tool registry & local player dispatchers
-        │   └── playlist/
-        │       └── PlaylistCard.jsx       # Embedded compact preview card widget
-        └── context/
-            ├── PlayerContext.jsx          # HTML5 audio element & queue mutations
-            └── AppStore.jsx               # Library state (liked songs, playlists)
-```
-
-**Structure Decision**: Leverages the existing `agentTools.js` and `AIHostChat.jsx` component hierarchy, formalizing the Client-Side Tool Dispatching model without creating redundant state managers.
-
----
-
-## 6. Architecture & Data Flow
-
-### Architectural Overview
-
-```mermaid
-flowchart TD
-    subgraph Client["Frontend Client (Browser)"]
-        UI["Conversational Interface (AIHostChat.jsx)"]
-        ToolExecutor["Tool Dispatcher (executeTool in agentTools.js)"]
-        PlayerCtx["PlayerContext (HTML5 Audio, Queue)"]
-        Store["AppStore (Library, Likes, Playlists)"]
-        CardWidget["PlaylistCard (Interactive Preview)"]
-
-        UI -->|Event: tool_call| ToolExecutor
-        ToolExecutor -->|play_tracks, playback, volume, queue| PlayerCtx
-        ToolExecutor -->|like_track, save_to_playlist| Store
-        UI -->|Event: playlist| CardWidget
-    end
-
-    subgraph Server["Backend API (/api/v1)"]
-        Router["assistanceRoutes.js"]
-        AuthGuard["authMiddleware.js (JWT)"]
-        AssistanceSvc["musicAssistanceService.js"]
-        CatalogRepo["Catalog Repositories (songs, playlists)"]
-
-        Router --> AuthGuard
-        AuthGuard --> AssistanceSvc
-        AssistanceSvc --> CatalogRepo
-    end
-
-    subgraph Database["PostgreSQL Database"]
-        SongsTable[("songs")]
-        PlaylistsTable[("playlists")]
-        LikesTable[("user_liked_songs")]
-        HistoryTable[("listening_history")]
-
-        CatalogRepo --> SongsTable
-        CatalogRepo --> PlaylistsTable
-        Store -->|REST PUT /songs/:id/like| LikesTable
-        PlayerCtx -->|REST POST /users/me/history| HistoryTable
-    end
-
-    UI -.->|SSE Stream with tool_call events| Server
-```
-
-### Detailed Sequence Flow (Including Destructive Confirmation)
+## Request to verified result
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Listener as Authenticated Listener
-    participant UI as AIHostChat.jsx
-    participant Tools as agentTools.js
-    participant Player as PlayerContext (Audio/Queue)
-    participant Store as AppStore / REST API
-
-    Note over Listener,UI: User submits compound command: "xóa hàng chờ rồi đặt âm lượng 50%"
-    
-    UI->>UI: Receive SSE event: tool_call (name: "clear_queue", confirm: "Xóa tất cả bài trong hàng chờ?")
-    UI->>UI: Detect confirm requirement -> pause stream, render [y/N] prompt
-    Listener->>UI: Clicks "y · Đồng ý" (or presses Enter)
-    UI->>Tools: executeTool("clear_queue", args, context)
-    Tools->>Player: player.clearUpcoming()
-    Player-->>Tools: Queue cleared
-    Tools-->>UI: Return { ok: true, output: "Đã xóa hàng chờ" }
-    UI->>UI: Mark tool item as ok (green dot ●)
-    
-    Note over UI,Tools: Dispatch second sequential tool: set_volume(50)
-    UI->>Tools: executeTool("set_volume", { value: 50 }, context)
-    Tools->>Player: player.setVolume(50)
-    Player-->>Tools: Volume updated
-    Tools-->>UI: Return { ok: true, output: "Âm lượng 50%" }
-    UI->>UI: Mark tool item as ok (green dot ●)
-    
-    UI->>UI: Stream conversational response: "Hàng chờ đã trống và âm lượng đặt ở 50%."
-    Listener->>Listener: Hears volume adjust and views cleared queue panel
+    actor Listener
+    participant Chat as React AI Host 121
+    participant Player as Group 040/050 state and media
+    participant Express as Express session and agent service
+    participant AI as FastAPI planner 122
+    participant Gemini
+    participant Owners as Catalog and owning feature APIs
+    Listener->>Chat: Submit goal, command or skill
+    Chat->>Player: Read current track, queue and revisions
+    alt Natural-language goal
+        Chat->>Express: POST agent/chat with protocolVersion 2
+        Express->>Express: Verify session and minimize context
+        Express->>AI: Request sanitized plan proposal
+        AI->>Gemini: Ask for allowlisted operation plan
+        Gemini-->>AI: Proposal and response metadata
+        AI-->>Express: Valid proposal or supported fallback
+        Express-->>Chat: SSE plan and terminal done with provenance
+    else Quick command or built-in skill
+        Chat->>Chat: Validate inputs and compile registered workflow
+    end
+    loop Next step whose dependencies are verified
+        Chat->>Player: Re-read player/queue if relevant
+        Chat->>Owners: Read required catalog or account state
+        opt Protected change
+            Chat-->>Listener: Preview exact change
+            Listener->>Chat: Confirm or Cancel
+        end
+        alt Browser-owned operation
+            Chat->>Player: Apply checked operation
+            Player-->>Chat: Read actual state or media outcome
+        else API-owned operation
+            Chat->>Owners: Apply in listener scope with required conditions
+            Owners-->>Chat: Read authoritative outcome
+        end
+        Chat-->>Listener: Step status and verified result
+    end
 ```
 
----
+Natural-language proposals contain operations and typed references. Derive allowed effects from the original listener goal and constraints independently of the proposed steps. Express validates the whole proposal against that intent, and the browser rechecks it before admission to the runner. A conflicting plan requires a valid replacement or clarification before any step runs. The executor then selects the next declared step after authoritative readback and resolves references from the actual predecessor outputs. A clean matching `done` is required before accepting a remote plan. The browser presents local executor results with the same progress envelope used for direct commands and skills. See the [wire contract](contracts/README.md).
 
-## 7. Technical Approach & Detailed Rules
+### Composer and skills
 
-### 7.1. Tool Registry Implementation (`agentTools.js`)
+121 filters menu entries only for eligible leading triggers. Up/Down highlights, Enter or Tab picks, and inserting a suggestion leaves it editable. A later Send starts work. Preserve local `/help` and `/clear`, thirty-prompt recall, Escape precedence and explicit consent controls. 122 parses arguments and rejects invalid entries before invoking an adapter. Registered skills provide defaults only for fields the listener left unspecified. `/pause` sets paused explicitly. `$focus` reads the player and searches before adding tracks. For a playlist source, use the authenticated Group 060 detail read and filter its tracks in their existing order. `$playlist` searches before creating and filling a private playlist. Both skills default to five tracks and accept up to 20. Keep the shipped registry under the 122/123 boundary and project its availability into 121.
 
-All tools conform to the signature: `(args, { store, player }) => { ok: boolean, output: string }`:
+### Execution and recovery
 
-1. `play_playlist({ playlistId })`:
-   - Looks up playlist in store: `const playlist = store.findPlaylistById(playlistId)`.
-   - If missing or empty: returns `{ ok: false, output: 'Không tìm thấy playlist hoặc playlist trống' }`. Audio continues playing.
-   - If valid: calls `player.playCollection(items, { playlistId, openPlayer: false })`.
-   - Returns `{ ok: true, output: 'Đang phát N bài từ "[Title]"' }`.
-2. `play_tracks({ trackIds })`:
-   - Resolves and filters playable tracks: `trackIds.map(store.findTrack).filter(track => track && store.isPlayable(track.id))`.
-   - If empty: returns `{ ok: false, output: 'Không có bài nào phát được' }`. Audio continues playing.
-   - If valid: calls `player.playCollection(items, { openPlayer: false })`.
-   - Returns `{ ok: true, output: 'Đang phát "[Title]"' }`.
-3. `playback({ action })`:
-   - `pause`: toggles playback if `player.isPlaying`. Returns `Đã tạm dừng`.
-   - `resume`: toggles playback if `!player.isPlaying`. Returns `Đang phát`.
-   - `next`: calls `player.nextTrack()`. Returns `Đã chuyển bài`.
-   - `previous`: calls `player.previousTrack()`. Returns `Đã quay lại bài trước`.
-4. `set_volume({ value })`:
-   - Unmutes audio: `player.setMuted(false)`.
-   - Calls `player.setVolume(value)`.
-   - Returns `{ ok: true, output: 'Âm lượng [value]%' }`.
-5. `queue_add({ trackIds })`:
-   - Appends tracks: `player.addManyToQueue(tracks)`.
-   - Returns count added: `Đã thêm N bài vào hàng chờ`.
-6. `clear_queue()`:
-   - Calls `player.clearUpcoming()`.
-   - Returns `{ ok: true, output: 'Đã xóa hàng chờ' }`.
-7. `like_track({ trackId })`:
-   - Checks auth: if `!store.currentUser`, returns `{ ok: false, output: 'Cần đăng nhập để thích bài hát' }`.
-   - Calls `store.toggleLike(trackId)`.
-   - Returns `{ ok: true, output: 'Đã lưu vào Bài hát đã thích' }`.
-8. `navigate({ path })`:
-   - Calls `navigate(path)`.
-   - Returns `{ ok: true, output: 'Đã mở [path]' }`.
+- Capture a session generation, player intent generation, and relevant queue or resource revision. Recheck them immediately before a change. A manual track change that invalidates a pending target holds it for clarification. Normal elapsed time does not invalidate it. A requested transition verifies media start for the target generation. If it fails, restore the previous playback when possible and wait for an explicit choice before playing another track.
+- Preview targeted protected effects and bind approval to run, step, canonical args, target and revision. An outdated approval produces a fresh preview if still relevant. Cancel and Stop halt unstarted steps. A pending network mutation may already have committed. Reconcile its actual outcome and never start a later step after Stop.
+- After a failure show completed, failed or unverified, and remaining steps. Retry holds the same run and operation identity and reads before resuming. Use a conditional Group 060 insert for a missing middle track when insertion preserves compatible edits. Ask before overriding edits. After a lost delete response, leave the result `unverified` unless Group 060 readback proves the deletion. Keep audio running on unrelated errors. See [data model](data-model.md) and [write contract](contracts/README.md#owning-api-writes).
 
-### 7.2. Destructive-Only Confirmation Policy (FR-013)
+## Actions by owning feature
 
-- Handled directly in `AIHostChat.jsx` via `askConfirm(signal)` Promise bridge:
-  ```javascript
-  const askConfirm = (signal) => new Promise((resolve) => {
-    confirmRef.current = { resolve };
-    signal.addEventListener('abort', () => {
-      if (confirmRef.current?.resolve === resolve) confirmRef.current = null;
-      resolve(false);
-    }, { once: true });
-  });
-  ```
-- Triggered exclusively when `event.confirm` is present (specifically for `clear_queue`).
-- Keyboard controls:
-  - Pressing `y` resolves `true` -> proceeds to execute tool.
-  - Pressing `n` or `Esc` resolves `false` -> updates tool item to `state: 'skipped'`, `output: 'Đã hủy theo yêu cầu'`.
+Paths below use `/api/v1` for existing feature routes. **Run** follows input, state and permission checks. **Confirm** adds a preview bound to the current revision. Persistent mutation adapters re-read via the owner with a fresh request. The browser uses the current session for each authenticated call.
 
-### 7.3. Sequential Tool Execution & Real-Time Indicators (FR-014)
+| Action and owner | Existing API or state to reuse and inputs | Permission and confirmation | Readback or dependency |
+| --- | --- | --- | --- |
+| Metadata search 031 | `GET /search` with `q,type,genre,sort` as applicable | Listener session, public visibility. Run | Ordered real catalog IDs and metadata. Hydrate and validate existing catalog provenance before later use. |
+| Lyrics, semantic, mood 032/033/103 | `GET /search/lyrics`, `GET /search?mode=semantic`, `GET /recommendations/mood-context` and tags. Query and explicit filters | Current caller scope and search rules. Run | Verify filtered catalog evidence, accessible items and playable source separately from ranking. Required for strict instrumental and curated skill inputs. |
+| Discovery 021–025/071/102/103 | Home/Explore/Charts catalog selections, personalized and mood recommendation APIs, recent plays via 071. Genre, activity or discovery kind | Public source or same-account personalized results. Run | Compare named ordered results with source and visible catalog. Defer private recommendations until auth and provenance verified. |
+| Play, pause, resume, next, previous, volume 041/042/045 | `useAudioPlayer` through player adapter. Target song/occurrence, desired status or volume | Current browser session and fresh player generation. Run | Media playing/paused state, position and actual track or volume. Explicit play from queue uses preserving transition. Seek, mute toggle, shuffle and repeat stay later. |
+| Queue read, add, single remove/move, Play Next 051–054 | Owning queue state and `addManyToQueue`, `playNext`, `moveInQueue`; occurrence-aware removal and selection. Song IDs or occurrence IDs and position | Current session and queue revision. Run | Ordered upcoming list, active occurrence and intended effect. Ordinary add deduplicates by song ID. |
+| Clear, bulk reorder/remove and cleanup 052/053 | `clearUpcoming` or owning revision-checked batch mutation; `$clean-queue` selects later occurrences | Current session and queue revision. Confirm | Exact approved occurrences/order and unchanged current track. Group 050 occurrence support is required at release. |
+| List/open/play/queue playlists 061/063/052/131 | `GET /users/me/playlists`, `GET /playlists/:id`. Playlist ID and desired operation | Viewer access checked by 060. Run | Playlist identity, visible playable members, page, media result or queue additions. |
+| Create private playlist, edit metadata, add one or fill workflow-created playlist 061/062/065 | `POST /playlists`, `PUT /playlists/:id`, `POST /playlists/:id/songs`. Title/description, target and ordered song IDs | Create under caller. Metadata by owner, tracks by owner or authorized collaborator. Run | Create receipt and authenticated detail/membership read. Additional conditional write contract required. |
+| Delete playlist, remove saved track, bulk edit existing playlist, visibility change 061/062/065 | `DELETE /playlists/:id`, `DELETE /playlists/:id/songs/:songId`, `PUT /playlists/:id/songs/order`, add endpoint, or playlist update with `status`. Target, change and expected revision | Owner for delete/visibility, track edit rights for tracks. Confirm | Approved membership/order or visibility and access. For delete, verify receipt or authoritative absence as authorized owner. Collaboration membership and standalone generator remain later. |
+| Library list, like/unlike, bookmark 061/062/131 | `GET /users/me/playlists`, `GET /users/me/liked-songs`, `PUT/DELETE /songs/:songId/like`, `PUT /playlists/:id/bookmark`. Track/playlist ID | Current account and visible catalog/playlist. Run | Same-account lists. Aggregate library waits for album/follow reads and never substitutes demo data. |
+| Album metadata, playable tracks, link, play/queue and save/unsave 081–083 | `GET /albums/:id`, `PUT/DELETE /albums/:id/save`, `GET /users/me/saved-albums`. Album ID and action | Public details within visibility. Signed-in save. Run | Verify album layout/link, hydrate each track from current catalog, verify player or queue. Enable saves after same-account reread is verified. |
+| Artist profile, published tracks, play/queue, follow/unfollow 091/092 | `GET /artists/:id`, verified catalog by public artist ID, `PUT/DELETE /artists/:id/follow`, `GET /users/me/following-artists?artistId=…` | Public artist visibility and current account for follows. Run | Profile and catalog visibility, player/queue, or complete follow lookup. Published-song actions need a working owning adapter because the currently registered artist songs path has no content handler. |
+| Recent history and replay 071/040 | Authenticated paginated `GET /users/me/history`, current song catalog and player. Selected history item ID | Same-account history only. Run | Verify actual list/replay. Existing 071 play counting records 30 seconds or 90% for shorter tracks once via AppShell. History delete and extended analytics stay later. |
+| Listener navigation 131 and destination owner | AppRouter allowlisted listener destinations and typed resource IDs | Destination access via owner. Run | Verify committed route and actual entity; preserve active playback. Exclude Studio, Admin and arbitrary URLs. |
 
-- In compound commands, `runAgent` yields tool calls sequentially.
-- For each tool, `AIHostChat.jsx` updates entry state:
-  1. Append tool call with initial `state: 'running'` (sky-blue pulsating dot).
-  2. If confirmation required: `state: 'confirm'` (amber dot) with interactive buttons.
-  3. Dispatch to `executeTool(event, contextRef.current)`.
-  4. On completion: `state: result.ok ? 'ok' : 'error'`, updating output text.
-  5. Proceeds to the next tool in sequence.
+## Implementation order and requirement coverage
 
-### 7.4. Rich Interactive Preview Card Widget (FR-004)
+| Order | Deliverable and dependency | Requirements and acceptance |
+| --- | --- | --- |
+| 1 | Establish v2 request/schema, whole-plan intent validation, strict session and privacy boundary, legacy SSE regressions and fault fixtures. | 121 FR-001/005/008–011, 122 FR-006–011, 123 FR-001–003/005/007/011/012/014. Quickstart 8–9, 19–20 and 24. |
+| 2 | Add 121 composer and progress, 122 parser/registry, verified player bridge and quick commands. Depends on 1 and Groups 040/045. | 121 FR-002–008/012–016, 122 FR-001–007/012–014, 123 FR-004/006–009/014. Quickstart 2 and linked 121/122 checks. |
+| 3 | Add catalog steps, queue revisions and occurrences, preserving transition and confirmation. Playlist-sourced focus reuses the existing authorized Group 060 read. Depends on 2, Groups 030/040/050/103 and explicit catalog evidence. This includes the release gate. | 123 FR-002/006–009/013/014/016. Quickstart 1, 3–5, 10, 12, 18, 21 and 25. |
+| 4 | Add playlist writes with conditional operations, creation receipts and reconciliation. Depends on 1–3 and Group 060 transactional support. | 123 FR-003–007/009/011/013–015. Quickstart 6–8, 11, 14–17, 22 and 26–27. |
+| 5 | Enable remaining listener adapters as owning reads and verification pass. Depends on 1–4 and verified Group 061/071/081–083/091–092/131 availability. | 123 FR-002–006/009–011, including SC-005. Quickstart 13 and owning-feature checks. |
 
-- When an action returns `type: 'playlist'`, `AIHostChat.jsx` captures `run.playlistId`.
-- Upon stream finalization, the component renders:
-  ```jsx
-  {playlist && run.status !== 'running' && (
-    <div className="font-sans">
-      <PlaylistCard compact playlist={playlist} onPlayPlaylist={onPlayPlaylist} isPlaying={isPlaying && currentPlaylistId === playlist.id} />
-    </div>
-  )}
-  ```
-- Allows direct playback control of the recommended playlist from the chat window.
-
-### 7.5. Zero Audio Disruption Resilience Invariant (FR-008, SC-003)
-
-- Defensive catalog checks: If a track or playlist cannot be found, `executeTool` catches the error locally, marks `ok: false`, and never touches the player.
-- The active audio stream continues completely uninterrupted.
-
-### 7.6. Listening History Registration (FR-010, SC-005)
-
-- Any playback initiated via `play_tracks` or `play_playlist` triggers the standard `PlayerContext` playback lifecycle.
-- When audio begins streaming, `PlayerContext` automatically dispatches `POST /api/v1/users/me/history`, recording the listen event.
-
----
-
-## 8. Testing Strategy
-
-### 8.1. Unit & Component Tests
-
-- **Tool Execution Unit Tests (`agentTools.test.js`)**:
-  - Test `play_tracks` with valid track IDs -> calls `player.playCollection`, returns `ok: true`.
-  - Test `play_tracks` with missing IDs -> returns `ok: false`, does NOT call `player.playCollection`.
-  - Test `set_volume` with numeric value -> calls `player.setVolume`, returns formatted output string.
-  - Test `playback` with 'pause', 'resume', 'next', 'previous' -> verifies corresponding player method called.
-  - Test `like_track` with unauthenticated user -> returns `ok: false`, requires login notice.
-- **Interactive Confirmation Component Tests (`AIHostChat.test.jsx`)**:
-  - Dispatch `clear_queue` with confirm -> verify prompt buttons render.
-  - Click `y` -> verify `player.clearUpcoming()` called and tool state turns `ok`.
-  - Click `n` -> verify `player.clearUpcoming()` NOT called and tool state turns `skipped`.
-- **Compound Action Execution Tests**:
-  - Dispatch sequential tools (`queue_add` followed by `set_volume`) -> verify both execute in order and render individual status lines.
-
-### 8.2. Integration & Contract Tests
-
-- **Contract Compliance**:
-  - Verify `POST /api/v1/agent/assistance/execute` against [`real-time-music-assistance-api.json`](./contracts/real-time-music-assistance-api.json).
-- **Listening History Registration**:
-  - Trigger assisted track playback -> verify `listening_history` record created with matching `user_id` and `song_id`.
-
-### 8.3. Audio Continuity Stress Tests (SC-003)
-
-- Start persistent audio playback in `BottomPlayer`.
-- Concurrently dispatch:
-  1. Non-existent track playback request (`play_tracks` with invalid UUID)
-  2. Empty playlist playback request
-  3. Simulated 503 downstream network timeout
-- Verify that in 100% of cases, the active audio stream continues without pause, stutter, or interruption.
-
----
-
-## 9. Risks & Technical Considerations
-
-| Risk / Consideration | Severity | Mitigation Strategy |
-|---|---|---|
-| **Audio Glitches or Stutter during Tool Execution** | Critical | Execute player state mutations synchronously on React context; wrap tool calls in local `try/catch` to isolate from audio element. |
-| **Accidental Deletion of User Playback Queue** | High | Enforce mandatory `[y/N]` interactive confirmation for `clear_queue` (FR-013). |
-| **Race Conditions between Conversational and Manual Player Controls** | Medium | Audio playback state is single-source-of-truth in `PlayerContext`. Assistant commands dispatch to the exact same methods as manual UI clicks. |
-| **Unauthorized Library Mutations** | High | Enforce session token validation in `like_track` and backend REST endpoints (FR-005, SC-002). |
-| **Out-of-Order Execution in Chained Commands** | Medium | Enforce strict sequential execution pipeline in `AIHostChat.jsx` (FR-014). |
-
----
-
-## 10. Readiness for `/speckit.tasks`
-
-This implementation plan satisfies all completion gates:
-1. Requirements from `spec.md` are completely accounted for (FR-001 through FR-014, SC-001 through SC-005).
-2. Interface contracts are fully defined in `contracts/` ([`real-time-music-assistance-api.json`](./contracts/real-time-music-assistance-api.json)).
-3. Entity models, tool schemas, and confirmation state machines are defined in [`data-model.md`](./data-model.md).
-4. Concrete runnable validation scenarios are documented in [`quickstart.md`](./quickstart.md).
-5. Technical decisions, rationale, and alternatives are consolidated in [`research.md`](./research.md).
-6. Technical approach directly builds upon the shipped implementation in `src/frontend/src/components/chat/agentTools.js` and `AIHostChat.jsx`.
-
-Next phase: Execute `/speckit.tasks` to generate ordered, actionable implementation tasks for Feature 123.
+Run quickstart case 28 for SC-004 after the v2 planner, catalog, discovery and verified player paths are in place. [Research](research.md#team-decisions-and-affected-work) records the remaining catalog-owner decision. Catalog certification gates the affected production paths. Contract fixtures can validate those paths in parallel. Phase 1 ends with these documents.
