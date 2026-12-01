@@ -4,17 +4,33 @@
  * against the database catalog and demo repositories before generating execution directives.
  */
 
+import { supabase } from '../../database/supabaseClient.js';
 import { findSongById } from '../repositories/songRepository.js';
 import { demoSongs } from '../data/demoSongs.js';
 import { resolveAudioSource } from '../utils/audioSource.js';
 
-export async function workflowSongEvidence(song) {
+async function readWorkflowFilterEvidence(catalog, songId) {
+  try {
+    const { data, error } = await catalog.rpc('song_workflow_filter_evidence', { p_song_id: String(songId) });
+    if (error || !data) return null;
+    const evidence = {};
+    if (typeof data.instrumental === 'boolean') evidence.instrumental = data.instrumental;
+    if (typeof data.indieViet === 'boolean') evidence.indieViet = data.indieViet;
+    return Object.keys(evidence).length ? evidence : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function workflowSongEvidence(song, { catalog = supabase } = {}) {
   const source = song.is_active === true ? await resolveAudioSource(song) : null;
+  const isCatalogSong = song.source === 'database';
   return {
     playable: Boolean(source),
-    catalogSource: song.source === 'database' ? 'database' : 'demo',
-    // Search rankings and missing lyrics do not establish strict filter eligibility.
-    filterEvidence: null,
+    catalogSource: isCatalogSong ? 'database' : 'demo',
+    filterEvidence: source && isCatalogSong && catalog
+      ? await readWorkflowFilterEvidence(catalog, song.song_id)
+      : null,
   };
 }
 
