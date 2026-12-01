@@ -56,6 +56,8 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                     |
 | 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                     |
 | 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                     |
+| 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                     |
+| 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -7173,3 +7175,144 @@ Cuối lượt, báo task đã xong, lệnh test kèm kết quả và task còn 
 - [x] Chạy `npm --prefix src/frontend run test:agent-workflow:browser`, qua 25 ca. SC-004 đạt 20/20 với fixture, gồm 10 lượt cá nhân hóa và 10 lượt thịnh hành.
 - [x] Chạy migration trong PGlite, kiểm tra build frontend và `git diff --check`. Ghi kết quả vào `docs/test/120_AI_Conversational_Agent_evidence.md`.
 - [ ] Sau khi nhóm catalog chốt trường hoặc tag, chạy các ca bộ lọc trên dữ liệu đã duyệt và nghiệm thu phát hành trên Supabase kiểm thử.
+
+---
+
+## Mục 53: Xác nhận và nối nguồn bằng chứng catalog cho T085
+
+| Trường                   | Nội dung                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                                                  |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                           |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                                   |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement`                                                                   |
+| Mục đích                 | Cấp `filterEvidence` của AI Host từ dữ liệu catalog đã được xác nhận và xác định phần nghiệm thu còn thiếu. |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Feature 120, chỉ xử lý T085. Đặt SPECIFY_FEATURE_DIRECTORY thành
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+và SPECIFY_FEATURE_NO_PERSIST=1 khi chạy prerequisite check.
+
+Đối chiếu schema, tài liệu catalog và xác nhận của catalog owner để tìm
+trường hoặc tag chính thức cho “không lời” và “indie Việt”. Nếu chưa có
+xác nhận, đề xuất trường/tag ứng viên và ghi rõ quyết định còn thiếu.
+Chỉ dùng nguồn đã được xác nhận để cấp filterEvidence. Khi thiếu bằng
+chứng, giữ bộ lọc ở trạng thái unavailable.
+
+Với dữ liệu đã duyệt trên Supabase kiểm thử, chạy quickstart 1, 3, 6 và 25.
+Dùng cả bản ghi đạt và không đạt. Ghi nguồn bằng chứng, ID bài, thứ tự
+queue/playlist và trạng thái phát thực tế vào evidence của Feature 120.
+Chỉ đánh [X] T085 khi các ca bắt buộc đã được xác minh.
+```
+
+```text
+đề xuất
+```
+
+```text
+chấp nhận đề xuất
+```
+
+```text
+Đã có xác nhận của catalog owner
+```
+
+```text
+đề xuất
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu schema và tài liệu catalog, rồi ghi nhận catalog owner đã xác nhận `songs.is_instrumental` cho nhạc không lời và tag `indie-viet` theo `song_id` cho Indie Việt.
+- Thêm `013_catalog_workflow_filters.sql` và nối hàm đọc bằng chứng với `GET /api/v1/songs/:id?view=workflow`. API trả giá trị boolean đã phân loại. Khi tra cứu lỗi hoặc cả hai giá trị đều thiếu, API trả `filterEvidence: null` và workflow báo bộ lọc không khả dụng nếu không xác minh được bài phù hợp.
+- Ghi bộ dữ liệu đề xuất và kết quả dự kiến cho từng ca vào `docs/test/120_AI_Conversational_Agent_evidence.md`. T085 và T086 còn mở.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                       | Quyết định           | Lý do                                                                                                    |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Cột `is_instrumental`      | Dùng                 | `true` xác nhận bài không lời, `false` là có lời và `NULL` là chưa phân loại.                            |
+| Tag `indie-viet`           | Dùng                 | Bảng `song_catalog_tags` lưu `matches` theo `song_id`. Thiếu bản ghi nghĩa là chưa phân loại.            |
+| Đọc `filterEvidence`       | Dùng RPC của catalog | Backend đọc hai nguồn đã xác nhận. `genre`, lời bài hát trống và điểm xếp hạng chỉ là dữ liệu tham khảo. |
+| Bản ghi để nghiệm thu      | Đề xuất              | Cần bài đạt, bài không đạt, bài chưa phân loại, media phát được và playlist nguồn `Học bài`.             |
+
+### Cách kiểm chứng
+
+- [x] Chạy prerequisite check với thư mục Feature 123 và `SPECIFY_FEATURE_NO_PERSIST=1`. Checklist đạt 16/16.
+- [x] Chạy 25 ca backend qua `node --test` với `workflowCatalogEvidence.test.js`, `songStream.test.js` và `songLyrics.test.js`. Kiểm tra migration trên PGlite, quyền gọi RPC và cả ba trạng thái phân loại.
+- [x] Chạy 5 ca Chromium với fixture và audio thử. Kiểm tra thứ tự hàng chờ, bài đang phát và Retry giữ đúng ID playlist.
+- [ ] Chạy quickstart 1, 3, 6 và 25 với bản ghi đã duyệt trên Supabase kiểm thử.
+
+---
+
+## Mục 54: Dựng Supabase cục bộ và kiểm tra môi trường T085
+
+| Trường                   | Nội dung                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                                |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                         |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                 |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement`                                                 |
+| Mục đích                 | Chuẩn bị Supabase riêng cho T085 và ghi điều kiện cần để chạy bốn ca trên UI và API thật. |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục T085 của Feature 120. Dùng feature directory
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+với SPECIFY_FEATURE_NO_PERSIST=1. Bắt đầu từ mục T085 trong
+docs/test/120_AI_Conversational_Agent_evidence.md.
+
+Kiểm tra Docker và chuẩn bị Supabase CLI. Dùng cấu hình và thứ tự
+migration trong src/backend/tests/integration/services/run-local.sh
+để dựng Supabase cục bộ tách biệt, áp dụng thêm migration 012 và 013,
+rồi giữ stack hoạt động đến khi chạy xong các ca tích hợp.
+
+Dùng bản ghi đã được catalog owner duyệt và có media phát được.
+Bộ dữ liệu cần có ứng viên đạt, không đạt, chưa phân loại và playlist
+nguồn Học bài. Các ID trong evidence là ID đề xuất. Ghi ID thực tế
+và trạng thái phân loại của từng ứng viên.
+
+Chạy quickstart 1, 3, 6 và 25 qua UI và API thật trên stack kiểm thử.
+Ghi filterEvidence, thứ tự queue hoặc playlist, ID bài đang phát và
+thời gian phát trước/sau. Ở ca 6, mô phỏng lỗi sau khi bài đầu đã được
+lưu, rồi dùng API xác minh Retry giữ nguyên ID playlist và mỗi bài
+xuất hiện đúng một lần theo thứ tự.
+
+Cập nhật evidence theo từng ca. Chỉ đánh [X] T085 khi cả bốn ca đạt.
+Nếu vướng môi trường hoặc dữ liệu chưa được duyệt, ghi đúng điều kiện
+còn thiếu và ca bị ảnh hưởng. Sau khi T085 đạt, dùng kết quả này cho T086.
+```
+
+```text
+nếu thếu deploy thì bạn cứ deploy nha
+```
+
+### Tóm tắt phản hồi của AI
+
+- Khởi động Docker Desktop và dùng Supabase CLI `2.76.17`, cùng phiên bản với CI. Dựng stack riêng tại `http://127.0.0.1:54351`, dùng thứ tự migration của `run-local.sh` và áp dụng thêm `012_playlist_workflows.sql` cùng `013_catalog_workflow_filters.sql`.
+- Qua 5/5 ca tích hợp Express, Firebase Auth Emulator và Supabase. Chromium đăng nhập bằng phiên thật và hiển thị thông báo thiếu bằng chứng khi chạy `$focus` trên catalog trống. API xác minh gửi lại cùng khóa tạo trả về đúng ID playlist riêng tư rỗng.
+- Kiểm tra lại sau yêu cầu về deploy. Stack vẫn hoạt động, catalog có 0 bài và chưa có playlist nguồn `Học bài`. Ghi trạng thái của từng ca 1, 3, 6 và 25 vào `docs/test/120_AI_Conversational_Agent_evidence.md`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                       | Quyết định            | Lý do                                                                                                        |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Stack Supabase riêng       | Dùng và giữ hoạt động | Stack cục bộ đã áp hai migration cần thiết và sẵn sàng nạp dữ liệu đã duyệt.                                 |
+| Baseline cục bộ            | Bổ sung hai phần      | Thêm `songs.lyrics` cho semantic search và identity cho `playlists.playlist_id` để API tạo playlist sinh ID. |
+| ID trong evidence          | Giữ làm đề xuất       | Cần ID thực tế, giá trị phân loại và media đã duyệt trước khi chạy các ca catalog.                           |
+| T085 và T086               | Giữ trạng thái mở     | T086 dùng kết quả nghiệm thu của T085 sau khi cả bốn ca đạt.                                                 |
+
+### Cách kiểm chứng
+
+- [x] Đọc lịch sử migration trong PostgreSQL và xác nhận `012`, `013` đã áp dụng. Kiểm tra các container Supabase vẫn hoạt động.
+- [x] Chạy `local.integration.mjs` với Supabase thật và Firebase Auth Emulator `15.37.0`. Qua 5/5 ca kiểm tra phiên và quyền qua API.
+- [x] Kiểm tra PostgREST trả `null` cho bài chưa có và chặn vai trò `anon`. Qua smoke `$focus` trong Chromium và ca gửi lại khóa tạo playlist qua API thật.
+- [ ] Nạp bản ghi catalog đã duyệt và chạy quickstart 1, 3, 6 và 25. Ghi `filterEvidence`, thứ tự hàng chờ hoặc playlist, ID bài và thời gian phát trước/sau.
+- [ ] Ở ca 6, mô phỏng lỗi sau khi lưu bài đầu. Đọc lại cùng playlist sau Retry và đối chiếu mỗi bài xuất hiện đúng một lần theo thứ tự.
