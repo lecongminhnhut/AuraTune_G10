@@ -1,6 +1,7 @@
 import { apiFetch } from '../services/sessionApiClient.js';
 import { mockAgentStream } from './aiMockData.js';
 import { sanitizeClientPrompt } from './piiSanitizer.js';
+import { collectWorkflowTurn } from './agentWorkflowProtocol.js';
 
 /**
  * Splits compound prompt into clauses at client edge (FR-005)
@@ -405,6 +406,20 @@ export async function* runAgent(prompt, { context = {}, signal } = {}) {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export async function requestWorkflow(prompt, { workflowId, signal, onEvent } = {}) {
+  const response = await apiFetch('/agent/chat', {
+    method: 'POST',
+    headers: { Accept: 'text/event-stream' },
+    body: JSON.stringify({ protocolVersion: 2, workflowId, prompt }),
+    retryUnauthorized: false,
+    signal,
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+    throw new Error(response.status === 401 ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' : 'AI Host chưa nhận được yêu cầu. Vui lòng thử lại.');
+  }
+  return collectWorkflowTurn(response.body, workflowId, { signal, onEvent });
 }
 
 export default {

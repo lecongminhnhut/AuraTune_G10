@@ -12,6 +12,7 @@
     "test:follow": "node --import ./tests/register-loader.js --test src/services/sessionApiClient.follow.test.js src/services/followArtistService.test.js src/hooks/useArtistFollowing.test.js src/hooks/useArtistFollowing.session.test.js src/components/artist/FollowButton.follow.test.jsx src/components/artist/FollowButton.unfollow.test.jsx src/pages/Artist/FollowingPage.test.jsx"
   },
   "dependencies": {
+    "ajv": "8.20.0",
     "auratune": "file:../..",
     "firebase": "^13.2.0",
     "lucide-react": "^1.57.0",
