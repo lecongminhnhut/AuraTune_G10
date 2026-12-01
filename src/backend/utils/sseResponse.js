@@ -58,6 +58,21 @@ export function createSSEResponse(res) {
   };
 }
 
+export function createWorkflowSSEResponse(res, workflowId) {
+  const stream = createSSEResponse(res);
+  let sequence = 0;
+  const send = (type, fields) => stream.sendRaw(type, { protocolVersion: 2, workflowId, sequence: ++sequence, type, ...fields });
+  return {
+    isClosed: stream.isClosed,
+    sendThinking: text => send('thinking', { text }),
+    sendText: delta => send('text', { delta }),
+    sendPlan: plan => send('plan', { plan }),
+    sendError: (message, code = 'AI_SERVICE_UNAVAILABLE') => send('error', { message, code }),
+    sendDone: fields => { send('done', fields); stream.end(); },
+    end: stream.end,
+  };
+}
+
 export default {
   initSSEResponse,
   formatSSEEvent,
