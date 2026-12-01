@@ -2,6 +2,7 @@ import { findSongById, listCatalogSongs, SongLookupError } from '../repositories
 import { resolveAudioSource } from '../utils/audioSource.js';
 import { parseByteRange } from '../utils/httpRange.js';
 import { parseLyrics } from '../utils/lyrics.js';
+import { workflowSongEvidence } from '../services/catalogValidationService.js';
 
 // Endpoint bài hát cho trình phát (Group 040: 041 điều khiển phát, 042 tiến trình/tua).
 
@@ -62,6 +63,7 @@ export async function getSong(req, res) {
         duration: song.duration,
         is_active: song.is_active,
         stream_url: `/api/v1/songs/${encodeURIComponent(song.song_id)}/stream`,
+        ...(req.query.view === 'workflow' ? await workflowSongEvidence(song) : {}),
       },
     });
   } catch (error) {

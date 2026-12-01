@@ -60,7 +60,8 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
             <ol className="mt-2 space-y-1">
               {upcoming.map((item, index) => (
                 <li
-                  key={item.id}
+                  key={item.occurrenceId ?? item.id}
+                  data-occurrence-id={item.occurrenceId}
                   draggable
                   onDragStart={(event) => { setDragIndex(index); event.dataTransfer.effectAllowed = 'move' }}
                   onDragOver={(event) => { event.preventDefault(); setOverIndex(index) }}
@@ -69,7 +70,7 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
                   className={`group flex items-center gap-2 rounded-xl p-2 transition hover:bg-white/[0.05] ${dragIndex === index ? 'opacity-40' : ''} ${overIndex === index && dragIndex !== index ? 'ring-1 ring-violet-300/50' : ''}`}
                 >
                   <span className="cursor-grab text-zinc-600 group-hover:text-zinc-300" title="Kéo để sắp xếp"><GripVertical size={15} aria-hidden="true" /></span>
-                  <button type="button" onClick={() => player.playFromQueue(item.id)} aria-label={`Phát ngay ${item.title}`} className="relative shrink-0 overflow-hidden rounded-md">
+                  <button type="button" onClick={() => player.playFromQueue(item.occurrenceId ?? item.id)} aria-label={`Phát ngay ${item.title}`} className="relative shrink-0 overflow-hidden rounded-md">
                     <TrackCover track={item} className="h-10 w-10" />
                     <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100"><Play size={14} fill="currentColor" /></span>
                   </button>
@@ -79,7 +80,7 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
                   </div>
                   <div className="flex shrink-0 items-center">
                     <button type="button" onClick={() => onAddToPlaylist?.(item)} aria-label={`Thêm ${item.title} vào playlist`} title="Thêm vào playlist" className="rounded p-1 text-zinc-500 transition hover:text-violet-300"><ListPlus size={16} /></button>
-                    <button type="button" onClick={() => player.removeFromQueue(item.id)} aria-label={`Xóa ${item.title} khỏi danh sách chờ`} className="rounded p-1 text-zinc-500 transition hover:text-rose-300"><X size={15} /></button>
+                    <button type="button" onClick={() => item.occurrenceId ? player.removeUpcomingOccurrence(item.occurrenceId) : player.removeFromQueue(item.id)} aria-label={`Xóa ${item.title} khỏi danh sách chờ`} className="rounded p-1 text-zinc-500 transition hover:text-rose-300"><X size={15} /></button>
                   </div>
                 </li>
               ))}

@@ -77,6 +77,15 @@ export function sanitizePii(text) {
   };
 }
 
+// Client-supplied track IDs and display text may describe private content.
+// Keep entity resolution local until an owning catalog has verified it.
+export function sanitizeWorkflowProviderRequest({ workflowId, prompt }) {
+  const filtered = sanitizePrompt(prompt)
+    .replace(/\b(?:Bearer\s+\S+|(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\s*[:=]\s*\S+)/gi, REDACTION_TOKENS.CREDENTIAL)
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, REDACTION_TOKENS.CREDENTIAL);
+  return { protocolVersion: 2, workflowId, prompt: Array.from(filtered).slice(0, 500).join('') };
+}
+
 export default {
   sanitizePrompt,
   sanitizePii,

@@ -79,3 +79,41 @@ def test_provider_failure_discards_speculative_calls(monkeypatch, reason):
     assert events[-1]["type"] == "done"
     assert events[-1]["provider"] == "local_fallback"
     assert events[-1]["reason"] == reason
+
+
+def read_workflow(prompt):
+    async def collect():
+        return [json.loads(frame.splitlines()[1][6:]) async for frame in agent.stream_workflow(prompt, "w-fixture")]
+
+    return asyncio.run(collect())
+
+
+def test_v2_plan_and_done_have_same_identity_and_provider_metadata(monkeypatch):
+    body = {"steps": [{"stepId": "s1", "dependsOn": [],
+                        "op": "player.setPlayback", "args": {"state": "paused"}}], "constraints": {}}
+    model = AsyncMock(return_value=SimpleNamespace(text=json.dumps(body), model_version="fixture-v2", response_id="r-1"))
+    monkeypatch.setattr(agent, "generate_workflow_proposal", model)
+    thinking, plan, terminal = read_workflow("Tạm dừng")
+    assert [thinking["sequence"], plan["sequence"], terminal["sequence"]] == [1, 2, 3]
+    assert plan["plan"]["planId"] == terminal["planId"] and terminal["outcome"] == "ready"
+    assert terminal["source"] == {"provider": "gemini", "model": "fixture-v2", "responseId": "r-1"}
+
+
+@pytest.mark.parametrize("reason", ["model_not_found", "timeout"])
+def test_v2_provider_failure_only_uses_strict_fallback(monkeypatch, reason):
+    class NotFound(Exception):
+        code = 404
+
+    async def fail(_prompt):
+        if reason == "model_not_found":
+            raise NotFound()
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(agent, "generate_workflow_proposal", fail)
+    monkeypatch.setattr(agent.settings, "GEMINI_CHAT_TIMEOUT_SECONDS", 0.01)
+    events = read_workflow("Bài đang phát là gì?")
+    assert all(event["type"] != "plan" for event in events)
+    assert events[-1]["source"] == {"provider": "local_fallback", "reason": reason}
+    events = read_workflow("Tạm dừng")
+    assert events[1]["plan"]["steps"][0]["args"] == {"state": "paused"}
+    assert events[-1]["outcome"] == "ready"

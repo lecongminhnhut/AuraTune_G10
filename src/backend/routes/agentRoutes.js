@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateToken } from '../middleware/authMiddleware.js';
+import { authenticateToken, authenticateWorkflowToken } from '../middleware/authMiddleware.js';
 import { getAgentHealth, streamAgentChat } from '../controllers/agentController.js';
 
 const router = Router();
@@ -8,6 +8,12 @@ const router = Router();
 router.get('/health', getAgentHealth);
 
 // POST /api/v1/agent/chat - Protected SSE chat stream
-router.post('/chat', authenticateToken, streamAgentChat);
+const authenticateChat = (req, res, next) =>
+  (Object.hasOwn(req.body ?? {}, 'protocolVersion') ? authenticateWorkflowToken : authenticateToken)(req, res, next);
+router.post('/chat', authenticateChat, streamAgentChat);
+
+router.get('/session', authenticateWorkflowToken, (_req, res) => {
+  res.set('Cache-Control', 'private, no-store').status(204).end();
+});
 
 export default router;

@@ -5,7 +5,7 @@ import { getDurationSeconds } from './playback.js'
 // luôn ở trạng thái tạm dừng. Âm lượng cố ý không được lưu qua lần tải lại trang.
 
 export const PLAYER_STORAGE_KEY = 'auratune:player'
-const VERSION = 1
+const VERSION = 2
 const REPEAT_MODES = ['off', 'all', 'one']
 
 export function browserStorage() {
@@ -22,6 +22,8 @@ export function savePlayerSnapshot(storage, state) {
     v: VERSION,
     trackId: state.track.id,
     queueIds: state.queue.map((track) => track.id),
+    queueOccurrences: state.queue.map(track => track.occurrenceId ?? null),
+    currentOccurrenceId: state.currentOccurrenceId ?? null,
     playlistId: state.playlistId ?? null,
     elapsed: Math.floor(state.elapsed),
     shuffle: state.shuffle,
@@ -42,24 +44,37 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
   } catch {
     return null
   }
-  if (!snapshot || snapshot.v !== VERSION || typeof snapshot.trackId !== 'string') return null
+  if (!snapshot || ![1, VERSION].includes(snapshot.v) || typeof snapshot.trackId !== 'string') return null
 
   const track = findTrack(snapshot.trackId)
   if (!track || !isPlayable(track.id)) return null
 
   const seen = new Set()
-  const queue = (Array.isArray(snapshot.queueIds) ? snapshot.queueIds : [])
-    .map((id) => (typeof id === 'string' ? findTrack(id) : null))
-    .filter((item) => item && !seen.has(item.id) && seen.add(item.id) && (item.id === track.id || isPlayable(item.id)))
-  if (!queue.some((item) => item.id === track.id)) queue.unshift(track)
+  const queue = (Array.isArray(snapshot.queueIds) ? snapshot.queueIds : []).flatMap((id, index) => {
+    const item = typeof id === 'string' ? findTrack(id) : null
+    if (!item || !isPlayable(id)) return []
+    const saved = snapshot.v === VERSION && Array.isArray(snapshot.queueOccurrences) ? snapshot.queueOccurrences[index] : null
+    let occurrenceId = typeof saved === 'string' && saved && !seen.has(saved) ? saved : 'restored-' + index
+    while (seen.has(occurrenceId)) occurrenceId += '-'
+    seen.add(occurrenceId)
+    return [{ ...item, occurrenceId }]
+  })
+  if (!queue.some(item => item.id === track.id)) {
+    let occurrenceId = 'restored-active'
+    while (seen.has(occurrenceId)) occurrenceId += '-'
+    queue.unshift({ ...track, occurrenceId })
+  }
+  const active = queue.find(item => item.id === track.id && item.occurrenceId === snapshot.currentOccurrenceId)
+    ?? queue.find(item => item.id === track.id)
 
   const ids = new Set(queue.map((item) => item.id))
   const duration = getDurationSeconds(track.duration)
   const elapsed = Number.isFinite(snapshot.elapsed) ? Math.max(0, Math.min(snapshot.elapsed, Math.max(0, duration - 1))) : 0
 
   return {
-    track,
+    track: active,
     queue,
+    currentOccurrenceId: active.occurrenceId,
     playlistId: typeof snapshot.playlistId === 'string' ? snapshot.playlistId : null,
     elapsed,
     shuffle: snapshot.shuffle === true,

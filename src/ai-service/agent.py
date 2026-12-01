@@ -180,3 +180,136 @@ async def stream_agent(prompt: str, context: dict | None = None) -> AsyncGenerat
     yield format_sse("done", {
         "type": "done", "totalDurationMs": int((time.monotonic() - started_at) * 1000), **source,
     })
+
+
+WORKFLOW_INSTRUCTION = """
+You are the AuraTune listener planner. Return a JSON object with either
+{"steps":[...], "constraints":{...}} or {"reply":"short Vietnamese text"}.
+An operation is a proposal. Never say it has already run. Never invent IDs or
+decide permission, confirmation, access or success. If the intent is ambiguous,
+return a reply asking the listener to specify it.
+
+Each step has string stepId, op, array dependsOn and object args. Use ordered
+steps, depending on the previous step and any step explicitly referenced in args.
+Exact words from the listener identify names, quotes, search terms and filters.
+For a search use catalog.search with mode ("metadata", "semantic", "lyrics" or
+"mood"), query (verbatim term after the search verb and entity label), limit (5
+unless looking up a single track, then 1), and entityType ("tracks", "artists",
+"albums", "playlists"). For "không lời" use semantic, instrumental:true and
+constraints.instrumental:true. Queue addition uses queue.add with tracks pointing
+to {stepId,output:"tracks"}. To play the nth result use player.play with track
+{stepId,output:"track_at",index:n}, queuePolicy:"preserve_upcoming". Example:
+"Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu" yields search
+for "nhạc không lời để học", queue those tracks, then play index 1 with both
+search and queue dependencies. "Thêm bài A vào hàng chờ rồi đặt âm lượng 60%"
+searches "A" with limit 1, queues that result and sets player.volume percent:60.
+Always keep playback untouched for a read, recommendation or "giữ bài đang
+phát"/"đừng đổi bài đang phát". In the last two cases include
+constraints.keepCurrentPlayback:true.
+
+For broad playback ("Bật nhạc đi", "Phát vài bài đi", "Chọn nhạc rồi phát giúp
+mình", or equivalent), use catalog.discover args {view:"personalized"}, then
+player.play using index 1. The owner handles trending fallback. Other discovery
+views include "charts", "new_releases", "mood", "genre" and "recent".
+player.read has {}; player.setPlayback has {state:"paused"|"playing"};
+player.skip has {direction:"next"|"previous"}; player.volume has {percent:0..100};
+queue.read, queue.clear, library.list, playlist.list and history.list have {}.
+"Bài đang phát là gì?" can use player.read. "Bài này" is "ref:track:current",
+and "bài thứ hai" without a search in this turn is "ref:track:ordinal:2".
+
+Playlist names use "ref:playlist:name:" plus the exact name, supplied links use
+"ref:playlist:link:" plus the original link, and "vừa tạo" uses "ref:playlist:last".
+playlist.add takes {playlist,tracks}; playlist.visibility takes
+{playlistId,status:"Public"|"Private"}; playlist.delete takes {playlistId}.
+playlist.create takes {title,visibility:"Private"}; playlist.edit takes
+{playlistId,title} or {playlistId,description}; playlist.remove and
+playlist.reorder take {playlistId,tracks}. Use "ref:track:name:" plus the
+explicit title in a named add/remove or like and "ref:member:ordinal:" plus
+the requested 1-based position for ordering a playlist. library.like takes
+{songId,liked}, library.bookmark takes {playlistId}, library.saveAlbum takes
+{albumId,saved}, and library.followArtist takes {artistId,followed}. Use
+"ref:artist:current" for "nghệ sĩ này". history.replay takes {entryId}
+using "ref:history:ordinal:" plus the requested 1-based position.
+For playlist details or play use
+catalog.collection {kind:"playlist",id:playlistRef,action:"details"|"play"}.
+For album or artist use kind "album" or "artist" and id "ref:catalog:name:"
+plus the name. navigation.open uses {destination,entityId} with the named
+listener page and its reference if applicable. Never propose Studio, Admin,
+arbitrary URLs, scripts or unrequested effects. Keep constraints {} when no
+explicit constraint applies.
+"""
+
+
+async def generate_workflow_proposal(prompt: str):
+    config = types.GenerateContentConfig(
+        system_instruction=WORKFLOW_INSTRUCTION, temperature=0.0,
+        response_mime_type="application/json", max_output_tokens=4096,
+        thinking_config=types.ThinkingConfig(thinking_budget=0)
+        if settings.GEMINI_MODEL == "gemini-2.5-flash" else None,
+    )
+    async with get_gemini_client().aio as client:
+        return await client.models.generate_content(
+            model=settings.GEMINI_MODEL, contents=prompt, config=config,
+        )
+
+
+def workflow_fallback(prompt: str) -> dict | None:
+    folded = unicodedata.normalize("NFD", prompt.casefold().replace("đ", "d"))
+    command = "".join(c for c in folded if not unicodedata.combining(c)).strip().rstrip(".?!")
+    if re.fullmatch(r"(tam dung|dung lai|pause)( nhac)?", command):
+        return {"op": "player.setPlayback", "args": {"state": "paused"}}
+    if re.fullmatch(r"(tiep tuc|phat tiep|resume)( phat| nhac)?", command):
+        return {"op": "player.setPlayback", "args": {"state": "playing"}}
+    return None
+
+
+async def stream_workflow(prompt: str, workflow_id: str) -> AsyncGenerator[str, None]:
+    started = time.monotonic()
+    sequence = 0
+
+    def event(kind: str, **fields) -> str:
+        nonlocal sequence
+        sequence += 1
+        return format_sse(kind, {
+            "protocolVersion": 2, "workflowId": workflow_id, "sequence": sequence, "type": kind, **fields,
+        })
+
+    yield event("thinking", text="Đang lập kế hoạch...")
+    source = {"provider": "local_fallback", "reason": "missing_key"}
+    plan = None
+    reply = ""
+    outcome = "needs_clarification"
+    if settings.GEMINI_API_KEY:
+        try:
+            response = await asyncio.wait_for(generate_workflow_proposal(prompt), settings.GEMINI_CHAT_TIMEOUT_SECONDS)
+            proposal = json.loads(response.text or "{}")
+            source = {"provider": "gemini", "model": response.model_version or settings.GEMINI_MODEL}
+            if response.response_id:
+                source["responseId"] = response.response_id
+            if isinstance(proposal, dict) and isinstance(proposal.get("steps"), list) and proposal["steps"]:
+                plan = {"steps": proposal["steps"], "constraints": proposal.get("constraints", {})}
+            elif isinstance(proposal, dict) and isinstance(proposal.get("reply"), str) and proposal["reply"].strip():
+                outcome = "reply"
+                reply = proposal["reply"].strip()[:2000]
+        except Exception as error:
+            code = getattr(error, "code", None)
+            reason = "timeout" if isinstance(error, TimeoutError) else "model_not_found" if code == 404 else "provider_error"
+            source = {"provider": "local_fallback", "reason": reason}
+            logger.warning("AI Host workflow provider failed: %s", reason)
+    if source["provider"] == "local_fallback":
+        step = workflow_fallback(prompt)
+        if step:
+            plan = {"steps": [{"stepId": "s1", "dependsOn": [], **step}], "constraints": {}}
+        else:
+            outcome = "unavailable"
+            reply = "Gemini tạm thời không phản hồi."
+
+    fields = {}
+    if plan:
+        outcome = "ready"
+        fields["planId"] = workflow_id
+        yield event("plan", plan={**plan, "workflowId": workflow_id, "planId": workflow_id})
+    elif reply:
+        yield event("text", delta=reply)
+    yield event("done", outcome=outcome, source=source,
+                totalDurationMs=int((time.monotonic() - started) * 1000), **fields)

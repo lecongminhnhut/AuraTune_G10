@@ -23,6 +23,38 @@ export function authenticateStudioToken(req,res,next) {
   return authenticateFollowToken(req,res,()=>{req.studioPrincipal=req.followPrincipal;next();});
 }
 
+export async function authenticateWorkflowToken(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
+  const reject = (status, code) => res.status(status).json({
+    success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn', data: null, error: { code, details: [] },
+  });
+  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+  if (!match) return reject(401, 'UNAUTHORIZED');
+  let claims;
+  try {
+    claims = jwt.verify(match[1], JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return reject(401, 'UNAUTHORIZED');
+  }
+  const { user_id: userId, session_id: sessionId } = claims;
+  if (typeof userId !== 'string' || !userId || typeof sessionId !== 'string' || !sessionId) {
+    return reject(401, 'UNAUTHORIZED');
+  }
+  try {
+    const [session, user] = await Promise.all([db.findSessionById(sessionId), db.findUserById(userId)]);
+    const now = Date.now();
+    if (!user || user.is_banned || session?.user_id !== userId || session.is_revoked ||
+        !(Date.parse(session.expires_at) > now && Date.parse(session.inactive_at) > now) ||
+        (session.device_info && session.device_info !== req.headers['user-agent'])) {
+      return reject(401, 'UNAUTHORIZED');
+    }
+    req.user = { id: userId, user_id: userId, session_id: sessionId, device: req.headers['user-agent'] || null, role: user.role };
+  } catch {
+    return reject(503, 'AUTH_STORAGE_UNAVAILABLE');
+  }
+  return next();
+}
+
 export async function authenticateToken(req, res, next) {
   const isStatsRoute =
     req.baseUrl?.startsWith('/api/v1/users/me/stats') ||
