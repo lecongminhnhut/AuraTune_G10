@@ -11,7 +11,10 @@ export function PlaylistFormDialog() {
   const store = useStore()
   const dialog = store.ui.playlistDialog
   const editing = dialog?.mode === 'edit' ? dialog.playlist : null
-  const [title, setTitle] = useState(editing?.title ?? '')
+  // Bài được thêm sẵn khi tạo: một bài (menu "Thêm vào playlist") hoặc cả hàng chờ (051-FR-012).
+  const fromQueue = !editing && dialog?.source === 'queue'
+  const initialTrackIds = editing ? [] : (dialog?.initialTrackIds ?? (dialog?.initialTrackId ? [dialog.initialTrackId] : []))
+  const [title, setTitle] = useState(editing?.title ?? dialog?.initialTitle ?? '')
   const [description, setDescription] = useState(editing?.description ?? '')
   const [cover, setCover] = useState(editing?.cover ?? 'aurora')
   const [status, setStatus] = useState(editing?.status ?? 'Private')
@@ -39,8 +42,10 @@ export function PlaylistFormDialog() {
       } catch (submitError) { setError(submitError.message); return }
     } else {
       try {
-        const id = await store.createPlaylist({ title, description, cover, trackIds: dialog.initialTrackId ? [dialog.initialTrackId] : [] })
-        store.toast(dialog.initialTrackId ? `Đã tạo “${title.trim()}” và thêm bài hát.` : `Đã tạo playlist “${title.trim()}”.`)
+        const id = await store.createPlaylist({ title, description, cover, trackIds: initialTrackIds })
+        store.toast(fromQueue
+          ? `Đã lưu ${initialTrackIds.length} bài từ danh sách chờ vào “${title.trim()}”.`
+          : initialTrackIds.length ? `Đã tạo “${title.trim()}” và thêm bài hát.` : `Đã tạo playlist “${title.trim()}”.`)
         navigate(`/playlist/${id}`)
       } catch (submitError) { setError(submitError.message); return }
     }
@@ -48,7 +53,12 @@ export function PlaylistFormDialog() {
   }
 
   return (
-    <Modal title={editing ? 'Chỉnh sửa playlist' : 'Tạo playlist mới'} description={editing ? 'Đổi tên, mô tả hoặc ảnh bìa.' : 'Đặt tên và mô tả để dễ tìm lại sau này.'} onClose={store.closePlaylistDialog} labelledBy="playlist-form-title">
+    <Modal
+      title={editing ? 'Chỉnh sửa playlist' : fromQueue ? 'Lưu danh sách chờ thành playlist' : 'Tạo playlist mới'}
+      description={editing ? 'Đổi tên, mô tả hoặc ảnh bìa.' : fromQueue ? `${initialTrackIds.length} bài đang phát và tiếp theo sẽ được thêm theo đúng thứ tự trong danh sách chờ.` : 'Đặt tên và mô tả để dễ tìm lại sau này.'}
+      onClose={store.closePlaylistDialog}
+      labelledBy="playlist-form-title"
+    >
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-xs font-semibold text-zinc-200">
           Tên playlist
@@ -76,7 +86,7 @@ export function PlaylistFormDialog() {
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={store.closePlaylistDialog} className={secondaryButton}>Hủy</button>
-          <button type="submit" disabled={submitting} aria-busy={submitting} className={`${primaryButton} disabled:cursor-wait disabled:opacity-60`}>{submitting ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : 'Tạo playlist'}</button>
+          <button type="submit" disabled={submitting} aria-busy={submitting} className={`${primaryButton} disabled:cursor-wait disabled:opacity-60`}>{submitting ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : fromQueue ? 'Lưu playlist' : 'Tạo playlist'}</button>
         </div>
       </form>
     </Modal>

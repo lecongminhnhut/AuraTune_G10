@@ -906,11 +906,13 @@ export const formatTotalDuration = (seconds) => {
         throw error
       }
       // Keep the new playlist visible immediately, even if the follow-up library refresh fails.
-      setRemotePlaylists((current) => [playlist, ...(current ?? []).filter((item) => item.id !== playlist.id)])
+      // The create response has no songs, so carry the added track ids (051-FR-012 saves a whole queue).
+      const created = trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
+      setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.
-      // Retain this created item until a later refresh returns it from the server.
-      setRemotePlaylists((current) => [playlist, ...(current ?? []).filter((item) => item.id !== playlist.id)])
+      // Prefer the refreshed copy (it has the songs); retain the created item only when the refresh missed it.
+      setRemotePlaylists((current) => ((current ?? []).some((item) => item.id === created.id) ? current : [created, ...(current ?? [])]))
       return playlist.id
     }
     const id = uid('pl')
@@ -1212,6 +1214,8 @@ export const formatTotalDuration = (seconds) => {
 
   // ---------- Hộp thoại dùng chung ----------
   const openCreatePlaylist = useCallback((initialTrackId = null) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', initialTrackId }, addToPlaylistTrack: null })), [])
+  // 051-FR-012: hộp thoại tạo playlist với các bài của hàng chờ; đóng bảng hàng chờ để hộp thoại hiện rõ.
+  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null, queueOpen: false })), [])
   const openEditPlaylist = useCallback((playlist) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'edit', playlist } })), [])
   const closePlaylistDialog = useCallback(() => setUi((previous) => ({ ...previous, playlistDialog: null })), [])
   const openAddToPlaylist = useCallback((track) => setUi((previous) => ({ ...previous, addToPlaylistTrack: track })), [])
@@ -1232,7 +1236,7 @@ export const formatTotalDuration = (seconds) => {
     comments: state.comments, addComment, deleteComment,
     uploadTrack, updateStudioTrack, deleteStudioTrack, setTrackStatus,
     setUserBanned, setUserRole, aiAvailable: state.aiAvailable, setAiAvailable, resetDemo,
-    openCreatePlaylist, openEditPlaylist, closePlaylistDialog, openAddToPlaylist, closeAddToPlaylist, setQueueOpen,
+    openCreatePlaylist, openSaveQueueAsPlaylist, openEditPlaylist, closePlaylistDialog, openAddToPlaylist, closeAddToPlaylist, setQueueOpen,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
