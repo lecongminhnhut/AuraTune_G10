@@ -64,6 +64,8 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
           <p className="mt-0.5 truncate text-xs text-zinc-400">
             {track.artistId ? <Link to={`/artist/${track.artistId}`} className="hover:text-white hover:underline">{track.artist}</Link> : track.artist}
           </p>
+          {/* Group 020 (024-FR-006): narrow screens hide the plays column, so show the count here. */}
+          {showPlays && !compact && <p className="mt-0.5 truncate text-[11px] text-zinc-500 md:hidden">{formatPlays(track.playCount)} lượt nghe</p>}
           {track.addedByName && <p className="mt-0.5 truncate text-[10px] text-zinc-500">Thêm bởi {track.addedByName}</p>}
           {disabled && <p className="mt-0.5 truncate text-xs text-amber-300/80">{disabledReason}</p>}
         </div>
