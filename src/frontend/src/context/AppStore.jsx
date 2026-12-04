@@ -28,6 +28,9 @@ const createInitialState = () => ({
   session: null,
   loginAttempts: {},
   libraries: {},
+  comments: {},
+  studioTracks: [],
+  trackStatus: {},
   // Bài trong danh mục Supabase (phát từ Tìm kiếm, đọc lại từ lịch sử) để trình phát và Lịch sử nhận ra sau khi tải lại trang.
   knownTracks: {},
   aiAvailable: true,
@@ -537,10 +540,10 @@ export const formatTotalDuration = (seconds) => {
   }, [allTracks])
   const getArtist = useCallback((id) => artists.find((artist) => artist.id === String(id)) ?? null, [artists])
   const getAlbum = useCallback((id) => albums.find((album) => album.id === String(id)) ?? null, [albums])
-  const trackStatus = () => 'active'
-  const publicTracks = allTracks
+  const trackStatus = useCallback((trackId) => state.trackStatus[trackId] ?? 'active', [state.trackStatus])
+  const publicTracks = useMemo(() => allTracks.filter((track) => trackStatus(track.id) === 'active'), [allTracks, trackStatus])
   const findTrack = useCallback((id) => allTracks.find((track) => track.id === String(id)) ?? (isCatalogSongId(id) ? state.knownTracks?.[id] : null) ?? null, [allTracks, state.knownTracks])
-  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && Boolean(findTrack(trackId)), [findTrack])
+  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && trackStatus(trackId) === 'active' && Boolean(findTrack(trackId)), [trackStatus, findTrack])
 
   const loadAlbumDetails = useCallback(async (albumId) => {
     const requestId = ++albumRequestSequence.current
@@ -885,11 +888,13 @@ export const formatTotalDuration = (seconds) => {
         throw error
       }
       // Keep the new playlist visible immediately, even if the follow-up library refresh fails.
-      setRemotePlaylists((current) => [playlist, ...(current ?? []).filter((item) => item.id !== playlist.id)])
+      // The create response has no songs, so carry the added track ids (051-FR-012 saves a whole queue).
+      const created = trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
+      setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.
-      // Retain this created item until a later refresh returns it from the server.
-      setRemotePlaylists((current) => [playlist, ...(current ?? []).filter((item) => item.id !== playlist.id)])
+      // Prefer the refreshed copy (it has the songs); retain the created item only when the refresh missed it.
+      setRemotePlaylists((current) => ((current ?? []).some((item) => item.id === created.id) ? current : [created, ...(current ?? [])]))
       return playlist.id
     }
     const id = uid('pl')
@@ -1149,8 +1154,50 @@ export const formatTotalDuration = (seconds) => {
     return Promise.resolve(true)
   }, [updateLibrary, toast])
 
+  // ---------- Bình luận ----------
+  const addComment = useCallback((trackId, text) => {
+    const user = stateRef.current.users.find((item) => item.id === stateRef.current.session?.userId)
+    if (!user || !text.trim()) return false
+    const comment = { id: uid('c'), trackId, userId: user.id, author: user.displayName, text: text.trim(), createdAt: new Date().toISOString() }
+    setState((previous) => ({ ...previous, comments: { ...previous.comments, [trackId]: [...(previous.comments[trackId] ?? []), comment] } }))
+    return true
+  }, [])
+
+  const deleteComment = useCallback((trackId, commentId) => setState((previous) => ({ ...previous, comments: { ...previous.comments, [trackId]: (previous.comments[trackId] ?? []).filter((comment) => comment.id !== commentId) } })), [])
+
+  // ---------- Artist Studio ----------
+  const uploadTrack = useCallback(({ title, albumTitle, genre, duration, fileName }) => {
+    const user = stateRef.current.users.find((item) => item.id === stateRef.current.session?.userId)
+    const artist = getArtist(user?.artistId)
+    if (!artist) return null
+    const track = {
+      id: uid('st'), title: title.trim(), artist: artist.name, artistId: artist.id, album: albumTitle.trim() || 'Single', albumId: null,
+      genre, duration, added: 'Vừa xong', cover: ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet'][Math.floor(Math.random() * 7)],
+      plays: '0', playCount: 0, releaseDate: new Date().toISOString().slice(0, 10), fileName, uploadedBy: user.id,
+    }
+    setState((previous) => ({ ...previous, studioTracks: [track, ...previous.studioTracks] }))
+    return track
+  }, [getArtist])
+
+  const updateStudioTrack = useCallback((trackId, patch) => setState((previous) => ({ ...previous, studioTracks: previous.studioTracks.map((track) => track.id === trackId ? { ...track, ...patch } : track) })), [])
+  const deleteStudioTrack = useCallback((trackId) => setState((previous) => ({
+    ...previous,
+    studioTracks: previous.studioTracks.filter((track) => track.id !== trackId),
+    trackStatus: isCatalogSongId(trackId) ? { ...previous.trackStatus, [trackId]: 'removed' } : previous.trackStatus,
+  })), [])
+
+  const setTrackStatus = useCallback((trackId, status) => setState((previous) => ({ ...previous, trackStatus: { ...previous.trackStatus, [trackId]: status } })), [])
+
+  // ---------- Quản trị ----------
+  const setUserBanned = useCallback((userId, banned) => setState((previous) => ({ ...previous, users: previous.users.map((user) => user.id === userId ? { ...user, banned } : user) })), [])
+  const setUserRole = useCallback((userId, role) => setState((previous) => ({ ...previous, users: previous.users.map((user) => user.id === userId ? { ...user, role, artistId: role === 'artist' ? (user.artistId ?? null) : user.artistId } : user) })), [])
+  const setAiAvailable = useCallback((aiAvailable) => setState((previous) => ({ ...previous, aiAvailable })), [])
+  const resetDemo = useCallback(() => setState(createInitialState()), [])
+
   // ---------- Hộp thoại dùng chung ----------
   const openCreatePlaylist = useCallback((initialTrackId = null) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', initialTrackId }, addToPlaylistTrack: null })), [])
+  // 051-FR-012: hộp thoại tạo playlist với các bài của hàng chờ; đóng bảng hàng chờ để hộp thoại hiện rõ.
+  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null, queueOpen: false })), [])
   const openEditPlaylist = useCallback((playlist) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'edit', playlist } })), [])
   const closePlaylistDialog = useCallback(() => setUi((previous) => ({ ...previous, playlistDialog: null })), [])
   const openAddToPlaylist = useCallback((track) => setUi((previous) => ({ ...previous, addToPlaylistTrack: track })), [])
@@ -1169,7 +1216,10 @@ export const formatTotalDuration = (seconds) => {
     recordPlay, updateListened, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
     remoteHistoryHasMore: remoteHistoryOwnerId === currentUser?.id && Boolean(remoteHistoryCursor), remoteHistoryLoadingMore, rememberTracks,
     aiAvailable: state.aiAvailable,
-    openCreatePlaylist, openEditPlaylist, closePlaylistDialog, openAddToPlaylist, closeAddToPlaylist, setQueueOpen,
+    comments: state.comments, addComment, deleteComment,
+    uploadTrack, updateStudioTrack, deleteStudioTrack, setTrackStatus,
+    setUserBanned, setUserRole, setAiAvailable, resetDemo,
+    openCreatePlaylist, openSaveQueueAsPlaylist, openEditPlaylist, closePlaylistDialog, openAddToPlaylist, closeAddToPlaylist, setQueueOpen,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

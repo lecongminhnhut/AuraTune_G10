@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { GripVertical, ListMusic, ListPlus, Play, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical, ListMusic, ListPlus, Play, Save, X } from 'lucide-react'
 import TrackCover from '../song/TrackCover.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSwipeDown from '../../hooks/useSwipeDown.js'
+import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 
-// Queue panel actions: play, add to a playlist, remove, and drag to reorder.
-export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
+// Bảng hàng chờ (Group 050): xem bài đang phát và các bài tiếp theo, phát ngay, thêm vào playlist,
+// xóa, sắp xếp bằng kéo thả hoặc nút lên/xuống, và lưu cả hàng chờ thành playlist.
+export default function QueuePanel({ isOpen, onClose, onAddToPlaylist, onSaveAsPlaylist }) {
   const player = usePlayer()
   const panelRef = useRef(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
-  const [dragIndex, setDragIndex] = useState(null)
-  const [overIndex, setOverIndex] = useState(null)
   const swipeDown = useSwipeDown(onClose)
 
   useEffect(() => {
@@ -27,7 +27,14 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
   }, [isOpen])
 
   if (!isOpen) return null
+  return <QueueDialog panelRef={panelRef} player={player} swipeDown={swipeDown} onClose={onClose} onAddToPlaylist={onAddToPlaylist} onSaveAsPlaylist={onSaveAsPlaylist} />
+}
+
+// Nội dung bảng, tách riêng để kiểm thử mà không cần document.
+export function QueueDialog({ panelRef, player, swipeDown = {}, onClose, onAddToPlaylist, onSaveAsPlaylist }) {
   const { track, upcoming } = player
+  const hasCurrent = Boolean(track?.id)
+  const total = (hasCurrent ? 1 : 0) + upcoming.length
 
   return (
     <div className="fixed inset-0 z-50">
@@ -57,36 +64,88 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist }) {
           {upcoming.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-xs leading-5 text-zinc-500">Chưa có bài nào trong hàng chờ. Chọn “Thêm vào danh sách chờ” ở menu “…” của một bài hát.</p>
           ) : (
-            <ol className="mt-2 space-y-1">
-              {upcoming.map((item, index) => (
-                <li
-                  key={item.id}
-                  draggable
-                  onDragStart={(event) => { setDragIndex(index); event.dataTransfer.effectAllowed = 'move' }}
-                  onDragOver={(event) => { event.preventDefault(); setOverIndex(index) }}
-                  onDragEnd={() => { setDragIndex(null); setOverIndex(null) }}
-                  onDrop={(event) => { event.preventDefault(); if (dragIndex !== null && dragIndex !== index) player.moveInQueue(dragIndex, index); setDragIndex(null); setOverIndex(null) }}
-                  className={`group flex items-center gap-2 rounded-xl p-2 transition hover:bg-white/[0.05] ${dragIndex === index ? 'opacity-40' : ''} ${overIndex === index && dragIndex !== index ? 'ring-1 ring-violet-300/50' : ''}`}
-                >
-                  <span className="cursor-grab text-zinc-600 group-hover:text-zinc-300" title="Kéo để sắp xếp"><GripVertical size={15} aria-hidden="true" /></span>
-                  <button type="button" onClick={() => player.playFromQueue(item.id)} aria-label={`Phát ngay ${item.title}`} className="relative shrink-0 overflow-hidden rounded-md">
-                    <TrackCover track={item} className="h-10 w-10" />
-                    <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100"><Play size={14} fill="currentColor" /></span>
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-zinc-100">{item.title}</p>
-                    <p className="truncate text-[11px] text-zinc-500">{item.artist}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center">
-                    <button type="button" onClick={() => onAddToPlaylist?.(item)} aria-label={`Thêm ${item.title} vào playlist`} title="Thêm vào playlist" className="rounded p-1 text-zinc-500 transition hover:text-violet-300"><ListPlus size={16} /></button>
-                    <button type="button" onClick={() => player.removeFromQueue(item.id)} aria-label={`Xóa ${item.title} khỏi danh sách chờ`} className="rounded p-1 text-zinc-500 transition hover:text-rose-300"><X size={15} /></button>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <UpcomingList upcoming={upcoming} player={player} onAddToPlaylist={onAddToPlaylist} />
           )}
         </div>
+
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.07] px-5 py-3">
+          <p className="text-[11px] text-zinc-500">{total}/{MAX_QUEUE_ITEMS} bài</p>
+          <button type="button" onClick={onSaveAsPlaylist} disabled={!hasCurrent} className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-4 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-white/[0.14] disabled:cursor-not-allowed disabled:opacity-40">
+            <Save size={14} aria-hidden="true" /> Lưu thành playlist
+          </button>
+        </footer>
       </section>
     </div>
+  )
+}
+
+// Các bài tiếp theo: kéo thả (053-FR-001/003) và nút lên/xuống (053-FR-002/004/009).
+function UpcomingList({ upcoming, player, onAddToPlaylist }) {
+  const listRef = useRef(null)
+  const [dragId, setDragId] = useState(null)
+  const [overId, setOverId] = useState(null)
+  const [announcement, setAnnouncement] = useState('')
+  const pendingFocusRef = useRef(null)
+
+  // Giữ tiêu điểm bàn phím trên nút vừa bấm sau khi danh sách đổi chỗ, để bấm tiếp được ngay.
+  // Khi bài đã tới đầu/cuối (nút bị vô hiệu), chuyển tiêu điểm sang nút còn lại.
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending || !listRef.current) return
+    pendingFocusRef.current = null
+    const find = (direction) => listRef.current.querySelector(`[data-step="${direction}"][data-track-id="${CSS.escape(pending.id)}"]`)
+    const target = find(pending.direction)
+    const fallback = find(pending.direction === 'up' ? 'down' : 'up')
+    ;(target && !target.disabled ? target : fallback)?.focus({ preventScroll: true })
+  }, [upcoming])
+
+  const move = (item, toIndex, direction) => {
+    pendingFocusRef.current = direction ? { id: item.id, direction } : null
+    player.moveQueueTrack(item.id, toIndex)
+    setAnnouncement(`Đã chuyển “${item.title}” tới vị trí ${toIndex + 1} trên ${upcoming.length}.`)
+  }
+
+  const endDrag = () => { setDragId(null); setOverId(null) }
+  const drop = (target) => {
+    // Tìm theo mã bài tại thời điểm thả, nên vẫn đúng khi bài đang phát vừa đổi (053, Edge Cases).
+    const dragged = upcoming.find((item) => item.id === dragId)
+    const toIndex = upcoming.findIndex((item) => item.id === target.id)
+    if (dragged && toIndex >= 0 && dragged.id !== target.id) move(dragged, toIndex)
+    endDrag()
+  }
+
+  return (
+    <>
+      <ol ref={listRef} className="mt-2 space-y-1">
+        {upcoming.map((item, index) => (
+          <li
+            key={item.id}
+            draggable
+            onDragStart={(event) => { setDragId(item.id); event.dataTransfer.effectAllowed = 'move' }}
+            onDragOver={(event) => { event.preventDefault(); setOverId(item.id) }}
+            onDragEnd={endDrag}
+            onDrop={(event) => { event.preventDefault(); drop(item) }}
+            className={`group flex items-center gap-1.5 rounded-xl p-2 transition hover:bg-white/[0.05] ${dragId === item.id ? 'opacity-40' : ''} ${overId === item.id && dragId !== item.id ? 'ring-1 ring-violet-300/50' : ''}`}
+          >
+            <span className="hidden cursor-grab text-zinc-600 group-hover:text-zinc-300 sm:inline" title="Kéo để sắp xếp"><GripVertical size={15} aria-hidden="true" /></span>
+            <button type="button" onClick={() => player.playFromQueue(item.id)} aria-label={`Phát ngay ${item.title}`} className="relative shrink-0 overflow-hidden rounded-md">
+              <TrackCover track={item} className="h-10 w-10" />
+              <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100"><Play size={14} fill="currentColor" /></span>
+            </button>
+            <div className="min-w-0 flex-1 pl-1">
+              <p className="truncate text-[13px] font-medium text-zinc-100">{item.title}</p>
+              <p className="truncate text-[11px] text-zinc-500">{item.artist}</p>
+            </div>
+            <div className="flex shrink-0 items-center">
+              <button type="button" data-step="up" data-track-id={item.id} onClick={() => move(item, index - 1, 'up')} disabled={index === 0} aria-label={`Đưa ${item.title} lên trên`} title="Lên trên" className="rounded p-1 text-zinc-500 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-zinc-500"><ChevronUp size={16} /></button>
+              <button type="button" data-step="down" data-track-id={item.id} onClick={() => move(item, index + 1, 'down')} disabled={index === upcoming.length - 1} aria-label={`Đưa ${item.title} xuống dưới`} title="Xuống dưới" className="rounded p-1 text-zinc-500 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-zinc-500"><ChevronDown size={16} /></button>
+              <button type="button" onClick={() => onAddToPlaylist?.(item)} aria-label={`Thêm ${item.title} vào playlist`} title="Thêm vào playlist" className="rounded p-1 text-zinc-500 transition hover:text-violet-300"><ListPlus size={16} /></button>
+              <button type="button" onClick={() => player.removeFromQueue(item.id)} aria-label={`Xóa ${item.title} khỏi danh sách chờ`} title="Xóa khỏi danh sách chờ" className="rounded p-1 text-zinc-500 transition hover:text-rose-300"><X size={15} /></button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only" aria-live="polite">{announcement}</p>
+    </>
   )
 }
