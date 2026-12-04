@@ -16,7 +16,10 @@ export async function fetchCatalogSongs({ signal, fetchImpl = fetch } = {}) {
       throw new Error(payload?.message || 'Không tải được kho nhạc.')
     }
     songs.push(...payload.data)
-    if (payload.data.length < limit) return songs
+    const hasMore = typeof payload.pagination?.has_more === 'boolean'
+      ? payload.pagination.has_more
+      : payload.data.length === limit
+    if (!hasMore) return songs
   }
 }
 
