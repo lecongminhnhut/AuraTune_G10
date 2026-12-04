@@ -11,8 +11,8 @@ export async function listSongs(req, res) {
   const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   try {
-    const songs = await listCatalogSongs({ limit, offset });
-    return res.json({ success: true, data: songs, error: null });
+    const { songs, hasMore } = await listCatalogSongs({ limit, offset });
+    return res.json({ success: true, data: songs, pagination: { limit, offset, next_offset: hasMore ? offset + limit : null, has_more: hasMore }, error: null });
   } catch (error) {
     return handleUnexpected(res, error);
   }

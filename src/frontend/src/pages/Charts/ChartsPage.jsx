@@ -3,7 +3,7 @@ import SongTable from '../../components/song/SongTable.jsx'
 import { PageHeader, chipClass } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { genres } from '../../utils/mockData.js'
+import { genres } from '../../config/genres.js'
 
 // Bảng xếp hạng tính theo lượt nghe trên AuraTune (G02).
 export default function ChartsPage() {

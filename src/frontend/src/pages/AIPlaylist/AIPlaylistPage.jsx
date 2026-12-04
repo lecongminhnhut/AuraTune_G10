@@ -4,8 +4,6 @@ import SongTable from '../../components/song/SongTable.jsx'
 import { LoginRequired, PageHeader, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { getMockRecommendations, normalizeText } from '../../utils/aiMockData.js'
-import { genres } from '../../utils/mockData.js'
 import { navigate } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { formatTime } from '../../utils/playback.js'
@@ -27,27 +25,16 @@ export default function AIPlaylistPage() {
     event?.preventDefault()
     if (!prompt.trim()) return
     if (prompt.length > 200) return
-    if (store.currentUser && store.state.session?.source !== 'backend' && !store.aiAvailable) { setStatus('unavailable'); return }
     setStatus('loading')
     try {
-      if (store.state.session?.source === 'backend') {
-        const result = await playlistApi.generate(prompt.trim())
-        if (result.noMatch || !result.tracks?.length) { setProposal(null); setNoMatchReason(result.reason || ''); setStatus('no-match'); return }
-        store.rememberTracks(result.tracks)
-        const proposedTracks = result.tracks.map((song) => store.findTrack(song.song_id) || ({
-          ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '',
-          duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), cover: 'aurora',
-        }))
-        setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
-        setStatus('ready')
-        return
-      }
-      const recommendation = getMockRecommendations(prompt)
-      const normalized = normalizeText(prompt)
-      const genreIds = genres.filter((genre) => normalizeText(`${genre.name} ${genre.description}`).split(/\s+/).some((word) => word.length > 3 && normalized.includes(word))).map((genre) => genre.id)
-      const ids = [...new Set([...recommendation.playlists.flatMap((playlist) => playlist.trackIds), ...store.publicTracks.filter((track) => genreIds.includes(track.genre)).map((track) => track.id)])]
-      const proposed = ids.map(store.findTrack).filter((track) => track && store.isPlayable(track.id)).slice(0, 10)
-      setProposal({ title: prompt.trim().slice(0, 60), reason: recommendation.reason, tracks: proposed })
+      const result = await playlistApi.generate(prompt.trim())
+      if (result.noMatch || !result.tracks?.length) { setProposal(null); setNoMatchReason(result.reason || ''); setStatus('no-match'); return }
+      store.rememberTracks(result.tracks)
+      const proposedTracks = result.tracks.map((song) => store.findTrack(song.song_id) || ({
+        ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '',
+        duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), cover: 'aurora',
+      }))
+      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
       setStatus('ready')
     } catch (error) {
       setStatus(error.status === 503 ? 'unavailable' : 'error')

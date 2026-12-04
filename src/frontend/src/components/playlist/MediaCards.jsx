@@ -36,7 +36,7 @@ export function AlbumCard({ album, artistName, onPlay }) {
         )}
       </div>
       <Link to={`/album/${album.id}`} className="mt-4 block truncate text-sm font-semibold text-white hover:underline">{album.title}</Link>
-      <p className="mt-1 truncate text-xs text-zinc-400">{releaseYear(album.releaseDate)} · {artistName}</p>
+      <p className="mt-1 truncate text-xs text-zinc-400">{releaseYear(album.releaseDate)} {artistName}</p>
     </article>
   )
 }

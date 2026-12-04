@@ -91,9 +91,13 @@ export async function listCatalogSongs({ limit = 100, offset = 0 } = {}) {
   if (!supabase) throw new SongLookupError(new Error('Supabase is not configured'));
   const { data, error } = await selectSongs((query) => query
     .order('total_plays', { ascending: false })
+    .order('song_id', { ascending: true })
     .range(offset, offset + limit - 1));
   if (error) throw new SongLookupError(error);
-  return (data || []).map(normalizeSong).filter((song) => song.is_active);
+  // Keep pagination based on source rows. Filtering inactive songs after the range
+  // can make a short page look like the end of the catalog to clients.
+  const rows = data || [];
+  return { songs: rows.map(normalizeSong).filter((song) => song.is_active), hasMore: rows.length === limit };
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;

@@ -7,24 +7,37 @@ import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
 import { LIKED_PLAYLIST_ID, formatAddedAt, formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { normalizeText } from '../../utils/aiMockData.js'
-import { navigate } from '../../utils/navigation.jsx'
+import { normalizeText } from '../../utils/textNormalization.js'
+import { navigate, useLocation } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { searchMetadata } from '../../services/searchApi.js'
 import { formatTime } from '../../utils/playback.js'
+import { getDurationSeconds } from '../../utils/playback.js'
 
 export default function PlaylistDetailPage({ playlistId }) {
   const store = useStore()
   const player = usePlayer()
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  const generatedTracks = playlistId === 'recommended'
+    ? (params.get('ids') || '').split(',').filter(Boolean).map((id) => store.findTrack(id)).filter((track) => track && store.isPlayable(track.id))
+    : []
+  const generatedPlaylist = generatedTracks.length ? {
+    id: 'recommended', title: params.get('title') || 'Tuyển tập dành cho bạn',
+    description: 'Tuyển tập tạm thời từ các bài hát đang có trong catalog AuraTune.',
+    trackIds: generatedTracks.map((track) => track.id), songs: generatedTracks, count: generatedTracks.length,
+    duration: formatTotalDuration(generatedTracks.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)),
+    cover: generatedTracks[0]?.cover || 'aurora', owner: 'AuraTune',
+  } : null
   const [following, setFollowing] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
   const [remotePlaylist, setRemotePlaylist] = useState(null)
   const [loadingPlaylist, setLoadingPlaylist] = useState(false)
-  const playlist = store.findPlaylistById(playlistId) ?? remotePlaylist
+  const playlist = store.findPlaylistById(playlistId) ?? generatedPlaylist ?? remotePlaylist
   useEffect(() => {
-    if (store.findPlaylistById(playlistId) || playlistId === LIKED_PLAYLIST_ID) { setRemotePlaylist(null); return }
+    if (store.findPlaylistById(playlistId) || playlistId === LIKED_PLAYLIST_ID || playlistId === 'recommended') { setRemotePlaylist(null); return }
     let active = true
     setLoadingPlaylist(true)
     const load = (initial = false) => playlistApi.get(playlistId).then((row) => {
@@ -49,6 +62,7 @@ export default function PlaylistDetailPage({ playlistId }) {
   }
 
   const isLiked = playlist.id === LIKED_PLAYLIST_ID
+  const isGenerated = playlist.id === 'recommended'
   const isOwner = Boolean(playlist.ownerId) && playlist.ownerId === store.currentUser?.id
   const canEdit = isLiked || isOwner || Boolean(playlist.collaborators?.includes(store.currentUser?.id))
   const removeTrack = async (track) => {
@@ -94,11 +108,11 @@ export default function PlaylistDetailPage({ playlistId }) {
         <div className="flex flex-wrap items-center gap-3 py-5">
           <button onClick={() => player.playPlaylist(playlist)} disabled={!tracks.length} aria-label="Phát playlist" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
           <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!tracks.length} aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
-          {!canEdit && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } }} disabled={following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
+          {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } }} disabled={following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
           {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white"><Plus size={15} /> Thêm bài hát</button>}
           {isOwner && <button onClick={() => store.openEditPlaylist(playlist)} aria-label="Chỉnh sửa playlist" title="Chỉnh sửa" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Pencil size={18} /></button>}
           {isOwner && <button onClick={() => setCollabOpen(true)} aria-label="Quản lý cộng tác" title="Cộng tác" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Users size={19} /></button>}
-          {!isLiked && <button onClick={() => player.share(`/playlist/${playlist.id}`, playlist.title)} aria-label="Chia sẻ playlist" title="Chia sẻ" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={18} /></button>}
+          {!isLiked && <button onClick={() => player.share(`/playlist/${playlist.id}${isGenerated ? `?${params.toString()}` : ''}`, playlist.title)} aria-label="Chia sẻ playlist" title="Chia sẻ" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={18} /></button>}
           {isOwner && <button onClick={() => setConfirmDelete(true)} aria-label="Xóa playlist" title="Xóa playlist" className="rounded-full p-2 text-zinc-400 transition hover:bg-rose-400/10 hover:text-rose-300"><Trash2 size={18} /></button>}
           {tracks.length > 0 && <button onClick={() => player.addManyToQueue(tracks)} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white">Thêm vào danh sách chờ</button>}
         </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../../context/AppStore.jsx';
-import { getPersonalizedRecommendations, isMockMode } from '../../services/recommendationService.js';
+import { getPersonalizedRecommendations } from '../../services/recommendationService.js';
 import { sessionIdentity } from '../../services/sessionApiClient.js';
 import RecommendedItemCard from './RecommendedItemCard.jsx';
 import FallbackNoticeBanner from './FallbackNoticeBanner.jsx';
@@ -16,7 +16,7 @@ export default function RecommendationFeed({
   const store = useStore();
   const userId = store.currentUser?.id;
   const identity = sessionIdentity(store.state?.session);
-  const canLoad = Boolean(identity || (isMockMode() && userId));
+  const canLoad = Boolean(identity);
   const history = store.library?.history || [];
   const hasHistory = history.length > 0;
   const key = `${identity || userId}:${type}:${limit}:${hasHistory}`;
@@ -30,7 +30,7 @@ export default function RecommendationFeed({
       if (!controller.signal.aborted) setResult({ key, data });
     };
     getPersonalizedRecommendations({
-      type, limit, signal: controller.signal, options: { userId, history },
+      type, limit, signal: controller.signal,
     }).then((response) => save(response.success ? response.data : {}))
       .catch(() => save({}));
     return () => controller.abort();

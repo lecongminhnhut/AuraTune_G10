@@ -1,28 +1,50 @@
 import { useMemo } from 'react'
 import Icon from '../../components/common/Icon.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
 import { SectionHeading } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
+import { formatTotalDuration } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { genres, getArtist, playlists, recentlyPlayed } from '../../utils/mockData.js'
-import { Link } from '../../utils/navigation.jsx'
+import { genres } from '../../config/genres.js'
+import { Link, navigate } from '../../utils/navigation.jsx'
 import RecommendationFeed from '../../components/recommendation/RecommendationFeed.jsx'
 import MoodDiscoverySection from '../../components/mood/MoodDiscoverySection.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
+import { getDurationSeconds } from '../../utils/playback.js'
 
 const gridClass = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
 export default function HomePage() {
   const store = useStore()
   const player = usePlayer()
-  const { publicTracks, albums, artists, currentUser, library, aiAvailable } = store
+  const { publicTracks, albums, artists, currentUser, library } = store
 
   const trending = useMemo(() => [...publicTracks].sort((a, b) => b.playCount - a.playCount).slice(0, 5), [publicTracks])
   const newAlbums = useMemo(() => [...albums].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)).slice(0, 5), [albums])
   const featuredArtists = useMemo(() => artists.filter((artist) => artist.isPublic).slice(0, 5), [artists])
+  const suggestedPlaylists = useMemo(() => {
+    const shuffle = (items) => {
+      const result = [...items]
+      for (let index = result.length - 1; index > 0; index -= 1) {
+        const other = Math.floor(Math.random() * (index + 1))
+        ;[result[index], result[other]] = [result[other], result[index]]
+      }
+      return result
+    }
+    const presets = [
+      { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora' },
+      { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean' },
+      { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet' },
+      { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset' },
+      { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest' },
+    ]
+    return presets.map((preset, index) => {
+      const selected = shuffle(publicTracks).slice(0, 5)
+      return { ...preset, id: `home-pick-${index}`, trackIds: selected.map((track) => track.id), songs: selected, count: selected.length, duration: formatTotalDuration(selected.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)) }
+    }).filter((playlist) => playlist.count > 0)
+  }, [publicTracks])
 
   // Recent history is hydrated from the database catalog. The guest shortcut tiles retain their original artwork and labels.
   const recentTracks = useMemo(() => {
@@ -30,11 +52,8 @@ export default function HomePage() {
     return library.history.map((entry) => store.findTrack(entry.trackId)).filter((track) => track && store.isPlayable(track.id) && !seen.has(track.id) && seen.add(track.id)).slice(0, 6)
   }, [library.history, store])
 
-  const playAlbum = (album) => {
-    const matchingTracks = publicTracks.filter((track) => track.albumId === String(album.id) || track.album === album.title)
-    player.playCollection(matchingTracks.length ? matchingTracks : publicTracks)
-  }
-  const playSuggestedPlaylist = () => player.playCollection(publicTracks)
+  const playAlbum = (album) => player.playCollection(publicTracks.filter((track) => track.albumId === String(album.id)))
+  const playSuggestedPlaylist = (playlist) => player.playCollection(playlist.songs || [])
 
   return (
     <div className="pb-12">
@@ -65,12 +84,7 @@ export default function HomePage() {
                 <TrackCover track={track} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="min-w-0"><span className="line-clamp-1 text-xs font-semibold leading-4 text-zinc-100">{track.title}</span><span className="mt-0.5 line-clamp-1 text-[10px] text-zinc-500">{track.artist}</span></span>
               </button>
-            )) : recentlyPlayed.map((item) => (
-              <Link key={item.id} to={`/playlist/${item.id}`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12]">
-                <CoverArt variant={item.cover} className="h-14 w-14 shrink-0 rounded-l-lg" />
-                <span className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">{item.title}</span>
-              </Link>
-            ))}
+            )) : <p className="col-span-2 rounded-lg bg-white/[0.04] p-3 text-xs text-zinc-500">Lịch sử nghe của bạn sẽ xuất hiện ở đây.</p>}
             <Link to={currentUser ? '/playlist/liked' : '/login?next=%2Fplaylist%2Fliked'} className="flex items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-3 transition hover:bg-white/[0.12]">
               <div className="grid h-14 w-14 shrink-0 place-items-center rounded-l-lg bg-gradient-to-br from-sky-400 to-blue-900 text-xl">♫</div>
               <p className="text-xs font-semibold leading-4 text-zinc-200">Những bản hit<br />bạn đã lưu</p>
@@ -82,7 +96,7 @@ export default function HomePage() {
 
       <section className="px-5 pt-2 sm:px-8">
         <SectionHeading
-          title={aiAvailable ? 'Có thể bạn sẽ thích' : 'Phổ biến trên AuraTune'}
+          title="Gợi ý từ catalog AuraTune"
           action="Xem tất cả"
           actionTo="/explore"
         />
@@ -98,7 +112,7 @@ export default function HomePage() {
       <section className="mt-10 px-5 sm:px-8">
         <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo="/explore" />
         <div className={gridClass}>
-          {newAlbums.map((album) => <AlbumCard key={album.id} album={album} artistName={getArtist(album.artistId)?.name} onPlay={playAlbum} />)}
+          {newAlbums.map((album) => <AlbumCard key={album.id} album={album} artistName={album.artistName} onPlay={playAlbum} />)}
         </div>
       </section>
 
@@ -119,7 +133,10 @@ export default function HomePage() {
       <section className="mt-10 px-5 sm:px-8">
         <SectionHeading title="Tuyển tập dành cho bạn" action="Khám phá thêm" actionTo="/explore" />
         <div className={gridClass}>
-          {playlists.slice(1).map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={playSuggestedPlaylist} />)}
+          {suggestedPlaylists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onNavigate={() => {
+            const query = new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })
+            navigate(`/playlist/recommended?${query}`)
+          }} onPlayPlaylist={playSuggestedPlaylist} />)}
         </div>
       </section>
 

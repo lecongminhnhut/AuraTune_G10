@@ -6,8 +6,7 @@ import CoverArt from '../playlist/CoverArt.jsx'
 import { ArtistAvatar } from '../playlist/MediaCards.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { getArtist } from '../../utils/mockData.js'
-import { normalizeText } from '../../utils/aiMockData.js'
+import { normalizeText } from '../../utils/textNormalization.js'
 import { Link, useLocation } from '../../utils/navigation.jsx'
 
 export const primaryLinks = [
@@ -33,7 +32,7 @@ export default function Sidebar() {
   const items = !user ? [] : filter === 'playlists'
     ? [store.likedPlaylist, ...store.userPlaylists].filter((playlist) => playlist && matches(playlist.title)).map((playlist) => ({ id: playlist.id, href: `/playlist/${playlist.id}`, title: playlist.title, subtitle: playlist.id === 'liked' ? `${playlist.trackIds.length} bài hát` : `Playlist · ${playlist.isCollaborative ? 'Cộng tác' : playlist.owner}`, cover: playlist.cover, liked: playlist.id === 'liked' }))
     : filter === 'albums'
-      ? store.library.savedAlbums.filter((album) => matches(album.title)).map((album) => ({ id: album.id, href: `/album/${album.id}`, title: album.title, subtitle: `Album · ${album.artist?.name ?? getArtist(album.artistId)?.name ?? ''}`, cover: album.cover }))
+      ? store.library.savedAlbums.filter((album) => matches(album.title)).map((album) => ({ id: album.id, href: `/album/${album.id}`, title: album.title, subtitle: `Album · ${album.artist?.name ?? store.getArtist(album.artistId)?.name ?? ''}`, cover: album.cover }))
       : store.followingList.artists.filter((artist) => matches(artist.name)).map((artist) => ({ id: artist.id, href: `/artist/${artist.id}`, title: artist.name, subtitle: 'Nghệ sĩ', artist }))
 
   const accountLinks = [
@@ -119,7 +118,7 @@ export default function Sidebar() {
 
         <div className="mt-2 shrink-0 space-y-0.5 border-t border-white/[0.07] pt-2 text-[11px] text-zinc-500">
           {accountLinks.map(({ label, icon: IconComponent, href }) => (
-            <Link key={href} to={href} aria-current={pathname === href ? 'page' : undefined} className={`flex items-center gap-2 rounded-md px-1 py-1 transition hover:text-zinc-200 ${pathname === href ? 'text-white' : ''}`}><IconComponent size={14} /> {label}</Link>
+            <Link key={href} to={href} aria-current={pathname === href ? 'page' : undefined} className={`flex items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:text-white ${pathname === href ? 'text-white' : 'text-zinc-400'}`}><IconComponent size={20} /> {label}</Link>
           ))}
           {!accountLinks.length && <p className="flex items-center gap-2 px-1 py-1"><Icon name="headphones" size={15} /> AuraTune dành cho nghệ sĩ</p>}
           <p className="px-1 pt-1">© 2026 AuraTune</p>
