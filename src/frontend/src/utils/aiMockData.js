@@ -1,14 +1,9 @@
 import { getPlaylist, playlists, tracks } from './mockData.js'
+import { normalizeText } from './textNormalization.js'
+export { normalizeText } from './textNormalization.js'
 
 export const searchPlaceholder =
   'Nhập tên bài hát, nghệ sĩ hoặc miêu tả cảm xúc của bạn (VD: nhạc lofi chill để code)...'
-
-export const normalizeText = (value) =>
-  value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
 
 const moods = [
   {

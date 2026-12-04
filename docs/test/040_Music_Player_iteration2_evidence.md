@@ -34,9 +34,33 @@ Before `npm install` in `src/backend`, 29 backend tests failed on `main` and on 
 | E8 | 20 | Other viewers | **Partly run**. As a guest, `GET` returns the comment with `can_delete: false`; `DELETE /api/v1/comments/1` without a token → 401; `GET` with an invalid token → 401. A second account to see 403 was not used; 403 for another user and admin deletion are covered by `songComments.test.js` |
 | E9 | 21 | Author deletes the comment | **Pass**. `DELETE /api/v1/comments/1 → 200`; the empty state returns (`046-comment-deleted.jpg`); Supabase `song_comments` has 0 rows |
 
-Not run: quickstart row 15 (T039, clearing the test account's listening history), which needs the owner's agreement because it deletes that account's history rows on the shared project.
+Quickstart row 15 (T039, clearing the history) was not run on 2026-11-25. It ran on 2026-12-02, below.
+
+## Acceptance runs on 2026-12-02
+
+These runs close the open items for Group 040 in the member status report: synced lyrics, T039 and the second-account case.
+
+Setup:
+- Backend on port 5000 and frontend on port 5173, run from `feature/020-home-dashboard` at `b4f8124`. That is `main` at `75f2689` plus Group 020, which changes no player, lyrics, history or comments file.
+- Team Supabase project from `src/.env`. Test account `pa4e.test.481876@example.com`.
+- The owner approved two writes to the shared project: temporary synced lyrics on song 2, and clearing the test account's listening history. A second test account was not approved.
+
+| # | Quickstart row | Steps | Result |
+| --- | --- | --- | --- |
+| E10 | 16, 3 | Temporary LRC lyrics on catalog song 2, "Glad To Be Stuck Inside". `songs.lyrics` was `NULL` and was written only while it was still `NULL`. The text has a `[ti:]` header and nine timed lines from `[00:00.00]♪` to `[01:00.00]`. Played the song with the full player on Lời bài hát | **Pass**. `GET /api/v1/songs/2/lyrics → 200`, `has_lyrics: true`, nine synced lines; the `[ti:]` header is not shown as a line. The current line follows playback: "♪" at 0:04 with "Dòng thử nghiệm một của AuraTune" next (`044-synced-lyrics-current-line.jpg`), then "Dòng thử nghiệm hai, lời chạy theo nhạc" at 0:13 and "Dòng thử nghiệm bốn" at 0:20. At 0:27, a click on "Dòng thử nghiệm bốn" seeked back to its time and playback continued, with that line current (`044-synced-lyrics-line-seek.jpg`) |
+| E11 | — | Restore song 2 | **Done**. `songs.lyrics` was set back to `NULL` only after checking it still held the test text. `GET /songs/2/lyrics` then returned `has_lyrics: false`. The test text was on the shared project for about 5 minutes |
+| E12 | 13 | Signed in, searched "Vintage" and played song 8 for about 43 s | **Pass**. `POST /api/v1/users/me/history → 201` at 30 s; pausing sent `PATCH /api/v1/users/me/history/30 → 200`. Supabase `listening_history`: `history_id 30`, the test user's `user_id`, `song_id 8`, `played_at 2026-12-02T04:02:16Z`, `duration_listened 43`. Quickstart row 13 called this column `listened_duration`; it now uses the real name, `duration_listened` |
+| E13 | 14 | Stopped and restarted the backend, then reloaded the browser | **Pass**. The session survived the restart, so no new sign-in was needed. `GET /api/v1/users/me/history?limit=50 → 200`. History lists "HÔM NAY · Vintage · 11:02 · nghe 1 phút", then Morning Coffee and Glad To Be Stuck Inside (`../pa4-e-evidence/040-history-readback-2026-12-02.jpg`). Home lists the same three under recently played |
+| E14 | 15 | History → Xóa lịch sử → Xóa | **Pass**. The dialog "Xóa lịch sử nghe?" says the history and personal statistics will be deleted (`../pa4-e-evidence/040-history-clear-confirm.jpg`). `DELETE /api/v1/users/me/history → 200`; the toast reads "Đã xóa lịch sử nghe." and the empty state appears (`../pa4-e-evidence/040-history-cleared.jpg`). Supabase has 0 rows for the test user; the three deleted rows were `history_id` 1, 2 and 30. After a reload, `GET /users/me/history?limit=50 → 200` and History is still empty (`../pa4-e-evidence/040-history-empty-after-reload.jpg`) |
+| E15 | 20 | Another account opens the same song | **Not run**. A second test account was not approved, so `DELETE /api/v1/comments/:id → 403` with another user's token is still covered only by `tests/songComments.test.js`. E8 covers the guest checks |
+
+Data left on the shared project: song 2 has no lyrics again, and the test account has no listening history. Rows 1 and 2 were plays from 2026-11-22 that Group 020 counted in its 30-day chart and in HoliznaCC0's featured-artist total, so those counts are now lower.
+
+The catalog still has no song with stored lyrics. The synced-lyrics path is verified end to end, but a real track needs lyrics added to the catalog before the feature shows anything to listeners.
 
 ## Observations for other groups
 
 - Group 080: the album page requests `GET /api/v1/albums/:id`, which the backend does not serve, so every album page shows "Album details unavailable". Group 040 share links use a search until it exists (`ALBUM_SHARE_LINKS` in `src/frontend/src/utils/share.js`).
 - Frontend tests: 12 test files fail under Node because `src/config/firebase.js` reads `import.meta.env` at import time.
+- Group 010 (2026-12-02): the session survived a backend restart and one reload. Earlier the same day, after several full reloads in a row, the session was lost and the test account had to sign in again, so the play made just before was not recorded.
+- Group 090 (2026-12-02): every signed-in page load sends `GET /api/v1/users/me/following-artists`, which returns 500 on the shared project.

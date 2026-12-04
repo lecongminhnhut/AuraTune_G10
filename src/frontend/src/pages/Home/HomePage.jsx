@@ -6,13 +6,12 @@ import { AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/Medi
 import SongRow from '../../components/song/SongRow.jsx'
 import { SectionHeading } from '../../components/common/ui.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
-import { toCatalogTrack, useStore } from '../../context/AppStore.jsx'
+import { formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSectionData from '../../hooks/useSectionData.js'
 import { fetchFeaturedArtists, fetchNewAlbums, fetchPopularSongs, fetchPublicPlaylists } from '../../services/homeApi.js'
 import { genres } from '../../config/genres.js'
-import { recentlyPlayed } from '../../utils/mockData.js'
-import { Link, loginPath } from '../../utils/navigation.jsx'
+import { Link, loginPath, navigate } from '../../utils/navigation.jsx'
 import {
   HOME_PREVIEW_LIMIT,
   allSectionsFailed,
@@ -25,6 +24,7 @@ import {
 import RecommendationFeed from '../../components/recommendation/RecommendationFeed.jsx'
 import MoodDiscoverySection from '../../components/mood/MoodDiscoverySection.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
+import { getDurationSeconds } from '../../utils/playback.js'
 
 const gridClass = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 const formatCount = (count) => new Intl.NumberFormat('vi-VN').format(count)
@@ -48,6 +48,28 @@ export default function HomePage() {
   const newAlbums = useSectionData((options) => fetchNewAlbums({ limit: HOME_PREVIEW_LIMIT, ...options }), 'albums')
   const featured = useSectionData((options) => fetchFeaturedArtists({ limit: HOME_PREVIEW_LIMIT, ...options }), 'artists')
   const publicPlaylists = useSectionData((options) => fetchPublicPlaylists(options), 'playlists')
+  // Catalog mixes (#85): shown in "Tuyển tập dành cho bạn" when there is no public playlist.
+  const catalogMixes = useMemo(() => {
+    const shuffle = (items) => {
+      const result = [...items]
+      for (let index = result.length - 1; index > 0; index -= 1) {
+        const other = Math.floor(Math.random() * (index + 1))
+        ;[result[index], result[other]] = [result[other], result[index]]
+      }
+      return result
+    }
+    const presets = [
+      { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora' },
+      { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean' },
+      { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet' },
+      { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset' },
+      { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest' },
+    ]
+    return presets.map((preset, index) => {
+      const selected = shuffle(publicTracks).slice(0, 5)
+      return { ...preset, id: `home-pick-${index}`, trackIds: selected.map((track) => track.id), songs: selected, count: selected.length, duration: formatTotalDuration(selected.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)) }
+    }).filter((playlist) => playlist.count > 0)
+  }, [publicTracks])
 
   // Ranked songs become known tracks, so they can be played even before the catalog arrives.
   useEffect(() => { if (popular.data?.items?.length) rememberTracks(popular.data.items) }, [popular.data, rememberTracks])
@@ -76,7 +98,10 @@ export default function HomePage() {
     player.playCollection(tracks, { playlistId: playlist.id })
   }
 
-  const shortcutPlaylists = playlists.length ? playlists.slice(0, 3) : recentlyPlayed
+  const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [])
+  const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
+
+  const shortcutPlaylists = playlists.slice(0, 3)
   // Guests get public playlists, or popular tracks when there are none (022-FR-003, FR-007).
   const recommendedTitle = currentUser
     ? (aiAvailable ? 'Có thể bạn sẽ thích' : 'Phổ biến trên AuraTune')
@@ -111,12 +136,12 @@ export default function HomePage() {
                 <TrackCover track={track} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="min-w-0"><span className="line-clamp-1 text-xs font-semibold leading-4 text-zinc-100">{track.title}</span><span className="mt-0.5 line-clamp-1 text-[10px] text-zinc-500">{track.artist}</span></span>
               </button>
-            )) : shortcutPlaylists.map((item) => (
+            )) : shortcutPlaylists.length ? shortcutPlaylists.map((item) => (
               <Link key={item.id} to={`/playlist/${item.id}`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12]">
                 <CoverArt variant={item.cover} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">{item.title}</span>
               </Link>
-            ))}
+            )) : <p className="col-span-2 rounded-lg bg-white/[0.04] p-3 text-xs text-zinc-500">Lịch sử nghe của bạn sẽ xuất hiện ở đây.</p>}
             <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} className="flex items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-3 transition hover:bg-white/[0.12]">
               <div className="grid h-14 w-14 shrink-0 place-items-center rounded-l-lg bg-gradient-to-br from-sky-400 to-blue-900 text-xl">♫</div>
               <p className="text-xs font-semibold leading-4 text-zinc-200">Những bản hit<br />bạn đã lưu</p>
@@ -189,6 +214,10 @@ export default function HomePage() {
             {publicPlaylists.status === 'ready' && (playlists.length ? (
               <div className={gridClass}>
                 {playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={playPlaylist} />)}
+              </div>
+            ) : catalogMixes.length ? (
+              <div className={gridClass}>
+                {catalogMixes.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onNavigate={() => openCatalogMix(playlist)} onPlayPlaylist={playCatalogMix} />)}
               </div>
             ) : <SectionEmpty>Chưa có tuyển tập công khai. Hãy ghé trang Khám phá để tìm thêm nhạc.</SectionEmpty>)}
           </section>

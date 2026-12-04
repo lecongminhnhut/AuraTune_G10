@@ -29,22 +29,7 @@ export default function OAuthCallback() {
         return;
       }
 
-      // Standard / Simulation payload
-      const mockEmail = getQueryParam(search, 'email') || (provider === 'google' ? 'alex.google@auratune.vn' : 'alex.fb@auratune.vn');
-      const mockName = getQueryParam(search, 'name') || (provider === 'google' ? 'Alex (Google User)' : 'Alex (Facebook User)');
-      const mockAvatar = provider === 'google'
-        ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
-        : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80';
-
-      const oauthPayload = {
-        provider,
-        providerUserId: `${provider}-user-${Date.now()}`,
-        email: mockEmail,
-        displayName: mockName,
-        avatarUrl: mockAvatar,
-      };
-
-      const result = await store.loginWithOAuth(oauthPayload);
+      const result = await store.loginWithOAuth();
 
       if (result.ok) {
         setStatus({

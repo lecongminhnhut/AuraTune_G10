@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
 import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
+import { addTrack, addTracks, clearUpcomingTracks, fitQueue, moveUpcoming, playNextTrack, removeTrack, startQueue, upcomingOf as upcomingIn } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
 
 // Trình phát nhạc dùng chung (Group 040) phát âm thanh thật qua phần tử <audio>.
@@ -15,7 +16,7 @@ const idleTrack = { id: '', title: 'Chưa phát nhạc', artist: '', album: '', 
 const libraryQueue = []
 const defaultFindTrack = () => null
 const sessionKey = (state) => `${state.track?.id || ''}#${state.playKey}`
-const upcomingOf = (state) => state.queue.slice(state.queue.findIndex((track) => track.id === state.track?.id) + 1)
+const upcomingOf = (state) => upcomingIn(state.queue, state.track?.id)
 const clampVolume = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
 
 const ERROR_MESSAGES = {
@@ -26,12 +27,13 @@ const ERROR_MESSAGES = {
 }
 
 function initialState(options) {
-  return {
+  const state = {
     track: idleTrack, queue: libraryQueue, playlistId: null, elapsed: 0,
     shuffle: false, repeatMode: 'off', pinnedNextIds: [],
     ...loadPlayerSnapshot(browserStorage(), options),
     isPlaying: false, playKey: 0,
   }
+  return { ...state, queue: fitQueue(state.queue, state.track.id) }
 }
 
 // Bắt đầu một bài từ đầu, giữ nguyên trạng thái phát/dừng trừ khi được ghi đè.
@@ -158,17 +160,18 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     playTrack(track, { queue, playlistId = null } = {}) {
       const state = stateRef.current
       const baseQueue = queue?.length ? queue : (state.queue.some((item) => item.id === track.id) ? state.queue : libraryQueue)
-      const nextQueue = baseQueue.some((item) => item.id === track.id) ? baseQueue : [track, ...baseQueue]
+      const nextQueue = startQueue(baseQueue.some((item) => item.id === track.id) ? baseQueue : [track, ...baseQueue], track.id)
       const pinned = queue?.length ? [] : state.pinnedNextIds.filter((id) => nextQueue.some((item) => item.id === id))
       commit(startTrack({ ...state, pinnedNextIds: pinned }, track, { isPlaying: true, playlistId, queue: nextQueue }))
     },
 
     // 043-FR-012: bắt đầu một danh sách ở chế độ ngẫu nhiên mà không xáo thứ tự hiển thị (043-FR-003).
+    // 051-FR-013: hàng chờ giữ tối đa 50 bài tính từ bài bắt đầu.
     playCollection(collectionTracks, { playlistId = null, shuffle = false } = {}) {
       if (!collectionTracks.length) return
       const state = stateRef.current
       const first = shuffle ? collectionTracks[Math.floor(Math.random() * collectionTracks.length)] : collectionTracks[0]
-      commit(startTrack(state, first, { isPlaying: true, playlistId, queue: collectionTracks, shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
+      commit(startTrack(state, first, { isPlaying: true, playlistId, queue: startQueue(collectionTracks, first.id), shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
     },
 
     setCatalog(catalogTracks) {
@@ -180,59 +183,57 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
       const queue = currentIsValid
         ? state.queue.filter((item) => valid.has(item.id))
         : (restored?.queue?.length ? restored.queue : catalogTracks)
-      const nextQueue = track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue
+      const nextQueue = fitQueue(track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue, track.id)
       commit({ ...state, track, queue: nextQueue, playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null), elapsed: currentIsValid ? state.elapsed : (restored?.elapsed ?? 0), isPlaying: false })
     },
 
-    // ---------- Hàng chờ (Group 050) ----------
-    // Trả về false nếu bài đang phát hoặc đã nằm trong phần "tiếp theo".
+    // ---------- Hàng chờ (Group 050), logic trong utils/queue.js ----------
+    // Trả về 'added' | 'playing' | 'duplicate' | 'full'.
     addToQueue(track) {
       const state = stateRef.current
-      if (track.id === state.track.id || upcomingOf(state).some((item) => item.id === track.id)) return false
-      commit({ ...state, queue: [...state.queue.filter((item) => item.id !== track.id), track] })
-      return true
+      const { status, queue } = addTrack(state.queue, state.track.id, track)
+      if (status === 'added') commit({ ...state, queue })
+      return status
     },
 
+    // Trả về { added, skipped, overflow }.
     addManyToQueue(items) {
       const state = stateRef.current
-      const upcoming = upcomingOf(state)
-      const fresh = items.filter((track) => track.id !== state.track.id && !upcoming.some((item) => item.id === track.id))
-      if (!fresh.length) return 0
-      const ids = new Set(fresh.map((track) => track.id))
-      commit({ ...state, queue: [...state.queue.filter((item) => !ids.has(item.id)), ...fresh] })
-      return fresh.length
+      const { queue, ...result } = addTracks(state.queue, state.track.id, items)
+      if (result.added) commit({ ...state, queue })
+      return result
     },
 
+    // Trả về 'queued' | 'playing' | 'full'.
     playNext(track) {
       const state = stateRef.current
-      if (track.id === state.track.id) return false
-      const rest = state.queue.filter((item) => item.id !== track.id)
-      rest.splice(rest.findIndex((item) => item.id === state.track.id) + 1, 0, track)
-      commit({ ...state, queue: rest, pinnedNextIds: [track.id, ...state.pinnedNextIds.filter((id) => id !== track.id)] })
-      return true
+      const { status, queue, pinnedNextIds } = playNextTrack(state.queue, state.track.id, state.pinnedNextIds, track)
+      if (status === 'queued') commit({ ...state, queue, pinnedNextIds })
+      return status
     },
 
     removeFromQueue(trackId) {
       const state = stateRef.current
-      if (trackId === state.track.id) return
-      commit({ ...state, queue: state.queue.filter((item) => item.id !== trackId), pinnedNextIds: state.pinnedNextIds.filter((id) => id !== trackId) })
+      const next = removeTrack(state.queue, state.track.id, state.pinnedNextIds, trackId)
+      if (next) commit({ ...state, ...next })
+    },
+
+    // Đưa một bài tiếp theo tới vị trí `toIndex` trong phần "tiếp theo" (kéo thả và nút lên/xuống).
+    moveQueueTrack(trackId, toIndex) {
+      const state = stateRef.current
+      const queue = moveUpcoming(state.queue, state.track.id, trackId, toIndex)
+      if (queue) commit({ ...state, queue })
     },
 
     // from/to là vị trí trong phần "tiếp theo" (không tính bài đang phát).
     moveInQueue(from, to) {
-      const state = stateRef.current
-      const index = state.queue.findIndex((item) => item.id === state.track.id)
-      const head = state.queue.slice(0, index + 1)
-      const next = state.queue.slice(index + 1)
-      if (from < 0 || from >= next.length || to < 0 || to >= next.length) return
-      const [moved] = next.splice(from, 1)
-      next.splice(to, 0, moved)
-      commit({ ...state, queue: [...head, ...next] })
+      const trackId = upcomingOf(stateRef.current)[from]?.id
+      if (trackId) actions.moveQueueTrack(trackId, to)
     },
 
     clearUpcoming() {
       const state = stateRef.current
-      commit({ ...state, queue: state.queue.slice(0, state.queue.findIndex((item) => item.id === state.track.id) + 1), pinnedNextIds: [] })
+      commit({ ...state, queue: clearUpcomingTracks(state.queue, state.track.id), pinnedNextIds: [] })
     },
 
     playFromQueue(trackId) {

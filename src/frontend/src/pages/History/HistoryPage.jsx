@@ -68,12 +68,7 @@ export default function HistoryPage() {
     setStatsError(null)
     setStatsData(null)
 
-    getListeningAnalysis(range, {
-      userId: store.currentUser.id,
-      history,
-      tracks: store.tracks,
-      allowFallback: store.state.session?.source !== 'backend',
-    })
+    getListeningAnalysis(range)
       .then((res) => {
         if (cancelled) return
         if (res && res.success && res.data) {
