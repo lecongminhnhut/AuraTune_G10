@@ -8,13 +8,15 @@ import {
   rankArtists,
   rankSongs,
   sortNewAlbums,
+  withAlbumTracks,
 } from '../services/homeChartService.js';
 
 // Group 020 (Home and Charts), API contract section 2.2:
 //   GET /songs/popular     top tracks of the week for Home (limit, default 5)
 //   GET /charts/songs      chart for period=day|week|month (default week), genre, limit (default 20)
 //   GET /albums/new        newest albums with their available tracks (limit, default 5)
-//   GET /artists/featured  artists with the most plays (limit, default 5)
+//   GET /artists/featured  public artist profiles with the most plays (limit, default 5)
+// Charts and featured artists rank every active catalog track before the limit is applied.
 // Mounted before /songs/:id, /albums/:id and /artists/:id so these paths are not read as ids.
 
 const MAX_LIMIT = 50;
@@ -69,8 +71,9 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
-      const [albums, songs] = await Promise.all([repository.listAlbums(), repository.listSongs()]);
-      return send(res, 'New albums retrieved.', sortNewAlbums(albums, songs, { limit }));
+      const { total, items } = sortNewAlbums(await repository.listAlbums(), { limit });
+      const songs = items.length ? await repository.listSongsByAlbum(items.map((album) => album.id)) : [];
+      return send(res, 'New albums retrieved.', { total, items: withAlbumTracks(items, songs) });
     } catch (error) {
       return unavailable(res, 'New albums', error);
     }
@@ -80,7 +83,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
-      const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listArtists()]);
+      const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listPublicArtists()]);
       return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit }));
     } catch (error) {
       return unavailable(res, 'Featured artists', error);

@@ -77,6 +77,7 @@ All responses use the standard format from `docs/analysis-and-design/api-contrac
 ```
 
 - `play_count` is the plays of all the artist's available tracks over the whole history.
+- Only public profiles from `artist_profile_public` are listed, with `name` and `image_url` from that view. Without the view the list is empty.
 
 ## Home Section (frontend)
 

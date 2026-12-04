@@ -21,7 +21,7 @@ description: "Implementation tasks for Group 020 Home Dashboard"
 ## Phase 2: Backend rankings
 
 - [X] T006 [P] Add `src/backend/services/homeChartService.js`: periods, `rankSongs`, `rankArtists`, `sortNewAlbums`, `genreKey`, stable ties (research R1–R4).
-- [X] T007 Add `src/backend/repositories/homeRepository.js`: catalog songs, `listening_history` rows since a date (paged), albums, artists.
+- [X] T007 Add `src/backend/repositories/homeRepository.js`: catalog songs, `listening_history` rows since a date (paged), albums, artists (changed by T026–T028).
 - [X] T008 Add `src/backend/routes/homeRoutes.js` with `GET /songs/popular`, `GET /charts/songs`, `GET /albums/new`, `GET /artists/featured`. Mount it in `server.js` before `/songs`, `/albums/:id` and `/artists`.
 - [X] T009 [P] Add `src/backend/tests/homeCharts.test.js` (20 tests).
 
@@ -53,8 +53,15 @@ description: "Implementation tasks for Group 020 Home Dashboard"
 - [X] T024 Run `npm test` in `src/backend` and `src/frontend`, and `npx vite build`.
 - [X] T025 Run [quickstart.md](./quickstart.md) against the team Supabase project. Evidence: [docs/test/020_Home_Dashboard_evidence.md](../../docs/test/020_Home_Dashboard_evidence.md).
 
+## Phase 7: Review fixes (PR #87)
+
+- [X] T026 Featured artists from `artist_profile_public` only. `rankArtists` drops artists without a public profile, and a missing view gives an empty list (research R4).
+- [X] T027 Rank the whole active catalog: `listAllCatalogSongs` reads pages ordered by song id, and the limit applies after ranking (research R2).
+- [X] T028 New albums read their tracks by album id after the limit (`listSongsByAlbumIds`, `withAlbumTracks`) (research R3).
+- [X] T029 [P] Tests in `src/backend/tests/homeCharts.test.js`: public profiles only, an empty list without profiles, a chart over 250 tracks, catalog paging, album tracks by id, missing view (28 tests).
+
 ## Follow-ups outside this branch
 
-- Group 091: apply the artist visibility migrations on the shared project, then keep only public artists in `rankArtists` (research R4).
+- Group 091: apply migration 004 (`artist_profile_public`) on the shared project. Until then featured artists is empty (research R4).
 - Group 100: the guest popular fallback in `RecommendationFeed` uses catalog order, not plays (research R7).
 - Move the play count into a database view or RPC if `listening_history` grows past tens of thousands of rows (research R1).

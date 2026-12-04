@@ -56,13 +56,42 @@ export function normalizeSong(row) {
 let embedUnavailable = false;
 
 // Lấy kèm album/nghệ sĩ; nếu Supabase chưa có quan hệ để nhúng thì đọc riêng bảng songs.
-async function selectSongs(applyFilter) {
+async function selectSongs(applyFilter, client = supabase) {
   if (!embedUnavailable) {
-    const result = await applyFilter(supabase.from('songs').select(SONG_SELECT));
+    const result = await applyFilter(client.from('songs').select(SONG_SELECT));
     if (!result.error || !MISSING_RELATION_CODES.has(result.error.code)) return result;
     embedUnavailable = true;
   }
-  return applyFilter(supabase.from('songs').select('*'));
+  return applyFilter(client.from('songs').select('*'));
+}
+
+// Đọc theo từng trang, sắp theo song_id để không bỏ sót hay lặp bài nào giữa các trang.
+async function readActiveSongPages(client, applyFilter, { pageSize = 1000, maxRows = 50000 } = {}) {
+  const rows = [];
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const { data, error } = await selectSongs(
+      (query) => applyFilter(query).order('song_id', { ascending: true }).range(offset, offset + pageSize - 1),
+      client,
+    );
+    if (error) throw new SongLookupError(error);
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows.map(normalizeSong).filter((song) => song.is_active);
+}
+
+// Toàn bộ bài đang hoạt động (Group 020 xếp hạng trên cả danh mục trước khi cắt theo limit).
+export async function listAllCatalogSongs({ client = supabase, pageSize, maxRows } = {}) {
+  if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
+  return readActiveSongPages(client, (query) => query, { pageSize, maxRows });
+}
+
+// Bài đang hoạt động của các album đã chọn (Group 020: album mới trên Home).
+export async function listSongsByAlbumIds(albumIds, { client = supabase, pageSize } = {}) {
+  const ids = [...new Set((albumIds ?? []).map(String))].filter((id) => /^\d+$/.test(id));
+  if (!ids.length) return [];
+  if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
+  return readActiveSongPages(client, (query) => query.in('album_id', ids), { pageSize });
 }
 
 async function findInDatabase(songId) {

@@ -68,6 +68,28 @@ Not run live:
 
 Test data: no data was written on purpose. H3 played "Morning Coffee" for 9 seconds before pausing; `listening_history` has no row from 2026-12-02, so no play was recorded.
 
+## Review fixes and merge with `main` (2026-12-04)
+
+The review of PR #87 asked for two changes:
+- Featured artists from `artist_profile_public` only.
+- Ranking on the whole catalog, with album tracks read by album id.
+
+`main` was then merged into the branch, which brought in PR #85 (mock data removed) and PR #86 (Queue).
+
+| Check | Result |
+| --- | --- |
+| `cd src/backend && npm test`, with `SUPABASE_URL`, the Supabase keys and `AI_SERVICE_URL` pointed away | 313 tests: 308 pass, 0 fail, 5 skipped. `homeCharts.test.js` has 28. Run with the checkout's `src/.env`, the Group 100 and 120 suites fail on Supabase and AI service timeouts, as the member status report already notes |
+| `cd src/frontend && npm test` | 209 / 209 pass |
+| `npx vite build` | Builds |
+| R1 · `GET /charts/songs?period=month&limit=50` | `total` 17, the whole catalog (`GET /songs` lists 17) |
+| R2 · `GET /albums/new` | Albums 3, 2 and 1 with tracks `14–17`, `9–13` and `1–8`, the same as before. The tracks are now read by album id |
+| R3 · `GET /artists/featured` | `200` with `items: []`. On the shared project, `artist_profile_public` answers `PGRST205` and `artists.artist_visibility` answers `42703`, so migration 004 is not applied there and no profile is public. Home shows "Chưa có nghệ sĩ nổi bật." (`021-featured-public-only-and-catalog-mixes.jpg`) |
+| R4 · Signed out: Home after the merge | All sections load. The hero shortcuts show "Lịch sử nghe của bạn sẽ xuất hiện ở đây." from PR #85 instead of demo playlists. With no public playlist, "Tuyển tập dành cho bạn" shows the five catalog mixes from PR #85 |
+| R5 · Play button on "The Man I'm Not" | Queue Queen, So What, Ultra Pigeon, With You (`14–17`). The merged Queue panel shows "4/50 bài" and "Lưu thành playlist" (`025-album-play-after-merge.jpg`) |
+| R6 · Open the mix "Khám phá hôm nay" | Opens `/playlist/recommended?ids=…`, a 5-track playlist page |
+
+No data was written.
+
 ## Observations for other groups
 
 - Group 091: the artist page fails on the shared project (`GET /api/v1/artists/2` → "Artist profile temporarily unavailable"); `artist_visibility` and `artist_profile_public` are missing there. `GET /api/v1/users/me/following-artists` returns 500.

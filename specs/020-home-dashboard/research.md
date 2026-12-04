@@ -28,6 +28,7 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 - Rank by plays in the period, highest first. Ties are ordered by song id, numerically. The same data gives the same order on every load (024-FR-004, SC-002).
 - A track is ranked when it is active and has audio. Unavailable tracks are left out (024-FR-009).
 - Every available track is ranked, including tracks with no plays in the period. A chart shorter than the limit means the catalog is shorter (024 Edge Cases: "Fewer tracks than the limit: all available tracks are shown").
+- The backend reads the whole active catalog before ranking. It reads pages of 1,000 ordered by song id, up to 50,000 tracks (`listAllCatalogSongs`), and applies the limit only after ranking. The first version read the 200 songs with the highest `total_plays`. Since that column is always 0, a track could lead a period and still fall outside those 200 (review of PR #87).
 - Home "Đang được yêu thích" is the top 5 of the week chart (024 clarification: week matches the Home wording).
 
 **Rationale**:
@@ -41,6 +42,7 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 **Decision**:
 - Read the `albums` table with the artist. Order by `release_date`, newest first. Albums without a date come last. Ties use the higher `album_id` first.
 - Each album lists the ids of its available tracks, ordered by song id. The schema has no track number, so the order is the order in which the tracks were inserted.
+- The tracks are read after sorting and the limit, by album id, only for the albums listed (`listSongsByAlbumIds`). An album therefore keeps every track, wherever its tracks sit in the catalog.
 - Playing from the card plays those tracks and makes them the queue (025-FR-007, FR-008). With no playable track, a message is shown and playback does not change (025-FR-009).
 
 **Rationale**:
@@ -51,11 +53,16 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 
 ## R4. Featured artists
 
-**Decision**: Rank artists by the sum of plays of all their available tracks over the whole history. Ties use the artist id. Only artists with at least one available track are listed. The card shows the play count.
+**Decision**:
+- Rank artists by the sum of plays of all their available tracks over the whole history. Ties use the artist id. The card shows the play count.
+- Only artists in the view `artist_profile_public` (Group 091, migration 004) are ranked, with the name and image from that view. The view leaves out hidden profiles and artists whose linked account is banned.
+- An artist also needs at least one available track.
 
-**Rationale**: 021-FR-013 asks for the highest platform-wide play counts. Requiring an available track means every card leads to music that can be played.
+**Rationale**:
+- 021-FR-013 asks for the highest platform-wide play counts. Requiring an available track means every card leads to music that can be played.
+- `/artists/featured` is public. Reading the `artists` table returned the name and image of a hidden profile to guests (review of PR #87). Changing only the source was not enough, because `rankArtists` also listed artists that had tracks but no profile row. It now drops every artist that is not in the view.
 
-**Known gap**: The Group 091 visibility rule (`artist_visibility = 'public'`) cannot be applied, because the column and the view are not on the shared project. The artist page itself currently fails there: `GET /api/v1/artists/2` answers "Artist profile temporarily unavailable" (`INTERNAL_ERROR`). When Group 091's migrations are applied, `rankArtists` should keep only artists in `artist_profile_public`.
+**Known gap**: The view is not on the shared project. Without it, `listPublicArtists` returns an empty list, as the public catalog (`catalogRepository`) does. Home then shows "Chưa có nghệ sĩ nổi bật." until Group 091 applies migration 004. The artist page fails there too: `GET /api/v1/artists/2` answers "Artist profile temporarily unavailable" (`INTERNAL_ERROR`).
 
 ## R5. Section loading, errors and retry
 
@@ -80,7 +87,7 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 **Decision**:
 - Guests see public playlists (`GET /api/v1/playlists`) in the recommended section. The play button plays the playlist's available tracks, skipping unavailable ones, and shows a message when none can be played.
 - With no public playlist, guests see the existing Group 100 popular fallback in `RecommendationFeed`.
-- "Tuyển tập dành cho bạn" shows public playlists and an empty state when there are none. It no longer shows the demo playlists, whose tracks cannot be played.
-- Suggested shortcuts in the hero (guests and listeners with no history) use public playlists, and fall back to the official demo playlists.
+- "Tuyển tập dành cho bạn" shows public playlists. When there are none, it shows the catalog mixes that PR #85 added: five random picks of catalog tracks, which open `/playlist/recommended`. The empty state remains for when the catalog has no tracks. The section no longer shows demo playlists, whose tracks cannot be played.
+- Suggested shortcuts in the hero (guests and listeners with no history) use public playlists. With none, they show "Lịch sử nghe của bạn sẽ xuất hiện ở đây." (PR #85) instead of the demo playlists.
 
 **Known gap**: The Group 100 guest fallback shows the first 5 catalog tracks, not the week's most played. It is labelled "Phổ biến". Changing it belongs to Group 100.

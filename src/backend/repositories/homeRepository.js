@@ -1,5 +1,5 @@
 import { supabase as defaultClient } from '../../database/supabaseClient.js';
-import { listCatalogSongs } from './songRepository.js';
+import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
 
 // Group 020 (Home and Charts): reads for the Home sections and the Charts page.
 // listening_history is readable only by the backend (service role, migration 007), so play
@@ -7,6 +7,8 @@ import { listCatalogSongs } from './songRepository.js';
 
 const PAGE_SIZE = 1000;
 const MAX_PLAY_ROWS = 50000;
+// The view of migration 004 (Group 091) is missing on a project that has not applied it.
+const MISSING_VIEW_CODES = new Set(['PGRST205', '42P01']);
 
 export class HomeDataError extends Error {
   constructor(cause) {
@@ -16,20 +18,29 @@ export class HomeDataError extends Error {
   }
 }
 
-export function createHomeRepository({ client = defaultClient, listSongs = listCatalogSongs } = {}) {
+export function createHomeRepository({ client = defaultClient } = {}) {
   const requireClient = () => {
     if (!client) throw new HomeDataError(new Error('Supabase is not configured'));
     return client;
   };
+  const wrap = async (read) => {
+    try {
+      return await read();
+    } catch (error) {
+      throw error instanceof HomeDataError ? error : new HomeDataError(error);
+    }
+  };
 
   return {
-    // Active catalog tracks with album and artist (same shape as GET /songs).
-    async listSongs() {
-      try {
-        return await listSongs({ limit: 200 });
-      } catch (error) {
-        throw new HomeDataError(error);
-      }
+    // Every active catalog track with album and artist (same shape as GET /songs). Charts rank
+    // the whole catalog, so a track with few lifetime plays can still lead a period.
+    listSongs() {
+      return wrap(() => listAllCatalogSongs({ client: requireClient() }));
+    },
+
+    // Active tracks of the given albums, whatever their place in the catalog.
+    listSongsByAlbum(albumIds) {
+      return wrap(() => listSongsByAlbumIds(albumIds, { client: requireClient() }));
     },
 
     // song_id of every play since `since` (all plays when `since` is null).
@@ -55,10 +66,25 @@ export function createHomeRepository({ client = defaultClient, listSongs = listC
       return data ?? [];
     },
 
-    async listArtists() {
-      const { data, error } = await requireClient().from('artists').select('artist_id,name,image_url');
-      if (error) throw new HomeDataError(error);
-      return data ?? [];
+    // Public artist profiles only (view artist_profile_public, Group 091): hidden profiles and
+    // artists whose account is banned are not in the view. Without the view there is nothing
+    // public to show, so the list is empty, as in the public catalog (catalogRepository).
+    async listPublicArtists() {
+      const db = requireClient();
+      const rows = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await db
+          .from('artist_profile_public')
+          .select('id,name,image_url')
+          .order('id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) {
+          if (MISSING_VIEW_CODES.has(error.code)) return [];
+          throw new HomeDataError(error);
+        }
+        rows.push(...(data ?? []));
+        if (!data || data.length < PAGE_SIZE) return rows;
+      }
     },
   };
 }

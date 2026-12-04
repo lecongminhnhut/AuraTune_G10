@@ -65,25 +65,22 @@ export function rankSongs(songs, plays, { genre = '', limit = 20 } = {}) {
   return { total: ranked.length, items: ranked.slice(0, limit).map((song, index) => ({ rank: index + 1, ...song })) };
 }
 
-// Artists ranked by all their tracks' plays (021-FR-013). Only artists with an available track
-// are listed, so every card leads to something that can be played.
-export function rankArtists(songs, plays, artists = [], { limit = 5 } = {}) {
-  const profiles = new Map((artists ?? []).map((artist) => [String(artist.artist_id), artist]));
+// Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
+// (the artist_profile_public view, Group 091) are ranked, so a hidden profile never reaches a
+// guest. They also need an available track, so every card leads to something to play.
+export function rankArtists(songs, plays, publicArtists = [], { limit = 5 } = {}) {
+  const profiles = new Map((publicArtists ?? []).map((artist) => [String(artist.id ?? artist.artist_id), artist]));
   const totals = new Map();
   for (const song of (songs ?? []).filter(isAvailableSong)) {
-    if (!song.artist_id) continue;
-    const id = String(song.artist_id);
-    const entry = totals.get(id) ?? { id, name: song.artist ?? '', play_count: 0, song_count: 0 };
+    const id = song.artist_id == null ? null : String(song.artist_id);
+    const profile = id && profiles.get(id);
+    if (!profile) continue;
+    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0 };
     entry.play_count += plays.get(String(song.song_id)) ?? 0;
     entry.song_count += 1;
     totals.set(id, entry);
   }
-  const ranked = [...totals.values()]
-    .map((entry) => {
-      const profile = profiles.get(entry.id);
-      return { ...entry, name: profile?.name ?? entry.name, image_url: profile?.image_url ?? null };
-    })
-    .sort((a, b) => b.play_count - a.play_count || compareIds(a.id, b.id));
+  const ranked = [...totals.values()].sort((a, b) => b.play_count - a.play_count || compareIds(a.id, b.id));
   return { total: ranked.length, items: ranked.slice(0, limit) };
 }
 
@@ -91,26 +88,18 @@ const relation = (value) => (Array.isArray(value) ? value[0] ?? null : value ?? 
 const releaseDate = (value) => (value ? String(value).slice(0, 10) : null);
 
 // Albums newest first (025-FR-002). Albums without a release date come last; ties use the
-// higher album id first, so the order is stable. Each album lists its available tracks in
-// album order (by song id: the schema has no track number).
-export function sortNewAlbums(albums, songs, { limit = 5 } = {}) {
-  const tracksByAlbum = new Map();
-  for (const song of (songs ?? []).filter(isAvailableSong)) {
-    if (song.album_id == null) continue;
-    const id = String(song.album_id);
-    tracksByAlbum.set(id, [...(tracksByAlbum.get(id) ?? []), String(song.song_id)]);
-  }
+// higher album id first, so the order is stable. Tracks are added by withAlbumTracks, after the
+// limit, from a read of those albums' songs.
+export function sortNewAlbums(albums, { limit = 5 } = {}) {
   const sorted = (albums ?? [])
     .map((album) => {
-      const id = String(album.album_id ?? album.id);
       const artist = relation(album.artists);
       return {
-        id,
+        id: String(album.album_id ?? album.id),
         title: album.title ?? '',
         artist: { id: artist?.artist_id != null ? String(artist.artist_id) : (album.artist_id != null ? String(album.artist_id) : null), name: artist?.name ?? null },
         cover_url: album.image_url ?? null,
         release_date: releaseDate(album.release_date),
-        track_ids: (tracksByAlbum.get(id) ?? []).sort(compareIds),
       };
     })
     .sort((a, b) => {
@@ -122,4 +111,16 @@ export function sortNewAlbums(albums, songs, { limit = 5 } = {}) {
       return compareIds(b.id, a.id);
     });
   return { total: sorted.length, items: sorted.slice(0, limit) };
+}
+
+// Each album gets its available tracks in album order (by song id: the schema has no track
+// number). Songs of other albums are ignored.
+export function withAlbumTracks(albums, songs) {
+  const tracksByAlbum = new Map();
+  for (const song of (songs ?? []).filter(isAvailableSong)) {
+    if (song.album_id == null) continue;
+    const id = String(song.album_id);
+    tracksByAlbum.set(id, [...(tracksByAlbum.get(id) ?? []), String(song.song_id)]);
+  }
+  return (albums ?? []).map((album) => ({ ...album, track_ids: (tracksByAlbum.get(album.id) ?? []).sort(compareIds) }));
 }
