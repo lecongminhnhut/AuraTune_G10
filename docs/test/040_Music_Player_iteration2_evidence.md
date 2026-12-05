@@ -38,7 +38,7 @@ Quickstart row 15 (T039, clearing the history) was not run on 2026-11-25. It ran
 
 ## Acceptance runs on 2026-12-02
 
-These runs close the open items for Group 040 in the member status report: synced lyrics, T039 and the second-account case.
+These runs cover the three open items for Group 040 in the member status report. They close two of them: synced lyrics and T039. The third, the second-account comment case, was not run live (E15) and stays open.
 
 Setup:
 - Backend on port 5000 and frontend on port 5173, run from `feature/020-home-dashboard` at `b4f8124`. That is `main` at `75f2689` plus Group 020, which changes no player, lyrics, history or comments file.
