@@ -151,6 +151,7 @@ describe('Home routes', () => {
   ];
   let failing = false;
   const albumSongReads = [];
+  const albumLimits = [];
   const repository = {
     async listSongs() { if (failing) throw new Error('down'); return songs; },
     async listSongsByAlbum(ids) {
@@ -158,7 +159,12 @@ describe('Home routes', () => {
       return [...songs, song(40, { album_id: '9' })].filter((item) => ids.includes(item.album_id));
     },
     async listPlayRows(since) { return history.filter((row) => !since || new Date(row.played_at) >= since); },
-    async listAlbums() { return [{ album_id: 1, title: 'Album 1', release_date: null, artists: { artist_id: 2, name: 'Artist A' } }, { album_id: 2, title: 'Album 2', release_date: '2025-01-01', artists: { artist_id: 3, name: 'B' } }]; },
+    // Newest first and limited, as the query does it.
+    async listAlbums({ limit }) {
+      albumLimits.push(limit);
+      const albums = [{ album_id: 2, title: 'Album 2', release_date: '2025-01-01', artists: { artist_id: 3, name: 'B' } }, { album_id: 1, title: 'Album 1', release_date: null, artists: { artist_id: 2, name: 'Artist A' } }];
+      return { albums: albums.slice(0, limit), total: albums.length };
+    },
     // Artist 2 has a hidden profile, so only artist 3 is in the public view.
     async listPublicArtists() { return [{ id: '3', name: 'B', image_url: 'https://img/b.jpg' }]; },
   };
@@ -218,17 +224,21 @@ describe('Home routes', () => {
     assert.ok(body.data.items.length <= 5);
   });
 
-  test('GET /albums/new reads the tracks of the listed albums only', async () => {
+  test('GET /albums/new passes the limit to the query and reads the tracks of the listed albums only', async () => {
     const albums = await get('/albums/new');
+    assert.equal(albumLimits.at(-1), 5);
+    assert.equal(albums.cache, 'public, max-age=60');
     assert.deepEqual(albums.body.data.items.map((album) => [album.id, album.track_ids]), [['2', ['3']], ['1', ['1', '2']]]);
     assert.deepEqual(albumSongReads.at(-1), ['2', '1']);
     const first = await get('/albums/new?limit=1');
+    assert.equal(albumLimits.at(-1), 1);
     assert.equal(first.body.data.total, 2);
     assert.deepEqual(albumSongReads.at(-1), ['2']);
   });
 
-  test('GET /artists/featured lists public profiles only', async () => {
+  test('GET /artists/featured lists public profiles only and is not cached', async () => {
     const artists = await get('/artists/featured');
+    assert.equal(artists.cache, 'no-store');
     assert.deepEqual(artists.body.data.items.map((artist) => [artist.id, artist.name, artist.image_url, artist.play_count]), [['3', 'B', 'https://img/b.jpg', 3]]);
     assert.equal(artists.body.data.total, 1);
   });
@@ -273,18 +283,24 @@ describe('Home routes over a large catalog', () => {
   });
 });
 
-// A Supabase stand-in: every query on `table` answers from rows, in pages, and records its calls.
+// A Supabase stand-in: every query on `table` answers from rows, filtered and sorted as asked,
+// at most 1,000 rows per request (the PostgREST default), and records its calls.
 function fakeClient(tables) {
   const calls = [];
+  const compare = (a, b, { ascending = true, nullsFirst = !ascending } = {}) => {
+    if (a == null || b == null) return a == null && b == null ? 0 : (a == null) === nullsFirst ? -1 : 1;
+    const order = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b));
+    return ascending ? order : -order;
+  };
   return {
     calls,
     from(table) {
-      const call = { table, select: null, filters: [], order: null, ranges: [] };
+      const call = { table, select: null, count: null, filters: [], orders: [], ranges: [] };
       calls.push(call);
       const source = tables[table];
       const query = {
-        select(columns) { call.select = columns; return query; },
-        order(column) { call.order = column; return query; },
+        select(columns, options = {}) { call.select = columns; call.count = options.count ?? null; return query; },
+        order(column, options = {}) { call.orders.push([column, options]); return query; },
         gte(column, value) { call.filters.push(['gte', column, value]); return query; },
         in(column, values) { call.filters.push(['in', column, values]); return query; },
         range(from, to) {
@@ -294,7 +310,15 @@ function fakeClient(tables) {
           for (const [kind, column, values] of call.filters) {
             if (kind === 'in') rows = rows.filter((row) => values.includes(String(row[column])));
           }
-          return Promise.resolve({ data: rows.slice(from, to + 1), error: null });
+          rows = [...rows].sort((a, b) => {
+            for (const [column, options] of call.orders) {
+              const order = compare(a[column], b[column], options);
+              if (order) return order;
+            }
+            return 0;
+          });
+          const data = rows.slice(from, Math.min(to, from + 999) + 1);
+          return Promise.resolve({ data, error: null, count: call.count ? rows.length : null });
         },
       };
       return query;
@@ -313,7 +337,7 @@ describe('homeRepository', () => {
     assert.equal(result.at(-1).song_id, '2500');
     assert.ok(!result.some((item) => item.song_id === '10'));
     assert.equal(client.calls.length, 3);
-    assert.ok(client.calls.every((call) => call.order === 'song_id'));
+    assert.ok(client.calls.every((call) => call.orders[0][0] === 'song_id'));
     assert.deepEqual(client.calls.map((call) => call.ranges[0]), [[0, 999], [1000, 1999], [2000, 2999]]);
   });
 
@@ -338,6 +362,27 @@ describe('homeRepository', () => {
 
     const broken = fakeClient({ artist_profile_public: { error: { code: '57014', message: 'timeout' } } });
     await assert.rejects(createHomeRepository({ client: broken }).listPublicArtists(), { name: 'HomeDataError' });
+  });
+
+  test('listAlbums sorts by release date and applies the limit in the query', async () => {
+    // 1,001 albums, the newest last in table order: one unsorted read of 1,000 rows would miss it.
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      album_id: index + 1,
+      title: `Album ${index + 1}`,
+      release_date: index === 1000 ? '2026-12-01' : (index % 3 ? `2024-0${(index % 9) + 1}-01` : null),
+      artists: { artist_id: 1, name: 'A' },
+    }));
+    const client = fakeClient({ albums: { rows } });
+    const { albums, total } = await createHomeRepository({ client }).listAlbums({ limit: 3 });
+    assert.deepEqual(albums.map((album) => album.album_id), [1001, 999, 990]);
+    assert.equal(total, 1001);
+    assert.equal(client.calls.length, 1);
+    assert.equal(client.calls[0].count, 'exact');
+    assert.deepEqual(client.calls[0].orders, [['release_date', { ascending: false, nullsFirst: false }], ['album_id', { ascending: false }]]);
+    assert.deepEqual(client.calls[0].ranges, [[0, 2]]);
+
+    const undated = fakeClient({ albums: { rows: [{ album_id: 1, release_date: null }, { album_id: 2, release_date: null }, { album_id: 3, release_date: '2020-01-01' }] } });
+    assert.deepEqual((await createHomeRepository({ client: undated }).listAlbums()).albums.map((album) => album.album_id), [3, 2, 1]);
   });
 
   test('a failed catalog read is a HomeDataError', async () => {

@@ -58,12 +58,19 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       return rows;
     },
 
-    async listAlbums() {
-      const { data, error } = await requireClient()
+    // The newest `limit` albums: release date first (albums without one last), then the higher
+    // album_id. Sorted and limited in the query, because one request returns at most 1,000 rows
+    // and sorting after the read would miss the newest albums of a larger table.
+    async listAlbums({ limit = 5 } = {}) {
+      const { data, error, count } = await requireClient()
         .from('albums')
-        .select('album_id,title,artist_id,release_date,image_url,artists(artist_id,name)');
+        .select('album_id,title,artist_id,release_date,image_url,artists(artist_id,name)', { count: 'exact' })
+        .order('release_date', { ascending: false, nullsFirst: false })
+        .order('album_id', { ascending: false })
+        .range(0, limit - 1);
       if (error) throw new HomeDataError(error);
-      return data ?? [];
+      const albums = data ?? [];
+      return { albums, total: count ?? albums.length };
     },
 
     // Public artist profiles only (view artist_profile_public, Group 091): hidden profiles and

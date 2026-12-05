@@ -26,8 +26,10 @@ const failure = (message, code) => ({ success: false, message, data: null, error
 export function createHomeRouter(repository = homeRepository, { now = () => new Date() } = {}) {
   const router = Router();
 
-  const send = (res, message, data) => {
-    res.set('Cache-Control', 'public, max-age=60');
+  // Charts and albums may be cached for 60 seconds. Featured artists use no-store, so a profile
+  // that was just hidden is not shown again from the browser cache.
+  const send = (res, message, data, { cache = 'public, max-age=60' } = {}) => {
+    res.set('Cache-Control', cache);
     return res.status(200).json(success(message, data));
   };
   const unavailable = (res, label, error) => {
@@ -71,7 +73,8 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
-      const { total, items } = sortNewAlbums(await repository.listAlbums(), { limit });
+      const { albums, total } = await repository.listAlbums({ limit });
+      const { items } = sortNewAlbums(albums, { limit });
       const songs = items.length ? await repository.listSongsByAlbum(items.map((album) => album.id)) : [];
       return send(res, 'New albums retrieved.', { total, items: withAlbumTracks(items, songs) });
     } catch (error) {
@@ -84,7 +87,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
       const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listPublicArtists()]);
-      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit }));
+      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit }), { cache: 'no-store' });
     } catch (error) {
       return unavailable(res, 'Featured artists', error);
     }

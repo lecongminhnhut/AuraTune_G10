@@ -60,6 +60,12 @@ description: "Implementation tasks for Group 020 Home Dashboard"
 - [X] T028 New albums read their tracks by album id after the limit (`listSongsByAlbumIds`, `withAlbumTracks`) (research R3).
 - [X] T029 [P] Tests in `src/backend/tests/homeCharts.test.js`: public profiles only, an empty list without profiles, a chart over 250 tracks, catalog paging, album tracks by id, missing view (28 tests).
 
+Second review (2026-12-05):
+
+- [X] T030 `/artists/featured` answers with `Cache-Control: no-store` (research R5).
+- [X] T031 `listAlbums({ limit })` sorts by `release_date` (nulls last) and `album_id` and applies the limit in the query, with the total from `count=exact` (research R3).
+- [X] T032 [P] Tests: `no-store` on featured artists, the limit passed to the album query, and 1,001 albums with the newest outside the first 1,000 rows (29 tests).
+
 ## Follow-ups outside this branch
 
 - Group 091: apply migration 004 (`artist_profile_public`) on the shared project. Until then featured artists is empty (research R4).

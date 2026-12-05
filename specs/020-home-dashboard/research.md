@@ -41,6 +41,7 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 
 **Decision**:
 - Read the `albums` table with the artist. Order by `release_date`, newest first. Albums without a date come last. Ties use the higher `album_id` first.
+- The order and the limit are part of the query (`order=release_date.desc.nullslast,album_id.desc`), and the total comes from `count=exact`. One request returns at most 1,000 rows, so sorting after an unsorted read missed the newest album of a table with 1,001 albums (second review of PR #87).
 - Each album lists the ids of its available tracks, ordered by song id. The schema has no track number, so the order is the order in which the tracks were inserted.
 - The tracks are read after sorting and the limit, by album id, only for the albums listed (`listSongsByAlbumIds`). An album therefore keeps every track, wherever its tracks sit in the catalog.
 - Playing from the card plays those tracks and makes them the queue (025-FR-007, FR-008). With no playable track, a message is shown and playback does not change (025-FR-009).
@@ -70,7 +71,8 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 - Each section calls its own endpoint through `useSectionData(load, key)`. The hook returns `loading`, `ready` or `error` and a `retry` function. A new key (for example a new chart period) starts a new request and cancels the old one.
 - Loading shows placeholders, an error shows the message and "Thử lại", and an empty result shows a short text, never a blank block (021 Edge Cases).
 - When the catalog and every Home section fail, Home shows one error with "Thử lại". That button reloads the catalog (`reloadCatalog`) and retries each failed section (021-FR-008).
-- Responses are cached for 60 seconds (`Cache-Control: public, max-age=60`). A 503 is not cached, so "Thử lại" always reaches the server.
+- Charts, popular songs and new albums are cached for 60 seconds (`Cache-Control: public, max-age=60`). A 503 is not cached, so "Thử lại" always reaches the server.
+- Featured artists are sent with `Cache-Control: no-store`. A profile that its artist has just hidden must not come back from the browser cache on the next load (second review of PR #87).
 
 **Rationale**: One request per section keeps a slow or failed section from blocking the others (021-FR-006, 022-FR-009, 023-FR-010).
 

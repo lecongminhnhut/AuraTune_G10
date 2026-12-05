@@ -90,6 +90,21 @@ The review of PR #87 asked for two changes:
 
 No data was written.
 
+## Second review fixes (2026-12-05)
+
+The second review of PR #87 asked for two more changes:
+- Featured artists not cached by the browser.
+- New albums sorted and limited in the query, so that a table larger than one 1,000-row read still shows its newest album.
+
+| Check | Result |
+| --- | --- |
+| `cd src/backend && npm test`, isolated as above | 314 tests: 309 pass, 0 fail, 5 skipped. `homeCharts.test.js` has 29. The new repository test has 1,001 albums with the newest last in table order; it is listed first |
+| R7 · `GET /artists/featured` | `200`, `Cache-Control: no-store`, `items: []` (the view is still missing on the shared project) |
+| R8 · `GET /albums/new`, `?limit=1`, `?limit=50` | `Cache-Control: public, max-age=60`. Albums 3, 2, 1 with tracks `14–17`, `9–13`, `1–8`, `total` 3; `limit=1` lists album 3 only. The shared project accepts the sorted, limited query |
+| R9 · `GET /charts/songs?period=month&limit=3` | Unchanged: `total` 17, cached for 60 seconds |
+
+No data was written.
+
 ## Observations for other groups
 
 - Group 091: the artist page fails on the shared project (`GET /api/v1/artists/2` → "Artist profile temporarily unavailable"); `artist_visibility` and `artist_profile_public` are missing there. `GET /api/v1/users/me/following-artists` returns 500.
