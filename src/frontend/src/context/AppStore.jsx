@@ -146,6 +146,9 @@ export const formatTotalDuration = (seconds) => {
     const [remoteHistory, setRemoteHistory] = useState(null)
     const [catalogTracks, setCatalogTracks] = useState([])
     const [catalogLoaded, setCatalogLoaded] = useState(false)
+    // Group 020: the catalog load can fail; Home shows the error with "Thử lại" (021-FR-006..FR-008).
+    const [catalogError, setCatalogError] = useState(null)
+    const [catalogRequest, setCatalogRequest] = useState(0)
     const [remoteHistoryOwnerId, setRemoteHistoryOwnerId] = useState(null)
     const [remoteHistoryCursor, setRemoteHistoryCursor] = useState(null)
     const [remoteHistoryLoadingMore, setRemoteHistoryLoadingMore] = useState(false)
@@ -403,15 +406,22 @@ export const formatTotalDuration = (seconds) => {
   useEffect(() => {
     const controller = new AbortController()
     fetchCatalogSongs({ signal: controller.signal })
-      .then((songs) => { setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean)); setCatalogLoaded(true) })
+      .then((songs) => { setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean)); setCatalogError(null); setCatalogLoaded(true) })
       .catch((error) => {
         if (error.name !== 'AbortError') {
           console.error('Catalog could not be loaded:', error.message)
           setCatalogTracks([])
+          setCatalogError(error.message || 'Không tải được kho nhạc.')
           setCatalogLoaded(true)
         }
       })
     return () => controller.abort()
+  }, [catalogRequest])
+
+  const reloadCatalog = useCallback(() => {
+    setCatalogLoaded(false)
+    setCatalogError(null)
+    setCatalogRequest((request) => request + 1)
   }, [])
 
   // Bài trong danh mục Supabase mà giao diện chưa biết (vd. bài đã thích từ Tìm kiếm): tải metadata một lần.
@@ -1206,7 +1216,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, reloadCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider,
