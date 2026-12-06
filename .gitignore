@@ -81,3 +81,12 @@ PA/
 
 /docs/management/pa4-readiness-checklist.md
 /docs/management/pa4-readiness-checklist.pdf
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Firebase credentials
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
