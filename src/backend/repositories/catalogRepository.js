@@ -119,6 +119,7 @@ export async function loadCatalog() {
     .map((row) => {
       const album = albumsById.get(row.album_ref);
       const song = normalizeSong({
+        manager_public: true,
         ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
         albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
       });

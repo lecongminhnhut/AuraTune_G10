@@ -6,7 +6,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import authRoutes from './routes/authRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
-import songRoutes from './routes/songRoutes.js';
+import songRoutes, {createSongRouter} from './routes/songRoutes.js';
 import historyRoutes from './routes/historyRoutes.js';
 import commentRoutes from './routes/commentRoutes.js';
 import agentRoutes from './routes/agentRoutes.js';
@@ -21,10 +21,28 @@ import lyricsSearchRoutes from './routes/lyricsSearchRoutes.js';
 import playlistRoutes from './routes/playlistRoutes.js';
 import artistRoutes from './routes/artistRoutes.js';
 import userRoutes from './routes/userRoutes.js';
-import studioRoutes from './routes/studioRoutes.js';
+import studioRoutes, {createStudioRouter} from './routes/studioRoutes.js';
 import { followTransportError } from './controllers/followArtistController.js';
+import {createArtistUploadRepository} from './repositories/artistUploadRepository.js';
+import {createStudioUploadService} from './services/studioUploadService.js';
+import {createManagedCloudinaryUploader} from './services/cloudinaryStorageService.js';
+import {createManagedMediaAdapter} from './services/managedMediaAdapter.js';
 
 dotenv.config();
+
+// The disposable runtime is opt-in and refuses production or non-fixture containers.
+const localRuntime = process.env.STUDIO_LOCAL_CONTAINER
+  ? (await import('./tests/fixtures/localUploadRuntime.mjs')).createLocalUploadRuntime(process.env.STUDIO_LOCAL_CONTAINER)
+  : null;
+// Production activation remains disabled pending playback and rollout verification.
+// This opt-in is restricted to a local Supabase host for integration only.
+let managedRuntime=null;
+if(process.env.STUDIO_MANAGED_LOCAL_ENABLED==='true') {
+  const host=(()=>{try{return new URL(process.env.SUPABASE_URL).hostname;}catch{return '';}})();
+  if(process.env.NODE_ENV==='production' || !['localhost','127.0.0.1','::1'].includes(host))throw Error('Managed upload integration requires local Supabase');
+  const repository=createArtistUploadRepository();
+  managedRuntime={uploadService:createStudioUploadService({repository,provider:createManagedCloudinaryUploader()}),managedMedia:createManagedMediaAdapter({resolveObject:id=>repository.resolveObject(id)})};
+}
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -68,7 +86,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/media', mediaRoutes);
 // Group 040 Music Player: song metadata & audio stream
-app.use('/api/v1/songs', songRoutes);
+app.use('/api/v1/songs', localRuntime || managedRuntime ? createSongRouter(localRuntime || managedRuntime) : songRoutes);
 // Group 040 Music Player: song comments (Feature 046)
 app.use('/api/v1', commentRoutes);
 // Group 120 AI Conversational Agent: Feature 121
@@ -92,7 +110,7 @@ app.use('/api/v1/users/me/history', historyRoutes);
 // Group 090 Artist Profile & Studio: Features 091-093
 app.use('/api/v1/artists', artistRoutes);
 app.use('/api/v1/users', userRoutes);
-app.use('/api/v1/studio', studioRoutes);
+app.use('/api/v1/studio', localRuntime || managedRuntime ? createStudioRouter(undefined,{uploadService:(localRuntime || managedRuntime).uploadService}) : studioRoutes);
 // Firebase Authentication -> AuraTune Session
 app.post(
   '/api/v1/auth/firebase/exchange',

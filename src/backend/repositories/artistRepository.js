@@ -18,6 +18,17 @@ function imageUrl(value) {
 
 export function createArtistRepository({ getClient = async () => (await import('../../database/supabaseClient.js')).supabase } = {}) {
   return {
+    async readContent(id,section) {
+      if(!isArtistId(id) || !['songs','albums','playlists'].includes(section))throw new TypeError('Invalid request');
+      const client=await getClient();if(!client)throw new Error('Artist storage unavailable');
+      const {data,error}=await client.rpc('artist_profile_content',{p_artist_id:id,p_section:section});
+      if(error){const failure=new Error('Artist content unavailable');if(error.code==='P0404')failure.notFound=true;throw failure;}
+      if(!Array.isArray(data) || section==='songs' && data.length>5 || section==='playlists' && data.length>6)throw new Error('Invalid content');
+      const seen=new Set();return data.map(item=>{
+        if(typeof item?.id!=='string' || (section==='playlists'?!/^[A-Za-z0-9_-]{1,128}$/.test(item.id):!isArtistId(item.id)) || seen.has(item.id) || typeof item.title!=='string' || !item.title.trim())throw new Error('Invalid content');
+        seen.add(item.id);return {id:item.id,title:item.title};
+      });
+    },
     async findPublicArtistById(id) {
       if (!isArtistId(id)) throw new TypeError('Invalid Artist ID');
       const client = await getClient();

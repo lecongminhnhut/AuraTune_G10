@@ -1,0 +1,5 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateAudioSize,inspectMp3Frames} from '../utils/mp3Validation.js';
+test('size is separate from audio content',()=>{for(const n of [52428799,52428800])assert.equal(validateAudioSize(n),n);for(const n of [0,52428801,-1,1.5,NaN,'1',null])assert.throws(()=>validateAudioSize(n));});
+test('bounded MPEG frame inspection rejects malformed bytes',()=>{const frame=Buffer.alloc(417);Buffer.from([0xff,0xfb,0x90,0x00]).copy(frame);const data=Buffer.concat([frame,frame]);assert.equal(inspectMp3Frames(data).status,'needs_decoder_validation');for(const b of [Buffer.alloc(0),data.subarray(0,100),Buffer.concat([frame,Buffer.alloc(417)]),Buffer.from('RIFF0000WAVE'),Buffer.from('fLaCnot-mp3'),Buffer.from('not an mp3')])assert.throws(()=>inspectMp3Frames(b));const tagged=Buffer.concat([Buffer.from([0x49,0x44,0x33,4,0,0,0,0,0,0]),data]);assert.equal(inspectMp3Frames(tagged).status,'needs_decoder_validation');assert.throws(()=>inspectMp3Frames(Buffer.from([0x49,0x44,0x33,4,0,0,0x80,0,0,0])));});

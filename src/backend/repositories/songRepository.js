@@ -46,11 +46,22 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: row.audio_url ?? row.file_url ?? null,
+    audio_url: row.management_artist_id == null ? (row.audio_url ?? row.file_url ?? null) : null,
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
-    is_active: !row.deleted_at && (row.is_active ?? (row.status ? row.status === 'active' : true)),
+    managed: row.management_artist_id != null,
+    management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
+    is_active: !row.deleted_at && !row.admin_restricted && (row.management_artist_id == null || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
     source: 'database',
   };
+}
+
+async function withManagerVisibility(rows) {
+  const ids=[...new Set(rows.filter(row=>row.management_artist_id!=null).map(row=>String(row.management_artist_id)))];
+  if(!ids.length)return rows;
+  const {data,error}=await supabase.from('artist_profile_public').select('id').in('id',ids);
+  if(error)throw new SongLookupError(error);
+  const visible=new Set((data || []).map(row=>String(row.id)));
+  return rows.map(row=>({...row,manager_public:row.management_artist_id!=null && visible.has(String(row.management_artist_id))}));
 }
 
 let embedUnavailable = false;
@@ -68,7 +79,7 @@ async function selectSongs(applyFilter) {
 async function findInDatabase(songId) {
   if (!supabase || songsTableMissing) return { song: null };
   const { data, error } = await selectSongs((query) => query.eq('song_id', songId).maybeSingle());
-  if (!error) return { song: data ? normalizeSong(data) : null };
+  if (!error) return { song: data ? normalizeSong((await withManagerVisibility([data]))[0]) : null };
   if (MISSING_TABLE_CODES.has(error.code)) {
     songsTableMissing = true;
     console.warn('Bảng songs chưa có trên Supabase; trình phát dùng danh mục demo.');
@@ -93,7 +104,7 @@ export async function listCatalogSongs({ limit = 100, offset = 0 } = {}) {
     .order('total_plays', { ascending: false })
     .range(offset, offset + limit - 1));
   if (error) throw new SongLookupError(error);
-  return (data || []).map(normalizeSong).filter((song) => song.is_active);
+  return (await withManagerVisibility(data || [])).map(normalizeSong).filter((song) => song.is_active);
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;
@@ -109,7 +120,7 @@ export async function findSongsByIds(songIds) {
       ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds)));
     }
     if (error) console.warn('Không đọc được metadata bài hát cho lịch sử nghe:', error.message);
-    for (const row of data ?? []) found.set(String(row.song_id ?? row.id), normalizeSong(row));
+    for (const row of await withManagerVisibility(data ?? [])) found.set(String(row.song_id ?? row.id), normalizeSong(row));
   }
   for (const id of ids) {
     if (found.has(id)) continue;
