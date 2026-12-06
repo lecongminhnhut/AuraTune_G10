@@ -1,28 +1,67 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import SongTable from '../../components/song/SongTable.jsx'
 import { PageHeader, chipClass } from '../../components/common/ui.jsx'
-import { useStore } from '../../context/AppStore.jsx'
+import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
+import { toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
+import useSectionData from '../../hooks/useSectionData.js'
+import { fetchChartSongs } from '../../services/homeApi.js'
 import { genres } from '../../config/genres.js'
+import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
+import { CHART_LIMIT, CHART_PERIODS, DEFAULT_CHART_PERIOD, chartGenreOptions, parseChartPeriod, selectChartTracks } from '../../utils/homeSections.js'
 
-// Bảng xếp hạng tính theo lượt nghe trên AuraTune (G02).
+// Group 020 Charts (024): AuraTune's own plays in the selected period, top 20.
+// The period and genre live in the address (?period=day&genre=…) so the page can be shared and
+// the Back button restores the previous filter.
 export default function ChartsPage() {
   const store = useStore()
   const player = usePlayer()
-  const [genre, setGenre] = useState('all')
-  const ranked = useMemo(() => [...store.publicTracks].filter((track) => genre === 'all' || track.genre === genre).sort((a, b) => b.playCount - a.playCount || a.id.localeCompare(b.id)).slice(0, 20), [store.publicTracks, genre])
+  const { search } = useLocation()
+  const period = parseChartPeriod(getQueryParam(search, 'period'))
+  const genre = getQueryParam(search, 'genre') || ''
+  const periodInfo = CHART_PERIODS.find((item) => item.id === period)
+
+  const chart = useSectionData((options) => fetchChartSongs({ period, genre, limit: CHART_LIMIT, ...options }), `${period}|${genre}`)
+  const { rememberTracks, findTrack, isPlayable } = store
+  useEffect(() => { if (chart.data?.items?.length) rememberTracks(chart.data.items) }, [chart.data, rememberTracks])
+
+  const ranked = useMemo(() => selectChartTracks(chart.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [chart.data, findTrack, isPlayable])
+  // The genre in the address stays selectable even before the catalog has loaded.
+  const genreOptions = useMemo(() => chartGenreOptions(genres, [...store.publicTracks, { genre }]), [store.publicTracks, genre])
+  const genreLabel = genreOptions.find((item) => item.id === genre)?.name ?? genre
+
+  const setFilter = (next) => {
+    const params = new URLSearchParams(search)
+    for (const [key, value] of Object.entries(next)) {
+      if (!value || (key === 'period' && value === DEFAULT_CHART_PERIOD)) params.delete(key)
+      else params.set(key, value)
+    }
+    const query = params.toString()
+    navigate(`/charts${query ? `?${query}` : ''}`, { replace: true })
+  }
 
   return (
     <div className="pb-12">
-      <PageHeader eyebrow="Bảng xếp hạng" title="Top bài hát AuraTune" description="Xếp hạng theo tổng lượt nghe được ghi nhận trên AuraTune.">
-        <button type="button" onClick={() => player.playCollection(ranked)} className="rounded-full bg-violet-300 px-5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200">Phát bảng xếp hạng</button>
+      <PageHeader eyebrow="Bảng xếp hạng" title="Top bài hát AuraTune" description={`Xếp hạng theo lượt nghe được ghi nhận trên AuraTune ${periodInfo.phrase}.`}>
+        <button type="button" onClick={() => player.playCollection(ranked)} disabled={!ranked.length} className="rounded-full bg-violet-300 px-5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-50">Phát bảng xếp hạng</button>
       </PageHeader>
       <div className="px-5 sm:px-8">
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin" role="tablist" aria-label="Lọc theo thể loại">
-          <button type="button" role="tab" aria-selected={genre === 'all'} onClick={() => setGenre('all')} className={chipClass(genre === 'all')}>Tất cả</button>
-          {genres.map((item) => <button key={item.id} type="button" role="tab" aria-selected={genre === item.id} onClick={() => setGenre(item.id)} className={chipClass(genre === item.id)}>{item.name}</button>)}
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Kỳ xếp hạng">
+          {CHART_PERIODS.map((item) => (
+            <button key={item.id} type="button" role="radio" aria-checked={period === item.id} onClick={() => setFilter({ period: item.id })} className={chipClass(period === item.id)}>{item.label}</button>
+          ))}
         </div>
-        {ranked.length ? <SongTable songs={ranked} showPlays onPlayTrack={(track) => player.playTrack(track, ranked)} /> : <p className="mt-8 text-sm text-zinc-500">Chưa có bài hát trong thể loại này.</p>}
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-thin" role="tablist" aria-label="Lọc theo thể loại">
+          <button type="button" role="tab" aria-selected={!genre} onClick={() => setFilter({ genre: '' })} className={chipClass(!genre)}>Tất cả</button>
+          {genreOptions.map((item) => <button key={item.id} type="button" role="tab" aria-selected={genre === item.id} onClick={() => setFilter({ genre: item.id })} className={chipClass(genre === item.id)}>{item.name}</button>)}
+        </div>
+        <div aria-live="polite" aria-busy={chart.status === 'loading'}>
+          {chart.status === 'loading' && <SectionSkeleton variant="rows" count={8} label="Đang tải bảng xếp hạng" />}
+          {chart.status === 'error' && <SectionError message="Không tải được bảng xếp hạng." onRetry={chart.retry} />}
+          {chart.status === 'ready' && (ranked.length
+            ? <SongTable songs={ranked} showPlays onPlayTrack={(track) => player.playTrack(track, ranked)} onDownloadTrack={player.downloadTrack} />
+            : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
+        </div>
       </div>
     </div>
   )
