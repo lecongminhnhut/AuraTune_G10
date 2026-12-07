@@ -106,7 +106,7 @@
 | GET    | `/albums/new`            | Public | Album mới                                                |
 | GET    | `/artists/featured`      | Public | Nghệ sĩ nổi bật                                          |
 | GET    | `/playlists`             | Public | Playlist public (playlist đề xuất)                       |
-| GET    | `/charts/songs`          | Public | Bảng xếp hạng. Query: `period=day\|week\|month`, `limit` |
+| GET    | `/charts/songs`          | Public | Bảng xếp hạng. Query: `period=day\|week\|month`, `genre`, `limit` |
 | GET    | `/genres`                | Public | Danh sách thể loại                                       |
 
 ### 2.3. Tìm kiếm

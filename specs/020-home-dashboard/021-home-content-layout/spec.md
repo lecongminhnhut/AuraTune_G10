@@ -119,7 +119,7 @@ As a listener, I want section actions that lead to full pages so that I can cont
 
 These gaps do not change the requirements. They record where the current UI differs from this specification.
 
-- The prototype has no per-section loading, failure, or retry state because it reads local data.
+- ~~The prototype has no per-section loading, failure, or retry state because it reads local data.~~ Closed on `feature/020-home-dashboard` (2026-12-02): each section loads from the API with its own loading, error and retry state.
 
 ## UI Screenshots
 

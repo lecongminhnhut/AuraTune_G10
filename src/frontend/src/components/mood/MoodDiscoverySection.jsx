@@ -3,18 +3,17 @@ import MoodChipBar from './MoodChipBar.jsx';
 import MoodItemCard from './MoodItemCard.jsx';
 import MoodEmptyState, { MoodSuggestions } from './MoodEmptyState.jsx';
 import MoodDegradedBanner from './MoodDegradedBanner.jsx';
-import { getMoodContextRecommendations, getMoodContextTags, isMockMode } from '../../services/moodRecommendationService.js';
-import { MOCK_PRESET_TAGS } from '../../services/mock/mockMoodRecommendationService.js';
+import { getMoodContextRecommendations, getMoodContextTags } from '../../services/moodRecommendationService.js';
 import { sessionIdentity } from '../../services/sessionApiClient.js';
 import { useStore } from '../../context/AppStore.jsx';
 import { LoginRequired } from '../common/ui.jsx';
 
 export default function MoodDiscoverySection({ initialTag = 'chill' }) {
   const store = useStore();
-  const [tags, setTags] = useState(MOCK_PRESET_TAGS);
+  const [tags, setTags] = useState([]);
   const [selectedTag, setSelectedTag] = useState(initialTag);
   const [result, setResult] = useState(null);
-  const identity = sessionIdentity(store.state?.session) || (isMockMode() ? 'mock' : null);
+  const identity = sessionIdentity(store.state?.session);
   const canLoad = Boolean(identity);
   const requestKey = `${identity}:${selectedTag}`;
   const data = result?.key === requestKey ? result.data : null;
@@ -23,10 +22,13 @@ export default function MoodDiscoverySection({ initialTag = 'chill' }) {
     if (!canLoad) return;
     let active = true;
     getMoodContextTags().then((response) => {
-      if (active && response?.data?.tags?.length) setTags(response.data.tags);
+      if (active && response?.data?.tags?.length) {
+        setTags(response.data.tags);
+        if (!response.data.tags.some(({ id }) => id === selectedTag)) setSelectedTag(response.data.tags[0].id);
+      }
     }).catch(() => {});
     return () => { active = false; };
-  }, [identity, canLoad]);
+  }, [identity, canLoad, selectedTag]);
 
   useEffect(() => {
     if (!canLoad) return;
@@ -36,7 +38,7 @@ export default function MoodDiscoverySection({ initialTag = 'chill' }) {
       data: {
         items: [],
         is_service_degraded: true,
-        alternative_suggestions: MOCK_PRESET_TAGS.filter(({ id }) => id !== selectedTag).slice(0, 3).map(({ id }) => id),
+        alternative_suggestions: [],
       },
     });
     getMoodContextRecommendations(selectedTag, { limit: 5, signal: controller.signal })

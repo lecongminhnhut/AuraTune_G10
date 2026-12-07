@@ -111,7 +111,7 @@ As a listener, I want to see more releases so that I am not limited to the previ
 
 These gaps do not change the requirements. They record where the current UI differs from this specification.
 
-- Album data is mock data in the prototype.
+- ~~Album data is mock data in the prototype.~~ Closed on `feature/020-home-dashboard` (2026-12-02): albums come from `GET /api/v1/albums/new`.
 
 ## UI Screenshots
 

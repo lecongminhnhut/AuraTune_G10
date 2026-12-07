@@ -107,8 +107,8 @@ As a listener, I want a full Charts page so that I can explore more ranked track
 
 These gaps do not change the requirements. They record where the current UI differs from this specification.
 
-- The Charts page has no period control yet and ranks by total play count.
-- The Home wording says this week, while the prototype uses total play count.
+- ~~The Charts page has no period control yet and ranks by total play count.~~ Closed on `feature/020-home-dashboard` (2026-12-02): day / week / month from recorded plays, week by default.
+- ~~The Home wording says this week, while the prototype uses total play count.~~ Closed on the same branch: Home shows the top 5 of the week chart.
 
 ## UI Screenshots
 
