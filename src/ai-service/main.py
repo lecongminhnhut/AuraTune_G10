@@ -3,6 +3,7 @@ AuraTune AI Brain Service - FastAPI Application.
 Provides streaming SSE chat with Gemini-driven Music Orchestration.
 """
 
+from urllib.error import HTTPError
 from fastapi import FastAPI, Request, Header, HTTPException
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -59,16 +60,26 @@ def semantic_catalog() -> list[dict[str, Any]]:
         return []
     base = settings.SUPABASE_URL.rstrip("/")
     endpoint = base if base.endswith("/rest/v1") else f"{base}/rest/v1"
-    select = "song_id,title,genre,lyrics,albums(title),artists(name)"
+    select = "song_id,title,genre,lyrics,albums(title,artists(name))"
     request = UrlRequest(f"{endpoint}/songs?select={quote(select)}", headers={"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"})
-    with urlopen(request, timeout=1.0) as response:
+    with urlopen(request, timeout=3.0) as response:
         rows = json.loads(response.read().decode("utf-8"))
     def relation(value: Any) -> dict[str, Any]:
         if isinstance(value, list):
             return value[0] if value and isinstance(value[0], dict) else {}
         return value if isinstance(value, dict) else {}
 
-    return [{"song_id": row.get("song_id"), "title": row.get("title"), "genre": row.get("genre"), "lyrics": row.get("lyrics"), "album": relation(row.get("albums")).get("title", ""), "artist": relation(row.get("artists")).get("name", "")} for row in rows]
+    return [
+        {
+            "song_id": row.get("song_id"),
+            "title": row.get("title"),
+            "genre": row.get("genre"),
+            "lyrics": row.get("lyrics"),
+            "album": relation(row.get("albums")).get("title", ""),
+            "artist": relation(relation(row.get("albums")).get("artists")).get("name", ""),
+        }
+        for row in rows
+    ]
 
 class LyricsSearchRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=200)
@@ -185,8 +196,11 @@ async def recommend(req: RecommendRequest, request: Request):
         try:
             data = semantic_engine.search(req.query or "", semantic_catalog(), req.limit, req.offset)
             return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": req.offset + len(data) if len(data) == req.limit else None, "has_more": len(data) == req.limit}, "meta": {"search_mode": "semantic"}, "error": None}
+        except HTTPError as error:
+            print("Supabase 400 detail:", error.read().decode("utf-8"))
+            return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
         except Exception as error:
-            print("Semantic provider unavailable")
+            print(f"Semantic provider unavailable: {error!r}")
             return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
     if request.headers.get("X-Internal-Secret") != settings.AI_INTERNAL_SECRET:
         raise HTTPException(status_code=401, detail="Unauthorized")

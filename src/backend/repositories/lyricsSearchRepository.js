@@ -1,8 +1,7 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
 import { mapLyricTrack, paginateLyricResults, rankLyricRows } from '../utils/lyricsSearch.js'
 
-const select = 'song_id,title,album_id,genre,duration,total_plays,image_url,lyrics,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name)),artists:artists(artist_id,name)'
-
+const select = 'song_id,title,album_id,genre,duration,total_plays,image_url,lyrics,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))'
 async function fetchCatalog(client) {
   if (!client) throw new Error('Lyrics catalog service is unavailable.')
   const result = await client.from('songs').select(select).not('lyrics', 'is', null)

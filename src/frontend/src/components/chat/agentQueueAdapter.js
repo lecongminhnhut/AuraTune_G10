@@ -1,4 +1,5 @@
 import { makeOccurrence } from '../../hooks/useAudioPlayer.js';
+import { MAX_QUEUE_ITEMS } from '../../utils/queue.js';
 import { verified, workflowProblem } from './agentWorkflowRunner.js';
 
 export const queueEvidence = snapshot => ({
@@ -9,6 +10,9 @@ export const queueEvidence = snapshot => ({
 function describe(entries) {
   return entries.length ? entries.map((item, index) => (index + 1) + '. ' + item.title).join(' · ') : 'Hàng chờ trống';
 }
+
+const availableSlots = ({ track, upcoming }) => Math.max(0, MAX_QUEUE_ITEMS - upcoming.length - Number(Boolean(track)));
+const queueFull = () => workflowProblem('Hàng chờ đã đủ ' + MAX_QUEUE_ITEMS + ' bài.', 'QUEUE_FULL');
 
 export function createAgentQueueAdapter({ getPlayer, resolveTrack }) {
   const read = () => getPlayer().readAgentPlayer();
@@ -53,14 +57,22 @@ export function createAgentQueueAdapter({ getPlayer, resolveTrack }) {
       const resolved = await Promise.all(input.args.tracks.map(id => resolveTrack(id, input)));
       const before = read();
       const seen = new Set([before.track?.id, ...before.upcoming.map(item => item.id)]);
-      const fresh = resolved.filter(track => !seen.has(track.id) && seen.add(track.id)).map(makeOccurrence);
-      return edit(input, before, [...before.upcoming, ...fresh], fresh.length ? 'Đã xác minh thêm ' + fresh.length + ' bài vào hàng chờ.' : 'Các bài đã có trong trình phát hoặc hàng chờ.');
+      const fresh = resolved.filter(track => !seen.has(track.id) && seen.add(track.id));
+      const accepted = fresh.slice(0, availableSlots(before)).map(makeOccurrence);
+      const overflow = fresh.length - accepted.length;
+      if (overflow && !accepted.length) throw queueFull();
+      const summary = accepted.length ? 'Đã xác minh thêm ' + accepted.length + ' bài vào hàng chờ.'
+        : 'Các bài đã có trong trình phát hoặc hàng chờ.';
+      return edit(input, before, [...before.upcoming, ...accepted], overflow
+        ? summary + ' Hàng chờ đã đầy, còn ' + overflow + ' bài chưa được thêm.' : summary);
     },
     'queue.playNext': async input => {
       const track = await resolveTrack(input.args.track, input);
       const before = read();
       if (before.track?.id === track.id) throw workflowProblem('Bài này đang phát.', 'ALREADY_ACTIVE');
-      const occurrence = before.upcoming.find(item => item.id === track.id) ?? makeOccurrence(track);
+      const existing = before.upcoming.find(item => item.id === track.id);
+      if (!existing && !availableSlots(before)) throw queueFull();
+      const occurrence = existing ?? makeOccurrence(track);
       return edit(input, before, [occurrence, ...before.upcoming.filter(item => item !== occurrence)], 'Đã xếp ' + track.title + ' phát tiếp theo.', false, track.id);
     },
     'queue.clear': input => {

@@ -1,7 +1,7 @@
 import { validateSemanticQuery } from '../utils/semanticQuery.js'
 import { createSemanticPrivacyGuard } from './semanticPrivacyGuard.js'
 import { deduplicateSemanticResults } from './semanticRanking.js'
-import { createSemanticCatalogRepository } from './semanticCatalogRepository.js'
+import { createSemanticCatalogRepository } from '../repositories/semanticCatalogRepository.js'
 import { searchSemanticWithAi as defaultAiSearch } from './semanticAiClient.js'
 
 export class SemanticSearchError extends Error { constructor(message, code = 'INTERNAL_ERROR') { super(message); this.code = code } }

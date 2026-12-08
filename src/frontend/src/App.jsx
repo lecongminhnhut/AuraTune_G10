@@ -12,12 +12,25 @@ import AppRouter from './routes/AppRouter.jsx'
 import useAudioPlayer from './hooks/useAudioPlayer.js'
 import { AppStoreProvider, useStore } from './context/AppStore.jsx'
 import { PlayerContext } from './context/PlayerContext.jsx'
-import { loginPath, navigate } from './utils/navigation.jsx'
+import { loginPath, navigate, useLocation } from './utils/navigation.jsx'
 import { shareLink, shareMessage, trackSharePath } from './utils/share.js'
 import { sessionIdentity } from './services/sessionApiClient.js'
 import { playThresholdSeconds } from './utils/playback.js'
+import { MAX_QUEUE_ITEMS } from './utils/queue.js'
 
-const MAX_QUEUE_ITEMS = 50
+const UNAVAILABLE_MESSAGE = 'Bài hát này hiện không khả dụng.'
+const QUEUE_FULL_MESSAGE = `Danh sách chờ đã đủ ${MAX_QUEUE_ITEMS} bài. Hãy xóa bớt bài rồi thêm lại.`
+const QUEUE_TRIMMED_MESSAGE = `Danh sách chờ giữ tối đa ${MAX_QUEUE_ITEMS} bài, nên chỉ ${MAX_QUEUE_ITEMS} bài được đưa vào.`
+// Khách chọn "Lưu thành playlist" được mời đăng nhập rồi quay lại bảng hàng chờ (051, Edge Cases).
+const REOPEN_QUEUE_KEY = 'auratune:reopen-queue'
+const REOPEN_QUEUE_TTL_MS = 10 * 60 * 1000
+
+// Ghi trang cần quay về và thời điểm yêu cầu; sessionStorage bị chặn thì chỉ bỏ qua bước mở lại.
+const reopenQueueRequest = {
+  set: (path) => { try { window.sessionStorage.setItem(REOPEN_QUEUE_KEY, JSON.stringify({ path, at: Date.now() })) } catch { /* bỏ qua */ } },
+  read: () => { try { return JSON.parse(window.sessionStorage.getItem(REOPEN_QUEUE_KEY) ?? 'null') } catch { return null } },
+  clear: () => { try { window.sessionStorage.removeItem(REOPEN_QUEUE_KEY) } catch { /* bỏ qua */ } },
+}
 
 export default function App() {
   return (
@@ -41,6 +54,20 @@ function AppShell() {
   const openFullScreen = () => { setChatOpen(false); store.setQueueOpen(false); setFullScreenOpen(true) }
   const openChat = () => { store.setQueueOpen(false); setChatOpen(true) }
   const openQueue = () => { setChatOpen(false); setFullScreenOpen(false); store.setQueueOpen(true) }
+
+  // Sau khi khách đăng nhập để lưu hàng chờ, mở lại bảng hàng chờ ở trang cũ.
+  // Yêu cầu bị bỏ khi khách sang trang khác hoặc sau 10 phút. Trên đúng trang cũ, hiệu ứng chờ tới khi
+  // phiên đăng nhập có hiệu lực, vì currentUser có thể cập nhật sau lần chuyển trang.
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (/^\/(login|register)/.test(pathname)) return
+    const request = reopenQueueRequest.read()
+    if (!request) return
+    if (request.path !== pathname || !(Date.now() - request.at < REOPEN_QUEUE_TTL_MS)) { reopenQueueRequest.clear(); return }
+    if (!store.currentUser) return
+    reopenQueueRequest.clear()
+    openQueue()
+  }, [store.currentUser, pathname])
 
   // Group 071 owns qualified play counting. Recovery can return to a prior media key.
   const sessionRef = useRef(null)
@@ -95,8 +122,10 @@ function AppShell() {
   }
 
   const playTrack = (track, queue = null, playlistId = null) => {
-    if (!store.isPlayable(track.id)) { store.toast('Bài hát này hiện không khả dụng.', 'error'); return }
-    player.playTrack(track, { queue: queue?.filter((item) => store.isPlayable(item.id)), playlistId })
+    if (!store.isPlayable(track.id)) { store.toast(UNAVAILABLE_MESSAGE, 'error'); return }
+    const playable = queue?.filter((item) => store.isPlayable(item.id))
+    player.playTrack(track, { queue: playable, playlistId })
+    if (playable && playable.length > MAX_QUEUE_ITEMS) store.toast(QUEUE_TRIMMED_MESSAGE)
     openFullScreen()
   }
 
@@ -104,6 +133,7 @@ function AppShell() {
     const playable = collectionTracks.filter((track) => store.isPlayable(track.id))
     if (!playable.length) { store.toast('Danh sách này chưa có bài hát nào để phát.', 'error'); return }
     player.playCollection(playable, { playlistId, shuffle })
+    if (playable.length > MAX_QUEUE_ITEMS) store.toast(QUEUE_TRIMMED_MESSAGE)
     if (openPlayer) openFullScreen()
   }
 
@@ -156,35 +186,57 @@ function AppShell() {
     else playPlaylist(playlist)
   }
 
+  // Group 050: các thao tác hàng chờ trả về true/số bài đã thêm và luôn báo kết quả cho người nghe.
   const addToQueue = (track) => {
     if (!store.isPlayable(track.id)) {
-      store.toast('This track is currently unavailable.', 'error')
+      store.toast(UNAVAILABLE_MESSAGE, 'error')
       return false
     }
-    const added = player.addToQueue(track)
-    store.toast(added ? `Đã thêm “${track.title}” vào danh sách chờ.` : `“${track.title}” đã có trong danh sách chờ.`)
+    const status = player.addToQueue(track)
+    if (status === 'added') store.toast(`Đã thêm “${track.title}” vào danh sách chờ.`)
+    else if (status === 'duplicate') store.toast(`“${track.title}” đã có trong danh sách chờ.`)
+    else if (status === 'playing') store.toast(`“${track.title}” đang được phát.`)
+    else store.toast(QUEUE_FULL_MESSAGE, 'error')
+    return status === 'added'
   }
 
   const playNext = (track) => {
     if (!store.isPlayable(track.id)) {
-      store.toast('This track is currently unavailable.', 'error')
+      store.toast(UNAVAILABLE_MESSAGE, 'error')
       return false
     }
-    if (player.playNext(track)) store.toast(`“${track.title}” sẽ phát tiếp theo.`)
-    else store.toast('Bài hát này đang được phát.')
+    const status = player.playNext(track)
+    if (status === 'queued') store.toast(`“${track.title}” sẽ phát tiếp theo.`)
+    else if (status === 'playing') store.toast('Bài hát này đang được phát.')
+    else store.toast(QUEUE_FULL_MESSAGE, 'error')
+    return status === 'queued'
   }
 
   const addManyToQueue = (items) => {
     const playable = items.filter((track) => store.isPlayable(track.id))
-    const existingIds = new Set(player.queue.map((track) => track.id))
-    const fresh = playable.filter((track) => !existingIds.has(track.id))
-    const availableSlots = Math.max(0, MAX_QUEUE_ITEMS - player.queue.length)
-    const accepted = fresh.slice(0, availableSlots)
-    const count = player.addManyToQueue(accepted)
-    if (count) store.toast(`Added ${count} track${count === 1 ? '' : 's'} to the queue.`)
-    else if (fresh.length && !availableSlots) store.toast('The queue is full (50 tracks).', 'error')
-    else store.toast('These tracks are already in the queue.')
-    return count
+    if (!playable.length) {
+      store.toast('Không có bài nào khả dụng để thêm vào danh sách chờ.', 'error')
+      return 0
+    }
+    const { added, overflow } = player.addManyToQueue(playable)
+    if (added && overflow) store.toast(`Đã thêm ${added} bài vào danh sách chờ. ${overflow} bài còn lại không được thêm vì danh sách chờ đã đủ ${MAX_QUEUE_ITEMS} bài.`)
+    else if (added) store.toast(`Đã thêm ${added} bài vào danh sách chờ.`)
+    else if (overflow) store.toast(QUEUE_FULL_MESSAGE, 'error')
+    else store.toast('Các bài này đã có trong danh sách chờ.')
+    return added
+  }
+
+  // 051-FR-012: lưu bài đang phát và các bài tiếp theo thành một playlist mới (Group 060).
+  const saveQueueAsPlaylist = () => {
+    if (!store.currentUser) {
+      reopenQueueRequest.set(window.location.pathname)
+      closeQueue()
+      requireLogin('Đăng nhập để lưu danh sách chờ thành playlist.')
+      return
+    }
+    const trackIds = [player.track, ...player.upcoming].filter((track) => track?.id && store.isPlayable(track.id)).map((track) => track.id)
+    if (!trackIds.length) { store.toast('Danh sách chờ chưa có bài nào để lưu.', 'error'); return }
+    store.openSaveQueueAsPlaylist(trackIds, `Danh sách chờ ${new Date().toLocaleDateString('vi-VN')}`)
   }
 
   const requestAddToPlaylist = (track) => {
@@ -249,7 +301,7 @@ function AppShell() {
             queueOpen={queueOpen}
           />
           <AIHostChat isOpen={chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
-          <QueuePanel isOpen={queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} />
+          <QueuePanel isOpen={queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         </div>
         <FullScreenPlayer
           isOpen={fullScreenOpen}

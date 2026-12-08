@@ -1,4 +1,5 @@
 import { verified, workflowClarification, workflowProblem } from './agentWorkflowRunner.js';
+import { MAX_QUEUE_ITEMS } from '../../utils/queue.js';
 
 export function playbackEvidence(state) {
   if (!state || !['playing', 'paused', 'idle', 'error'].includes(state.status)) {
@@ -39,6 +40,7 @@ export function createAgentPlayerAdapter({ getPlayer, resolveTrack }) {
     const clarification = guard({ before, input, target });
     if (clarification) return clarification;
     const track = action === 'play' && args.track ? await resolveTrack(args.track, input) : null;
+    const collection = input.collection?.slice(0, MAX_QUEUE_ITEMS);
     return {
       apply: async () => {
         input.assertSession();
@@ -51,7 +53,7 @@ export function createAgentPlayerAdapter({ getPlayer, resolveTrack }) {
         const outcome = await getPlayer().controlAgentPlayback({
           expectedGeneration: before.generation, action, track,
           occurrenceId: args.queueOccurrenceId, preserve: args.queuePolicy !== 'owner_default',
-          collection: input.collection, playlistId: input.playlistId,
+          collection, playlistId: input.playlistId,
           assertSession: input.assertSession,
         });
         if (outcome.stale) throw workflowProblem('Trình phát đã thay đổi khi chờ kết quả.', 'STALE_PLAYER');
@@ -70,11 +72,13 @@ export function createAgentPlayerAdapter({ getPlayer, resolveTrack }) {
           ? after.track?.id === before.track?.id && after.status === desired &&
             (action !== 'pause' || Math.abs(after.elapsed - before.elapsed) < 1)
           : after.track?.id === outcome.targetId && (action !== 'play' || after.status === 'playing');
-        if (input.collection && !input.collection.slice(1).every((item, index) => item.id === after.upcoming[index]?.id)) {
+        if (collection && !collection.slice(1).every((item, index) => item.id === after.upcoming[index]?.id)) {
           throw workflowProblem('Chưa xác minh được thứ tự phát của danh sách.', 'COLLECTION_UNVERIFIED', { unverified: true });
         }
         if (!matches) throw workflowProblem('Chưa xác minh được thao tác phát nhạc.', 'MEDIA_UNVERIFIED', { unverified: true, retryable: true });
-        return verified(describePlayback(after), playbackEvidence(after));
+        const summary = describePlayback(after);
+        return verified(input.collection?.length > MAX_QUEUE_ITEMS
+          ? summary + ' Hàng chờ nhận ' + MAX_QUEUE_ITEMS + ' bài đầu.' : summary, playbackEvidence(after));
       },
     };
   }

@@ -22,6 +22,7 @@ import playlistRoutes from './routes/playlistRoutes.js';
 import artistRoutes from './routes/artistRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import studioRoutes from './routes/studioRoutes.js';
+import homeRoutes from './routes/homeRoutes.js';
 import { followTransportError } from './controllers/followArtistController.js';
 
 dotenv.config();
@@ -68,6 +69,9 @@ app.get('/api/health', (req, res) => {
 // Mount Feature 010 Auth Routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/media', mediaRoutes);
+// Group 020 Home and Charts: popular songs, charts, new albums, featured artists.
+// Mounted before /songs, /albums/:id and /artists so their fixed paths are not read as ids.
+app.use('/api/v1', homeRoutes);
 // Group 040 Music Player: song metadata & audio stream
 app.use('/api/v1/songs', songRoutes);
 // Group 040 Music Player: song comments (Feature 046)

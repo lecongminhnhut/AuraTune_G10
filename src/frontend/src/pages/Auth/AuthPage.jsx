@@ -79,9 +79,21 @@ export default function AuthPage({ mode }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showNotFoundModal, setShowNotFoundModal] = useState(false)
   const [oauthLoading, setOauthLoading] = useState(null)
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false)
   const oauthInFlight = useRef(false)
 
   useEffect(() => { setErrors({}); setFormError(''); setNotice(''); setShowNotFoundModal(false) }, [mode])
+
+  useEffect(() => {
+    let active = true
+
+    auth.authStateReady().then(
+      () => { if (active) setFirebaseAuthReady(true) },
+      () => { if (active) setFirebaseAuthReady(true) }
+    )
+
+    return () => { active = false }
+  }, [])
 
   if (store.currentUser) {
     return (
@@ -329,14 +341,14 @@ export default function AuthPage({ mode }) {
         </div>
 
         <div className="mt-7 grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => handleOAuthClick('google')} disabled={Boolean(oauthLoading)} aria-busy={oauthLoading === 'google'} className={`flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm ${isRegister ? 'col-span-2' : ''}`}>
+          <button type="button" onClick={() => handleOAuthClick('google')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'google'} className={`flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm ${isRegister ? 'col-span-2' : ''}`}>
             <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-xs font-bold text-zinc-900">G</span>
-            {oauthLoading === 'google' ? 'Đang kết nối...' : 'Google'}
+            {oauthLoading === 'google' || !firebaseAuthReady ? 'Đang kết nối...' : 'Google'}
           </button>
           {!isRegister && (
-            <button type="button" onClick={() => handleOAuthClick('facebook')} disabled={Boolean(oauthLoading)} aria-busy={oauthLoading === 'facebook'} className="flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm">
+            <button type="button" onClick={() => handleOAuthClick('facebook')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'facebook'} className="flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm">
               <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1877f2] text-sm font-bold text-white">f</span>
-              {oauthLoading === 'facebook' ? 'Đang kết nối...' : 'Facebook'}
+              {oauthLoading === 'facebook' || !firebaseAuthReady ? 'Đang kết nối...' : 'Facebook'}
             </button>
           )}
         </div>

@@ -1,0 +1,422 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import express from 'express';
+import { createHomeRouter } from '../routes/homeRoutes.js';
+import { createHomeRepository } from '../repositories/homeRepository.js';
+import {
+  compareIds,
+  countPlays,
+  genreKey,
+  parseLimit,
+  parsePeriod,
+  periodStart,
+  rankArtists,
+  rankSongs,
+  sortNewAlbums,
+  withAlbumTracks,
+} from '../services/homeChartService.js';
+
+const song = (id, extra = {}) => ({
+  song_id: String(id), title: `Song ${id}`, artist: 'Artist A', artist_id: '2', album: 'Album 1', album_id: '1',
+  genre: null, duration: 120, audio_url: `https://cdn.example/${id}.mp3`, is_active: true, ...extra,
+});
+
+describe('homeChartService', () => {
+  test('parsePeriod defaults to week and rejects unknown periods', () => {
+    assert.equal(parsePeriod(undefined), 'week');
+    assert.equal(parsePeriod(''), 'week');
+    assert.equal(parsePeriod('day'), 'day');
+    assert.equal(parsePeriod('month'), 'month');
+    assert.equal(parsePeriod('year'), null);
+    assert.equal(parsePeriod(['day']), null);
+  });
+
+  test('periodStart is a rolling window of 1, 7 or 30 days', () => {
+    const now = new Date('2026-12-02T12:00:00.000Z');
+    assert.equal(periodStart('day', now).toISOString(), '2026-12-01T12:00:00.000Z');
+    assert.equal(periodStart('week', now).toISOString(), '2026-11-25T12:00:00.000Z');
+    assert.equal(periodStart('month', now).toISOString(), '2026-11-02T12:00:00.000Z');
+  });
+
+  test('parseLimit accepts whole numbers within range only', () => {
+    assert.equal(parseLimit(undefined, 5, 50), 5);
+    assert.equal(parseLimit('20', 5, 50), 20);
+    assert.equal(parseLimit('0', 5, 50), null);
+    assert.equal(parseLimit('51', 5, 50), null);
+    assert.equal(parseLimit('2.5', 5, 50), null);
+    assert.equal(parseLimit('abc', 5, 50), null);
+  });
+
+  test('compareIds orders numeric ids as numbers', () => {
+    assert.deepEqual(['10', '2', '1'].sort(compareIds), ['1', '2', '10']);
+    assert.deepEqual(['b', 'a'].sort(compareIds), ['a', 'b']);
+  });
+
+  test('genreKey ignores case, accents and punctuation', () => {
+    assert.equal(genreKey('Soul-RnB'), 'soulrnb');
+    assert.equal(genreKey(' Nhạc Trẻ '), 'nhactre');
+    assert.equal(genreKey(null), '');
+  });
+
+  test('countPlays counts one per history row', () => {
+    const plays = countPlays([{ song_id: 2 }, { song_id: '2' }, { song_id: 1 }, { song_id: null }]);
+    assert.equal(plays.get('2'), 2);
+    assert.equal(plays.get('1'), 1);
+    assert.equal(plays.size, 2);
+  });
+
+  test('rankSongs ranks by plays, keeps id order for ties and leaves out unavailable tracks', () => {
+    const songs = [song(10), song(2), song(3), song(4, { is_active: false }), song(5, { audio_url: null }), song(1)];
+    const plays = new Map([['3', 2], ['10', 2], ['4', 9], ['5', 9], ['1', 1]]);
+    const { items, total } = rankSongs(songs, plays, { limit: 20 });
+    assert.equal(total, 4);
+    assert.deepEqual(items.map((item) => [item.rank, item.song_id, item.play_count]), [
+      [1, '3', 2], [2, '10', 2], [3, '1', 1], [4, '2', 0],
+    ]);
+  });
+
+  test('rankSongs gives the same order for the same data on every call', () => {
+    const songs = [song(3), song(1), song(2)];
+    const plays = new Map();
+    const first = rankSongs(songs, plays).items.map((item) => item.song_id);
+    const second = rankSongs([...songs].reverse(), plays).items.map((item) => item.song_id);
+    assert.deepEqual(first, ['1', '2', '3']);
+    assert.deepEqual(second, first);
+  });
+
+  test('rankSongs filters by genre and applies the limit', () => {
+    const songs = [song(1, { genre: 'Soul-RnB' }), song(2, { genre: 'Soundtrack' }), song(3, { genre: 'soul rnb' })];
+    const result = rankSongs(songs, new Map([['3', 1]]), { genre: 'soulrnb', limit: 1 });
+    assert.equal(result.total, 2);
+    assert.deepEqual(result.items.map((item) => item.song_id), ['3']);
+    assert.equal(rankSongs(songs, new Map(), { genre: 'vpop' }).total, 0);
+  });
+
+  test('rankArtists ranks only public profiles, by the plays of their available tracks', () => {
+    const songs = [
+      song(1, { artist_id: '2', artist: 'A' }), song(2, { artist_id: '2', artist: 'A' }),
+      song(3, { artist_id: '3', artist: 'B' }), song(4, { artist_id: '4', artist: 'C', is_active: false }),
+      song(5, { artist_id: '5', artist: 'Hidden' }), song(6, { artist_id: null, artist: 'Unknown' }),
+    ];
+    const plays = new Map([['1', 1], ['2', 1], ['3', 2], ['4', 50], ['5', 99], ['6', 99]]);
+    const publicArtists = [
+      { id: '2', name: 'A', image_url: null },
+      { id: '3', name: 'B (profile)', image_url: 'https://img/b.jpg' },
+      { id: '4', name: 'C', image_url: null },
+    ];
+    const { items, total } = rankArtists(songs, plays, publicArtists, { limit: 5 });
+    // 5 has the most plays but no public profile; 4 is public but has no available track.
+    assert.equal(total, 2);
+    assert.deepEqual(items.map((item) => [item.id, item.play_count, item.song_count]), [['2', 2, 2], ['3', 2, 1]]);
+    assert.equal(items[1].name, 'B (profile)');
+    assert.equal(items[1].image_url, 'https://img/b.jpg');
+  });
+
+  test('rankArtists lists nobody when no profile is public', () => {
+    assert.deepEqual(rankArtists([song(1)], new Map([['1', 5]]), [], { limit: 5 }), { total: 0, items: [] });
+  });
+
+  test('sortNewAlbums puts newest first, undated last, and higher ids first on a tie', () => {
+    const albums = [
+      { album_id: 1, title: 'Old', release_date: '2024-01-01', artists: { artist_id: 2, name: 'A' } },
+      { album_id: 2, title: 'Undated low', release_date: null, artist_id: 3 },
+      { album_id: 3, title: 'Undated high', release_date: null, artists: [{ artist_id: 4, name: 'C' }] },
+      { album_id: 4, title: 'New', release_date: '2025-06-01T00:00:00Z', artists: { artist_id: 2, name: 'A' } },
+    ];
+    const { items, total } = sortNewAlbums(albums, { limit: 3 });
+    assert.equal(total, 4);
+    assert.deepEqual(items.map((album) => album.id), ['4', '1', '3']);
+    assert.equal(items[0].release_date, '2025-06-01');
+    assert.deepEqual(items[2].artist, { id: '4', name: 'C' });
+    assert.deepEqual(items[1].artist, { id: '2', name: 'A' });
+  });
+
+  test('withAlbumTracks lists each album\'s available tracks in album order', () => {
+    const albums = [{ id: '4', title: 'New' }, { id: '1', title: 'Old' }];
+    const songs = [song(12, { album_id: '1' }), song(3, { album_id: '1' }), song(7, { album_id: '1', is_active: false }), song(9, { album_id: '3' })];
+    const items = withAlbumTracks(albums, songs);
+    assert.deepEqual(items.map((album) => [album.id, album.track_ids]), [['4', []], ['1', ['3', '12']]]);
+    assert.equal(items[1].title, 'Old');
+  });
+});
+
+describe('Home routes', () => {
+  const songs = [song(1, { genre: 'Soundtrack' }), song(2), song(3, { artist_id: '3', artist: 'B', album_id: '2' })];
+  const history = [
+    { song_id: 2, played_at: '2026-12-02T08:00:00.000Z' },
+    { song_id: 2, played_at: '2026-11-30T08:00:00.000Z' },
+    { song_id: 3, played_at: '2026-11-20T08:00:00.000Z' },
+    { song_id: 3, played_at: '2026-11-19T08:00:00.000Z' },
+    { song_id: 3, played_at: '2026-11-18T08:00:00.000Z' },
+  ];
+  let failing = false;
+  const albumSongReads = [];
+  const albumLimits = [];
+  const repository = {
+    async listSongs() { if (failing) throw new Error('down'); return songs; },
+    async listSongsByAlbum(ids) {
+      albumSongReads.push(ids);
+      return [...songs, song(40, { album_id: '9' })].filter((item) => ids.includes(item.album_id));
+    },
+    async listPlayRows(since) { return history.filter((row) => !since || new Date(row.played_at) >= since); },
+    // Newest first and limited, as the query does it.
+    async listAlbums({ limit }) {
+      albumLimits.push(limit);
+      const albums = [{ album_id: 2, title: 'Album 2', release_date: '2025-01-01', artists: { artist_id: 3, name: 'B' } }, { album_id: 1, title: 'Album 1', release_date: null, artists: { artist_id: 2, name: 'Artist A' } }];
+      return { albums: albums.slice(0, limit), total: albums.length };
+    },
+    // Artist 2 has a hidden profile, so only artist 3 is in the public view.
+    async listPublicArtists() { return [{ id: '3', name: 'B', image_url: 'https://img/b.jpg' }]; },
+  };
+  let server;
+  let base;
+  const get = async (path) => {
+    const response = await fetch(`${base}${path}`);
+    return { status: response.status, body: await response.json(), cache: response.headers.get('cache-control') };
+  };
+
+  before(async () => {
+    const app = express();
+    app.use('/api/v1', createHomeRouter(repository, { now: () => new Date('2026-12-02T12:00:00.000Z') }));
+    server = await new Promise((resolve) => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  });
+  after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+  test('GET /charts/songs defaults to the week chart', async () => {
+    const { status, body, cache } = await get('/charts/songs');
+    assert.equal(status, 200);
+    assert.equal(cache, 'public, max-age=60');
+    assert.equal(body.success, true);
+    assert.equal(body.data.period, 'week');
+    assert.equal(body.data.since, '2026-11-25T12:00:00.000Z');
+    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count]), [[1, '2', 2], [2, '1', 0], [3, '3', 0]]);
+  });
+
+  test('GET /charts/songs ranks by the selected period', async () => {
+    const day = await get('/charts/songs?period=day');
+    assert.deepEqual(day.body.data.items.map((item) => [item.song_id, item.play_count]), [['2', 1], ['1', 0], ['3', 0]]);
+    const month = await get('/charts/songs?period=month&limit=2');
+    assert.deepEqual(month.body.data.items.map((item) => [item.song_id, item.play_count]), [['3', 3], ['2', 2]]);
+    assert.equal(month.body.data.total, 3);
+  });
+
+  test('GET /charts/songs filters by genre and returns an empty list when nothing matches', async () => {
+    const soundtrack = await get('/charts/songs?genre=soundtrack');
+    assert.deepEqual(soundtrack.body.data.items.map((item) => item.song_id), ['1']);
+    const none = await get('/charts/songs?genre=vpop');
+    assert.equal(none.status, 200);
+    assert.deepEqual(none.body.data.items, []);
+  });
+
+  test('GET /charts/songs rejects an unknown period or limit', async () => {
+    const period = await get('/charts/songs?period=year');
+    assert.equal(period.status, 400);
+    assert.equal(period.body.error.code, 'VALIDATION_ERROR');
+    assert.equal((await get('/charts/songs?limit=0')).status, 400);
+  });
+
+  test('GET /songs/popular returns the top of the week chart, 5 by default', async () => {
+    const { status, body } = await get('/songs/popular');
+    assert.equal(status, 200);
+    assert.equal(body.data.period, 'week');
+    assert.equal(body.data.items[0].song_id, '2');
+    assert.ok(body.data.items.length <= 5);
+  });
+
+  test('GET /albums/new passes the limit to the query and reads the tracks of the listed albums only', async () => {
+    const albums = await get('/albums/new');
+    assert.equal(albumLimits.at(-1), 5);
+    assert.equal(albums.cache, 'public, max-age=60');
+    assert.deepEqual(albums.body.data.items.map((album) => [album.id, album.track_ids]), [['2', ['3']], ['1', ['1', '2']]]);
+    assert.deepEqual(albumSongReads.at(-1), ['2', '1']);
+    const first = await get('/albums/new?limit=1');
+    assert.equal(albumLimits.at(-1), 1);
+    assert.equal(first.body.data.total, 2);
+    assert.deepEqual(albumSongReads.at(-1), ['2']);
+  });
+
+  test('GET /artists/featured lists public profiles only and is not cached', async () => {
+    const artists = await get('/artists/featured');
+    assert.equal(artists.cache, 'no-store');
+    assert.deepEqual(artists.body.data.items.map((artist) => [artist.id, artist.name, artist.image_url, artist.play_count]), [['3', 'B', 'https://img/b.jpg', 3]]);
+    assert.equal(artists.body.data.total, 1);
+  });
+
+  test('a failed read returns 503 in the standard error format', async () => {
+    failing = true;
+    const original = console.error;
+    console.error = () => {};
+    try {
+      const { status, body } = await get('/charts/songs');
+      assert.equal(status, 503);
+      assert.deepEqual(body, { success: false, message: 'Không tải được dữ liệu, vui lòng thử lại.', data: null, error: { code: 'SERVICE_UNAVAILABLE', details: [] } });
+    } finally {
+      console.error = original;
+      failing = false;
+    }
+  });
+});
+
+describe('Home routes over a large catalog', () => {
+  // 250 tracks: the period leader is the last one, past any first page of the catalog.
+  const songs = Array.from({ length: 250 }, (_, index) => song(index + 1));
+  const repository = {
+    async listSongs() { return songs; },
+    async listPlayRows() { return [{ song_id: 250 }, { song_id: 250 }, { song_id: 7 }]; },
+  };
+  let server;
+  let base;
+
+  before(async () => {
+    const app = express();
+    app.use('/api/v1', createHomeRouter(repository, { now: () => new Date('2026-12-02T12:00:00.000Z') }));
+    server = await new Promise((resolve) => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  });
+  after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+  test('the chart ranks every track before applying the limit', async () => {
+    const body = await (await fetch(`${base}/charts/songs?limit=3`)).json();
+    assert.equal(body.data.total, 250);
+    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count]), [[1, '250', 2], [2, '7', 1], [3, '1', 0]]);
+  });
+});
+
+// A Supabase stand-in: every query on `table` answers from rows, filtered and sorted as asked,
+// at most 1,000 rows per request (the PostgREST default), and records its calls.
+function fakeClient(tables) {
+  const calls = [];
+  const compare = (a, b, { ascending = true, nullsFirst = !ascending } = {}) => {
+    if (a == null || b == null) return a == null && b == null ? 0 : (a == null) === nullsFirst ? -1 : 1;
+    const order = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b));
+    return ascending ? order : -order;
+  };
+  return {
+    calls,
+    from(table) {
+      const call = { table, select: null, count: null, filters: [], orders: [], ranges: [] };
+      calls.push(call);
+      const source = tables[table];
+      const query = {
+        select(columns, options = {}) { call.select = columns; call.count = options.count ?? null; return query; },
+        order(column, options = {}) { call.orders.push([column, options]); return query; },
+        gte(column, value) { call.filters.push(['gte', column, value]); return query; },
+        in(column, values) { call.filters.push(['in', column, values]); return query; },
+        range(from, to) {
+          call.ranges.push([from, to]);
+          if (source?.error) return Promise.resolve({ data: null, error: source.error });
+          let rows = source?.rows ?? [];
+          for (const [kind, column, values] of call.filters) {
+            if (kind === 'in') rows = rows.filter((row) => values.includes(String(row[column])));
+          }
+          rows = [...rows].sort((a, b) => {
+            for (const [column, options] of call.orders) {
+              const order = compare(a[column], b[column], options);
+              if (order) return order;
+            }
+            return 0;
+          });
+          const data = rows.slice(from, Math.min(to, from + 999) + 1);
+          return Promise.resolve({ data, error: null, count: call.count ? rows.length : null });
+        },
+      };
+      return query;
+    },
+  };
+}
+
+describe('homeRepository', () => {
+  const songRow = (id, extra = {}) => ({ song_id: id, title: `Song ${id}`, album_id: (id % 4) + 1, audio_url: `https://cdn.example/${id}.mp3`, ...extra });
+
+  test('listSongs reads every page of the catalog, ordered by song id', async () => {
+    const rows = Array.from({ length: 2500 }, (_, index) => songRow(index + 1, index === 9 ? { deleted_at: '2026-01-01' } : {}));
+    const client = fakeClient({ songs: { rows } });
+    const result = await createHomeRepository({ client }).listSongs();
+    assert.equal(result.length, 2499);
+    assert.equal(result.at(-1).song_id, '2500');
+    assert.ok(!result.some((item) => item.song_id === '10'));
+    assert.equal(client.calls.length, 3);
+    assert.ok(client.calls.every((call) => call.orders[0][0] === 'song_id'));
+    assert.deepEqual(client.calls.map((call) => call.ranges[0]), [[0, 999], [1000, 1999], [2000, 2999]]);
+  });
+
+  test('listSongsByAlbum reads the songs of the given albums by album id', async () => {
+    const rows = Array.from({ length: 12 }, (_, index) => songRow(index + 1));
+    const client = fakeClient({ songs: { rows } });
+    const result = await createHomeRepository({ client }).listSongsByAlbum(['2', '3', '2']);
+    assert.deepEqual(client.calls[0].filters, [['in', 'album_id', ['2', '3']]]);
+    assert.deepEqual(result.map((item) => item.song_id), ['1', '2', '5', '6', '9', '10']);
+    assert.deepEqual(await createHomeRepository({ client }).listSongsByAlbum([]), []);
+    assert.equal(client.calls.length, 1);
+  });
+
+  test('listPublicArtists reads artist_profile_public, and is empty when the view is missing', async () => {
+    const client = fakeClient({ artist_profile_public: { rows: [{ id: '3', name: 'B', image_url: null }] } });
+    assert.deepEqual(await createHomeRepository({ client }).listPublicArtists(), [{ id: '3', name: 'B', image_url: null }]);
+    assert.equal(client.calls[0].table, 'artist_profile_public');
+    assert.equal(client.calls[0].select, 'id,name,image_url');
+
+    const missing = fakeClient({ artist_profile_public: { error: { code: 'PGRST205', message: 'not found' } } });
+    assert.deepEqual(await createHomeRepository({ client: missing }).listPublicArtists(), []);
+
+    const broken = fakeClient({ artist_profile_public: { error: { code: '57014', message: 'timeout' } } });
+    await assert.rejects(createHomeRepository({ client: broken }).listPublicArtists(), { name: 'HomeDataError' });
+  });
+
+  test('listAlbums sorts by release date and applies the limit in the query', async () => {
+    // 1,001 albums, the newest last in table order: one unsorted read of 1,000 rows would miss it.
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      album_id: index + 1,
+      title: `Album ${index + 1}`,
+      release_date: index === 1000 ? '2026-12-01' : (index % 3 ? `2024-0${(index % 9) + 1}-01` : null),
+      artists: { artist_id: 1, name: 'A' },
+    }));
+    const client = fakeClient({ albums: { rows } });
+    const { albums, total } = await createHomeRepository({ client }).listAlbums({ limit: 3 });
+    assert.deepEqual(albums.map((album) => album.album_id), [1001, 999, 990]);
+    assert.equal(total, 1001);
+    assert.equal(client.calls.length, 1);
+    assert.equal(client.calls[0].count, 'exact');
+    assert.deepEqual(client.calls[0].orders, [['release_date', { ascending: false, nullsFirst: false }], ['album_id', { ascending: false }]]);
+    assert.deepEqual(client.calls[0].ranges, [[0, 2]]);
+
+    const undated = fakeClient({ albums: { rows: [{ album_id: 1, release_date: null }, { album_id: 2, release_date: null }, { album_id: 3, release_date: '2020-01-01' }] } });
+    assert.deepEqual((await createHomeRepository({ client: undated }).listAlbums()).albums.map((album) => album.album_id), [3, 2, 1]);
+  });
+
+  test('a failed catalog read is a HomeDataError', async () => {
+    const client = fakeClient({ songs: { error: { code: '57014', message: 'timeout' } } });
+    await assert.rejects(createHomeRepository({ client }).listSongs(), { name: 'HomeDataError' });
+  });
+
+  test('listPlayRows reads every page of listening_history since the start of the period', async () => {
+    const calls = [];
+    const rows = Array.from({ length: 1500 }, (_, index) => ({ song_id: index % 3 }));
+    const client = {
+      from(table) {
+        const call = { table, filters: [] };
+        calls.push(call);
+        const query = {
+          select() { return query; },
+          order() { return query; },
+          gte(column, value) { call.filters.push([column, value]); return query; },
+          range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
+        };
+        return query;
+      },
+    };
+    const repository = createHomeRepository({ client });
+    const result = await repository.listPlayRows(new Date('2026-11-25T00:00:00.000Z'));
+    assert.equal(result.length, 1500);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].filters, [['played_at', '2026-11-25T00:00:00.000Z']]);
+  });
+
+  test('reads fail with HomeDataError when Supabase is not configured', async () => {
+    const repository = createHomeRepository({ client: null });
+    await assert.rejects(repository.listAlbums(), { name: 'HomeDataError' });
+    await assert.rejects(repository.listSongs(), { name: 'HomeDataError' });
+    await assert.rejects(repository.listPublicArtists(), { name: 'HomeDataError' });
+  });
+});

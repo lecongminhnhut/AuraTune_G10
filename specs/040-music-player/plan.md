@@ -130,7 +130,7 @@ src/frontend/src/
 - **Feature 046 comments:** migration 009 was applied to the team Supabase project on 2026-11-25. Where it is missing, the comments panel shows "Bình luận tạm thời không khả dụng." (503 `comments_unavailable`).
 - **Album page (Group 080):** the album page loads `GET /api/v1/albums/:id`, which the backend does not serve, so every album page shows "Album details unavailable". Share links therefore open a search for the track (`ALBUM_SHARE_LINKS = false` in `utils/share.js`) until that endpoint exists.
 - **Comment moderation (Group 110):** administrators can delete any comment from the full player; a platform-wide moderation list is Group 110's.
-- **Group 050:** the 50-track queue cap (051-FR-013 / 052-FR-012) is not enforced by this change.
+- **Group 050:** the 50-track queue cap (051-FR-013 / 052-FR-012) was not enforced by this change; Group 050 enforces it since 2026-12-02 ([plan](../050-queue-management/plan.md)).
 - **Group 070:** play events are stored in Supabase through `/api/v1/users/me/history` (T038); statistics stay with Groups 070 and 100.
 - **Environment:** the frontend on `main` fails to start without the `VITE_FIREBASE_*` variables. This is unrelated to this change.
 
