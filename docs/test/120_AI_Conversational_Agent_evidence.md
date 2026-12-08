@@ -118,3 +118,25 @@ Tại lần kiểm tra, stack có 0 bài, 0 bản ghi tag và 0 playlist `Học 
 | 25 | Chưa chạy | Cần playlist `Học bài` mà người nghe thử được quyền đọc, với B, V, A theo thứ tự, cùng phân loại và media đã duyệt. Cần C phát được để đo trước/sau. |
 
 Giữ stack hoạt động để nạp dữ liệu và tiếp tục nghiệm thu. T085 còn mở. T086 dùng lại bằng chứng từng ca sau khi cả bốn ca đạt trên Supabase kiểm thử.
+
+## Tái kiểm thử FE120 · 2026-12-08
+
+Commit `6504c07` trên nhánh `fix/120-gemini-chat-streaming`. Dùng tài khoản A trên Supabase cục bộ riêng, Chromium, Express và FastAPI. AI Host chạy giao thức v2 và gọi Gemini thật. Catalog thử có Glad To Be Stuck Inside `2` và Morning Coffee `3` của HoliznaCC0, đều phát được bằng tệp nhạc gốc của bộ seed. Trạng thái phát được đo từ audio trong Chromium và đối chiếu với panel hàng chờ và phản hồi SSE.
+
+Lượt đầu có các yêu cầu Gemini chạm giới hạn chờ mặc định 8 giây. Lượt đối chiếu tăng giới hạn lên 18 giây trong tiến trình FastAPI thử. Health báo model cấu hình `gemini-2.5-flash`. Trong các lượt Gemini trả lời thành công, `done.source.model` là `gemini-3.5-flash-lite`.
+
+| Ca kiểm thử | Trạng thái | Kết quả thực tế |
+| --- | --- | --- |
+| 121 · “Chào bạn, bạn giúp mình làm gì khi nghe nhạc?” | **Lỗi** | HTTP 200 `text/event-stream` có `thinking` → **một** `text` → `done` với `outcome: reply` và `provider: gemini`. Chromium ghi nhận câu trả lời đầy đủ xuất hiện trong một lần cập nhật. SSE không có thao tác. Bài `9` tiếp tục phát từ 0,461 đến 2,541 giây và hàng chờ `[17]` giữ nguyên. |
+| 122 · “Bật bài Glad To Be Stuck Inside của HoliznaCC0” | **Đạt** | `POST /api/v1/agent/intent/analyze` trả HTTP 200, `intentType: play_music`, `completenessStatus: complete`. `extractedEntities.songTitle` là `Glad To Be Stuck Inside` và `artistName` là `HoliznaCC0`. |
+| 122 · “Bật nhạc lên” | **Đạt** | Cùng API trả HTTP 200, `intentType: play_music`, `completenessStatus: missing_parameters` và `inferredDefaults.default_source: personalized_or_trending`. |
+| 123 · “Phát bài Glad To Be Stuck Inside của HoliznaCC0” | **Lỗi** | FastAPI đề xuất tìm `Glad To Be Stuck Inside HoliznaCC0` rồi phát kết quả đầu. API tới Chromium kết thúc bằng `done` với `needs_clarification` và không gửi kế hoạch thực thi. UI yêu cầu nói rõ thao tác. Bài `9` tiếp tục từ 0,341 đến 12,790 giây, còn bài `2` chưa phát. |
+| 123 · “Tạm dừng nhạc” | **Đạt** | Với bài `2` đã mở từ trình phát, API gửi `player.setPlayback` với `state: paused`. UI xác minh đã tạm dừng. Hai lần đo cách nhau 620 ms đều ở 7,887 giây. |
+| 123 · “Phát tiếp” | **Đạt** | API gửi `player.setPlayback` với `state: playing`. Cùng bài `2` phát tiếp từ vị trí tạm dừng 7,887 giây. Hai lần đo khi phát lại là 7,950 và 8,169 giây. |
+| 123 · “Thêm Morning Coffee của HoliznaCC0 vào hàng chờ” | **Lỗi** | Lượt đầu kết thúc với `needs_clarification`. Ở lượt tái hiện, FastAPI đề xuất tìm rồi thêm bài, còn API tới Chromium gửi `thinking` → `error`. UI báo “Không nhận được kế hoạch hoàn chỉnh từ AI Host”. Hàng chờ `[]` vẫn rỗng sau lệnh. |
+| 123 · “Xóa hàng chờ”, chọn Hủy | **Đạt** | Bắt đầu với Morning Coffee `3` được chuẩn bị sẵn trong hàng chờ. Kế hoạch `queue.clear` mở bản xem trước có tên bài và trạng thái sau khi xóa. Hàng chờ giữ đúng một mục `3` với cùng ID lần xuất hiện cả khi chờ và sau khi chọn Hủy. |
+| 123 · Gửi lại “Xóa hàng chờ”, chọn Xác nhận | **Đạt** | Bản xem trước mới vẫn có mục `3` trước khi xác nhận. Hàng chờ chuyển từ `[3]` sang `[]` sau Xác nhận và UI hiện thông báo hàng chờ trống. Bài `2` vẫn phát. |
+| 123 · “Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu” | **Đạt** | API tìm kiếm trả HTTP 200, `search_mode: semantic`, thứ tự `[85101, 85102, 85103]`. API chi tiết xác nhận hai bản ghi thử đầu có `instrumental: true`, bản đối chứng `85103` có `false`. Chat hiện kết quả `[85101, 85102]` theo thứ tự đó và xác minh thêm hai bài. Player phát `85101`, với audio tại `/api/v1/songs/85101/stream` và đồng hồ chạy. Panel hàng chờ còn `[17, 85102]`, tương ứng With You rồi bài không lời thứ hai. |
+| 123 · “Bài đang phát là gì?” khi Gemini timeout | **Đạt** | Chuyển sang tiến trình FastAPI riêng có `GEMINI_CHAT_TIMEOUT_SECONDS=0.01`. HTTP 200 SSE kết thúc với `done.source` là `local_fallback`, `reason: timeout` và không có kế hoạch thực thi. Chat báo “AI Host chưa thể lập kế hoạch cho yêu cầu này”. Bài `2` tiếp tục từ 0,482 đến 1,143 giây, hàng chờ `[3]` và ID lần xuất hiện giữ nguyên. |
+
+Đối chiếu thêm cho hai lệnh 123 theo tên bài và nghệ sĩ. `GET /api/v1/search` trả HTTP 200 và tìm thấy đúng ID `2` hoặc `3` khi truy vấn chỉ theo tên bài. Truy vấn nguyên cụm `<tên bài> của HoliznaCC0` trả danh sách rỗng cho cả hai. Ca nhạc không lời dùng các bản ghi và media thử với hai kết quả hợp lệ, một bản đối chứng và một bài chờ có sẵn, theo thứ tự kiểm tra trong quickstart. [Quickstart 123](../../specs/120-ai-conversational-agent/123-real-time-music-assistance/quickstart.md#validation-scenarios)

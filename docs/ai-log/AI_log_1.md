@@ -58,6 +58,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                     |
 | 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                     |
 | 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
+| 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
 
 ---
 
@@ -7316,3 +7317,98 @@ nếu thếu deploy thì bạn cứ deploy nha
 - [x] Kiểm tra PostgREST trả `null` cho bài chưa có và chặn vai trò `anon`. Qua smoke `$focus` trong Chromium và ca gửi lại khóa tạo playlist qua API thật.
 - [ ] Nạp bản ghi catalog đã duyệt và chạy quickstart 1, 3, 6 và 25. Ghi `filterEvidence`, thứ tự hàng chờ hoặc playlist, ID bài và thời gian phát trước/sau.
 - [ ] Ở ca 6, mô phỏng lỗi sau khi lưu bài đầu. Đọc lại cùng playlist sau Retry và đối chiếu mỗi bài xuất hiện đúng một lần theo thứ tự.
+
+---
+
+## Mục 55: Kiểm thử FE100 và FE120 trên giao diện và API
+
+| Trường                   | Nội dung                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-08                                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                   |
+| Nhóm tính năng liên quan | 10 – AI Recommendations (101–103), 12 – AI Conversational Agent (121–123)                           |
+| Công cụ AI               | Codex (GPT-6)                                                                                       |
+| Mục đích                 | Chạy các ca FE100 và FE120 trên môi trường thử, đối chiếu giao diện với API và ghi kết quả từng ca. |
+
+### Prompt đã dùng
+
+```text
+## FE100 · Gợi ý nhạc
+
+Kiểm thử FE100 trên AuraTune với hai tài khoản thử. Tài khoản A đã có
+lịch sử nghe, tài khoản B mới tạo. Đối chiếu giao diện với phản hồi API.
+
+101 – Thống kê nghe nhạc. Tạo cho A ba lượt nghe, tổng 240 giây,
+gồm 150 giây Soundtrack và 90 giây Soul-RnB. Mở Lịch sử nghe → Thống kê,
+kiểm tra tổng thời gian và thứ hạng thể loại. Ghi thêm 135 giây Soul-RnB,
+mở lại tab và kiểm tra tổng tăng lên 375 giây, Soul-RnB lên đầu.
+Đổi sang B và kiểm tra thông báo chưa đủ dữ liệu.
+
+102 – Gợi ý cá nhân hóa. Mở Trang chủ bằng A rồi bằng B. Kiểm tra A
+nhận gợi ý cá nhân hóa, các bài có ID hợp lệ, xuất hiện một lần và phát
+được. B thấy danh sách Phổ biến và API trả COLD_START. Với A, kiểm tra
+lượt nghe 29 giây bị loại và lượt 30 giây được đưa vào bộ xếp hạng.
+
+103 – Gợi ý theo tâm trạng. Làm chậm phản hồi rồi bấm nhanh
+chill → focus → workout. Kiểm tra danh sách ứng với lựa chọn cuối.
+Chọn một tag không có bài phù hợp, kiểm tra các chip thay thế và bấm
+một chip để xem danh sách cập nhật.
+
+Mô phỏng AI service gián đoạn trên môi trường thử. Kiểm tra 102 chuyển
+sang bài phổ biến và 103 lấy kết quả khớp tag từ catalog. Ghi Đạt, Lỗi
+hoặc Chưa chạy được cho từng ca, kèm kết quả thực tế.
+
+Ca kiểm thử FE100 (docs/test/100_AI_Recommendations_evidence.md)
+
+## FE120 · AI Host
+
+Kiểm thử AI Host trên AuraTune bằng tài khoản thử. Nếu catalog không có
+hai bài nêu dưới đây, thay bằng tên và nghệ sĩ của hai bài phát được.
+
+121 – Chat. Gửi “Chào bạn, bạn giúp mình làm gì khi nghe nhạc?”.
+Kiểm tra câu trả lời hiện dần, luồng SSE kết thúc bằng sự kiện done
+và lượt chat không thay đổi trình phát hay hàng chờ.
+
+122 – Nhận diện ý định. Gửi “Bật bài Glad To Be Stuck Inside của
+HoliznaCC0” vào API phân tích ý định. Kiểm tra intent là play_music
+và tên bài, nghệ sĩ được trích đúng. Thử thêm “Bật nhạc lên” và kiểm
+tra API báo missing_parameters với mặc định personalized_or_trending.
+
+123 – Điều khiển nhạc. Trong AI Host, gửi lần lượt “Phát bài Glad To Be
+Stuck Inside của HoliznaCC0”, “Tạm dừng nhạc”, “Phát tiếp” và “Thêm
+Morning Coffee của HoliznaCC0 vào hàng chờ”. Kiểm tra đúng bài phát,
+đồng hồ dừng rồi chạy tiếp từ vị trí cũ, và Morning Coffee xuất hiện
+đúng một lần trong hàng chờ. Gửi “Xóa hàng chờ”, chọn Hủy, rồi gửi lại
+và xác nhận. Kiểm tra hàng chờ chỉ trống sau khi xác nhận.
+
+Nếu catalog thử có dữ liệu phân loại nhạc không lời, gửi “Tìm nhạc
+không lời để học, thêm vào hàng chờ rồi phát bài đầu”. Đối chiếu thứ tự
+kết quả tìm kiếm, hàng chờ và bài thực sự phát.
+
+Mô phỏng Gemini timeout trong môi trường thử rồi hỏi “Bài đang phát
+là gì?”. Kiểm tra phản hồi dùng local_fallback, bài đang phát tiếp tục
+và hàng chờ giữ nguyên. Ghi Đạt, Lỗi hoặc Chưa chạy được cho từng ca,
+kèm trạng thái quan sát được trên giao diện hoặc API.
+
+Ca kiểm thử FE120 (docs/test/120_AI_Conversational_Agent_evidence.md) · Quickstart kiểm thử lệnh nhiều bước (specs/120-ai-conversational-agent/123-real-time-music-assistance/quickstart.md:59)
+```
+
+### Tóm tắt phản hồi của AI
+
+- Dùng hai tài khoản thử trên Supabase cục bộ và đối chiếu phản hồi của Express, FastAPI với giao diện Chromium.
+- FE100 đạt 10/10. Thống kê của A tăng từ 240 lên 375 giây và Soul-RnB lên đầu. Cả năm bài gợi ý phát được. B nhận `COLD_START`. Bộ xếp hạng nhận lượt 30 giây và loại lượt 29 giây. Workout vẫn được chọn sau khi các phản hồi cũ đến muộn. Chip thay thế và hai luồng dự phòng đều hoạt động. [Evidence FE100](../test/100_AI_Recommendations_evidence.md)
+- FE120 đạt 8/11. Ca 121 có `done` nhưng lời chào hiện trong một lần cập nhật. Lệnh phát Glad To Be Stuck Inside và lệnh thêm Morning Coffee đều thất bại khi câu lệnh có tên nghệ sĩ. Các ca nhận diện ý định, điều khiển còn lại, lệnh nhiều bước và mô phỏng Gemini timeout đều đạt. [Evidence FE120](../test/120_AI_Conversational_Agent_evidence.md)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                   | Quyết định                 | Lý do                                                                                                    |
+| ---------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Môi trường thử         | Dùng Supabase cục bộ riêng | Có thể tạo hai tài khoản, nạp catalog và mô phỏng gián đoạn trong cùng lượt kiểm thử.                    |
+| Kết quả FE100 và FE120 | Ghi vào hai tệp evidence   | Mỗi ca có trạng thái và kết quả quan sát được trên giao diện hoặc API.                                   |
+| Ca nhạc không lời      | Dùng dữ liệu catalog thử   | Hai bài đủ điều kiện và một bản ghi đối chứng giúp kiểm tra bộ lọc, thứ tự hàng chờ và bài thực sự phát. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu số liệu thống kê, ID gợi ý và tag giữa API với UI. Phát từng bài gợi ý trong Chromium và đọc `played_song_ids` của yêu cầu gửi FastAPI để kiểm tra mốc 29/30 giây.
+- [x] Giữ rồi nhả ba phản hồi tag theo thứ tự ngược. Chuyển kết nối gợi ý sang cổng thử trống và xác minh `AI_SERVICE_UNAVAILABLE` cùng `is_service_degraded: true`.
+- [x] Đọc sự kiện SSE, ID bài đang phát, đồng hồ audio và ID từng mục hàng chờ trước và sau thao tác. Lượt đối chiếu dùng giới hạn chờ Gemini 18 giây sau khi có yêu cầu chạm mốc 8 giây. Ca timeout dùng tiến trình FastAPI riêng với `GEMINI_CHAT_TIMEOUT_SECONDS=0.01`.
