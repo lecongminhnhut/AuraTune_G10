@@ -41,6 +41,19 @@ def format_sse(event_type: str, data: Any) -> str:
     return f"event: {event_type}\ndata: {payload}\n\n"
 
 
+async def stream_reply_deltas(reply: str, min_chunk_size: int) -> AsyncGenerator[str, None]:
+    buffer = ""
+    for token in re.findall(r"\S+\s*|\s+", reply):
+        buffer += token
+        if len(buffer) >= min_chunk_size:
+            yield buffer
+            buffer = ""
+            # Let the client render each delta before the next SSE frame arrives.
+            await asyncio.sleep(0.03)
+    if buffer:
+        yield buffer
+
+
 def local_fallback_agent(prompt, context, collector):
     folded = unicodedata.normalize("NFD", prompt.casefold().replace("đ", "d"))
     command = re.sub(r"[^\w\s]", "", "".join(c for c in folded if not unicodedata.combining(c))).strip()
@@ -167,15 +180,8 @@ async def stream_agent(prompt: str, context: dict | None = None) -> AsyncGenerat
         seen.add(key)
         yield format_sse("tool_call", {"type": "tool_call", "id": f"call-{len(seen)}", **call})
 
-    buffer = ""
-    for token in re.findall(r"\S+\s*|\s+", reply):
-        buffer += token
-        if len(buffer) >= 8:
-            yield format_sse("text", {"type": "text", "delta": buffer})
-            buffer = ""
-            await asyncio.sleep(0.03)
-    if buffer:
-        yield format_sse("text", {"type": "text", "delta": buffer})
+    async for delta in stream_reply_deltas(reply, 8):
+        yield format_sse("text", {"type": "text", "delta": delta})
 
     yield format_sse("done", {
         "type": "done", "totalDurationMs": int((time.monotonic() - started_at) * 1000), **source,
@@ -309,6 +315,9 @@ async def stream_workflow(prompt: str, workflow_id: str) -> AsyncGenerator[str, 
         outcome = "ready"
         fields["planId"] = workflow_id
         yield event("plan", plan={**plan, "workflowId": workflow_id, "planId": workflow_id})
+    elif outcome == "reply":
+        async for delta in stream_reply_deltas(reply, 24):
+            yield event("text", delta=delta)
     elif reply:
         yield event("text", delta=reply)
     yield event("done", outcome=outcome, source=source,

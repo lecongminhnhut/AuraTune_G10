@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import test from 'node:test';
 import { resolveMusicIntent } from '../../shared/agentMusicIntent.js';
 import { idFor, workflowApp } from './fixtures/agentWorkflowBrowser.js';
@@ -9,6 +10,56 @@ async function checkContinues(app, before) {
   assert.equal(now.src, before.src);
   assert.equal(now.paused, false);
 }
+
+test('chat renders each text delta before done while audio and queue continue', { timeout: 30_000 }, async t => {
+  const first = 'Mình có thể giúp bạn tìm nhạc mới.';
+  const second = ' Mình cũng có thể sắp xếp hàng chờ.';
+  const responseReady = Promise.withResolvers();
+  const server = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const { workflowId } = JSON.parse(body);
+    let sequence = 0;
+    const frame = (type, fields) => 'event: ' + type + '\ndata: ' + JSON.stringify({
+      protocolVersion: 2, workflowId, sequence: ++sequence, type, ...fields,
+    }) + '\n\n';
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    response.write(frame('thinking', { text: 'Đang chuẩn bị' }));
+    response.write(frame('text', { delta: first }));
+    responseReady.resolve({ response, frame });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const app = await workflowApp(t, { queue: ['Q', 'A'], setup(state) {
+    state.routes = async ({ path, route }) => {
+      if (path !== '/agent/chat') return false;
+      await route.continue({ url: `http://127.0.0.1:${server.address().port}/chat` });
+      return true;
+    };
+  } });
+  const before = await app.media();
+  const queue = await app.persistedQueue();
+  await app.submit('Chào bạn, bạn giúp mình làm gì khi nghe nhạc?');
+  const { response, frame } = await responseReady.promise;
+  const run = app.lastRun();
+  await run.getByText(first, { exact: true }).waitFor({ state: 'visible' });
+  assert.equal(await run.getByRole('button', { name: 'Dừng' }).isVisible(), true);
+  response.write(frame('text', { delta: second }));
+  await run.getByText(first + second, { exact: true }).waitFor({ state: 'visible' });
+  assert.equal(await run.getByRole('button', { name: 'Dừng' }).isVisible(), true);
+  await checkContinues(app, before);
+  response.end(frame('done', {
+    outcome: 'reply', source: { provider: 'gemini', model: 'fixture', responseId: 'chat' }, totalDurationMs: 1,
+  }));
+  await run.getByRole('button', { name: 'Dừng' }).waitFor({ state: 'hidden' });
+  assert.equal(await run.getByText(first + second, { exact: true }).isVisible(), true);
+  const after = await app.persistedQueue();
+  assert.deepEqual(after.queueIds, queue.queueIds);
+  assert.deepEqual(after.queueOccurrences, queue.queueOccurrences);
+});
 
 test('chat, catalog and Gemini failures retain audio and do not retransmit a planning POST', async t => {
   const app = await workflowApp(t);

@@ -88,6 +88,26 @@ def read_workflow(prompt):
     return asyncio.run(collect())
 
 
+def test_v2_reply_emits_incremental_text_before_one_done(monkeypatch):
+    reply = "Chào bạn! Mình có thể giúp bạn tìm bài hát,\nđiều khiển trình phát và quản lý hàng chờ."
+    model = AsyncMock(return_value=SimpleNamespace(
+        text=json.dumps({"reply": reply}), model_version="fixture-v2", response_id="r-reply",
+    ))
+    monkeypatch.setattr(agent, "generate_workflow_proposal", model)
+
+    events = read_workflow("Chào bạn, bạn giúp mình làm gì khi nghe nhạc?")
+
+    deltas = events[1:-1]
+    assert events[0]["type"] == "thinking"
+    assert len(deltas) > 1
+    assert all(event["type"] == "text" and event["delta"] for event in deltas)
+    assert "".join(event["delta"] for event in deltas) == reply
+    assert [event["sequence"] for event in events] == list(range(1, len(events) + 1))
+    assert all(event["workflowId"] == "w-fixture" for event in events)
+    assert events[-1]["type"] == "done" and events[-1]["outcome"] == "reply"
+    assert events[-1]["source"] == {"provider": "gemini", "model": "fixture-v2", "responseId": "r-reply"}
+
+
 def test_v2_plan_and_done_have_same_identity_and_provider_metadata(monkeypatch):
     body = {"steps": [{"stepId": "s1", "dependsOn": [],
                         "op": "player.setPlayback", "args": {"state": "paused"}}], "constraints": {}}
