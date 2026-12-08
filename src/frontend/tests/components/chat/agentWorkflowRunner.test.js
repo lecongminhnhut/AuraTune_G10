@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWorkflowRunner, verified, workflowProblem } from '../../../src/components/chat/agentWorkflowRunner.js';
+import { createAgentCatalogAdapter } from '../../../src/components/chat/agentCatalogAdapter.js';
 import { collectWorkflowTurn } from '../../../src/utils/agentWorkflowProtocol.js';
 import { resolveMusicIntent } from '../../../../shared/agentMusicIntent.js';
 import { workflowPlan } from '../../../../shared/agentWorkflowContract.js';
@@ -14,6 +15,59 @@ async function readTurn(plan) {
   return collectWorkflowTurn(new Response(sse).body, plan.workflowId);
 }
 const ids = { kind: 'tracks', trackIds: ['1'] };
+
+test('named track search resolves the requested playable artist before a play or queue step', async t => {
+  const title = 'Morning Coffee';
+  const songs = {
+    '1': { id: '1', title, artist: 'Hoa', playable: true },
+    '2': { id: '2', title, artist: 'Hòa', playable: false },
+    '3': { id: '3', title, artist: 'Hòa', playable: true },
+  };
+  t.mock.method(globalThis, 'fetch', async url => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/v1/search') {
+      assert.equal(searchParams.get('q'), title);
+      assert.equal(searchParams.get('type'), 'tracks');
+      assert.equal(searchParams.get('limit'), '50');
+      const firstPage = !searchParams.get('offset');
+      return Response.json({
+        success: true,
+        data: (firstPage ? [songs['1'], songs['2']] : [songs['3']]).map(song => ({ ...song, type: 'track' })),
+        pagination: { next_offset: firstPage ? 50 : null },
+      });
+    }
+    const song = songs[pathname.split('/').at(-1)];
+    assert.ok(song);
+    assert.equal(searchParams.get('view'), 'workflow');
+    return Response.json({ success: true, data: { ...song, is_active: true, catalogSource: 'database' } });
+  });
+
+  const observed = [];
+  const adapters = {
+    ...createAgentCatalogAdapter(),
+    'player.play': ({ args }) => {
+      observed.push(args.track);
+      return { result: verified('Đã phát', ids) };
+    },
+    'queue.add': ({ args }) => {
+      observed.push(...args.tracks);
+      return { result: verified('Đã thêm', ids) };
+    },
+  };
+  const events = [];
+  const runner = createWorkflowRunner({
+    sessionIdentity: () => 'A', authorize: async () => {}, getAdapters: () => adapters, onEvent: event => events.push(event),
+  });
+  for (const [index, prompt] of [
+    'Phát bài Morning Coffee của Hòa',
+    'Thêm Morning Coffee của HÒA vào hàng chờ',
+  ].entries()) {
+    const turn = await readTurn(workflowPlan('w-named-track-' + index, resolveMusicIntent(prompt)));
+    await runner.start({ prompt, turn });
+    assert.equal(events.at(-1).outcome, 'completed');
+  }
+  assert.deepEqual(observed, ['3', '3']);
+});
 
 test('executor rejects an expanded intent before reading even when done matches', async () => {
   let reads = 0;

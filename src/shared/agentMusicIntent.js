@@ -1,6 +1,7 @@
 import { resultRef } from './agentWorkflowContract.js';
 
 export const foldMusicText = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
+export const normalizeMusicName = value => value.normalize('NFC').toLowerCase().trim();
 const keepPattern = /(?:giữ(?: nguyên)? bài (?:đang phát|hiện tại)|(?:đừng|không) (?:đổi|chuyển)(?: bài)?(?: đang phát)?|(?:đừng|không) (?:bật|phát)(?: (?:bài|nhạc)(?: đầu(?: tiên)?(?: ngay)?)?)?)/iu;
 
 export function keepPlayback(text) {
@@ -31,6 +32,16 @@ function trackReference(text) {
   return index ? 'ref:track:ordinal:' + index : null;
 }
 
+function namedTrack(text) {
+  const quotedTitle = /^(?:"([^"]+)"|“([^”]+)”)$/u.exec(text.trim());
+  if (quotedTitle) return { title: (quotedTitle[1] ?? quotedTitle[2]).trim() || text };
+  const match = /^(.+)\s+của\s+(?:(?:nghệ sĩ|ca sĩ)\s+)?(.+)$/iu.exec(text);
+  const omitQuotes = value => value.trim().replace(/^["“]|["”]$/gu, '').trim();
+  const title = omitQuotes(match?.[1] ?? text);
+  const artist = match && omitQuotes(match[2]);
+  return artist && title ? { title, artist } : { title: text };
+}
+
 const broadPlayback = /^(?:bat|phat|mo) (?:nhac|vai bai|gi do cho minh nghe)(?: di)?$|^cho minh nghe (?:nhac|vai bai)(?: di)?$|^chon nhac roi phat giup minh$|^chon vai bai cho minh nghe(?: di)?$/u;
 
 export function resolveMusicIntent(input) {
@@ -55,6 +66,11 @@ export function resolveMusicIntent(input) {
       mode: instrumental ? 'semantic' : 'metadata', query, limit: 5, entityType,
       ...(instrumental ? { instrumental: true } : {}), ...selection,
     });
+  };
+  const findTrack = target => {
+    const { title, artist } = namedTrack(target);
+    if (artist) return add('catalog.search', { mode: 'metadata', query: title, artist, limit: 1, entityType: 'tracks' });
+    return search(title, 'tracks', { limit: 1 });
   };
   const pick = step => resultRef(step, 'track_at', 1);
   const queue = tracks => add('queue.add', { tracks });
@@ -141,7 +157,7 @@ export function resolveMusicIntent(input) {
     } else if ((match = /^thêm (.+?) vào hàng chờ$/iu.exec(clause))) {
       const target = match[1].replace(/^bài(?: hát)?\s+/iu, '');
       const ref = trackReference(match[1]);
-      queue(ref ? [ref] : resultRef(search(target, 'tracks', { limit: 1 }), 'tracks'));
+      queue(ref ? [ref] : resultRef(findTrack(target), 'tracks'));
     } else if ((match = /^(?:xếp|đặt)\s+(.+?)\s+phát tiếp theo$/iu.exec(clause))) {
       add('queue.playNext', { track: songName(match[1]) });
     } else if ((match = /^xóa (?:bài|mục) (?:thứ )?(.+?) khỏi hàng chờ$/iu.exec(clause)) && ordinal(match[1])) {
@@ -163,7 +179,7 @@ export function resolveMusicIntent(input) {
         play(resultRef(precedingSearch, 'track_at', index));
       } else {
         const ref = trackReference('bài ' + match[1]);
-        play(ref || pick(search(match[1], 'tracks', { limit: 1 })));
+        play(ref || pick(findTrack(match[1])));
       }
     } else if ((match = /^(bỏ thích|thích)\s+(bài .+)$/iu.exec(clause))) {
       add('library.like', { songId: songName(match[2]), liked: foldMusicText(match[1]) === 'thich' });

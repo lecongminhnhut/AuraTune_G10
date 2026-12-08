@@ -1,6 +1,6 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import { hasOrderedDependencies, matchesResolvedIntent, workflowValidators } from '../../shared/agentWorkflowContract.js';
-import { resolveMusicIntent } from '../../shared/agentMusicIntent.js';
+import { normalizeMusicName, resolveMusicIntent } from '../../shared/agentMusicIntent.js';
 
 export const validateWorkflow = workflowValidators(Ajv2020);
 
@@ -24,6 +24,16 @@ export function admitWorkflowPlan(plan, request) {
     if (step.op === 'catalog.search' && expected?.op === step.op) {
       for (const key of ['instrumental', 'genre']) {
         if (args[key] === undefined && expected.args[key] !== undefined) args[key] = expected.args[key];
+      }
+      if (expected.args.artist) {
+        const { query, artist } = expected.args;
+        const equivalentQueries = [query, `${query} của ${artist}`, `${query} ${artist}`];
+        if ((args.artist === undefined || normalizeMusicName(args.artist) === normalizeMusicName(artist)) &&
+            equivalentQueries.some(value => normalizeMusicName(value) === normalizeMusicName(args.query))) {
+          args.query = query;
+          args.artist = artist;
+          args.entityType ??= 'tracks';
+        }
       }
     }
     const refs = Object.values(args).flatMap(value => value?.stepId ? [value.stepId] : []);

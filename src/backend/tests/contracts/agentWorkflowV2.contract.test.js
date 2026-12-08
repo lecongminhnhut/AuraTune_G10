@@ -49,3 +49,33 @@ test('v2 validates reference graph and uses the original goal to restore explici
   assert.equal(admitWorkflowPlan(expected, { workflowId, prompt: 'Tìm nhạc không lời để học' }), null);
   assert.equal(admitWorkflowPlan(expected, { workflowId, prompt: prompt + ', giữ bài đang phát' }), null);
 });
+
+test('v2 binds named play and queue plans to the track title and artist from the prompt', () => {
+  const workflowId = 'w-named-track';
+  for (const [prompt, query, action] of [
+    ['Phát bài Glad To Be Stuck Inside của HoliznaCC0', 'Glad To Be Stuck Inside', 'player.play'],
+    ['Thêm Morning Coffee của HoliznaCC0 vào hàng chờ', 'Morning Coffee', 'queue.add'],
+  ]) {
+    const request = { prompt, workflowId };
+    const expected = workflowPlan(workflowId, resolveMusicIntent(prompt));
+    assert.deepEqual(expected.steps[0].args, {
+      mode: 'metadata', query, artist: 'HoliznaCC0', limit: 1, entityType: 'tracks',
+    });
+    assert.equal(expected.steps[1].op, action);
+    assert.deepEqual(admitWorkflowPlan(expected, request), expected);
+
+    const legacy = structuredClone(expected);
+    delete legacy.steps[0].args.artist;
+    delete legacy.steps[0].args.entityType;
+    for (const variant of [query, `${query} của HoliznaCC0`, `${query} HoliznaCC0`]) {
+      legacy.steps[0].args.query = variant;
+      assert.deepEqual(admitWorkflowPlan(legacy, request), expected);
+    }
+    legacy.steps[0].args.query = `${query} Other Artist`;
+    assert.equal(admitWorkflowPlan(legacy, request), null);
+
+    const conflict = structuredClone(expected);
+    conflict.steps[0].args.artist = 'Other Artist';
+    assert.equal(admitWorkflowPlan(conflict, request), null);
+  }
+});

@@ -204,7 +204,11 @@ unless looking up a single track, then 1), and entityType ("tracks", "artists",
 "albums", "playlists"). For "không lời" use semantic, instrumental:true and
 constraints.instrumental:true. Queue addition uses queue.add with tracks pointing
 to {stepId,output:"tracks"}. To play the nth result use player.play with track
-{stepId,output:"track_at",index:n}, queuePolicy:"preserve_upcoming". Example:
+{stepId,output:"track_at",index:n}, queuePolicy:"preserve_upcoming".
+For a single song named as "<title> của <artist>", use catalog.search args
+{mode:"metadata",query:"<title>",artist:"<artist>",limit:1,entityType:"tracks"}.
+Both playback and queue addition use that same search. For queue addition,
+tracks is {stepId:"s1",output:"tracks"}, where s1 is the search step ID.
 "Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu" yields search
 for "nhạc không lời để học", queue those tracks, then play index 1 with both
 search and queue dependencies. "Thêm bài A vào hàng chờ rồi đặt âm lượng 60%"

@@ -2,7 +2,7 @@ import { searchMetadata } from '../../services/searchApi.js';
 import { searchLyrics } from '../../services/aiLyricsSearchApi.js';
 import { getMoodContextRecommendations } from '../../services/moodRecommendationService.js';
 import { apiFetch, API_BASE_URL } from '../../services/sessionApiClient.js';
-import { foldMusicText } from '../../../../shared/agentMusicIntent.js';
+import { foldMusicText, normalizeMusicName } from '../../../../shared/agentMusicIntent.js';
 import { verified, workflowProblem } from './agentWorkflowRunner.js';
 
 export const catalogId = item => String(item?.id ?? item?.song_id ?? '');
@@ -26,6 +26,8 @@ export async function workflowTrack(id, { signal, assertSession } = {}) {
 }
 
 export function matchesCatalogFilters(track, filters) {
+  if (filters.artist && (normalizeMusicName(track.title ?? '') !== normalizeMusicName(filters.query) ||
+      normalizeMusicName(track.artist ?? '') !== normalizeMusicName(filters.artist))) return false;
   if (filters.instrumental && track.filterEvidence?.instrumental !== true) return false;
   if (filters.genre && foldMusicText(filters.genre) === 'indie viet') return track.filterEvidence?.indieViet === true;
   if (filters.genre) return foldMusicText(track.genre || '') === foldMusicText(filters.genre);
@@ -54,10 +56,10 @@ function responseItems(data) {
   return [];
 }
 
-async function ranked(input) {
+async function ranked(input, offset) {
   const { args, signal } = input;
   const { query, mode, entityType = 'tracks' } = args;
-  const limit = args.instrumental || args.genre ? 50 : args.limit;
+  const limit = args.instrumental || args.genre || args.artist ? 50 : args.limit;
   let data;
   if (mode === 'semantic') {
     const params = new URLSearchParams({ mode, q: query, limit: String(limit) });
@@ -69,34 +71,43 @@ async function ranked(input) {
   } else if (mode === 'mood') {
     data = (await getMoodContextRecommendations(query, { type: 'song', limit, signal, bypassCache: true })).data;
   } else {
-    data = (await searchMetadata({ q: query, type: entityType, limit }, { signal })).data;
+    const response = await searchMetadata({ q: query, type: entityType, limit, offset: offset || undefined }, { signal });
+    return { rows: responseItems(response.data), nextOffset: args.artist ? response.pagination?.next_offset : undefined };
   }
-  return responseItems(data);
+  return { rows: responseItems(data) };
 }
 
 export function createAgentCatalogAdapter({ search = ranked, getTrack = workflowTrack } = {}) {
   return {
     'catalog.search': async input => {
-      let rows;
-      try {
-        rows = await search(input);
-      } catch (error) {
-        throw error.workflowResult ? error : workflowProblem('Tìm kiếm tạm thời không khả dụng.', 'CATALOG_UNAVAILABLE', { retryable: true });
-      }
       const { args } = input;
-      if (args.entityType && args.entityType !== 'tracks') {
-        const known = new Set(['track', 'artist', 'album', 'playlist']);
-        const items = rows.filter(row => known.has(row.type) && catalogId(row)).map(row => ({
-          entityType: row.type, id: catalogId(row), label: catalogLabel(row),
-        }));
-        if (items.length) return { result: verified('Kết quả · ' + items.map(item => item.label).join(', '), { kind: 'catalog', items }) };
+      let offset = 0;
+      while (true) {
+        let rows;
+        let nextOffset;
+        try {
+          const result = await search(input, offset);
+          if (Array.isArray(result)) rows = result;
+          else ({ rows, nextOffset } = result);
+        } catch (error) {
+          throw error.workflowResult ? error : workflowProblem('Tìm kiếm tạm thời không khả dụng.', 'CATALOG_UNAVAILABLE', { retryable: true });
+        }
+        if (args.entityType && args.entityType !== 'tracks') {
+          const known = new Set(['track', 'artist', 'album', 'playlist']);
+          const items = rows.filter(row => known.has(row.type) && catalogId(row)).map(row => ({
+            entityType: row.type, id: catalogId(row), label: catalogLabel(row),
+          }));
+          if (items.length) return { result: verified('Kết quả · ' + items.map(item => item.label).join(', '), { kind: 'catalog', items }) };
+        }
+        if (args.mode === 'metadata' && args.limit === 1) {
+          rows = rows.filter(row => foldMusicText(catalogLabel(row)) === foldMusicText(args.query));
+        }
+        const tracks = await eligibleTracks(rows.filter(item => !item.type || item.type === 'track' || item.type === 'song'), args, input, getTrack);
+        if (tracks.length) return { result: trackResult(tracks, 'Kết quả', args.limit) };
+        if (!Number.isInteger(nextOffset) || nextOffset <= offset) break;
+        offset = nextOffset;
       }
-      if (args.mode === 'metadata' && args.limit === 1) {
-        rows = rows.filter(row => foldMusicText(catalogLabel(row)) === foldMusicText(args.query));
-      }
-      const tracks = await eligibleTracks(rows.filter(item => !item.type || item.type === 'track' || item.type === 'song'), args, input, getTrack);
-      if (!tracks.length) throw workflowProblem('Không tìm thấy bài khả dụng khớp với yêu cầu.', 'NO_CATALOG_MATCH');
-      return { result: trackResult(tracks, 'Kết quả', args.limit) };
+      throw workflowProblem('Không tìm thấy bài khả dụng khớp với yêu cầu.', 'NO_CATALOG_MATCH');
     },
   };
 }
