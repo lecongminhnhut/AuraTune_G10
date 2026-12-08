@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Share2, UserRound } from 'lucide-react'
 import { ErrorState, NotFound, SectionHeading } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -8,6 +8,7 @@ import { copyArtistLink } from '../../utils/artistRoute.js'
 import { loadArtistSection } from '../../services/artistProfileService.js'
 import { Link } from '../../utils/navigation.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
+import { fetchSongMetadata } from '../../services/songApi.js'
 
 function safeImage(value) {
   try {
@@ -78,7 +79,37 @@ export function ArtistContentSection({artistId,section,title,onUnavailable,onPla
 export default function ArtistPage({ artistId }) {
   const store = useStore()
   const player = usePlayer()
-  const playSong = item => player.playTrack(store.findTrack(item.id) ?? item)
+  const [pendingSongId, setPendingSongId] = useState(null)
+  const pendingRef = useRef(null)
+  const playSong = async item => {
+    if (pendingRef.current) return
+    if (player.catalogReadyForPlayback && store.isPlayable(item.id)) {
+      player.playTrack(store.findTrack(item.id))
+      return
+    }
+    pendingRef.current = item.id
+    setPendingSongId(item.id)
+    const metadata = await fetchSongMetadata(item.id)
+    if (pendingRef.current !== item.id) return
+    if (!metadata || String(metadata.id ?? metadata.song_id) !== item.id || store.trackStatus(item.id) !== 'active') {
+      pendingRef.current = null
+      setPendingSongId(null)
+      store.toast('Bài hát này hiện không khả dụng.', 'error')
+      return
+    }
+    store.rememberTracks([metadata])
+  }
+  useEffect(() => {
+    if (!pendingSongId || !player.catalogReadyForPlayback || !store.isPlayable(pendingSongId)) return
+    const track = store.findTrack(pendingSongId)
+    pendingRef.current = null
+    setPendingSongId(null)
+    player.playTrack(track)
+  }, [pendingSongId, player.catalogReadyForPlayback, store.findTrack, store.isPlayable, player.playTrack])
+  useEffect(() => {
+    pendingRef.current = null
+    setPendingSongId(null)
+  }, [artistId])
   const { status, artist, retry } = useArtistProfile(artistId)
   const copy = async () => {
     try {

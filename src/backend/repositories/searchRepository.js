@@ -1,6 +1,6 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
 import { matchesSearchText, normalizeSearchText } from '../utils/searchNormalization.js'
-import { isPublicSong } from './catalogRepository.js'
+import { readPublicSongRows } from './publicSongRows.js'
 
 const GROUPS = ['tracks', 'artists', 'albums', 'playlists']
 
@@ -67,11 +67,8 @@ export function createSearchRepository(client = defaultSupabase) {
       const need = type === 'all' ? GROUPS : [type]
       const groups = {}
       if (need.includes('tracks')) {
-        const rows = await fetchRows(client, 'songs', '*,song_id:song_id::text,management_artist_id:management_artist_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))')
-        const artists = rows.some(row => row.management_artist_id != null)
-          ? await fetchRows(client, 'artist_profile_public', 'id') : []
-        const publicArtistIds = new Set(artists.map(row => String(row.id)))
-        groups.tracks = rows.filter(row => isPublicSong(row, publicArtistIds)).map(mapTrack)
+        const rows = await readPublicSongRows(client, '*,song_id:song_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))')
+        groups.tracks = rows.map(mapTrack)
       }
       if (need.includes('artists')) groups.artists = (await fetchRows(client, 'artists', 'artist_id,name,image_url,users:user_id(role,avatar_url)')).map(mapArtist)
       if (need.includes('albums')) groups.albums = (await fetchRows(client, 'albums', 'album_id,title,artist_id,release_date,image_url,artists:artists(artist_id,name),songs: songs(genre)')).map(mapAlbum)
