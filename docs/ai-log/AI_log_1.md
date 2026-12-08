@@ -59,6 +59,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                     |
 | 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
 | 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
+| 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -7412,3 +7413,53 @@ Ca kiểm thử FE120 (docs/test/120_AI_Conversational_Agent_evidence.md) · Qui
 - [x] Đối chiếu số liệu thống kê, ID gợi ý và tag giữa API với UI. Phát từng bài gợi ý trong Chromium và đọc `played_song_ids` của yêu cầu gửi FastAPI để kiểm tra mốc 29/30 giây.
 - [x] Giữ rồi nhả ba phản hồi tag theo thứ tự ngược. Chuyển kết nối gợi ý sang cổng thử trống và xác minh `AI_SERVICE_UNAVAILABLE` cùng `is_service_degraded: true`.
 - [x] Đọc sự kiện SSE, ID bài đang phát, đồng hồ audio và ID từng mục hàng chờ trước và sau thao tác. Lượt đối chiếu dùng giới hạn chờ Gemini 18 giây sau khi có yêu cầu chạm mốc 8 giây. Ca timeout dùng tiến trình FastAPI riêng với `GEMINI_CHAT_TIMEOUT_SECONDS=0.01`.
+
+---
+
+## Mục 56: Sửa ba ca AI Host v2 sau lượt kiểm thử FE120
+
+| Trường                   | Nội dung                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-08                                                                                     |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                               |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent (121–123)                                                         |
+| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                            |
+| Mục đích                 | Sửa luồng chat và hai lệnh theo tên bài, rồi chạy lại các ca FE120 trên API và Chromium.        |
+
+### Prompt đã dùng
+
+```text
+Sửa ba ca AI Host v2 chưa đạt trong AuraTune theo mục tái kiểm thử ngày 2026-12-08 trong docs/test/120_AI_Conversational_Agent_evidence.md.
+
+121. Gửi "Chào bạn, bạn giúp mình làm gì khi nghe nhạc?". Hiện API /api/v1/agent/chat chỉ gửi một sự kiện text nên câu trả lời xuất hiện nguyên khối. Kiểm tra stream_workflow trong src/ai-service/agent.py và cách UI đọc SSE. Sau khi sửa, trình duyệt phải nhận và hiển thị từng phần câu trả lời trước khi luồng kết thúc bằng đúng một sự kiện done. Trong lúc chat, bài đang phát tiếp tục và thứ tự hàng chờ được giữ nguyên.
+
+123. Tái hiện hai câu sau trên AI Host.
+
+- "Phát bài Glad To Be Stuck Inside của HoliznaCC0"
+- "Thêm Morning Coffee của HoliznaCC0 vào hàng chờ"
+
+Hai bài đều có trong catalog. API 122 đã trích đúng tên bài và nghệ sĩ, còn workflow v2 trả needs_clarification hoặc error. Kiểm tra resolveMusicIntent, admitWorkflowPlan và agentCatalogAdapter để tìm chỗ xử lý sai. Dùng tên bài và nghệ sĩ để xác minh đúng bản ghi phát được trong catalog, qua luồng kiểm tra kế hoạch hiện có. Tiêu chí đạt là bài đầu thực sự phát và đồng hồ chạy, còn Morning Coffee xuất hiện đúng một lần trong hàng chờ sau lệnh thêm.
+
+Thêm test hồi quy với hai bài trùng tên của hai nghệ sĩ khác nhau. Chạy lại ba câu trên qua API và Chromium, rồi kiểm tra tạm dừng/phát tiếp, Hủy/Xác nhận xóa hàng chờ, lệnh nhiều bước và Gemini timeout. Ghi kết quả quan sát được của từng ca vào tệp evidence.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Sau khi nhận câu trả lời từ Gemini, `stream_workflow` chia văn bản theo ranh giới từ và gửi từng phần qua SSE. Trình đọc SSE của UI đã nối từng đoạn khi nhận được.
+- `resolveMusicIntent` tách tên bài và nghệ sĩ. `admitWorkflowPlan` đối chiếu đề xuất của Gemini với yêu cầu ban đầu trước khi cho chạy kế hoạch. `agentCatalogAdapter` tìm theo tên bài, đọc chi tiết bản ghi rồi chuyển ID sang bước phát hoặc thêm hàng chờ khi đúng nghệ sĩ và phát được.
+- Bổ sung test cho hai nghệ sĩ Hoa và Hòa có bài trùng tên. Test kiểm tra cả trường hợp bản ghi đúng nghệ sĩ nằm ở trang sau và bản ghi cùng nghệ sĩ không phát được.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                        | Quyết định | Lý do                                                                                                      |
+| --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
+| Phản hồi chat v2            | Chỉnh sửa  | Gửi nhiều sự kiện `text` để UI hiện từng phần trước sự kiện `done` duy nhất.                                 |
+| Kiểm tra kế hoạch hiện có   | Dùng       | Giữ kiểm tra ý định, thứ tự bước và tham chiếu đến kết quả tìm kiếm. Test hợp đồng từ chối đề xuất sai nghệ sĩ. |
+| Tra cứu bài theo nghệ sĩ    | Chỉnh sửa  | So khớp tên bài và nghệ sĩ trên bản ghi phát được. Dấu tiếng Việt vẫn phân biệt hai tên Hoa và Hòa.           |
+
+### Cách kiểm chứng
+
+- [x] Gọi thẳng `POST /api/v1/agent/chat` và gửi lại ba câu từ Chromium, dùng Express, FastAPI và Supabase cục bộ riêng. Ca chào nhận 8 sự kiện `text` qua API. Chromium hiện 4 phần trước `done`, trong khi bài `9` tiếp tục phát và thứ tự hàng chờ `[17, 11]` giữ nguyên.
+- [x] Xác nhận cả hai lệnh theo tên và nghệ sĩ trả kế hoạch hợp lệ. Chromium phát bài `2` với đồng hồ tăng từ 0,289 đến 0,638 giây. Hàng chờ hiện đúng một mục Morning Coffee, ID `3`.
+- [x] Chạy lại hai ca nhận diện ý định, tạm dừng và phát tiếp, Hủy và Xác nhận xóa hàng chờ, cùng lệnh tìm nhạc không lời rồi thêm vào hàng chờ và phát bài đầu. Ca giới hạn Gemini ở 0,01 giây trả `local_fallback` với `reason: timeout`. Bài đang phát và hàng chờ giữ nguyên. [Kết quả từng ca FE120](../test/120_AI_Conversational_Agent_evidence.md#kết-quả-sau-khi-sửa--2026-12-08)
+- [x] Qua 34 ca Python, 294 ca backend, 166 ca frontend và 26 ca Chromium dùng fixture. Bộ backend bỏ qua 5 ca tích hợp PostgreSQL cần cấu hình riêng. Frontend build thành công.
