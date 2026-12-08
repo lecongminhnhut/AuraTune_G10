@@ -47,7 +47,7 @@ export function createArtistTrackApi({request=apiFetch}={}) {
         seen.add(row.id);
         return {id:row.id,title:row.title,album:row.album===null?null:{id:row.album.id,title:row.album.title},genre:row.genre,durationSeconds:row.durationSeconds,totalPlays:row.totalPlays,artistPreference:row.artistPreference,adminRestricted:row.adminRestricted,coverUrl:null,fileName:null};
       });
-      return {artistId:data.artistId,complete:true,tracks};
+      return {artistId:data.artistId,complete:true,tracks,capabilities:{editMetadata:data.capabilities?.editMetadata===true}};
     } catch(error) {
       if(error.name==='AbortError' || error.kind)throw error;
       throw Object.assign(Error('Studio unavailable'),{kind:'unavailable'});

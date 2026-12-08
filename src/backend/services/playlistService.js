@@ -32,8 +32,8 @@ export async function listPublicPlaylists() {
 
 export async function getPlaylist(id, userId = null) {
   const row = await repo.findById(id);
-  if (!row || row.is_official) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
-  const owner = row.user_id_creator === userId;
+  if (!row || (row.is_official && row.status !== 'Public')) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
+  const owner = Boolean(userId) && !row.is_official && row.user_id_creator === userId;
   const collab = userId ? await repo.isCollaborator(id, userId) : false;
   if (row.status !== 'Public' && !owner && !collab) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
   const [songs, members, saved] = await Promise.all([
