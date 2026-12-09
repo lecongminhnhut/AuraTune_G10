@@ -2,12 +2,21 @@ import { isPublicSong } from './catalogRepository.js'
 
 const missingPublicView = (error) => error?.code === 'PGRST205' || error?.code === '42P01'
 
-export async function readPublicSongRows(client, select) {
+export async function readPublicSongRows(client, select, filterSongs = (query) => query) {
   if (!client) throw new Error('Catalog service is unavailable.')
   const read = async (table, columns) => {
-    const result = await client.from(table).select(columns)
-    if (result.error) throw result.error
-    return result.data ?? []
+    const pageSize = 500
+    const rows = []
+    for (let offset = 0; ; offset += pageSize) {
+      let query = client.from(table).select(columns)
+      if (table === 'songs') query = filterSongs(query)
+      if (typeof query.order === 'function') query = query.order(table === 'songs' ? 'song_id' : 'id', { ascending: true })
+      const paged = typeof query.range === 'function'
+      const result = await (paged ? query.range(offset, offset + pageSize - 1) : query)
+      if (result.error) throw result.error
+      rows.push(...(result.data ?? []))
+      if (!paged || (result.data ?? []).length < pageSize) return rows
+    }
   }
   let songs
   try {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArtistIdentity } from './ArtistPage.jsx';
+import { loadPlayableArtistSong } from '../../utils/artistPlayback.js';
 import { decodeArtistRouteId } from '../../utils/artistRoute.js';
 
 const artist = { id: '9007199254740993', name: 'Public Artist', imageUrl: null, biography: null };
@@ -34,4 +35,19 @@ test('real image has a safe source, label and error fallback handler', () => {
 test('malformed encoded artist route IDs never throw', () => {
   for (const raw of ['%', '%ZZ', '%E0%A4']) assert.equal(decodeArtistRouteId(raw), null);
   assert.equal(decodeArtistRouteId('%31'), '1');
+});
+
+test('featured song requires fresh active metadata before it can enter the player', async () => {
+  let reads = 0;
+  const lookup = async (isActive) => loadPlayableArtistSong('17', {
+    fetchMetadata: async () => { reads += 1; return { id: '17', title: 'Cached song', is_active: isActive }; },
+    trackStatus: () => 'active',
+  });
+  assert.equal(await lookup(false), null);
+  assert.equal(reads, 1);
+  assert.deepEqual(await lookup(true), { id: '17', title: 'Cached song', is_active: true });
+  assert.equal(reads, 2);
+  assert.equal(await loadPlayableArtistSong('17', {
+    fetchMetadata: async () => ({ id: '18', is_active: true }), trackStatus: () => 'active',
+  }), null);
 });

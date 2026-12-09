@@ -8,7 +8,7 @@ import { copyArtistLink } from '../../utils/artistRoute.js'
 import { loadArtistSection } from '../../services/artistProfileService.js'
 import { Link } from '../../utils/navigation.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { fetchSongMetadata } from '../../services/songApi.js'
+import { loadPlayableArtistSong } from '../../utils/artistPlayback.js'
 
 function safeImage(value) {
   try {
@@ -83,21 +83,17 @@ export default function ArtistPage({ artistId }) {
   const pendingRef = useRef(null)
   const playSong = async item => {
     if (pendingRef.current) return
-    if (player.catalogReadyForPlayback && store.isPlayable(item.id)) {
-      player.playTrack(store.findTrack(item.id))
-      return
-    }
     pendingRef.current = item.id
-    setPendingSongId(item.id)
-    const metadata = await fetchSongMetadata(item.id)
+    const metadata = await loadPlayableArtistSong(item.id, store)
     if (pendingRef.current !== item.id) return
-    if (!metadata || String(metadata.id ?? metadata.song_id) !== item.id || store.trackStatus(item.id) !== 'active') {
+    if (!metadata) {
       pendingRef.current = null
       setPendingSongId(null)
       store.toast('Bài hát này hiện không khả dụng.', 'error')
       return
     }
     store.rememberTracks([metadata])
+    setPendingSongId(item.id)
   }
   useEffect(() => {
     if (!pendingSongId || !player.catalogReadyForPlayback || !store.isPlayable(pendingSongId)) return

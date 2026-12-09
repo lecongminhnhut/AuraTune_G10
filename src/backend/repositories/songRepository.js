@@ -59,7 +59,7 @@ async function withManagerVisibility(rows, client = supabase) {
   const ids=[...new Set(rows.filter(row=>row.management_artist_id!=null).map(row=>String(row.management_artist_id)))];
   if(!ids.length)return rows;
   const {data,error}=await client.from('artist_profile_public').select('id').in('id',ids);
-  if(error)throw new SongLookupError(error);
+  if(error && !MISSING_TABLE_CODES.has(error.code))throw new SongLookupError(error);
   const visible=new Set((data || []).map(row=>String(row.id)));
   return rows.map(row=>({...row,manager_public:row.management_artist_id!=null && visible.has(String(row.management_artist_id))}));
 }
