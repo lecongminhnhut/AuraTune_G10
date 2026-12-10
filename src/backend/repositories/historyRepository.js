@@ -88,7 +88,8 @@ export async function findListeningAnalysis(userId, range = 'all', options = {})
           songs (
             song_id,
             genre,
-            title
+            title,
+            albums ( artists ( artist_id, name ) )
           )
         `)
         .eq('user_id', userId)
@@ -129,7 +130,7 @@ function processRawPlaybackRows(rows, options = {}) {
       row.user_id &&
       row.song_id &&
       typeof row.duration_listened === 'number' &&
-      row.duration_listened > 0
+      row.duration_listened >= 30
     );
   });
 
@@ -138,21 +139,12 @@ function processRawPlaybackRows(rows, options = {}) {
   const totalDurationSeconds = eligibleRows.reduce((sum, r) => sum + r.duration_listened, 0);
 
   const genreMap = new Map();
+  const artistMap = new Map();
+  const trackMap = new Map();
   eligibleRows.forEach((row) => {
     const custom = customSongs[row.song_id];
     const song = custom !== undefined ? custom : (row.songs || demoSongs.find((s) => s.song_id === row.song_id || s.id === row.song_id));
-    const genre = song?.genre;
-    if (!genre || typeof genre !== 'string' || !genre.trim()) return;
-
-    const genreKey = genre.trim();
-    const curr = genreMap.get(genreKey) || {
-      genreName: genreKey,
-      accumulatedSeconds: 0,
-      playsCount: 0,
-    };
-    curr.accumulatedSeconds += row.duration_listened;
-    curr.playsCount += 1;
-    genreMap.set(genreKey, curr);
+    addSongStats({ song, row, duration: row.duration_listened, genreMap, artistMap, trackMap });
   });
 
   return {
@@ -160,6 +152,9 @@ function processRawPlaybackRows(rows, options = {}) {
     uniqueTracksCount,
     totalDurationSeconds,
     genreBreakdown: Array.from(genreMap.values()),
+    artistBreakdown: Array.from(artistMap.values()),
+    trackBreakdown: Array.from(trackMap.values()),
+    dailyTrend: buildDailyTrend(eligibleRows),
   };
 }
 
@@ -171,7 +166,7 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
     if (entry.user_id !== userId) return false;
     if (!entry.song_id) return false;
     const duration = entry.duration_listened ?? entry.listened_duration;
-    if (!duration || duration <= 0) return false;
+    if (!duration || duration < 30) return false;
     const playedAt = new Date(entry.played_at).getTime();
     if (!Number.isFinite(playedAt) || playedAt < Date.now() - 365 * 24 * 3600 * 1000) return false;
     if (cutoffDate) {
@@ -185,21 +180,12 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
   const totalDurationSeconds = eligibleRows.reduce((sum, r) => sum + (r.duration_listened ?? r.listened_duration), 0);
 
   const genreMap = new Map();
+  const artistMap = new Map();
+  const trackMap = new Map();
   eligibleRows.forEach((row) => {
     const custom = customSongs[row.song_id];
     const song = custom !== undefined ? custom : songMap.get(row.song_id);
-    const genre = song?.genre;
-    if (!genre || typeof genre !== 'string' || !genre.trim()) return;
-
-    const genreKey = genre.trim();
-    const curr = genreMap.get(genreKey) || {
-      genreName: genreKey,
-      accumulatedSeconds: 0,
-      playsCount: 0,
-    };
-    curr.accumulatedSeconds += row.duration_listened ?? row.listened_duration;
-    curr.playsCount += 1;
-    genreMap.set(genreKey, curr);
+    addSongStats({ song, row, duration: row.duration_listened ?? row.listened_duration, genreMap, artistMap, trackMap });
   });
 
   return {
@@ -207,5 +193,52 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
     uniqueTracksCount,
     totalDurationSeconds,
     genreBreakdown: Array.from(genreMap.values()),
+    artistBreakdown: Array.from(artistMap.values()),
+    trackBreakdown: Array.from(trackMap.values()),
+    dailyTrend: buildDailyTrend(eligibleRows),
   };
+}
+
+function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
+  const genres = Array.isArray(song?.genres) ? song.genres : [song?.genre];
+  for (const genre of genres) {
+    if (typeof genre !== 'string' || !genre.trim()) continue;
+    const genreName = genre.trim();
+    const item = genreMap.get(genreName) || { genreName, accumulatedSeconds: 0, playsCount: 0 };
+    item.accumulatedSeconds += duration;
+    item.playsCount += 1;
+    genreMap.set(genreName, item);
+  }
+  const relations = Array.isArray(song?.artists) ? song.artists : song?.artists;
+  const album = Array.isArray(song?.albums) ? song.albums[0] : song?.albums;
+  const artist = relations?.[0] ?? relations ?? (Array.isArray(album?.artists) ? album.artists[0] : album?.artists);
+  const artistName = artist?.name ?? song?.artist;
+  const artistId = artist?.artist_id ?? song?.artist_id ?? artistName;
+  if (artistName) {
+    const key = String(artistId);
+    const item = artistMap.get(key) || { artistId: key, artistName, accumulatedSeconds: 0, playsCount: 0 };
+    item.accumulatedSeconds += duration;
+    item.playsCount += 1;
+    artistMap.set(key, item);
+  }
+  const trackId = String(row.song_id);
+  const item = trackMap.get(trackId) || { songId: trackId, title: song?.title ?? '', artistName: artistName ?? null, playsCount: 0 };
+  item.playsCount += 1;
+  trackMap.set(trackId, item);
+}
+
+function buildDailyTrend(rows) {
+  const now = new Date();
+  const days = new Map();
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    days.set(key, 0);
+  }
+  for (const row of rows) {
+    const d = new Date(row.played_at);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (days.has(key)) days.set(key, days.get(key) + (row.duration_listened ?? row.listened_duration));
+  }
+  return [...days].map(([date, durationSeconds]) => ({ date, durationSeconds }));
 }

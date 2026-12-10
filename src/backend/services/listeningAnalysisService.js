@@ -59,8 +59,8 @@ export async function calculateListeningAnalysis(userId, range = 'all', options 
 
   const aggregation = await historyRepo.findListeningAnalysis(userId, validRange, options);
 
-  // Insufficient history evaluation: fewer than 1 eligible playback event (FR-007, FR-012)
-  if (!aggregation || aggregation.totalPlays < 1) {
+  // UC-070-006 requires five qualifying events before exposing ranking insights.
+  if (!aggregation || aggregation.totalPlays < 5) {
     return {
       userId,
       range: validRange,
@@ -70,6 +70,10 @@ export async function calculateListeningAnalysis(userId, range = 'all', options 
       totalPlays: 0,
       uniqueTracksCount: 0,
       topGenres: [],
+      topArtists: [],
+      topTracks: [],
+      genreDistribution: [],
+      dailyTrend: aggregation?.dailyTrend || [],
       calculatedAt: new Date().toISOString(),
     };
   }
@@ -118,6 +122,19 @@ export async function calculateListeningAnalysis(userId, range = 'all', options 
     };
   });
 
+  const topArtists = [...(aggregation.artistBreakdown || [])]
+    .sort((a, b) => b.accumulatedSeconds - a.accumulatedSeconds || b.playsCount - a.playsCount || a.artistName.localeCompare(b.artistName))
+    .slice(0, 10)
+    .map((item, index) => ({ rank: index + 1, ...item, formattedDuration: formatTotalDuration(item.accumulatedSeconds) }));
+  const topTracks = [...(aggregation.trackBreakdown || [])]
+    .sort((a, b) => b.playsCount - a.playsCount || a.title.localeCompare(b.title) || a.songId.localeCompare(b.songId))
+    .slice(0, 10)
+    .map((item, index) => ({ rank: index + 1, ...item }));
+  const rankedGenres = [...validGenreItems].sort((a, b) => b.playsCount - a.playsCount || a.genreName.localeCompare(b.genreName));
+  const displayedGenres = rankedGenres.slice(0, 8);
+  const genreDistribution = displayedGenres.map((item, index) => ({ rank: index + 1, genreName: item.genreName, playsCount: item.playsCount }));
+  if (rankedGenres.length > displayedGenres.length) genreDistribution.push({ rank: genreDistribution.length + 1, genreName: 'Khác', playsCount: rankedGenres.slice(displayedGenres.length).reduce((sum, item) => sum + item.playsCount, 0) });
+
   return {
     userId,
     range: validRange,
@@ -127,6 +144,10 @@ export async function calculateListeningAnalysis(userId, range = 'all', options 
     totalPlays,
     uniqueTracksCount,
     topGenres,
+    topArtists,
+    topTracks,
+    genreDistribution,
+    dailyTrend: aggregation.dailyTrend || [],
     calculatedAt: new Date().toISOString(),
   };
 }
