@@ -125,6 +125,21 @@ export const db = {
     if (!supabase) return memDb.updateSession(sessionId, updates);
     return unwrap(await client().from('user_sessions').update(updates).eq('session_id', sessionId).select().maybeSingle());
   },
+  async rotateSessionToken(sessionId, currentTokenHash, updates) {
+    if (!supabase) {
+      const session = memDb.findSessionById(sessionId);
+      if (!session || session.refresh_token_hash !== currentTokenHash || session.is_revoked) return null;
+      return memDb.updateSession(sessionId, updates);
+    }
+    return unwrap(await client()
+      .from('user_sessions')
+      .update(updates)
+      .eq('session_id', sessionId)
+      .eq('refresh_token_hash', currentTokenHash)
+      .eq('is_revoked', false)
+      .select()
+      .maybeSingle());
+  },
   async getActiveUserSessions(userId) {
     if (!supabase) return memDb.getActiveUserSessions(userId);
     const now = new Date().toISOString();

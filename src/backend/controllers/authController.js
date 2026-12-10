@@ -321,7 +321,7 @@ export async function refreshSession(req, res) {
       newRefreshToken = generateRefreshToken();
       const newHash = hashToken(newRefreshToken);
 
-      const updatedSession = await db.updateSession(session.session_id, {
+      const updatedSession = await db.rotateSessionToken(session.session_id, currentHash, {
         previous_token_hash: session.refresh_token_hash,
         grace_expires_at: new Date(now.getTime() + GRACE_PERIOD_SECONDS * 1000).toISOString(),
         refresh_token_hash: newHash,
@@ -329,7 +329,31 @@ export async function refreshSession(req, res) {
         inactive_at: new Date(now.getTime() + INACTIVITY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
         ip_address: req.ip || req.socket?.remoteAddress || session.ip_address
       });
-      if (updatedSession) Object.assign(session, updatedSession);
+      if (!updatedSession) {
+        // Another request may have rotated this cookie while this request was
+        // in flight. Accept that overlap only during the configured grace window.
+        const concurrentlyRotated = await db.findSessionByPreviousTokenHash(currentHash);
+        const graceExpires = concurrentlyRotated?.grace_expires_at
+          ? new Date(concurrentlyRotated.grace_expires_at)
+          : null;
+        if (
+          concurrentlyRotated &&
+          !concurrentlyRotated.is_revoked &&
+          graceExpires > now
+        ) {
+          session = concurrentlyRotated;
+          isGraceUse = true;
+          newRefreshToken = refreshToken;
+        } else {
+          clearRefreshTokenCookie(res);
+          return res.status(401).json({
+            status: 'error',
+            message: 'Session changed during refresh. Please sign in again.'
+          });
+        }
+      } else {
+        Object.assign(session, updatedSession);
+      }
     }
 
     const newAccessToken = generateAccessToken(user, session.session_id);
