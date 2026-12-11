@@ -6,17 +6,19 @@ import { parseLyrics } from '../utils/lyrics.js';
 // Endpoint bài hát cho trình phát (Group 040: 041 điều khiển phát, 042 tiến trình/tua).
 
 const SONG_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const hasManagedMediaAdapter = (managedMedia) => typeof managedMedia?.open === 'function';
 
-export async function listSongs(req, res) {
+export function createListSongs({ managedMedia = null, listCatalog = listCatalogSongs } = {}) { return async function listSongs(req, res) {
   const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   try {
-    const { songs, hasMore } = await listCatalogSongs({ limit, offset });
+    const { songs, hasMore } = await listCatalog({ limit, offset, managedMediaReady: hasManagedMediaAdapter(managedMedia) });
     return res.json({ success: true, data: songs.map(({management_artist_id,...song})=>song), pagination: { limit, offset, next_offset: hasMore ? offset + limit : null, has_more: hasMore }, error: null });
   } catch (error) {
     return handleUnexpected(res, error);
   }
-}
+}; }
+export const listSongs = createListSongs();
 
 function sendError(res, status, error, message) {
   return res.status(status).json({ success: false, error, message });
@@ -44,9 +46,9 @@ async function findRequestedSong(req, res, lookup=findSongById) {
 }
 
 // GET /api/v1/songs/:id
-export async function getSong(req, res) {
+export function createGetSong({ lookup = findSongById, managedMedia = null } = {}) { return async function getSong(req, res) {
   try {
-    const song = await findRequestedSong(req, res);
+    const song = await findRequestedSong(req, res, lookup);
     if (!song) return undefined;
     return res.json({
       success: true,
@@ -60,14 +62,15 @@ export async function getSong(req, res) {
         genre: song.genre ?? null,
         cover_url: song.cover_url ?? null,
         duration: song.duration,
-        is_active: song.is_active,
+        is_active: song.is_active && (!song.managed || hasManagedMediaAdapter(managedMedia)),
         stream_url: `/api/v1/songs/${encodeURIComponent(song.song_id)}/stream`,
       },
     });
   } catch (error) {
     return handleUnexpected(res, error);
   }
-}
+}; }
+export const getSong = createGetSong();
 
 // GET /api/v1/songs/:id/lyrics — Feature 044 (T031): time-stamped lines from `songs.lyrics`,
 // or plain lyrics when there are no time stamps; both empty when the song has no lyrics.
@@ -101,7 +104,7 @@ export function createStreamSong({lookup=findSongById,managedMedia=null}={}) { r
 
     // Managed media must come from a trusted adapter, never from audio_url.
     // An already-open HTTP response may finish; every new request rechecks eligibility.
-    if(song.managed && !managedMedia)return sendError(res,503,'media_unavailable','Không thể phát bài hát lúc này.');
+    if(song.managed && !hasManagedMediaAdapter(managedMedia))return sendError(res,503,'media_unavailable','Không thể phát bài hát lúc này.');
     let source;
     if(song.managed) {
       try {source=await managedMedia.open(song.song_id);} catch {return sendError(res,503,'media_unavailable','Không thể phát bài hát lúc này.');}

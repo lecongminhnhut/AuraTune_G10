@@ -4,7 +4,7 @@ export class LyricsAiError extends Error {
   }
 }
 
-export async function searchLyricsWithAi(payload, { signal, timeoutMs = 3000, fetchImpl = fetch } = {}) {
+export async function searchLyricsWithAi(payload, { signal, timeoutMs = 10000, fetchImpl = fetch } = {}) {
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), timeoutMs)
   const onAbort = () => timeout.abort()
