@@ -1,5 +1,7 @@
+import { apiFetch } from '../services/sessionApiClient.js';
 import { mockAgentStream } from './aiMockData.js';
 import { sanitizeClientPrompt } from './piiSanitizer.js';
+import { collectWorkflowTurn } from './agentWorkflowProtocol.js';
 
 /**
  * Splits compound prompt into clauses at client edge (FR-005)
@@ -323,7 +325,7 @@ function parseSSEChunks(chunkText) {
 }
 
 /**
- * Main agent runner connecting to backend SSE endpoint with fallback to mock data
+ * Main agent runner for backend SSE and the explicit mock development mode.
  */
 export async function* runAgent(prompt, { context = {}, signal } = {}) {
   // Edge PII sanitization (FR-008, SC-003)
@@ -339,89 +341,21 @@ export async function* runAgent(prompt, { context = {}, signal } = {}) {
     return;
   }
 
-  // Determine token from context or storage
-  const token =
-    context?.token ||
-    context?.user?.token ||
-    context?.store?.session?.token ||
-    (typeof localStorage !== 'undefined' &&
-      JSON.parse(localStorage.getItem('auratune_session') || '{}')?.token) ||
-    '';
-
-  const rawApiUrl =
-    (typeof import.meta !== 'undefined' &&
-      import.meta.env &&
-      (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)) ||
-    '';
-  const cleanApiBase = rawApiUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-  const chatEndpoint = cleanApiBase ? `${cleanApiBase}/api/v1/agent/chat` : '/api/v1/agent/chat';
-
-  let response;
-  try {
-    response = await fetch(chatEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({
-        prompt: sanitizedPrompt,
-        context: {
-          currentTrack: context.currentTrack || null,
-          isPlaying: Boolean(context.isPlaying),
-          volume: typeof context.volume === 'number' ? context.volume : 80
-        }
-      }),
-      signal
-    });
-
-    // If 404 on relative path, attempt direct localhost:5000 fallback
-    if (response.status === 404 && !cleanApiBase) {
-      const directEndpoint = 'http://localhost:5000/api/v1/agent/chat';
-      const retryRes = await fetch(directEndpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({
-          prompt: sanitizedPrompt,
-          context: {
-            currentTrack: context.currentTrack || null,
-            isPlaying: Boolean(context.isPlaying),
-            volume: typeof context.volume === 'number' ? context.volume : 80
-          }
-        }),
-        signal
-      });
-      if (retryRes.ok) {
-        response = retryRes;
+  const response = await apiFetch('/agent/chat', {
+    method: 'POST',
+    headers: { Accept: 'text/event-stream' },
+    body: JSON.stringify({
+      prompt: sanitizedPrompt,
+      context: {
+        currentTrack: context.currentTrack || null,
+        isPlaying: Boolean(context.isPlaying),
+        volume: typeof context.volume === 'number' ? context.volume : 80
       }
-    }
-  } catch (err) {
-    if (signal?.aborted || err.name === 'AbortError') {
-      const abortError = new Error('Đã dừng');
-      abortError.name = 'AbortError';
-      throw abortError;
-    }
-
-    // If fetch failed due to offline/mock environment, fallback to mockAgentStream
-    console.warn('Backend SSE fetch failed, falling back to mock generator:', err.message);
-    yield* mockAgentStream(prompt, { context, signal });
-    return;
-  }
+    }),
+    signal
+  });
 
   if (!response.ok) {
-    // If backend 401 (unauthenticated/expired session), 404 or 503,
-    // seamlessly fallback to local assistant generator for uninterrupted music experience (Zero Audio Disruption Invariant)
-    if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 503) {
-      console.warn(`Backend chat endpoint responded with HTTP ${response.status}. Seamlessly falling back to local assistant generator.`);
-      yield* mockAgentStream(prompt, { context, signal });
-      return;
-    }
-
     let errorMessage = `Lỗi máy chủ (${response.status})`;
     try {
       const errorJson = await response.json();
@@ -434,8 +368,7 @@ export async function* runAgent(prompt, { context = {}, signal } = {}) {
   }
 
   if (!response.body) {
-    yield* mockAgentStream(prompt, { context, signal });
-    return;
+    throw new Error('AI Host returned an empty stream');
   }
 
   const reader = response.body.getReader();
@@ -463,20 +396,30 @@ export async function* runAgent(prompt, { context = {}, signal } = {}) {
         for (const ev of events) {
           if (signal?.aborted) break;
           yield ev.data;
+          if (ev.data.type === 'done' || ev.data.type === 'error') return;
         }
       }
     }
 
-    if (buffer.trim()) {
-      const remainingEvents = parseSSEChunks(buffer);
-      for (const ev of remainingEvents) {
-        if (signal?.aborted) break;
-        yield ev.data;
-      }
-    }
+    if (!signal?.aborted) throw new Error('AI Host stream ended before done');
   } finally {
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export async function requestWorkflow(prompt, { workflowId, signal, onEvent } = {}) {
+  const response = await apiFetch('/agent/chat', {
+    method: 'POST',
+    headers: { Accept: 'text/event-stream' },
+    body: JSON.stringify({ protocolVersion: 2, workflowId, prompt }),
+    retryUnauthorized: false,
+    signal,
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+    throw new Error(response.status === 401 ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' : 'AI Host chưa nhận được yêu cầu. Vui lòng thử lại.');
+  }
+  return collectWorkflowTurn(response.body, workflowId, { signal, onEvent });
 }
 
 export default {

@@ -48,6 +48,18 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                     |
 | 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
 | 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                       | 10 – AI Recommendations                           |
+| 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                 | 12 – AI Conversational Agent                     |
+| 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                 | 12 – AI Conversational Agent                     |
+| 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
+| 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                     |
+| 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                     |
+| 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                     |
+| 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                     |
+| 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                     |
+| 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                     |
+| 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
+| 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
+| 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
 
 ---
 
@@ -6694,3 +6706,760 @@ Chạy các test liên quan và ghi lại kết quả theo từng mã 101, 102, 
 - [x] 103 qua API và UI trên cả hai môi trường khi đổi tag, chọn tag trống hoặc AI mất kết nối. Ca mở playlist công khai và đổi tag khi yêu cầu trước còn chờ đã qua trên Supabase cục bộ.
 - [x] Các ca liên quan dùng mock đạt 77 backend và 20 frontend. Toàn bộ suite đạt 280 backend, 154 frontend và 26 Python. Năm ca đồng thời của tính năng follow được bỏ qua trong lượt backend cô lập. Frontend build thành công. Kết quả từng ca được ghi trong `docs/test/100_AI_Recommendations_evidence.md`.
 - [ ] Kiểm tra lại đề xuất nghệ sĩ và playlist trên Supabase dùng chung khi có view `artist_profile_public` và dữ liệu playlist công khai.
+
+---
+
+## Mục 45: Sửa luồng chat Gemini và nghiệm thu 121–123
+
+| Trường                   | Nội dung                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| Ngày                     | 2026-11-30                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                             |
+| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                             |
+| Mục đích                 | Xác nhận chat và lệnh trên UI đi qua Gemini, kiểm tra nhận diện ý định và xử lý khi model gặp lỗi. |
+
+### Prompt đã dùng
+
+```text
+Nhánh fix/120-gemini-chat-streaming
+
+Ưu tiên xác nhận một lượt chat đi qua Gemini và một lệnh chạy thành công trên UI. PA4 ghi nhận model mặc định gemini-2.5-flash trả 404 với key mới. AI Host có fallback cục bộ, nên chỉ thấy chữ chạy trên UI chưa đủ để xác nhận Gemini hoạt động. Bằng chứng PA4 (docs/test/PA4_Section_E_evidence.md:103) · Mã AI Host (src/ai-service/agent.py:155)
+
+Sửa và nghiệm thu feat 120 trên nhánh fix/120-gemini-chat-streaming. Đọc spec và quickstart của 121–123 trong specs/120-ai-conversational-agent/, cùng ghi nhận PA4 tại docs/test/PA4_Section_E_evidence.md.
+
+- Kiểm tra GEMINI_MODEL với key test và chọn model hỗ trợ function calling. Nếu lỗi 404 tái hiện, cập nhật model mặc định và giữ khả năng ghi đè qua biến môi trường.
+- 121: Gửi một câu chat tiếng Việt từ UI. Kiểm tra phản hồi SSE hiển thị dần và kết thúc đúng. Ghi lại dấu hiệu xác nhận lượt đó dùng Gemini.
+- 122: Thử một câu có tên bài hát, một câu mơ hồ và một câu chào. Kiểm tra intent, dữ liệu trích xuất và việc câu chào không kích hoạt thao tác.
+- 123: Dùng bài có thật trong catalog để thử phát hoặc tạm dừng, thêm vào hàng chờ và thích bài. Kiểm tra trạng thái player, queue và thư viện sau mỗi lệnh. Với lệnh xóa cả hàng chờ, kiểm tra hộp xác nhận xuất hiện trước khi thực thi.
+- Mô phỏng Gemini trả 404 hoặc timeout. Kiểm tra fallback hoặc Retry, nhạc đang phát vẫn tiếp tục và lệnh không bị thực thi hai lần.
+
+Báo cáo model đã dùng, test đã chạy và kết quả từng ca. Ghi rõ lượt nào dùng Gemini thật và lượt nào chạy qua fallback. Nếu thiếu key test, ghi ca Gemini là chưa nghiệm thu.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Kiểm tra trực tiếp `gemini-2.5-flash` và `gemini-3.1-flash-lite` với key đang cấu hình. Cả hai trả function call. Lỗi 404 ghi trong PA4 chưa tái hiện với model mặc định và key này.
+- FastAPI chuyển function call từ phản hồi Gemini thành lệnh cho UI và kiểm tra ID bài hát với catalog Supabase. Frame `done` ghi nguồn phản hồi, model và mã phản hồi của Gemini khi API trả mã này.
+- Sửa lỗi giao diện khi lệnh SSE thiếu nhãn của mock. UI bỏ qua sự kiện có ID đã xử lý và luôn hỏi trước khi xóa hàng chờ. Khi Gemini lỗi, các lệnh đã thu trong lượt lỗi được bỏ trước khi chạy fallback.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                            | Quyết định | Lý do                                                                                           |
+| ------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| Model mặc định và `GEMINI_MODEL` | Dùng       | `gemini-2.5-flash` trả function call với key đã thử. Biến môi trường vẫn dùng để chọn model khác. |
+| Lệnh phát, thêm hàng chờ và thích bài | Chỉnh sửa | Dùng ID thật từ Supabase để UI tìm đúng bài và lưu lượt thích qua API.                        |
+| Nguồn phản hồi SSE và xử lý lỗi  | Chỉnh sửa  | Phân biệt Gemini với fallback. Khi luồng lỗi sau khi đã thực thi lệnh, UI ẩn nút Thử lại.        |
+| Fallback sang mock trong trình duyệt | Bỏ     | Giữ mock trong chế độ test hoặc demo được bật rõ ràng. UI dùng fallback do backend gửi khi có.  |
+
+### Cách kiểm chứng
+
+- [x] 121 gửi câu chat tiếng Việt từ UI. Phản hồi hiện dần qua 70 frame `text` rồi kết thúc bằng một frame `done` có `provider: "gemini"`, `model: "gemini-2.5-flash"` và `responseId: "GDMNa5XZL66HjuMP9KC9uQY"`. Lượt chat có 0 lệnh.
+- [x] 122 gọi API nhận diện theo luật. Câu có tên bài trả đúng Glad To Be Stuck Inside và HoliznaCC0. Câu “bật nhạc lên” dùng `personalized_or_trending`. Câu “chào bạn” trả `general_chitchat` và `dialogue_response`.
+- [x] 123 dùng Gemini thật để phát, tạm dừng và phát tiếp bài ID 2, thêm Morning Coffee (ID 3) đúng một lần vào hàng chờ và thích bài ID 2. Player đổi trạng thái theo lệnh. Supabase có một bản ghi lượt thích.
+- [x] Kiểm tra lệnh xóa hàng chờ qua fallback sau lỗi 404. Hộp `[y/N]` xuất hiện khi hàng chờ còn nguyên. Chọn Hủy giữ hàng chờ, chọn Đồng ý mới xóa. Ca hỏi thông tin khi Gemini trả 404 hoặc timeout vẫn giữ audio đang phát và không phát lệnh. Mock SSE gửi hai sự kiện cùng ID chỉ thực thi một lần.
+- [x] 95 ca backend liên quan, 37 ca frontend và 30 ca Python đều qua. Frontend build thành công. Chi tiết từng ca nằm trong `docs/test/120_AI_Conversational_Agent_evidence.md`.
+
+---
+
+## Mục 46: Bổ sung đặc tả AI Host thao tác trong AuraTune
+
+| Trường                   | Nội dung                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                         |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                     |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-specify`                                                   |
+| Mục đích                 | Đặc tả cách AI Host nhận mục tiêu, thực hiện các bước trong AuraTune và kiểm tra kết quả. |
+
+### Prompt đã dùng
+
+```text
+$speckit-specify Bổ sung spec 120 để AI Host trở thành agent thao tác trong AuraTune. Mình muốn giao việc cho agent như khi giao việc cho Codex: nói mục tiêu bằng câu bình thường, để agent tự xem trạng thái hiện tại, chọn các bước cần làm, thực hiện và kiểm tra kết quả. Ví dụ, với “Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu”, agent cần tự tìm bài trong catalog, cập nhật hàng chờ và xác nhận bài nào đang phát.
+
+Đọc và cập nhật các spec 121, 122, 123 trong `specs/120-ai-conversational-agent/`. Đối chiếu với các chức năng AuraTune đang có để xác định phạm vi. Lượt này chỉ sửa đặc tả.
+
+1. Xác định các thao tác agent hỗ trợ
+
+Lập bảng thao tác có thể giao cho agent, gồm phát nhạc, hàng chờ, tìm kiếm, khám phá, playlist, thư viện, album, nghệ sĩ, lịch sử nghe và điều hướng. Với mỗi thao tác, ghi feature sở hữu, dữ liệu agent cần đọc, trạng thái có thể thay đổi và cách kiểm tra kết quả. Ghi rõ thao tác nào có thể nối vào luồng hiện tại, thao tác nào còn phụ thuộc feature khác và thao tác nào để sau. Ưu tiên trải nghiệm của tài khoản người nghe. Để phạm vi Artist Studio và Admin thành quyết định riêng.
+
+2. Bổ sung lệnh nhanh `/` và skill `$`
+
+- `/` mở danh sách lệnh nhanh. Giữ hành vi của `/help` và `/clear`. Đề xuất thêm `/pause`, `/resume`, `/next` và `/queue`. Ghi rõ mỗi lệnh làm gì, nhận tham số nào và hiện kết quả ở đâu.
+- `$` mở danh sách skill có sẵn của AuraTune. Skill là một quy trình có thể dùng lại, ví dụ `$focus nhạc không lời, giữ bài đang phát`, `$playlist Đi làm, 5 bài indie Việt` hoặc `$clean-queue bỏ bài trùng, giữ lần xuất hiện đầu tiên`. Với mỗi skill, ghi mô tả, đầu vào bắt buộc hoặc tùy chọn, giá trị mặc định, các bước thực hiện và kết quả mong đợi.
+- Chọn mục gợi ý chỉ điền nội dung vào ô chat. Agent bắt đầu khi người dùng gửi. Nếu gõ sai tên hoặc chọn mục chưa khả dụng, UI giải thích và gợi ý lựa chọn hợp lệ. Dấu `/` hoặc `$` trong câu thường, đường dẫn hay số tiền không được kích hoạt lệnh.
+- Bản đầu dùng skill dựng sẵn. Ghi việc tự tạo, chỉnh sửa và chia sẻ skill thành quyết định phạm vi riêng.
+
+3. Bổ sung hành vi vào từng spec
+
+- 121 sở hữu giao diện chat, danh sách gợi ý và tiến độ. Cho phép tìm, chọn và gửi lệnh hoặc skill bằng bàn phím. Với yêu cầu nhiều bước, cho người dùng thấy bước đang chạy, bước đã xong, bước chờ xác nhận và bước lỗi. Người dùng có thể dừng các bước chưa chạy. Giữ quy tắc về lịch sử hội thoại trong phiên.
+- 122 sở hữu nhận diện mục tiêu, tách yêu cầu nhiều bước, đọc tham số và hiểu tham chiếu như “bài này”, “bài thứ hai” hay “playlist vừa tạo”. Ràng buộc người dùng nhập, chẳng hạn “đừng đổi bài đang phát”, được ưu tiên hơn mặc định của skill. “Bật nhạc đi” có thể dùng mặc định hiện có. Khi có hai playlist cùng tên hoặc mục được nhắc đến đã thay đổi, agent cần làm rõ trước khi sửa.
+- 123 sở hữu thực thi và kiểm tra kết quả. Agent chỉ dùng quyền của tài khoản đăng nhập. Mỗi bước kiểm tra lại mục tiêu trước khi thay đổi và đọc lại trạng thái sau khi chạy. Ghi rõ thao tác nào chạy ngay, thao tác nào cần xem trước hoặc xác nhận, nhất là xóa dữ liệu, xóa cả hàng chờ, đổi quyền chia sẻ và chỉnh sửa hàng loạt. Nếu một bước lỗi, báo phần đã xong và kiểm tra trạng thái trước khi thử lại phần còn thiếu. Ví dụ, nếu playlist đã tạo nhưng bước thêm bài lỗi, thử lại trên chính playlist đó. Khi chat hoặc một bước không liên quan đến phát nhạc gặp lỗi, bài đang phát vẫn tiếp tục.
+
+4. Viết ca nghiệm thu có thể chạy lại
+
+Thêm user stories, acceptance scenarios và quickstart. Mỗi ca ghi trạng thái ban đầu, câu người dùng nhập và kết quả cần kiểm tra trên UI hoặc API. Bao gồm ít nhất:
+
+- Một yêu cầu bằng câu thường đi từ tìm nhạc đến cập nhật hàng chờ và phát bài.
+- Một lệnh nhanh `/pause` làm player chuyển sang tạm dừng.
+- Một skill `$focus` có tham số và giữ nguyên bài đang phát.
+- Một lệnh nối tiếp chọn “bài thứ hai” từ kết quả vừa tìm.
+- Một skill dọn hàng chờ cho xem trước thay đổi, rồi kiểm tra cả Hủy và Xác nhận.
+- Một workflow tạo playlist thành công nhưng thêm bài lỗi, sau đó thử lại mà vẫn chỉ có một playlist và mỗi bài chỉ xuất hiện một lần.
+- Một lệnh hoặc skill trỏ tới dữ liệu ngoài quyền tài khoản, và một ca chat lỗi trong lúc nhạc đang phát.
+
+Giữ mã yêu cầu hiện có, dùng cùng cấu trúc và ngôn ngữ với các spec trong repo. Ghi những quyết định còn cần team chốt. Để phần chọn model, công cụ, API và kiến trúc thực thi cho implementation plan.
+```
+
+### Tóm tắt phản hồi của AI
+
+- 121 bổ sung menu lệnh nhanh và skill. Chọn gợi ý điền vào ô chat, gửi mới bắt đầu chạy. Spec mô tả phím điều hướng, lịch sử trong phiên, trạng thái từng bước và cách dừng bước chưa chạy.
+- 122 bổ sung quy tắc tách mục tiêu thành bước có thứ tự, đọc tham số và xử lý tham chiếu như “bài thứ hai”. Ràng buộc trong câu lệnh được ưu tiên hơn mặc định của skill. Agent hỏi khi có nhiều mục trùng tên hoặc mục được nhắc đã thay đổi.
+- 123 lập bảng 21 nhóm thao tác dựa trên các chức năng người nghe hiện có. Mỗi hàng ghi feature sở hữu, dữ liệu cần đọc, trạng thái có thể đổi, cách kiểm tra và yêu cầu xác nhận.
+- Cập nhật user stories, acceptance scenarios, quickstart và checklist của cả ba spec. Các ca mô tả luồng tìm rồi phát, lệnh và skill, xác nhận sửa dữ liệu, thử lại sau lỗi từng bước và kiểm tra quyền tài khoản.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                                               | Quyết định                     | Lý do                                                                                   |
+| ------------------------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------- |
+| Cấu trúc spec và mã FR, SC hiện có                                 | Dùng                           | Giữ được tham chiếu từ các tài liệu trong repo.                                         |
+| Lệnh nhanh, skill dựng sẵn và các ca nghiệm thu                    | Bổ sung                        | Quy định hành vi người nghe có thể kiểm tra qua chat, player, hàng chờ và thư viện.     |
+| Thông báo lưu playlist và theo dõi nghệ sĩ trong chat hiện có      | Đối chiếu và chỉnh sửa yêu cầu | Spec 123 yêu cầu đọc lại dữ liệu từ feature sở hữu trước khi báo thành công.            |
+| Artist Studio, Admin và chức năng tự tạo, chỉnh sửa, chia sẻ skill | Để sau                         | Bản đầu ưu tiên thao tác của người nghe. Mỗi phần mở rộng cần quyết định phạm vi riêng. |
+| Model, công cụ, API và kiến trúc thực thi                          | Để cho implementation plan     | Lượt này tập trung vào hành vi và tiêu chí nghiệm thu.                                  |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu với player, hàng chờ, search, playlist, thư viện, album, nghệ sĩ, lịch sử nghe và routing hiện có.
+- [x] Kiểm tra 21 hàng trong bảng thao tác, toàn bộ mã FR và SC cũ, liên kết nội bộ và cấu trúc bảng Markdown.
+- [x] Rà ba checklist đặc tả, mỗi checklist đạt 16/16. Chạy `git diff --check` đạt.
+- [ ] Chạy các quickstart trên UI hoặc API sau khi triển khai hành vi mới.
+
+---
+
+## Mục 47: Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123
+
+| Trường                   | Nội dung                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                                        |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-clarify`                                                                          |
+| Mục đích                 | Chốt điều kiện nghiệm thu bản đầu, cách thử lại khi playlist đã được chỉnh tay và hành vi khi bài đích lỗi phát. |
+
+### Prompt đã dùng
+
+```text
+$speckit-clarify
+```
+
+Chuỗi phản hồi làm rõ tuần tự:
+
+- Câu 1: `A` (Bản đầu phải đạt nghiệm thu `$clean-queue`).
+- Câu 2: `A` (Thử lại giữ chỉnh sửa tay tương thích và hỏi trước khi ghi đè).
+- Câu 3: `A` (Báo lỗi bài đích, giữ hoặc khôi phục bài cũ nếu có thể và chờ người nghe chọn bước tiếp theo).
+
+### Tóm tắt phản hồi của AI
+
+- `check-prerequisites.sh --json --paths-only` xác định Feature 123 là spec đang hoạt động. Ba câu hỏi được hỏi lần lượt, mỗi câu trả lời được ghi vào phiên làm rõ ngày 2026-11-30.
+- FR-013 yêu cầu bản đầu đạt cả Hủy và Xác nhận của `$clean-queue`. Group 050 phải cho phép xóa lần xuất hiện trùng phía sau và giữ đúng lần đầu.
+- FR-015 yêu cầu Thử lại trên chính playlist đã tạo, giữ chỉnh sửa tay tương thích và chỉ thêm bài còn thiếu. Nếu cần khôi phục bài người nghe vừa xóa hoặc đảo thứ tự họ vừa sửa, agent hỏi trước khi ghi.
+- FR-008 yêu cầu báo bài đích lỗi và trạng thái thực tế của player. Agent giữ hoặc khôi phục bài cũ ở vị trí trước đó nếu player cho phép. Phát bài thay thế cần lựa chọn rõ của người nghe.
+- Cập nhật quickstart 123 với ca thử lại sau khi người nghe thêm hoặc xóa bài, và ca bài đích không phát được với hai tình huống khôi phục bài cũ.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                   | Quyết định    | Lý do                                                                                             |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `$clean-queue` trong bản đầu           | Dùng (A)      | Ca nghiệm thu phải kiểm tra được cả Hủy và Xác nhận với hàng chờ có bài trùng.                    |
+| Thử lại khi playlist đã được chỉnh tay | Chỉnh sửa (A) | Tiếp tục phần còn thiếu trên playlist gốc và giữ quyền quyết định của người nghe khi có xung đột. |
+| Tự phát bài khác khi bài đích lỗi      | Bỏ (A)        | Người nghe quyết định có thử lại hay chọn bài khác.                                               |
+| Mã FR và SC hiện có                    | Dùng          | Giữ tham chiếu giữa spec, quickstart và các tài liệu liên quan.                                   |
+
+### Cách kiểm chứng
+
+- [x] Xác nhận có đúng ba mục hỏi đáp trong phiên 2026-11-30 và đối chiếu chúng với FR-013, FR-015, FR-008.
+- [x] Kiểm tra bảng quickstart có 18 ca, cấu trúc bảng hợp lệ và các mã FR, SC được giữ nguyên.
+- [x] Rà checklist spec 123, kết quả 16/16 trước và sau lượt làm rõ. Chạy `git diff --check` đạt.
+- [ ] Chạy nghiệm thu trên bản triển khai, gồm ca hàng chờ có bài trùng với Group 050, ca Thử lại sau chỉnh sửa tay và ca lỗi phát bài đích.
+
+---
+
+## Mục 48: Lập kế hoạch kỹ thuật cho bản mở rộng AI Host
+
+| Trường                   | Nội dung                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                           |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                    |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                                |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-plan` và `humanizer:humanizer` khi ghi nhật ký                        |
+| Mục đích                 | Lập kế hoạch để AI Host nhận yêu cầu, chạy từng bước và kiểm tra kết quả trong quyền của người nghe. |
+
+### Prompt đã dùng
+
+```text
+$speckit-plan
+
+Lập kế hoạch kỹ thuật cho bản mở rộng AI Host của AuraTune. Mục tiêu là để người nghe giao việc bằng câu thường, lệnh nhanh `/` hoặc skill `$`. Agent cần tự chọn các bước, thực hiện trong quyền của tài khoản và kiểm tra trạng thái thật trước khi báo kết quả.
+
+Chạy workflow với `SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance`. Dùng 123 làm kế hoạch thực thi chính. Đọc spec và plan hiện có của 121, 122, 123, constitution của repo và các contract liên quan. Cập nhật phần tích hợp trong plan 121 và 122 nếu giao diện, nhận diện yêu cầu hoặc contract thay đổi. Nếu spec còn thiếu một quyết định nghiệp vụ ảnh hưởng đến thiết kế, ghi câu hỏi cần chốt và phần kế hoạch bị ảnh hưởng.
+
+### Thiết kế cần làm rõ
+
+1. Theo dấu một yêu cầu từ ô chat đến kết quả thật. Vẽ luồng qua frontend, Express, FastAPI/Gemini và các API tính năng. Chỉ ra nơi đọc trạng thái player, hàng chờ và thư viện, nơi chọn bước tiếp theo, và nơi kiểm tra kết quả. Đối chiếu với luồng SSE đã nghiệm thu và giữ khả năng phân biệt Gemini thật với fallback qua `provider`, `model` và `responseId`.
+
+2. Thiết kế lệnh `/` và skill `$`. Lệnh `/` dùng cho thao tác nhanh và giữ hành vi hiện có của `/help` và `/clear`. Skill `$` là quy trình có thể dùng lại với đầu vào, mặc định và ràng buộc do người dùng nhập. Lập kế hoạch cho danh sách gợi ý bằng bàn phím, kiểm tra tham số và bước xác nhận. Chọn gợi ý chỉ điền vào ô chat. Dùng `/pause`, `$focus` và `$playlist` làm ví dụ xuyên suốt trong các contract. Giữ phạm vi skill dựng sẵn cho bản đầu.
+
+3. Lập bảng các hành động theo feature sở hữu. Với mỗi hành động, ghi API hoặc state hiện có sẽ tái sử dụng, dữ liệu đầu vào, quyền cần kiểm tra, điều kiện xác nhận và trạng thái cần đọc lại sau khi chạy. Ưu tiên tìm kiếm, player, hàng chờ và playlist. Ghi phụ thuộc nào cần hoàn tất trước khi hỗ trợ thêm album, nghệ sĩ, thư viện hoặc lịch sử. Giữ phạm vi quyền của người nghe cho bản đầu.
+
+4. Thiết kế cách chạy nhiều bước và phục hồi khi lỗi. Ghi contract cho yêu cầu, bước, kết quả và sự kiện SSE. Làm rõ cách xử lý khi người dùng đổi bài giữa chừng, hủy bước đang chờ, từ chối xác nhận hoặc mất kết nối sau khi API có thể đã ghi dữ liệu. Khi thử lại, kiểm tra trạng thái trước để tránh tạo playlist hoặc thêm bài hai lần. Nếu một bước lỗi, UI báo rõ bước nào đã xong và bước nào còn lại. Nhạc đang phát tiếp tục khi lỗi không liên quan đến phát nhạc.
+
+### Đầu ra
+
+Cập nhật `plan.md`, `research.md`, `data-model.md`, `contracts/` và `quickstart.md` theo workflow Spec Kit. Thực hiện Constitution Check trước và sau thiết kế. Trong plan, sắp thứ tự triển khai theo phụ thuộc và dẫn mã FR từ spec để từng phần có thể kiểm chứng.
+
+Quickstart cần có các ca sau:
+- Tìm nhạc bằng câu thường, thêm vào hàng chờ và phát bài đầu.
+- Dùng `/pause` và kiểm tra player tạm dừng.
+- Chạy `$focus nhạc không lời, giữ bài đang phát` và kiểm tra cả hàng chờ lẫn player.
+- Tạo playlist thành công, mô phỏng lỗi khi thêm bài rồi thử lại trên chính playlist đó.
+- Kiểm tra cả Hủy và Đồng ý ở bước xác nhận xóa hàng chờ.
+- Mô phỏng Gemini 404 hoặc timeout và xác minh audio vẫn phát, nguồn fallback được ghi rõ và lệnh không chạy lại.
+
+Dừng sau Phase 1 của `speckit-plan`. Chưa tạo `tasks.md` hay sửa mã ứng dụng. Báo các tài liệu đã cập nhật, quyết định kỹ thuật chính và câu hỏi còn cần team chốt.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy `setup-plan.sh --json` với thư mục Feature 123. Dùng `plan.md` của 123 làm kế hoạch chính và cập nhật phần tích hợp trong plan 121, 122. Bảng thao tác ghi API hoặc state sẽ dùng, quyền cần kiểm tra và cách đọc lại kết quả. Thứ tự triển khai bám phụ thuộc giữa các feature và dẫn mã FR.
+- Sơ đồ mô tả đường đi của một yêu cầu từ React qua Express đến FastAPI/Gemini. Trong luồng v2, trình duyệt nhận kế hoạch qua SSE rồi chạy từng bước. Chat lấy kết quả từ player hoặc API sở hữu dữ liệu. Trường `provider` phân biệt Gemini với fallback, còn `model` và `responseId` ghi thông tin về lượt gọi Gemini khi có.
+- `data-model.md` và contract mô tả trạng thái từng bước, hủy bước đang chờ và thử lại khi API có thể đã ghi dữ liệu. Agent đọc lại trước khi chạy tiếp. Group 050 cần định danh từng lần xuất hiện của bài hát để `$clean-queue` giữ đúng lần đầu. Đây là điều kiện nghiệm thu bản đầu.
+- Cập nhật `research.md`, `contracts/` và `quickstart.md` của 123. Quickstart có 23 ca, gồm lỗi Gemini 404 hoặc timeout, SSE trùng hoặc ngắt trước `done`, và hai yêu cầu tạo playlist dùng cùng khóa.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                             | Quyết định                                 | Lý do                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/agent/chat` và luồng SSE hiện có   | Dùng, thêm giao thức v2                    | Client cũ giữ cách đọc hiện tại. Client v2 chờ `done` khớp với kế hoạch rồi mới chạy và giữ thông tin nguồn phản hồi.                                   |
+| Lệnh nhanh và skill dựng sẵn                     | Dùng chung contract thực thi               | `/pause`, `$focus` và `$playlist` dùng bước đã định nghĩa sẵn. Chọn gợi ý chỉ điền ô chat.                                                              |
+| Xác nhận thay đổi hàng chờ và playlist           | Gắn với phiên bản trạng thái               | Nếu hàng chờ hoặc playlist thay đổi sau khi người nghe xem trước, agent đọc lại và xin xác nhận cho nội dung mới.                                       |
+| Thử lại sau khi mất phản hồi tạo playlist        | Dùng `Idempotency-Key` và đọc lại playlist | Group 060 lưu khóa và ID playlist trong cùng giao dịch. Khi thử lại, agent tìm playlist theo khóa, kiểm tra bài đã lưu rồi thêm phần còn thiếu.         |
+| Lọc “không lời”, “indie Việt” và giới hạn số bài | Chờ team chốt                              | Cần nguồn dữ liệu catalog để kiểm tra hai bộ lọc trên dữ liệu thật. Kế hoạch giữ mức đề xuất mặc định 5 bài, tối đa 20 bài cho `$focus` và `$playlist`. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu plan với spec 121–123, mã của luồng SSE đang dùng, các API sở hữu dữ liệu và kết quả nghiệm thu trong `docs/test/120_AI_Conversational_Agent_evidence.md`.
+- [x] Thực hiện Constitution Check trước và sau Phase 1. File constitution còn là mẫu, nên các mục kiểm tra dựa trên đặc tả đã chốt, Team Contract và quy ước API của repo.
+- [x] Dùng JSON Schema Draft 2020-12 để kiểm tra 14 ví dụ hợp lệ và 8 ca phải bị từ chối. Kiểm tra liên kết tài liệu, thứ tự 23 ca quickstart và chạy `git diff --check`.
+- [ ] Chạy các ca UI/API trên bản triển khai. Lượt này dừng ở tài liệu Phase 1.
+
+---
+
+## Mục 49: Lập danh sách task cho workflow v2 của AI Host
+
+| Trường                   | Nội dung                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                            |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                     |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                        |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-tasks` và `humanizer:humanizer` khi ghi nhật ký        |
+| Mục đích                 | Chia công việc cho workflow v2 của AI Host theo thứ tự triển khai và cách kiểm chứng. |
+
+### Prompt đã dùng
+
+```text
+$speckit-tasks $speckit-tasks
+
+Sinh danh sách công việc cho bản mở rộng AI Host của AuraTune với SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance. Dùng plan 123 làm nguồn chính. Đọc spec, research, data model, contracts và quickstart của 123, cùng phần tích hợp mới trong plan 121 và 122.
+
+Chỉ cập nhật tasks.md của 123. Giữ các task cũ và trạng thái đã ghi. Thêm phần riêng cho bản mở rộng, dùng mã task tiếp theo và để các task mới ở trạng thái chưa hoàn thành. Nếu hướng dẫn cũ mâu thuẫn với plan mới, ghi rõ phần nào áp dụng cho luồng cũ và phần nào áp dụng cho workflow v2. Chưa triển khai hay sửa mã ứng dụng.
+
+Sắp task theo thứ tự phụ thuộc:
+
+1. Nền tảng workflow v2: schema, kiểm tra phiên đăng nhập, lọc dữ liệu gửi Gemini, tương thích SSE cũ và giữ provider/model/responseId. Kiểm tra frame trùng và luồng ngắt trước done. Agent chỉ chạy khi đã nhận đủ kế hoạch hợp lệ.
+2. Giao diện và nhận diện 121–122: menu / và $ dùng bàn phím, chọn gợi ý chỉ điền ô chat, giữ /help và /clear, kiểm tra tham số, ưu tiên ràng buộc người dùng và xử lý tham chiếu. Chạy /pause qua cùng bộ thực thi và xác minh trạng thái player.
+3. Catalog, player và hàng chờ: tìm nhạc → thêm hàng chờ → phát bài đầu; $focus giữ bài đang phát; xem trước và xác nhận xóa hàng chờ. Đưa hỗ trợ định danh từng lần xuất hiện của Group 050 và cả hai ca Hủy/Xác nhận của $clean-queue vào điều kiện phát hành bản đầu.
+4. Playlist: $playlist tạo playlist riêng tư, xác minh ID rồi mới thêm bài. Tách task cho khóa chống tạo trùng, kiểm tra phiên bản trước khi ghi, đọc lại sau lỗi và thử lại phần còn thiếu trên chính playlist đó. Kiểm tra cả phản hồi bị mất và chỉnh sửa tay giữa hai lần thử.
+5. Các thao tác còn lại của người nghe: thư viện, album, nghệ sĩ, lịch sử và điều hướng. Ghi rõ phụ thuộc của từng nhóm theo plan 123. Artist Studio, Admin và skill tự tạo vẫn thuộc phạm vi riêng.
+
+Mỗi task cần nêu kết quả bàn giao, file hoặc thư mục dự kiến sửa, mã FR liên quan, phụ thuộc và cách kiểm chứng bằng contract, UI hoặc API. Chỉ đánh dấu [P] cho task thực sự có thể làm song song. Gắn các ca quickstart với task tương ứng, gồm Gemini 404/timeout, SSE trùng, từ chối xác nhận, đổi bài giữa chừng và thử lại sau lỗi ghi playlist. Giữ phạm vi quyền của tài khoản người nghe và kiểm tra nhạc vẫn phát khi lỗi không liên quan đến player.
+
+Ghi rõ phần nào còn chờ team chốt nguồn dữ liệu để lọc “không lời” và “indie Việt”, cùng quyết định về mặc định 5 bài và tối đa 20 bài. Các ca dùng fixture có thể triển khai trước. Nghiệm thu bộ lọc trên catalog thật cần nguồn dữ liệu đã thống nhất.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy `setup-tasks.sh --json` cho Feature 123. Đối chiếu plan, spec, data model, contract, quickstart và phần tích hợp trong plan 121, 122. Thêm 45 task chưa hoàn thành, từ T042 đến T086, vào `specs/120-ai-conversational-agent/123-real-time-music-assistance/tasks.md`.
+- Nhóm đầu dành cho schema, xác thực phiên và luồng SSE v2. Kế đến là menu lệnh, nhận diện yêu cầu và ca `/pause` kiểm tra trạng thái thật của player. Danh sách xếp luồng tìm rồi phát, `$focus` và xác nhận hàng chờ trước phần thử lại playlist. Album, nghệ sĩ, thư viện, lịch sử và điều hướng phụ thuộc vào khả năng đọc lại kết quả từ từng feature.
+- Các task nghiệm thu bao gồm Gemini 404 hoặc timeout, SSE trùng hoặc ngắt trước `done`, từ chối xác nhận và đổi bài trong lúc còn bước chờ. Ca mất phản hồi playlist kiểm tra việc đọc lại dữ liệu đã ghi trước khi thử lại.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                              | Quyết định                | Lý do                                                                                                                                             |
+| --------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T001–T041                         | Giữ làm lịch sử           | Các task của workflow v2 bắt đầu từ T042 và dùng contract mới.                                                                                    |
+| Xác nhận và dọn hàng chờ          | Bổ sung task phát hành    | Group 050 cần định danh từng lần xuất hiện của bài. Ca Hủy và Xác nhận của `$clean-queue` đều phải đạt.                                           |
+| Thử lại sau khi ghi playlist      | Tách thành các task riêng | Cần lưu khóa tạo, kiểm tra phiên bản trước khi ghi và đọc lại chính playlist đã tạo để chỉ thêm bài còn thiếu.                                    |
+| Bộ lọc catalog và giới hạn số bài | Chờ team chốt             | Cần chọn nguồn dữ liệu cho “không lời” và “indie Việt”, rồi chốt có giữ mặc định 5 bài, tối đa 20 bài hay không. Các ca fixture có thể làm trước. |
+
+### Cách kiểm chứng
+
+- [x] So sánh với bản cũ để xác nhận nội dung và trạng thái của 41 task trước đó. Kiểm tra dãy ID T042–T086, nhãn user story, đường dẫn và thứ tự phụ thuộc. Có 8 task đánh dấu `[P]`.
+- [x] Đối chiếu đủ FR-001–FR-016 của Feature 123 và 23 ca quickstart. Chạy `git diff --check` đạt.
+- [ ] Chạy các ca UI/API và ghi bằng chứng khi triển khai workflow v2.
+
+---
+
+## Mục 50: Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`
+
+| Trường                   | Nội dung                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                   |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-analyze` và `humanizer:humanizer` khi ghi nhật ký |
+| Mục đích                 | Tìm chỗ spec, plan, contract và task v2 chưa khớp trước khi triển khai.          |
+
+### Prompt đã dùng
+
+```text
+$speckit-analyze
+
+Rà soát tính nhất quán của workflow v2 cho AI Host với SPECIFY_FEATURE_DIRECTORY=specs/120-ai-conversational-agent/123-real-time-music-assistance.
+
+Dùng spec.md, plan.md và tasks.md của 123 làm nguồn chính. Đối chiếu thêm research.md, data-model.md, contracts/, quickstart.md và phần tích hợp workflow v2 trong plan 121 và 122. Chỉ phân tích và báo cáo, chưa sửa tài liệu hay mã ứng dụng.
+
+Ưu tiên kiểm tra:
+
+1. Phạm vi rà soát. Dùng T042–T086 cho workflow v2. T001–T041 là lịch sử luồng cũ. Báo nếu quy tắc cũ về SSE tool_call, xác nhận, Retry hoặc lịch sử nghe có thể bị áp dụng nhầm cho v2.
+
+2. Truy vết yêu cầu. Nối từng FR-001–FR-016 của 123 với quyết định trong plan, task triển khai và cách kiểm chứng. Kiểm tra đủ 23 ca quickstart. Chỉ tính là có coverage khi task mô tả được hành vi cần kiểm tra, kể cả khi mã FR đã xuất hiện trong task.
+
+3. Contract và hành vi. Đối chiếu điều kiện bắt đầu sau done, frame SSE trùng hoặc thiếu, provider/model/responseId, quyền của tài khoản, bản xem trước đã cũ và việc đọc lại trạng thái trước khi báo thành công. Kiểm tra các luồng /pause, $focus, $playlist và $clean-queue từ đầu vào đến kết quả.
+
+4. Thứ tự triển khai. Tìm phụ thuộc thiếu hoặc vòng lặp, task [P] đụng cùng file, và task nghiệm thu chạy trước phần triển khai cần thiết. Kiểm tra Group 050 và cả Hủy lẫn Xác nhận của $clean-queue là điều kiện phát hành bản đầu. Kiểm tra các tích hợp album, nghệ sĩ, thư viện và lịch sử được bật theo mức sẵn sàng đã ghi trong plan.
+
+5. Phục hồi sau lỗi. Kiểm tra Retry dùng lại đúng playlist và khóa tạo, chỉ thêm bài còn thiếu và xử lý chỉnh sửa tay. Đối chiếu ca đổi bài giữa chừng, Stop, lỗi phát bài đích và Gemini 404/timeout. Lỗi ngoài player phải giữ nhạc đang phát, còn một lượt lỗi hoặc phát lại SSE không được tạo hiệu ứng trùng.
+
+Ghi riêng hai quyết định đang chờ team: nguồn catalog cho “không lời” và “indie Việt”, cùng mức mặc định 5 bài và tối đa 20 bài. Chỉ rõ task nào vẫn làm được với fixture và phần nào cần quyết định trước khi nghiệm thu trên dữ liệu thật.
+
+Báo cáo theo mức độ Critical, High, Medium và Low. Với mỗi phát hiện, dẫn file và dòng, mã FR/task/ca quickstart nếu có, tác động và đề xuất sửa nhỏ nhất. Kết thúc bằng bảng coverage, các việc cần xử lý trước $speckit-implement và các quyết định có thể chốt sau.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Rà 45 task v2 từ T042 đến T086. T001–T041 ghi lại luồng cũ. Báo cáo đối chiếu riêng các quy tắc về SSE, xác nhận, thử lại và lịch sử nghe.
+- Có 0 phát hiện Critical, 5 High, 7 Medium và 1 Low. Năm điểm High gồm kiểm tra hiệu ứng của kế hoạch theo ý định ban đầu, nguồn playlist cho `$focus`, thứ tự bài khi thử lại, bằng chứng xóa playlist sau khi mất phản hồi và cách đo SC-004.
+- Cả 16 FR có task tham chiếu. Khi đối chiếu hành vi và cách nghiệm thu, 9 FR đủ và 7 FR còn thiếu một phần. Cả 23 ca quickstart đã có task tương ứng.
+- Bản đầu vẫn cần Group 050 định danh từng lần xuất hiện của bài và đạt cả Hủy lẫn Xác nhận cho `$clean-queue`. Báo cáo ghi riêng hai câu hỏi về nguồn nhãn catalog và số bài của skill.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                    | Quyết định            | Lý do                                                                               |
+| ----------------------- | --------------------- | ----------------------------------------------------------------------------------- |
+| T042–T086               | Dùng để rà soát       | Đây là các task dành cho workflow v2.                                               |
+| Ánh xạ FR và quickstart | Kiểm tra theo hành vi | Đọc cả mô tả task và kết quả kiểm tra dự kiến trước khi tính coverage.              |
+| Năm phát hiện High      | Đề xuất sửa tài liệu  | Mỗi phát hiện có vị trí trong repo và phần cần sửa trước khi triển khai toàn bộ v2. |
+
+### Cách kiểm chứng
+
+- [x] Chạy `check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` và xác nhận đúng thư mục Feature 123.
+- [x] Kiểm tra đủ 23 ca trong bảng truy vết, thứ tự các phụ thuộc đã khai báo và đường dẫn của 8 task `[P]` trong từng pha.
+- [x] Kiểm tra working tree sau lượt phân tích. Lượt rà soát chỉ tạo báo cáo trong chat.
+
+---
+
+## Mục 51: Chốt bảy lựa chọn và cập nhật tài liệu workflow v2
+
+| Trường                   | Nội dung                                                                   |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                 |
+| Người thực hiện          | Lê Công Minh Nhựt                                                          |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122             |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                 |
+| Mục đích                 | Đưa lựa chọn đã duyệt vào spec, plan, contract, task và các ca quickstart. |
+
+### Prompt đã dùng
+
+```text
+đề xuất trắc nghiệm
+```
+
+```text
+1A, 2A, 3A, 4B, 5A, 6A, 7A
+```
+
+```text
+co
+```
+
+### Tóm tắt phản hồi của AI
+
+- Sau khi người dùng chọn bảy phương án và đồng ý cập nhật, sửa tài liệu Feature 123 và phần tích hợp trong plan 122. Bổ sung ca soát ý định trước khi chạy, lấy bài từ playlist được phép, chèn bài thiếu khi thử lại và xử lý `404` sau khi mất phản hồi xóa.
+- Quickstart tăng từ 23 lên 28 ca. Ca SC-004 dùng 20 lượt với dữ liệu cố định, chia đều giữa đề xuất cá nhân và nhạc thịnh hành. Mốc đạt là 19 lượt xác minh được bài thực sự phát.
+- Chốt mặc định 5 bài, tối đa 20 bài cho `$focus` và `$playlist`. Để nghiệm thu trên catalog thật, nhóm phụ trách catalog còn cần xác nhận tên trường hoặc tag cho “không lời” và “indie Việt”.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                  | Quyết định    | Lý do                                                                                                                                               |
+| ------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kiểm tra ý định và nguồn của `$focus` | Dùng 1A và 2A | Kiểm tra toàn bộ kế hoạch trước khi chạy. Với nguồn playlist, đọc theo quyền tài khoản và lọc bài theo thứ tự playlist.                             |
+| Thử lại playlist và mất phản hồi xóa  | Dùng 3A và 4B | Dùng phiên bản hiện tại để chèn bài còn thiếu, giữ chỉnh sửa tay tương thích. Nếu mất phản hồi xóa mà đọc lại chưa đủ bằng chứng, ghi `unverified`. |
+| SC-004                                | Dùng 5A       | Chia 20 lượt thành hai nhóm 10 và xác minh playback qua media.                                                                                      |
+| Nhãn catalog và số bài                | Dùng 6A và 7A | Dùng trường hoặc tag chính thức khi chạy catalog thật. Fixture dùng nhãn rõ. Hai skill giữ mức 5/20.                                                |
+
+### Cách kiểm chứng
+
+- [x] Kiểm tra schema Draft 2020-12 với 16 ví dụ hợp lệ và 3 ca từ chối.
+- [x] Đối chiếu đủ 28 ca quickstart, danh sách prompt và hai nhóm dữ liệu của SC-004. Xác nhận 86 ID task và trạng thái các task cũ. Chạy `git diff --check` đạt.
+- [ ] Chạy nghiệm thu UI/API và benchmark SC-004 trên bản triển khai. Chờ xác nhận trường hoặc tag trước khi nghiệm thu bộ lọc trên catalog thật.
+
+---
+
+## Mục 52: Triển khai workflow v2 cho AI Host bằng `$speckit-implement`
+
+| Trường                   | Nội dung                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                         |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                  |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123 và tích hợp 121, 122                     |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement` và `humanizer:humanizer` khi ghi nhật ký |
+| Mục đích                 | Triển khai và kiểm thử workflow v2 của AI Host theo danh sách task Feature 123.    |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục Feature 120 — AI Conversational Agent trên nhánh hiện tại.
+Khi chạy prerequisite check, đặt SPECIFY_FEATURE_DIRECTORY thành
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+và SPECIFY_FEATURE_NO_PERSIST=1.
+
+Đọc spec.md, plan.md, tasks.md, contracts/ và quickstart.md của 123,
+cùng các phần tích hợp liên quan trong 121 và 122. Đối chiếu code hiện có,
+sau đó triển khai các task Workflow v2 còn mở từ T042 đến T086 theo dependency.
+Dùng T001–T041 làm baseline để kiểm tra tương thích với client legacy.
+
+Xác minh v2 chỉ thực thi sau khi nhận terminal SSE `done` khớp với plan
+đã validate. Kiểm tra quyền theo session và ý định gốc trước khi thực thi.
+Chỉ báo thao tác thành công sau khi đọc lại trạng thái thực tế từ player,
+queue hoặc API sở hữu dữ liệu. Kiểm tra Retry không tạo thao tác trùng
+và lỗi chat hoặc Gemini không làm gián đoạn bài đang phát.
+
+Chạy test liên quan sau mỗi phase và chỉ đánh [X] khi task đã được xác minh.
+Nếu chưa có field hoặc tag chính thức cho “không lời” hoặc “indie Việt”,
+tiếp tục phần dùng fixture và ghi rõ các bước kiểm chứng production còn chờ.
+Cuối lượt, báo task đã xong, lệnh test kèm kết quả và task còn bị chặn.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy prerequisite check với thư mục Feature 123 và `SPECIFY_FEATURE_NO_PERSIST=1`. Checklist đạt 16/16. Triển khai trên nhánh `fix/120-gemini-chat-streaming` và đánh dấu 43 task đã qua kiểm thử, từ T042 đến T084. Các ca hồi quy dùng T001–T041 làm mốc.
+- Nối ô chat với bộ lập kế hoạch và thực thi v2. Kiểm thử Chromium cho luồng tìm nhạc, thêm vào hàng chờ rồi phát bài đầu, lệnh `/pause`, skill `$focus` giữ bài đang phát và yêu cầu nối tiếp “bài thứ hai”. Cả Hủy và Xác nhận của `$clean-queue` đều được kiểm bằng ID từng lần xuất hiện.
+- Thêm migration `012_playlist_workflows.sql` cho biên nhận tạo playlist và kiểm tra phiên bản khi ghi. Ca mất phản hồi xác nhận Retry dùng lại playlist cũ, chỉ thêm bài còn thiếu và giữ các chỉnh sửa tay tương thích.
+- Lượt gọi Gemini thật bằng `gemini-3.1-flash-lite` trả kế hoạch hợp lệ kèm `responseId`. Lượt chạy lại với model mặc định gặp HTTP 429. Kiểm thử lỗi chat, catalog và Gemini xác nhận bài hiện tại vẫn phát khi sự cố không liên quan đến player.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                             | Quyết định                        | Lý do                                                                                                                                                   |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kế hoạch qua SSE                 | Chờ `done` khớp với plan đã duyệt | Agent kiểm tra phiên và ý định ban đầu. Frame trùng hoặc stream ngắt giữa chừng không làm thao tác chạy lại.                                            |
+| Lệnh nhanh và skill              | Dùng chung bộ thực thi            | Chọn gợi ý chỉ điền ô chat. Khi người nghe gửi, mỗi bước đọc lại player, hàng chờ hoặc API sở hữu dữ liệu trước khi báo kết quả.                        |
+| Dọn hàng chờ                     | Xác nhận theo phiên bản hàng chờ  | `$clean-queue` giữ đúng lần xuất hiện đầu tiên. Nếu hàng chờ đổi sau khi xem trước, người nghe phải duyệt lại.                                          |
+| Thử lại playlist                 | Dùng lại khóa tạo và ID playlist  | Agent đọc biên nhận và danh sách bài đã lưu, rồi thêm phần còn thiếu theo phiên bản hiện tại. Phản hồi xóa bị mất kèm `404` chưa đủ để xác nhận đã xóa. |
+| Bộ lọc catalog trên dữ liệu thật | Giữ T085 và T086 ở trạng thái mở  | Cần trường hoặc tag chính thức cho “không lời” và “indie Việt” trước khi chạy các ca 1, 3, 6 và 25 trên catalog đã duyệt.                               |
+
+### Cách kiểm chứng
+
+- [x] Chạy `npm --prefix src/frontend test` và `npm --prefix src/backend test` trên Node 24.23.0. Frontend qua 165 ca, backend qua 291 ca. Năm ca Group 092 cần Docker nên được bỏ qua trong lượt này.
+- [x] Chạy `py -3.13 -m pytest -q src/ai-service/tests`, qua 33 ca. Kiểm tra Gemini 404 và timeout có nguồn `local_fallback` và không sinh bước cho câu hỏi bài đang phát.
+- [x] Chạy `npm --prefix src/frontend run test:agent-workflow:browser`, qua 25 ca. SC-004 đạt 20/20 với fixture, gồm 10 lượt cá nhân hóa và 10 lượt thịnh hành.
+- [x] Chạy migration trong PGlite, kiểm tra build frontend và `git diff --check`. Ghi kết quả vào `docs/test/120_AI_Conversational_Agent_evidence.md`.
+- [ ] Sau khi nhóm catalog chốt trường hoặc tag, chạy các ca bộ lọc trên dữ liệu đã duyệt và nghiệm thu phát hành trên Supabase kiểm thử.
+
+---
+
+## Mục 53: Xác nhận và nối nguồn bằng chứng catalog cho T085
+
+| Trường                   | Nội dung                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                                                  |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                           |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                                   |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement`                                                                   |
+| Mục đích                 | Cấp `filterEvidence` của AI Host từ dữ liệu catalog đã được xác nhận và xác định phần nghiệm thu còn thiếu. |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Feature 120, chỉ xử lý T085. Đặt SPECIFY_FEATURE_DIRECTORY thành
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+và SPECIFY_FEATURE_NO_PERSIST=1 khi chạy prerequisite check.
+
+Đối chiếu schema, tài liệu catalog và xác nhận của catalog owner để tìm
+trường hoặc tag chính thức cho “không lời” và “indie Việt”. Nếu chưa có
+xác nhận, đề xuất trường/tag ứng viên và ghi rõ quyết định còn thiếu.
+Chỉ dùng nguồn đã được xác nhận để cấp filterEvidence. Khi thiếu bằng
+chứng, giữ bộ lọc ở trạng thái unavailable.
+
+Với dữ liệu đã duyệt trên Supabase kiểm thử, chạy quickstart 1, 3, 6 và 25.
+Dùng cả bản ghi đạt và không đạt. Ghi nguồn bằng chứng, ID bài, thứ tự
+queue/playlist và trạng thái phát thực tế vào evidence của Feature 120.
+Chỉ đánh [X] T085 khi các ca bắt buộc đã được xác minh.
+```
+
+```text
+đề xuất
+```
+
+```text
+chấp nhận đề xuất
+```
+
+```text
+Đã có xác nhận của catalog owner
+```
+
+```text
+đề xuất
+```
+
+### Tóm tắt phản hồi của AI
+
+- Đối chiếu schema và tài liệu catalog, rồi ghi nhận catalog owner đã xác nhận `songs.is_instrumental` cho nhạc không lời và tag `indie-viet` theo `song_id` cho Indie Việt.
+- Thêm `013_catalog_workflow_filters.sql` và nối hàm đọc bằng chứng với `GET /api/v1/songs/:id?view=workflow`. API trả giá trị boolean đã phân loại. Khi tra cứu lỗi hoặc cả hai giá trị đều thiếu, API trả `filterEvidence: null` và workflow báo bộ lọc không khả dụng nếu không xác minh được bài phù hợp.
+- Ghi bộ dữ liệu đề xuất và kết quả dự kiến cho từng ca vào `docs/test/120_AI_Conversational_Agent_evidence.md`. T085 và T086 còn mở.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                       | Quyết định           | Lý do                                                                                                    |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Cột `is_instrumental`      | Dùng                 | `true` xác nhận bài không lời, `false` là có lời và `NULL` là chưa phân loại.                            |
+| Tag `indie-viet`           | Dùng                 | Bảng `song_catalog_tags` lưu `matches` theo `song_id`. Thiếu bản ghi nghĩa là chưa phân loại.            |
+| Đọc `filterEvidence`       | Dùng RPC của catalog | Backend đọc hai nguồn đã xác nhận. `genre`, lời bài hát trống và điểm xếp hạng chỉ là dữ liệu tham khảo. |
+| Bản ghi để nghiệm thu      | Đề xuất              | Cần bài đạt, bài không đạt, bài chưa phân loại, media phát được và playlist nguồn `Học bài`.             |
+
+### Cách kiểm chứng
+
+- [x] Chạy prerequisite check với thư mục Feature 123 và `SPECIFY_FEATURE_NO_PERSIST=1`. Checklist đạt 16/16.
+- [x] Chạy 25 ca backend qua `node --test` với `workflowCatalogEvidence.test.js`, `songStream.test.js` và `songLyrics.test.js`. Kiểm tra migration trên PGlite, quyền gọi RPC và cả ba trạng thái phân loại.
+- [x] Chạy 5 ca Chromium với fixture và audio thử. Kiểm tra thứ tự hàng chờ, bài đang phát và Retry giữ đúng ID playlist.
+- [ ] Chạy quickstart 1, 3, 6 và 25 với bản ghi đã duyệt trên Supabase kiểm thử.
+
+---
+
+## Mục 54: Dựng Supabase cục bộ và kiểm tra môi trường T085
+
+| Trường                   | Nội dung                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-01                                                                                |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                         |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 123                                                 |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-implement`                                                 |
+| Mục đích                 | Chuẩn bị Supabase riêng cho T085 và ghi điều kiện cần để chạy bốn ca trên UI và API thật. |
+
+### Prompt đã dùng
+
+```text
+$speckit-implement
+
+Tiếp tục T085 của Feature 120. Dùng feature directory
+specs/120-ai-conversational-agent/123-real-time-music-assistance
+với SPECIFY_FEATURE_NO_PERSIST=1. Bắt đầu từ mục T085 trong
+docs/test/120_AI_Conversational_Agent_evidence.md.
+
+Kiểm tra Docker và chuẩn bị Supabase CLI. Dùng cấu hình và thứ tự
+migration trong src/backend/tests/integration/services/run-local.sh
+để dựng Supabase cục bộ tách biệt, áp dụng thêm migration 012 và 013,
+rồi giữ stack hoạt động đến khi chạy xong các ca tích hợp.
+
+Dùng bản ghi đã được catalog owner duyệt và có media phát được.
+Bộ dữ liệu cần có ứng viên đạt, không đạt, chưa phân loại và playlist
+nguồn Học bài. Các ID trong evidence là ID đề xuất. Ghi ID thực tế
+và trạng thái phân loại của từng ứng viên.
+
+Chạy quickstart 1, 3, 6 và 25 qua UI và API thật trên stack kiểm thử.
+Ghi filterEvidence, thứ tự queue hoặc playlist, ID bài đang phát và
+thời gian phát trước/sau. Ở ca 6, mô phỏng lỗi sau khi bài đầu đã được
+lưu, rồi dùng API xác minh Retry giữ nguyên ID playlist và mỗi bài
+xuất hiện đúng một lần theo thứ tự.
+
+Cập nhật evidence theo từng ca. Chỉ đánh [X] T085 khi cả bốn ca đạt.
+Nếu vướng môi trường hoặc dữ liệu chưa được duyệt, ghi đúng điều kiện
+còn thiếu và ca bị ảnh hưởng. Sau khi T085 đạt, dùng kết quả này cho T086.
+```
+
+```text
+nếu thếu deploy thì bạn cứ deploy nha
+```
+
+### Tóm tắt phản hồi của AI
+
+- Khởi động Docker Desktop và dùng Supabase CLI `2.76.17`, cùng phiên bản với CI. Dựng stack riêng tại `http://127.0.0.1:54351`, dùng thứ tự migration của `run-local.sh` và áp dụng thêm `012_playlist_workflows.sql` cùng `013_catalog_workflow_filters.sql`.
+- Qua 5/5 ca tích hợp Express, Firebase Auth Emulator và Supabase. Chromium đăng nhập bằng phiên thật và hiển thị thông báo thiếu bằng chứng khi chạy `$focus` trên catalog trống. API xác minh gửi lại cùng khóa tạo trả về đúng ID playlist riêng tư rỗng.
+- Kiểm tra lại sau yêu cầu về deploy. Stack vẫn hoạt động, catalog có 0 bài và chưa có playlist nguồn `Học bài`. Ghi trạng thái của từng ca 1, 3, 6 và 25 vào `docs/test/120_AI_Conversational_Agent_evidence.md`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                       | Quyết định            | Lý do                                                                                                        |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Stack Supabase riêng       | Dùng và giữ hoạt động | Stack cục bộ đã áp hai migration cần thiết và sẵn sàng nạp dữ liệu đã duyệt.                                 |
+| Baseline cục bộ            | Bổ sung hai phần      | Thêm `songs.lyrics` cho semantic search và identity cho `playlists.playlist_id` để API tạo playlist sinh ID. |
+| ID trong evidence          | Giữ làm đề xuất       | Cần ID thực tế, giá trị phân loại và media đã duyệt trước khi chạy các ca catalog.                           |
+| T085 và T086               | Giữ trạng thái mở     | T086 dùng kết quả nghiệm thu của T085 sau khi cả bốn ca đạt.                                                 |
+
+### Cách kiểm chứng
+
+- [x] Đọc lịch sử migration trong PostgreSQL và xác nhận `012`, `013` đã áp dụng. Kiểm tra các container Supabase vẫn hoạt động.
+- [x] Chạy `local.integration.mjs` với Supabase thật và Firebase Auth Emulator `15.37.0`. Qua 5/5 ca kiểm tra phiên và quyền qua API.
+- [x] Kiểm tra PostgREST trả `null` cho bài chưa có và chặn vai trò `anon`. Qua smoke `$focus` trong Chromium và ca gửi lại khóa tạo playlist qua API thật.
+- [ ] Nạp bản ghi catalog đã duyệt và chạy quickstart 1, 3, 6 và 25. Ghi `filterEvidence`, thứ tự hàng chờ hoặc playlist, ID bài và thời gian phát trước/sau.
+- [ ] Ở ca 6, mô phỏng lỗi sau khi lưu bài đầu. Đọc lại cùng playlist sau Retry và đối chiếu mỗi bài xuất hiện đúng một lần theo thứ tự.
+
+---
+
+## Mục 55: Kiểm thử FE100 và FE120 trên giao diện và API
+
+| Trường                   | Nội dung                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-08                                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                   |
+| Nhóm tính năng liên quan | 10 – AI Recommendations (101–103), 12 – AI Conversational Agent (121–123)                           |
+| Công cụ AI               | Codex (GPT-6)                                                                                       |
+| Mục đích                 | Chạy các ca FE100 và FE120 trên môi trường thử, đối chiếu giao diện với API và ghi kết quả từng ca. |
+
+### Prompt đã dùng
+
+```text
+## FE100 · Gợi ý nhạc
+
+Kiểm thử FE100 trên AuraTune với hai tài khoản thử. Tài khoản A đã có
+lịch sử nghe, tài khoản B mới tạo. Đối chiếu giao diện với phản hồi API.
+
+101 – Thống kê nghe nhạc. Tạo cho A ba lượt nghe, tổng 240 giây,
+gồm 150 giây Soundtrack và 90 giây Soul-RnB. Mở Lịch sử nghe → Thống kê,
+kiểm tra tổng thời gian và thứ hạng thể loại. Ghi thêm 135 giây Soul-RnB,
+mở lại tab và kiểm tra tổng tăng lên 375 giây, Soul-RnB lên đầu.
+Đổi sang B và kiểm tra thông báo chưa đủ dữ liệu.
+
+102 – Gợi ý cá nhân hóa. Mở Trang chủ bằng A rồi bằng B. Kiểm tra A
+nhận gợi ý cá nhân hóa, các bài có ID hợp lệ, xuất hiện một lần và phát
+được. B thấy danh sách Phổ biến và API trả COLD_START. Với A, kiểm tra
+lượt nghe 29 giây bị loại và lượt 30 giây được đưa vào bộ xếp hạng.
+
+103 – Gợi ý theo tâm trạng. Làm chậm phản hồi rồi bấm nhanh
+chill → focus → workout. Kiểm tra danh sách ứng với lựa chọn cuối.
+Chọn một tag không có bài phù hợp, kiểm tra các chip thay thế và bấm
+một chip để xem danh sách cập nhật.
+
+Mô phỏng AI service gián đoạn trên môi trường thử. Kiểm tra 102 chuyển
+sang bài phổ biến và 103 lấy kết quả khớp tag từ catalog. Ghi Đạt, Lỗi
+hoặc Chưa chạy được cho từng ca, kèm kết quả thực tế.
+
+Ca kiểm thử FE100 (docs/test/100_AI_Recommendations_evidence.md)
+
+## FE120 · AI Host
+
+Kiểm thử AI Host trên AuraTune bằng tài khoản thử. Nếu catalog không có
+hai bài nêu dưới đây, thay bằng tên và nghệ sĩ của hai bài phát được.
+
+121 – Chat. Gửi “Chào bạn, bạn giúp mình làm gì khi nghe nhạc?”.
+Kiểm tra câu trả lời hiện dần, luồng SSE kết thúc bằng sự kiện done
+và lượt chat không thay đổi trình phát hay hàng chờ.
+
+122 – Nhận diện ý định. Gửi “Bật bài Glad To Be Stuck Inside của
+HoliznaCC0” vào API phân tích ý định. Kiểm tra intent là play_music
+và tên bài, nghệ sĩ được trích đúng. Thử thêm “Bật nhạc lên” và kiểm
+tra API báo missing_parameters với mặc định personalized_or_trending.
+
+123 – Điều khiển nhạc. Trong AI Host, gửi lần lượt “Phát bài Glad To Be
+Stuck Inside của HoliznaCC0”, “Tạm dừng nhạc”, “Phát tiếp” và “Thêm
+Morning Coffee của HoliznaCC0 vào hàng chờ”. Kiểm tra đúng bài phát,
+đồng hồ dừng rồi chạy tiếp từ vị trí cũ, và Morning Coffee xuất hiện
+đúng một lần trong hàng chờ. Gửi “Xóa hàng chờ”, chọn Hủy, rồi gửi lại
+và xác nhận. Kiểm tra hàng chờ chỉ trống sau khi xác nhận.
+
+Nếu catalog thử có dữ liệu phân loại nhạc không lời, gửi “Tìm nhạc
+không lời để học, thêm vào hàng chờ rồi phát bài đầu”. Đối chiếu thứ tự
+kết quả tìm kiếm, hàng chờ và bài thực sự phát.
+
+Mô phỏng Gemini timeout trong môi trường thử rồi hỏi “Bài đang phát
+là gì?”. Kiểm tra phản hồi dùng local_fallback, bài đang phát tiếp tục
+và hàng chờ giữ nguyên. Ghi Đạt, Lỗi hoặc Chưa chạy được cho từng ca,
+kèm trạng thái quan sát được trên giao diện hoặc API.
+
+Ca kiểm thử FE120 (docs/test/120_AI_Conversational_Agent_evidence.md) · Quickstart kiểm thử lệnh nhiều bước (specs/120-ai-conversational-agent/123-real-time-music-assistance/quickstart.md:59)
+```
+
+### Tóm tắt phản hồi của AI
+
+- Dùng hai tài khoản thử trên Supabase cục bộ và đối chiếu phản hồi của Express, FastAPI với giao diện Chromium.
+- FE100 đạt 10/10. Thống kê của A tăng từ 240 lên 375 giây và Soul-RnB lên đầu. Cả năm bài gợi ý phát được. B nhận `COLD_START`. Bộ xếp hạng nhận lượt 30 giây và loại lượt 29 giây. Workout vẫn được chọn sau khi các phản hồi cũ đến muộn. Chip thay thế và hai luồng dự phòng đều hoạt động. [Evidence FE100](../test/100_AI_Recommendations_evidence.md)
+- FE120 đạt 8/11. Ca 121 có `done` nhưng lời chào hiện trong một lần cập nhật. Lệnh phát Glad To Be Stuck Inside và lệnh thêm Morning Coffee đều thất bại khi câu lệnh có tên nghệ sĩ. Các ca nhận diện ý định, điều khiển còn lại, lệnh nhiều bước và mô phỏng Gemini timeout đều đạt. [Evidence FE120](../test/120_AI_Conversational_Agent_evidence.md)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                   | Quyết định                 | Lý do                                                                                                    |
+| ---------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Môi trường thử         | Dùng Supabase cục bộ riêng | Có thể tạo hai tài khoản, nạp catalog và mô phỏng gián đoạn trong cùng lượt kiểm thử.                    |
+| Kết quả FE100 và FE120 | Ghi vào hai tệp evidence   | Mỗi ca có trạng thái và kết quả quan sát được trên giao diện hoặc API.                                   |
+| Ca nhạc không lời      | Dùng dữ liệu catalog thử   | Hai bài đủ điều kiện và một bản ghi đối chứng giúp kiểm tra bộ lọc, thứ tự hàng chờ và bài thực sự phát. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu số liệu thống kê, ID gợi ý và tag giữa API với UI. Phát từng bài gợi ý trong Chromium và đọc `played_song_ids` của yêu cầu gửi FastAPI để kiểm tra mốc 29/30 giây.
+- [x] Giữ rồi nhả ba phản hồi tag theo thứ tự ngược. Chuyển kết nối gợi ý sang cổng thử trống và xác minh `AI_SERVICE_UNAVAILABLE` cùng `is_service_degraded: true`.
+- [x] Đọc sự kiện SSE, ID bài đang phát, đồng hồ audio và ID từng mục hàng chờ trước và sau thao tác. Lượt đối chiếu dùng giới hạn chờ Gemini 18 giây sau khi có yêu cầu chạm mốc 8 giây. Ca timeout dùng tiến trình FastAPI riêng với `GEMINI_CHAT_TIMEOUT_SECONDS=0.01`.
+
+---
+
+## Mục 56: Sửa ba ca AI Host v2 sau lượt kiểm thử FE120
+
+| Trường                   | Nội dung                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-08                                                                                     |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                               |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent (121–123)                                                         |
+| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                            |
+| Mục đích                 | Sửa luồng chat và hai lệnh theo tên bài, rồi chạy lại các ca FE120 trên API và Chromium.        |
+
+### Prompt đã dùng
+
+```text
+Sửa ba ca AI Host v2 chưa đạt trong AuraTune theo mục tái kiểm thử ngày 2026-12-08 trong docs/test/120_AI_Conversational_Agent_evidence.md.
+
+121. Gửi "Chào bạn, bạn giúp mình làm gì khi nghe nhạc?". Hiện API /api/v1/agent/chat chỉ gửi một sự kiện text nên câu trả lời xuất hiện nguyên khối. Kiểm tra stream_workflow trong src/ai-service/agent.py và cách UI đọc SSE. Sau khi sửa, trình duyệt phải nhận và hiển thị từng phần câu trả lời trước khi luồng kết thúc bằng đúng một sự kiện done. Trong lúc chat, bài đang phát tiếp tục và thứ tự hàng chờ được giữ nguyên.
+
+123. Tái hiện hai câu sau trên AI Host.
+
+- "Phát bài Glad To Be Stuck Inside của HoliznaCC0"
+- "Thêm Morning Coffee của HoliznaCC0 vào hàng chờ"
+
+Hai bài đều có trong catalog. API 122 đã trích đúng tên bài và nghệ sĩ, còn workflow v2 trả needs_clarification hoặc error. Kiểm tra resolveMusicIntent, admitWorkflowPlan và agentCatalogAdapter để tìm chỗ xử lý sai. Dùng tên bài và nghệ sĩ để xác minh đúng bản ghi phát được trong catalog, qua luồng kiểm tra kế hoạch hiện có. Tiêu chí đạt là bài đầu thực sự phát và đồng hồ chạy, còn Morning Coffee xuất hiện đúng một lần trong hàng chờ sau lệnh thêm.
+
+Thêm test hồi quy với hai bài trùng tên của hai nghệ sĩ khác nhau. Chạy lại ba câu trên qua API và Chromium, rồi kiểm tra tạm dừng/phát tiếp, Hủy/Xác nhận xóa hàng chờ, lệnh nhiều bước và Gemini timeout. Ghi kết quả quan sát được của từng ca vào tệp evidence.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Sau khi nhận câu trả lời từ Gemini, `stream_workflow` chia văn bản theo ranh giới từ và gửi từng phần qua SSE. Trình đọc SSE của UI đã nối từng đoạn khi nhận được.
+- `resolveMusicIntent` tách tên bài và nghệ sĩ. `admitWorkflowPlan` đối chiếu đề xuất của Gemini với yêu cầu ban đầu trước khi cho chạy kế hoạch. `agentCatalogAdapter` tìm theo tên bài, đọc chi tiết bản ghi rồi chuyển ID sang bước phát hoặc thêm hàng chờ khi đúng nghệ sĩ và phát được.
+- Bổ sung test cho hai nghệ sĩ Hoa và Hòa có bài trùng tên. Test kiểm tra cả trường hợp bản ghi đúng nghệ sĩ nằm ở trang sau và bản ghi cùng nghệ sĩ không phát được.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                        | Quyết định | Lý do                                                                                                      |
+| --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
+| Phản hồi chat v2            | Chỉnh sửa  | Gửi nhiều sự kiện `text` để UI hiện từng phần trước sự kiện `done` duy nhất.                                 |
+| Kiểm tra kế hoạch hiện có   | Dùng       | Giữ kiểm tra ý định, thứ tự bước và tham chiếu đến kết quả tìm kiếm. Test hợp đồng từ chối đề xuất sai nghệ sĩ. |
+| Tra cứu bài theo nghệ sĩ    | Chỉnh sửa  | So khớp tên bài và nghệ sĩ trên bản ghi phát được. Dấu tiếng Việt vẫn phân biệt hai tên Hoa và Hòa.           |
+
+### Cách kiểm chứng
+
+- [x] Gọi thẳng `POST /api/v1/agent/chat` và gửi lại ba câu từ Chromium, dùng Express, FastAPI và Supabase cục bộ riêng. Ca chào nhận 8 sự kiện `text` qua API. Chromium hiện 4 phần trước `done`, trong khi bài `9` tiếp tục phát và thứ tự hàng chờ `[17, 11]` giữ nguyên.
+- [x] Xác nhận cả hai lệnh theo tên và nghệ sĩ trả kế hoạch hợp lệ. Chromium phát bài `2` với đồng hồ tăng từ 0,289 đến 0,638 giây. Hàng chờ hiện đúng một mục Morning Coffee, ID `3`.
+- [x] Chạy lại hai ca nhận diện ý định, tạm dừng và phát tiếp, Hủy và Xác nhận xóa hàng chờ, cùng lệnh tìm nhạc không lời rồi thêm vào hàng chờ và phát bài đầu. Ca giới hạn Gemini ở 0,01 giây trả `local_fallback` với `reason: timeout`. Bài đang phát và hàng chờ giữ nguyên. [Kết quả từng ca FE120](../test/120_AI_Conversational_Agent_evidence.md#kết-quả-sau-khi-sửa--2026-12-08)
+- [x] Qua 34 ca Python, 294 ca backend, 166 ca frontend và 26 ca Chromium dùng fixture. Bộ backend bỏ qua 5 ca tích hợp PostgreSQL cần cấu hình riêng. Frontend build thành công.

@@ -4,6 +4,85 @@ import { getPlaylistGeneration } from '../clients/aiServiceClient.js';
 import { normalizeAiPlaylistResponse } from './aiPlaylistService.js';
 
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
+const invalidWorkflowInput = () => fail(400, 'VALIDATION_ERROR', 'Invalid playlist workflow input.');
+const workflowKey = key => typeof key === 'string' && /^[A-Za-z0-9:_-]{1,240}$/u.test(key);
+
+async function workflowError(action) {
+  try {
+    return await action();
+  } catch (error) {
+    const status = /^WT(401|403|404|409|410|412|422)$/u.exec(error.code || '')?.[1];
+    if (status) {
+      const messages = {
+        401: ['UNAUTHORIZED', 'Authentication required.'],
+        403: ['FORBIDDEN', 'The playlist cannot be changed by this listener.'],
+        404: ['NOT_FOUND', 'Playlist or receipt unavailable.'],
+        409: ['IDEMPOTENCY_CONFLICT', 'This operation key has already been used.'],
+        410: ['PLAYLIST_DELETED', 'The original playlist was deleted.'],
+        412: ['PLAYLIST_CHANGED', 'The playlist changed. Read the latest version.'],
+        422: ['VALIDATION_ERROR', 'One or more playlist inputs are unavailable or invalid.'],
+      };
+      throw fail(Number(status), ...messages[status]);
+    }
+    if (error.code === '22023') throw invalidWorkflowInput();
+    throw error;
+  }
+}
+
+export function playlistEtag(revision) {
+  return '"playlist-' + revision + '"';
+}
+
+export async function createWorkflowPlaylist(principal, key, input) {
+  if (!workflowKey(key) || !input || Object.keys(input).some(field => !['title', 'description', 'status'].includes(field)) ||
+      typeof input.title !== 'string' || !input.title.trim() || Array.from(input.title.trim()).length > 80 ||
+      input.description !== undefined && (typeof input.description !== 'string' || Array.from(input.description.trim()).length > 300) ||
+      input.status !== undefined && input.status !== 'Private') throw invalidWorkflowInput();
+  return workflowError(() => repo.workflowCreate(principal, key, input.title.trim(), input.description?.trim() || ''));
+}
+
+export async function getWorkflowPlaylistReceipt(principal, key) {
+  if (!workflowKey(key)) throw invalidWorkflowInput();
+  return workflowError(() => repo.workflowReceipt(principal, key));
+}
+
+export async function getWorkflowPlaylist(principal, id) {
+  const inspect = () => workflowError(() => repo.workflowAccess(principal, id, 'inspect'));
+  const before = await inspect();
+  const detail = await getPlaylist(id, principal.id);
+  const actual = await inspect();
+  if (before.revision !== actual.revision) throw fail(412, 'PLAYLIST_CHANGED', 'The playlist changed during readback.');
+  return {
+    revision: actual.revision,
+    detail: {
+      ...detail, collaborators: detail.collaborators.map(({ id: memberId, display_name }) => ({ id: memberId, display_name })),
+      canEdit: actual.canEdit, isOwner: actual.isOwner, membershipComplete: actual.count === detail.trackIds.length,
+    },
+  };
+}
+
+export async function mutateWorkflowPlaylist(principal, id, action, etag, input = {}) {
+  const expected = /^"playlist-(\d+)"$/u.exec(etag || '')?.[1];
+  if (!expected) throw fail(428, 'PRECONDITION_REQUIRED', 'A current playlist ETag is required.');
+  if (action === 'edit' && (Object.keys(input).length === 0 || Object.entries(input).some(([field, value]) => {
+    if (field === 'title') return typeof value !== 'string' || !value.trim() || Array.from(value.trim()).length > 80;
+    if (field === 'description') return typeof value !== 'string' || Array.from(value.trim()).length > 300;
+    if (field === 'status') return !['Public', 'Private'].includes(value);
+    return true;
+  }))) throw invalidWorkflowInput();
+  if (['add', 'remove', 'reorder'].includes(action)) {
+    const ids = input.songIds;
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !isCatalogSongId(id)) ||
+        new Set(ids).size !== ids.length || ids.length > 100 || action !== 'reorder' && !ids.length ||
+        Object.keys(input).some(field => field !== 'songIds' && !(action === 'add' && field === 'placements'))) throw invalidWorkflowInput();
+    if (input.placements !== undefined && (!Array.isArray(input.placements) || input.placements.length !== ids.length ||
+        input.placements.some((entry, index) => !entry || entry.songId !== ids[index] || !Object.hasOwn(entry, 'beforeSongId') ||
+          Object.keys(entry).length !== 2 || entry.beforeSongId !== null && (typeof entry.beforeSongId !== 'string' || !isCatalogSongId(entry.beforeSongId))))) {
+      throw invalidWorkflowInput();
+    }
+  }
+  return workflowError(() => repo.workflowAccess(principal, id, action, expected, input));
+}
 const minutes = (song) => Number(song.duration ?? song.duration_seconds ?? 0) || 0;
 const normalize = (row, songs = [], owner = null) => ({
   id: String(row.id), title: row.title ?? row.name ?? '', description: row.description || '',

@@ -1,6 +1,6 @@
 import { apiFetch } from './sessionApiClient.js';
 
-async function request(path, options = {}) {
+async function requestWithHeaders(path, options = {}) {
   const response = await apiFetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
@@ -9,21 +9,40 @@ async function request(path, options = {}) {
     error.code = payload?.error?.code;
     throw error;
   }
-  return payload?.data;
+  return { data: payload?.data, etag: response.headers.get('ETag') };
 }
 
+const request = async (path, options) => (await requestWithHeaders(path, options)).data;
+const workflowPath = id => '/playlists/' + encodeURIComponent(id);
+const workflowWrite = (path, method, revision, body, signal) => request(path, {
+  method, signal, headers: { 'If-Match': revision }, retryUnauthorized: false,
+  ...(body ? { body: JSON.stringify(body) } : {}),
+});
+
 export const playlistApi = {
-  list: () => request('/users/me/playlists'),
-  get: (id) => request(`/playlists/${encodeURIComponent(id)}`),
+  workflowGet: (id, signal) => requestWithHeaders(workflowPath(id) + '?view=workflow', { signal, cache: 'no-store' }),
+  workflowCreate: (key, body, signal) => request('/playlists', {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Idempotency-Key': key }, retryUnauthorized: false, signal,
+  }),
+  workflowReceipt: (key, signal) => request('/users/me/playlist-creation-receipts/' + encodeURIComponent(key), { signal, cache: 'no-store' }),
+  workflowAdd: (id, rev, body, signal) => workflowWrite(workflowPath(id) + '/songs', 'POST', rev, body, signal),
+  workflowUpdate: (id, rev, body, signal) => workflowWrite(workflowPath(id), 'PUT', rev, body, signal),
+  workflowDelete: (id, rev, signal) => workflowWrite(workflowPath(id), 'DELETE', rev, null, signal),
+  workflowRemove: (id, rev, songIds, signal) => songIds.length === 1
+    ? workflowWrite(workflowPath(id) + '/songs/' + encodeURIComponent(songIds[0]), 'DELETE', rev, null, signal)
+    : workflowWrite(workflowPath(id) + '/songs', 'DELETE', rev, { songIds }, signal),
+  workflowReorder: (id, rev, songIds, signal) => workflowWrite(workflowPath(id) + '/songs/order', 'PUT', rev, { songIds }, signal),
+  list: (options) => request('/users/me/playlists', options),
+  get: (id, options) => request(`/playlists/${encodeURIComponent(id)}`, options),
   create: (playlist) => request('/playlists', { method: 'POST', body: JSON.stringify(playlist) }),
   update: (id, patch) => request(`/playlists/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(patch) }),
   remove: (id) => request(`/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
   reorder: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs/order`, { method: 'PUT', body: JSON.stringify({ songIds }) }),
-  liked: () => request('/users/me/liked-songs'),
-  setLiked: (songId, liked) => request(`/songs/${encodeURIComponent(songId)}/like`, { method: liked ? 'PUT' : 'DELETE' }),
-  bookmark: (id) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { method: 'PUT' }),
+  liked: (options) => request('/users/me/liked-songs', options),
+  setLiked: (songId, liked, options) => request(`/songs/${encodeURIComponent(songId)}/like`, { ...options, method: liked ? 'PUT' : 'DELETE' }),
+  bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),
   setCollaboration: (id, enabled) => request(`/playlists/${encodeURIComponent(id)}/collaboration`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
   invite: (id, email) => request(`/playlists/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: JSON.stringify({ email }) }),
   removeCollaborator: (id, userId) => request(`/playlists/${encodeURIComponent(id)}/collaborators/${encodeURIComponent(userId)}`, { method: 'DELETE' }),

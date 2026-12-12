@@ -144,6 +144,15 @@ src/
 
 ## 6. Architecture & Data Flow
 
+### Workflow Expansion Integration (2026-11-30)
+
+This subsection governs the expanded workflow. The historical transport below documents the legacy chat path. See the [123 implementation plan](../123-real-time-music-assistance/plan.md) and [v2 contract](../123-real-time-music-assistance/contracts/README.md).
+
+- Keep `AIHostChat.jsx` and the existing authenticated fetch SSE reader. The composer projects the command/skill registry from 122/123, handles keyboard list filtering and insertion, and dispatches only on Send. `/help` and `/clear` stay local. Clear resets visible conversation and references while retaining the 30-entry recall. Escape closes the menu before stopping work or closing the panel. Reopening the panel in the same session preserves progress.
+- Natural text submits explicit `protocolVersion: 2`. A `plan` is held until matching `done`; legacy `tool_call` events do not dispatch v2 effects. Render source metadata separately from user-facing status. A planning stream that drops never replays a mutation. Explicit quick commands and shipped skills enter the same local runner after validation by 122/123.
+- Render the executor's typed step/result/preview events. Confirm and Cancel operate on a specific preview. Start focus on Cancel. Retry a partial workflow by ID and step ID. The composer retains the original prompt on pre-execution delivery errors. Stop halts unstarted steps, including pending approval, while the runner can still reconcile a request already in flight.
+- The controller is session-scoped, independent of panel visibility and audio. Drop stale async callbacks on session change and keep the audio owner mounted through chat errors. Verify with keyboard selection and submit-only effects, account generation changes, duplicate/missing frame handling, stale approval and the [123 quickstart](../123-real-time-music-assistance/quickstart.md). (121 FR-004–005, FR-008–016.)
+
 ### Architectural Overview
 
 ```mermaid

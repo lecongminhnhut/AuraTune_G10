@@ -25,10 +25,10 @@ async function request(path, options = {}) {
 
 export const historyApi = {
   list: async (limit = 200) => (await request(`?limit=${limit}`))?.data,
-  listPage: async ({ limit = 50, cursor = null } = {}) => {
+  listPage: async ({ limit = 50, cursor = null, signal } = {}) => {
     const query = new URLSearchParams({ limit: String(limit) })
     if (cursor) query.set('cursor', cursor)
-    const payload = await request(`?${query}`)
+    const payload = await request(`?${query}`, { cache: 'no-store', signal })
     return { entries: payload?.data || [], nextCursor: payload?.nextCursor || null }
   },
   record: async (songId, listenedSeconds = 0) => (await request('', {

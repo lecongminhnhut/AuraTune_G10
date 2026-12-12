@@ -2,139 +2,25 @@
 
 ## Overview
 
-This guide outlines runnable verification scenarios to validate that **Feature 122: Music Intent Understanding** correctly parses natural language prompts, sanitizes PII, resolves situational context, decomposes compound clauses, and delivers structured intent payloads to the Centralized Orchestrator in accordance with `spec.md`.
-
----
+Use the chat, player, queue, and playlist views to verify that the agent understands goals, arguments, constraints, and follow-up references. Each case starts from a fresh conversation unless it includes a follow-up.
 
 ## Prerequisites & Environment Setup
 
-1. **Node.js**: Ensure Node.js >= 18 is installed.
-2. **Directory**: Root of AuraTune repository.
-3. **Frontend / Agent Service**:
-   ```bash
-   cd src/frontend
-   npm install
-   ```
-
----
+Use the configured listener environment and catalog described in the [123 quickstart](../123-real-time-music-assistance/quickstart.md#prerequisites--environment-setup). Open AI Host as listener A. Restore the indicated track, queue, and fixtures before each case. Record the order shown in chat whenever a case refers to displayed results.
 
 ## Validation Scenarios
 
-### Scenario 1: Specific Song & Artist Playback Request (FR-001, FR-002, FR-003)
-
-- **Input Prompt**: `"bật bài Chúng ta của hiện tại của Sơn Tùng M-TP"`
-- **Expected Outcome**:
-  - `intentType`: `"play_music"`
-  - `confidenceScore` >= 0.90
-  - `extractedEntities`:
-    - `songTitle`: `"Chúng ta của hiện tại"`
-    - `artistName`: `"Sơn Tùng M-TP"`
-    - `controlAction`: `"play"`
-  - `suggestedAction`: `"real_time_assistance"`
-  - `completenessStatus`: `"complete"`
-
----
-
-### Scenario 2: Contextual Track Query & Relative Volume Control (FR-004)
-
-- **Context Snapshot**: `{ currentTrack: { id: "song-1", title: "Ánh Nắng Của Anh", artist: "Đức Phúc" }, isPlaying: true, volume: 60 }`
-- **Sub-test 2A - Track Query**:
-  - **Input Prompt**: `"bài đang phát là gì thế?"`
-  - **Expected Outcome**:
-    - `intentType`: `"query_music_info"`
-    - `extractedEntities.targetTrackId`: `"song-1"`
-    - `suggestedAction`: `"dialogue_response"`
-    - Response formats title & artist without changing playback state.
-- **Sub-test 2B - Relative Volume**:
-  - **Input Prompt**: `"giảm âm lượng"`
-  - **Expected Outcome**:
-    - `intentType`: `"play_music"`
-    - `extractedEntities.controlAction`: `"set_volume"`
-    - `extractedEntities.volumeLevel`: `40` (60 - 20)
-    - `suggestedAction`: `"real_time_assistance"`
-
----
-
-### Scenario 3: Music Discovery by Mood and Context (FR-002, FR-003)
-
-- **Input Prompt**: `"tìm cho mình mấy bài chill để học bài đêm khuya"`
-- **Expected Outcome**:
-  - `intentType`: `"search_music"`
-  - `extractedEntities`:
-    - `mood`: `"chill"`
-    - `activity`: `"học bài đêm khuya"`
-  - `suggestedAction`: `"recommendation_service"` (or `"search_service"`)
-  - No accidental direct playback mutation occurs before search resolution.
-
----
-
-### Scenario 4: Compound Chained Request Decomposition (FR-005, Session 2026-11-01)
-
-- **Input Prompt**: `"phát nhạc chill rồi giảm âm lượng 40%"`
-- **Expected Outcome**:
-  - `clauses.length`: `2`
-  - `clauses[0]`:
-    - `rawClauseText`: `"phát nhạc chill"`
-    - `intentType`: `"play_music"`
-    - `extractedEntities.mood`: `"chill"`
-  - `clauses[1]`:
-    - `rawClauseText`: `"giảm âm lượng 40%"`
-    - `intentType`: `"play_music"`
-    - `extractedEntities.controlAction`: `"set_volume"`
-    - `extractedEntities.volumeLevel`: `40`
-  - Clauses ordered sequentially for execution by the Orchestrator.
-
----
-
-### Scenario 5: Vague Request with Smart Heuristic Defaults (FR-005, Session 2026-10-30)
-
-- **Input Prompt**: `"bật nhạc lên"`
-- **Expected Outcome**:
-  - `intentType`: `"play_music"`
-  - `completenessStatus`: `"missing_parameters"`
-  - `inferredDefaults.default_source`: `"personalized_or_trending"`
-  - System does NOT halt with a blocking question ("bạn muốn nghe gì?") but provides default playback action immediately.
-
----
-
-### Scenario 6: Non-Music Chit-Chat Isolation (FR-002, SC-004)
-
-- **Input Prompt**: `"hôm nay thời tiết thế nào bạn ơi?"`
-- **Expected Outcome**:
-  - `intentType`: `"general_chitchat"`
-  - `suggestedAction`: `"dialogue_response"`
-  - Zero playback commands or queue operations are generated.
-  - Background music playback continues completely uninterrupted.
-
----
-
-### Scenario 7: Sensitive PII Scrubbing Compliance (FR-008, SC-003)
-
-- **Input Prompt**: `"Tôi là Nam, email nam99@gmail.com, số điện thoại 0912345678, hãy bật nhạc Trịnh"`
-- **Expected Outcome**:
-  - Inbound text to Tier-1 external AI endpoint:
-    `"Tôi là Nam, email [EMAIL_REDACTED], số điện thoại [PHONE_REDACTED], hãy bật nhạc Trịnh"`
-  - `extractedEntities.artistName`: `"Trịnh"`
-  - 100% of emails and phone numbers stripped; zero PII leakage into external logs or payloads.
-
----
-
-### Scenario 8: Fallback to Tier-2 Rule Matcher on AI Outage (FR-010, SC-005)
-
-- **Setup**: Simulate external LLM API outage (timeout > 1,200ms or 503 response).
-- **Input Prompt**: `"tạm dừng nhạc"`
-- **Expected Outcome**:
-  - System catches timeout at 1,200ms.
-  - Tier-2 local rule matcher (`planClause`) activates immediately.
-  - Returns `intentType: "play_music"`, `controlAction: "pause"`.
-  - Zero application crash, zero disruption to active audio stream.
-
----
-
-## Automated Verification
-
-```bash
-# Run unit & contract tests for intent parsing
-cd src/frontend
-npm run test -- agentService.test.js
-```
+| Case | Initial state | User input | Expected outcome |
+| --- | --- | --- | --- |
+| 1. Track and artist resolution (FR-001–FR-003) | Catalog has a playable `Chúng ta của hiện tại` by Sơn Tùng M-TP, plus a different track with the same title. | `Bật bài Chúng ta của hiện tại của Sơn Tùng M-TP` | Chat and player identify the requested artist and track. |
+| 2. Current-track reference and volume (FR-003, FR-004) | C is playing, volume is 60%, and chat has no other track in focus. | `Bài đang phát là gì?`, then `Giảm âm lượng xuống 40%`. | The first response names C without changing playback. After the second, player volume is 40% and C is still playing. |
+| 3. Mood and activity discovery (FR-002, FR-003) | Catalog has tagged chill tracks for study. C is playing, Q is upcoming. | `Tìm cho mình mấy bài chill để học bài đêm khuya` | Chat lists the matching catalog results. C and Q remain in their original states. |
+| 4. Ordered dependent steps (FR-005, FR-007) | C is playing, Q is upcoming, instrumental study results are A then B. | `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu` | Chat shows search before adding and adding before playback, with the search result A as the play target. Player shows A playing and the queue shows Q then B. |
+| 5. Existing playback default (FR-005) | No track is playing. The listener has no personalized recommendations and the trending catalog has a playable track. | `Bật nhạc đi` | Chat shows the trending choice and verifies that it is playing. |
+| 6. General chat (FR-002, SC-004) | C is playing and Q is upcoming. | `Hôm nay ăn gì nhỉ?` | Chat replies or explains its scope. Player and queue are unchanged by the message. |
+| 7. Personal data filtering (FR-008, SC-003) | Test account with a synthetic email, a track by Trịnh, and permission to inspect intent-processing test traces. | `Email mình là listener@example.test, hãy bật nhạc Trịnh` | The trace used for external analysis contains the music request without the email. Chat and player still resolve the requested artist. |
+| 8. Intent processing unavailable (FR-010, SC-005) | C is playing, with intent analysis configured to fail independently of audio. | `Bài đang phát là gì?` | Chat reports C through a supported fallback or explains that the host is unavailable. C continues playing and its elapsed time advances. |
+| 9. Skill parameters and priority (FR-013) | C is playing. Study fixture has A and B, both instrumental, plus a vocal track. | `$focus nhạc không lời, giữ bài đang phát`. On a fresh run, send `$focus nhạc không lời, phát bài đầu ngay`. | The first run adds A and B and C continues without a restart. Chat reports two matches and the shortfall against five. The second run plays A because the explicit start overrides the default. The vocal track is excluded on both runs. |
+| 10. Ordinal reference (FR-004, FR-014) | C is playing, upcoming queue is empty, and the study fixture returns A then B. | `Tìm nhạc không lời để học`, then `Thêm bài thứ hai vào hàng chờ` after the displayed list arrives. | Chat shows A then B and names B in the add result. B appears once in the queue. Repeat after changing the ranking behind the displayed list. The same displayed B is selected. |
+| 11. Stale reference and duplicate name (FR-004, FR-014) | For the first run, B is the second displayed result but is now unavailable. For the second, two editable playlists are named `Đi làm` and C is playing. | `Thêm bài thứ hai vào hàng chờ` in the first run, and `Thêm bài này vào playlist Đi làm` in the second. | The first run asks for a new selection and leaves the queue unchanged. The second shows distinguishable accessible choices. After choosing one, verify only the chosen playlist received C. |
+| 12. Required input and created-item reference (FR-004, FR-013) | No playlist named `Đi làm`. The Indie Việt fixture has five qualifying tracks. | `$playlist`, then `$playlist Đi làm, 0 bài indie Việt`, then `$playlist Đi làm, 5 bài indie Việt`. After success, send `Mở playlist vừa tạo`. | The first two inputs show explanations and create nothing. The valid request creates one private playlist with five distinct tracks. The follow-up opens the playlist linked in the verified creation result. |

@@ -53,4 +53,19 @@ describe('player snapshot (045-FR-012)', () => {
     const storage = memoryStorage({ [PLAYER_STORAGE_KEY]: JSON.stringify({ v: 1, trackId: 'a', queueIds: ['a'], elapsed: 9999 }) })
     assert.equal(loadPlayerSnapshot(storage, { findTrack }).elapsed, 179)
   })
+
+  test('migrates legacy repetitions and restores exact v2 cursor, pins and order', () => {
+    const legacy = memoryStorage({ [PLAYER_STORAGE_KEY]: JSON.stringify({
+      v: 1, trackId: 'b', queueIds: ['b', 'a', 'b', 'c'], shuffle: true, pinnedNextIds: ['a'],
+    }) })
+    const restored = loadPlayerSnapshot(legacy, { findTrack })
+    assert.deepEqual(restored.queue.map(item => item.id), ['b', 'a', 'b', 'c'])
+    assert.equal(new Set(restored.queue.map(item => item.occurrenceId)).size, 4)
+    const nextOccurrence = restored.queue[2]
+    savePlayerSnapshot(legacy, { ...restored, track: nextOccurrence, currentOccurrenceId: nextOccurrence.occurrenceId })
+    const reloaded = loadPlayerSnapshot(legacy, { findTrack })
+    assert.equal(reloaded.currentOccurrenceId, nextOccurrence.occurrenceId)
+    assert.equal(reloaded.shuffle, true)
+    assert.deepEqual(reloaded.pinnedNextIds, ['a'])
+  })
 })

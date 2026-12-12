@@ -16,7 +16,7 @@ from urllib.parse import quote
 from urllib.request import Request as UrlRequest, urlopen
 
 from config import settings
-from agent import stream_agent, get_gemini_client
+from agent import stream_agent, stream_workflow, get_gemini_client
 from playlist_generator import PlaylistGenerationUnavailable, gemini_caller, generate_playlist as generate_ai_playlist, load_supabase_catalog
 from tools import CATALOG_TRACKS, CATALOG_PLAYLISTS
 from semantic_engine import SemanticEngine
@@ -39,6 +39,8 @@ app.add_middleware(
 class AgentChatRequest(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=1000, description="Nội dung yêu cầu từ người dùng")
     context: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Ngữ cảnh trình phát nhạc")
+    protocolVersion: Optional[int] = None
+    workflowId: Optional[str] = Field(default=None, min_length=1, max_length=128)
 
 class RecommendRequest(BaseModel):
     purpose: Optional[str] = None
@@ -207,8 +209,13 @@ async def health_check():
 
 @app.post("/ai/agent/stream")
 async def agent_stream(req: AgentChatRequest):
+    if req.protocolVersion is not None and (
+        req.protocolVersion != 2 or not req.workflowId or not req.prompt.strip() or len(req.prompt) > 500
+    ):
+        raise HTTPException(status_code=422, detail="Invalid workflow request")
+    stream = stream_workflow(req.prompt, req.workflowId) if req.protocolVersion == 2 else stream_agent(req.prompt, req.context)
     return StreamingResponse(
-        stream_agent(req.prompt, req.context),
+        stream,
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",

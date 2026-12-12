@@ -1,5 +1,26 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { parseWorkflowInput, workflowSuggestions } from '../../src/utils/agentWorkflowRegistry.js'
+
+test('v2 registry keeps ordinary text literal and checks built-in arguments before effects', () => {
+  for (const raw of ['rock/pop', '/library', '/library/liked', 'https://example.test/search', '$10', 'giá $10']) {
+    assert.deepEqual(workflowSuggestions(raw), [])
+    assert.equal(parseWorkflowInput(raw), null)
+  }
+  assert.equal(workflowSuggestions('/pa')[0].trigger, '/pause')
+  assert.equal(workflowSuggestions('$fo')[0].trigger, '$focus')
+  assert.match(parseWorkflowInput('/pausse').choices, /\/pause/)
+  assert.match(parseWorkflowInput('/pause now').error, /không nhận tham số/)
+  assert.match(parseWorkflowInput('$clean-queue', () => false).error, /chưa khả dụng/)
+  assert.match(parseWorkflowInput('$focus 21 bài').error, /1 đến 20/)
+  assert.match(parseWorkflowInput('$focus 5 bài, 9 bài').error, /nhiều số lượng/)
+  assert.match(parseWorkflowInput('$focus giữ bài đang phát, phát bài đầu ngay').error, /giữ bài/)
+  const focus = parseWorkflowInput('$focus nhạc không lời, giữ bài đang phát').intent
+  assert.equal(focus.constraints.keepCurrentPlayback, true)
+  assert.equal(focus.steps.find(step => step.op === 'catalog.search').args.limit, 5)
+  assert.equal(focus.steps.some(step => step.op === 'player.play'), false)
+  assert.equal(parseWorkflowInput('$playlist "Đi làm, sáng", 5 bài indie Việt').intent.steps[1].args.title, 'Đi làm, sáng')
+})
 
 describe('AIHostChatTerminalCommands (T036, T037, T038, T039)', () => {
   describe('/clear and /help interception (T036, T037 - FR-008)', () => {

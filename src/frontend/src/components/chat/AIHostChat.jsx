@@ -5,9 +5,27 @@ import PlaylistCard from '../playlist/PlaylistCard.jsx'
 import MarkdownRenderer from './MarkdownRenderer.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { runAgent } from '../../utils/agentService.js'
+import { requestWorkflow, runAgent } from '../../utils/agentService.js'
 import { executeTool } from './agentTools.js'
 import useSwipeDown from '../../hooks/useSwipeDown.js'
+import { currentAuthIdentity, verifyWorkflowSession } from '../../services/sessionApiClient.js'
+import { parseWorkflowInput, workflowSuggestions } from '../../utils/agentWorkflowRegistry.js'
+import { createWorkflowRunner, workflowProblem } from './agentWorkflowRunner.js'
+import { createAgentPlayerAdapter } from './agentPlayerAdapter.js'
+import { workflowPlan } from '../../../../shared/agentWorkflowContract.js'
+import AgentWorkflowProgress from './AgentWorkflowProgress.jsx'
+import { createAgentCatalogAdapter } from './agentCatalogAdapter.js'
+import { createAgentDiscoveryAdapter } from './agentDiscoveryAdapter.js'
+import { createAgentQueueAdapter } from './agentQueueAdapter.js'
+import { resolveWorkflowTrack, updateWorkflowReferences } from './agentWorkflowReferences.js'
+import { createAgentPlaylistRead } from './agentPlaylistRead.js'
+import { createAgentPlaylistAdapter } from './agentPlaylistAdapter.js'
+import { createAgentAlbumAdapter } from './agentAlbumAdapter.js'
+import { createAgentArtistAdapter } from './agentArtistAdapter.js'
+import { createAgentLibraryPreferences } from './agentLibraryPreferencesAdapter.js'
+import { createAgentLibraryRead } from './agentLibraryReadAdapter.js'
+import { createAgentHistoryAdapter, readWorkflowHistory } from './agentHistoryAdapter.js'
+import { createAgentNavigationAdapter } from './agentNavigationAdapter.js'
 
 const SPINNER = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 const THINKING_VERBS = ['Đang suy nghĩ', 'Đang phân tích', 'Đang chọn giai điệu', 'Đang lên kế hoạch']
@@ -21,6 +39,8 @@ export const SUGGESTIONS = [
 export const HELP_LINES = [
   ['/help', 'xem trợ giúp'],
   ['/clear', 'xóa màn hình'],
+  ['/', 'chọn lệnh tạm dừng, tiếp tục, chuyển bài hoặc xem hàng chờ'],
+  ['$', 'chọn skill $focus, $playlist hoặc $clean-queue'],
   ['↑ ↓', 'chọn lại lệnh đã gõ'],
   ['esc', 'dừng agent đang chạy / đóng'],
   ['y / n', 'trả lời câu hỏi xác nhận']
@@ -68,7 +88,7 @@ export class ChatErrorBoundary extends React.Component {
 /**
  * Inner AIHostChat UI Component
  */
-export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlaylistId, isPlaying }) {
+export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlaylistId, isPlaying, workflowVersion = 2 }) {
   const store = useStore()
   const player = usePlayer()
   const available = store.aiAvailable !== false
@@ -79,6 +99,8 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
   const [input, setInput] = useState('')
   const [running, setRunning] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const [dismissed, setDismissed] = useState(null)
+  const [highlight, setHighlight] = useState(0)
 
   const inputRef = useRef(null)
   const panelRef = useRef(null)
@@ -90,20 +112,29 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
   const contextRef = useRef({ store, player })
   contextRef.current = { store, player }
   const runningRef = useRef(false)
-  runningRef.current = running
-
-  const previousUserRef = useRef(currentUser?.id || null)
+  const activeWorkflow = useRef(null)
+  const scopedReferences = useRef({})
+  const workflowVersionEnabled = workflowVersion === 2 && import.meta.env?.VITE_USE_MOCKS !== 'true'
+  const authIdentity = currentAuthIdentity()
+  const useSessionKey = currentUser?.id ? currentUser.id + '/' + (authIdentity || '') : null
+  const previousUserRef = useRef(useSessionKey)
+  const sessionChanged = previousUserRef.current !== useSessionKey
 
   // Session wipe hook on logout or user switch (FR-010, SC-004)
   useEffect(() => {
     const prevUserId = previousUserRef.current
-    const currentUserId = currentUser?.id || null
+    const currentUserId = useSessionKey
 
     if (prevUserId !== currentUserId) {
       // Purge in-memory dialogue log and command history buffer
       setEntries([{ id: 'banner-0', kind: 'banner' }])
       historyRef.current = { items: [], index: -1 }
       setInput('')
+      setDismissed(null)
+      scopedReferences.current = {}
+      runnerRef.current?.clear()
+      activeWorkflow.current = null
+      runningRef.current = false
       if (abortRef.current) {
         abortRef.current.abort()
         abortRef.current = null
@@ -111,10 +142,13 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
       setRunning(false)
     }
     previousUserRef.current = currentUserId
-  }, [currentUser])
+  }, [useSessionKey])
 
   // Cleanup abort on unmount
-  useEffect(() => () => abortRef.current?.abort(), [])
+  useEffect(() => () => {
+    abortRef.current?.abort()
+    runnerRef.current?.clear()
+  }, [])
 
   // Timer loop for active thinking/running duration
   useEffect(() => {
@@ -130,6 +164,14 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     inputRef.current?.focus({ preventScroll: true })
 
     const onKeyDown = (event) => {
+      if (event.defaultPrevented) return
+      const workflow = controlsRef.current
+      if (workflow.pending && (event.key === 'Escape' || !workflow.input && /^[yn]$/i.test(event.key))) {
+        event.preventDefault()
+        onWorkflowControl({ workflowId: workflow.pending.workflowId, stepId: workflow.pending.stepId,
+          previewId: workflow.pending.preview.previewId, decision: /^y$/i.test(event.key) ? 'confirm' : 'cancel' })
+        return
+      }
       if (confirmRef.current) {
         if (event.key === 'Escape' || event.key === 'n' || event.key === 'N') {
           event.preventDefault()
@@ -145,7 +187,8 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
       if (event.key === 'Escape') {
         if (runningRef.current) {
           event.preventDefault()
-          abortRef.current?.abort()
+          if (activeWorkflow.current) onWorkflowControl({ workflowId: activeWorkflow.current, decision: 'stop' })
+          else abortRef.current?.abort()
         } else {
           onClose()
         }
@@ -190,6 +233,149 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
       items: entry.items.map((item) => (item.call.id === callId ? { ...item, ...patch } : item))
     }))
 
+  const runnerRef = useRef(null)
+  const controlsRef = useRef({})
+  const getAdapters = () => {
+    if (!contextRef.current.player.readAgentPlayer) return {}
+    const getPlayer = () => contextRef.current.player
+    const getStore = () => contextRef.current.store
+    const resolveTrack = (id, input) => resolveWorkflowTrack(id, input, getPlayer)
+    const player = createAgentPlayerAdapter({ getPlayer, resolveTrack })
+    const queue = createAgentQueueAdapter({ getPlayer, resolveTrack })
+    const playlists = createAgentPlaylistAdapter({ getStore, player, queue, resolveTrack })
+    const { collection: album, ...albums } = createAgentAlbumAdapter({ getStore, player, queue })
+    const { collection: artist, ...artists } = createAgentArtistAdapter({ getStore, player, queue })
+    return {
+      ...player, ...queue,
+      ...createAgentCatalogAdapter(),
+      ...createAgentDiscoveryAdapter({ getStore, history: async input => (await readWorkflowHistory(input)).map(entry => ({ id: entry.trackId })) }),
+      ...createAgentPlaylistRead(),
+      ...playlists, ...albums, ...artists,
+      ...createAgentHistoryAdapter({ player }),
+      ...createAgentLibraryPreferences({ getStore, resolveTrack }),
+      ...createAgentLibraryRead({ getStore, resolveTrack }),
+      ...createAgentNavigationAdapter(),
+      'catalog.collection': input => {
+        if (input.args.kind === 'album') return album(input)
+        if (input.args.kind === 'artist') return artist(input)
+        return playlists['catalog.collection'](input)
+      },
+    }
+  }
+  const supports = (ops) => ops.every(op => Object.hasOwn(getAdapters(), op))
+  const options = workflowVersionEnabled && !sessionChanged && !running && input !== dismissed ? workflowSuggestions(input, supports) : []
+  const currentOption = options[Math.min(highlight, options.length - 1)]
+  const workflowPending = entries.find(entry => entry.kind === 'workflow' && entry.pending)
+  controlsRef.current = { input, pending: workflowPending ? { workflowId: workflowPending.id, ...workflowPending.pending } : null }
+
+  const setBusy = (value) => {
+    runningRef.current = value
+    setRunning(value)
+  }
+  if (!runnerRef.current) {
+    runnerRef.current = createWorkflowRunner({
+      sessionIdentity: currentAuthIdentity,
+      authorize: async (signal) => {
+        if (!await verifyWorkflowSession(signal)) throw workflowProblem('Phiên đăng nhập không còn hiệu lực.', 'UNAUTHORIZED')
+      },
+      getAdapters,
+      resolveLocal: (prompt) => parseWorkflowInput(prompt, supports)?.intent,
+      onEvent: (event, source, definition) => {
+        const id = event.workflowId
+        if (event.type === 'step') {
+          if (event.result.status === 'completed') {
+            scopedReferences.current = updateWorkflowReferences(scopedReferences.current, event.result.verified, definition)
+          }
+          updateEntry(id, entry => ({
+            ...entry, source, status: 'executing', steps: { ...entry.steps, [event.stepId]: event.result },
+            pending: event.result.status === 'waiting_for_confirmation' ? entry.pending : null, summary: null,
+          }))
+        } else if (event.type === 'preview') {
+          updateEntry(id, entry => ({ ...entry, pending: { stepId: event.stepId, preview: event.preview } }))
+        } else if (event.type === 'workflow_end') {
+          activeWorkflow.current = null
+          setBusy(false)
+          updateEntry(id, entry => ({ ...entry, status: 'finished', summary: event.summary, pending: null }))
+        }
+      },
+    })
+  }
+
+  function onWorkflowControl(command) {
+    if (command.decision === 'stop' && activeWorkflow.current === command.workflowId && abortRef.current) {
+      abortRef.current.abort()
+      return
+    }
+    if (command.decision === 'retry') {
+      if (runningRef.current) return
+      activeWorkflow.current = command.workflowId
+      setBusy(true)
+    }
+    const result = runnerRef.current.control(command)
+    if (command.decision === 'retry' && !result) {
+      activeWorkflow.current = null
+      setBusy(false)
+    }
+  }
+
+  async function runWorkflow(prompt) {
+    if (runningRef.current) return
+    const parsed = parseWorkflowInput(prompt, supports)
+    const error = parsed?.error ? parsed.error + (parsed.choices ? ' Bạn có thể dùng ' + parsed.choices + '.' : '') : null
+    const session = currentAuthIdentity()
+    const id = 'workflow-' + (crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'))
+    setEntries(list => [
+      ...list, { id: newId('user'), kind: 'user', text: prompt },
+      { id, kind: 'workflow', status: error || !session ? 'finished' : 'planning', steps: {}, text: '',
+        error: error || (!session ? 'Vui lòng đăng nhập để sử dụng AI Host.' : null) },
+    ])
+    if (error || !session) return
+
+    activeWorkflow.current = id
+    const controller = new AbortController()
+    abortRef.current = controller
+    setBusy(true)
+    const startContext = { player: contextRef.current.player.readAgentPlayer?.(), references: scopedReferences.current }
+    let admitted = false
+    try {
+      if (!await verifyWorkflowSession(controller.signal) || session !== currentAuthIdentity()) {
+        throw workflowProblem('Phiên đăng nhập không còn hiệu lực.', 'UNAUTHORIZED')
+      }
+      let turn
+      if (!parsed?.intent) {
+        turn = await requestWorkflow(prompt, { workflowId: id, signal: controller.signal, onEvent(event) {
+          if (event.type === 'text') updateEntry(id, entry => ({ ...entry, text: entry.text + event.delta }))
+        } })
+        updateEntry(id, entry => ({ ...entry, source: turn.terminal.source }))
+        if (!turn.plan) {
+          updateEntry(id, entry => ({ ...entry, status: 'finished', summary: {
+            unavailable: 'Lập kế hoạch tạm thời không khả dụng.',
+            needs_clarification: 'Hãy bổ sung mục hoặc thao tác bạn muốn thực hiện.',
+          }[turn.terminal.outcome] }))
+          return
+        }
+      }
+      controller.signal.throwIfAborted()
+      abortRef.current = null
+      const execution = runnerRef.current.start({ prompt, turn, startContext, expectedSession: session,
+        ...(parsed?.intent ? { localPlan: workflowPlan(id, parsed.intent) } : {}) })
+      admitted = true
+      await execution
+    } catch (reason) {
+      if (session !== currentAuthIdentity()) return
+      const stopped = controller.signal.aborted
+      updateEntry(id, entry => ({ ...entry, status: 'finished', summary: stopped ? 'Đã dừng.' : null,
+        error: stopped ? null : reason.workflowResult?.summary || 'Không nhận được kế hoạch hoàn chỉnh từ AI Host.',
+        planningRetry: !stopped && !reason.workflowResult && !parsed?.intent ? prompt : null }))
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null
+      if (!admitted && activeWorkflow.current === id) {
+        activeWorkflow.current = null
+        setBusy(false)
+      }
+    }
+  }
+
   const answerConfirm = (accepted) => {
     const pending = confirmRef.current
     if (!pending) return
@@ -212,6 +398,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     })
 
   const runPrompt = async (prompt) => {
+    if (abortRef.current) return
     // Challenge unauthenticated visitors per FR-001
     if (!currentUser) {
       setEntries((previous) => [
@@ -231,7 +418,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     abortRef.current = controller
     const startedAt = Date.now()
     setNow(startedAt)
-    setRunning(true)
+    setBusy(true)
 
     setEntries((previous) => [
       ...previous,
@@ -274,6 +461,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     }
 
     try {
+      const receivedCalls = new Set()
       for await (const event of runAgent(prompt, { context, signal: controller.signal })) {
         if (controller.signal.aborted) break
         if (!event) continue
@@ -284,19 +472,24 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
             thinking: [...entry.thinking, event.text]
           }))
         } else if (event.type === 'tool_call') {
+          if (!event.id || receivedCalls.has(event.id)) continue
+          receivedCalls.add(event.id)
+          const needsConfirmation = event.confirm || event.name === 'clear_queue'
           endThinking()
           updateEntry(runId, (entry) => ({
             ...entry,
             items: [
               ...entry.items,
-              { call: event, state: event.confirm ? 'confirm' : 'running', output: '' }
+              { call: event, state: needsConfirmation ? 'confirm' : 'running', output: '' }
             ]
           }))
-          if (event.confirm && !(await askConfirm(controller.signal))) {
+          if (needsConfirmation && !(await askConfirm(controller.signal))) {
             updateItem(runId, event.id, { state: 'skipped', output: 'Đã hủy theo yêu cầu' })
             if (controller.signal.aborted) break
             continue
           }
+          if (controller.signal.aborted) break
+          updateEntry(runId, (entry) => ({ ...entry, retryPrompt: null }))
           updateItem(runId, event.id, { state: 'running' })
           const result = executeTool(event, contextRef.current)
           updateItem(runId, event.id, {
@@ -341,30 +534,35 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
         endedAt: Date.now()
       }))
     } finally {
-      abortRef.current = null
-      setRunning(false)
-      inputRef.current?.focus({ preventScroll: true })
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setBusy(false)
+        inputRef.current?.focus({ preventScroll: true })
+      }
     }
   }
 
   const submit = (value) => {
     const prompt = value.trim()
-    if (!prompt || running || !available) return
+    if (!prompt || sessionChanged || runningRef.current || !workflowVersionEnabled && !available) return
 
     // Cap at 30 items for history ring buffer (FR-008)
     const history = historyRef.current
     history.items = [prompt, ...history.items.filter((item) => item !== prompt)].slice(0, 30)
     history.index = -1
     setInput('')
+    setDismissed(null)
 
     // Client-side /clear command (FR-008)
-    if (prompt === '/clear') {
+    if (prompt.toLowerCase() === '/clear') {
+      runnerRef.current.clear()
+      scopedReferences.current = {}
       setEntries([{ id: newId('banner'), kind: 'banner' }])
       return
     }
 
     // Client-side /help command (FR-008)
-    if (prompt === '/help') {
+    if (prompt.toLowerCase() === '/help') {
       setEntries((previous) => [
         ...previous,
         { id: newId('user'), kind: 'user', text: prompt },
@@ -373,10 +571,27 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
       return
     }
 
-    runPrompt(prompt)
+    if (workflowVersionEnabled) runWorkflow(prompt)
+    else runPrompt(prompt)
   }
 
   const onInputKeyDown = (event) => {
+    if (event.nativeEvent.isComposing) return
+    if (options.length && event.key === 'Escape') {
+      event.preventDefault()
+      setDismissed(input)
+      return
+    }
+    if (options.length && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault()
+      setHighlight((highlight + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length)
+      return
+    }
+    if (currentOption && !event.shiftKey && (event.key === 'Tab' || event.key === 'Enter' && input.trim() !== currentOption.trigger)) {
+      event.preventDefault()
+      chooseOption(currentOption)
+      return
+    }
     if (confirmRef.current && ['y', 'Y', 'n', 'N', 'Enter'].includes(event.key) && !input) {
       event.preventDefault()
       answerConfirm(event.key === 'y' || event.key === 'Y' || event.key === 'Enter')
@@ -399,6 +614,13 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
       history.index -= 1
       setInput(history.index >= 0 ? history.items[history.index] : '')
     }
+  }
+
+  function chooseOption(option) {
+    setInput(option.trigger)
+    setDismissed(option.trigger)
+    setHighlight(0)
+    inputRef.current?.focus({ preventScroll: true })
   }
 
   if (!isOpen) return null
@@ -461,7 +683,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
           aria-live="polite"
           className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 font-mono text-[12px] leading-[1.7] text-zinc-300 scrollbar-thin"
         >
-          {entries.map((entry) => {
+          {(sessionChanged ? [{ id: 'banner-reset', kind: 'banner' }] : entries).map((entry) => {
             if (entry.kind === 'banner') return <BannerEntry key={entry.id} />
             if (entry.kind === 'help') return <HelpEntry key={entry.id} />
             if (entry.kind === 'auth_challenge') {
@@ -484,6 +706,11 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
                   <span className="whitespace-pre-wrap">{entry.text}</span>
                 </p>
               )
+            }
+            if (entry.kind === 'workflow') {
+              return <AgentWorkflowProgress key={entry.id} entry={entry} visible={isOpen}
+                onControl={onWorkflowControl} onPlanningRetry={runWorkflow} onPlayPlaylist={onPlayPlaylist}
+                isPlaying={isPlaying} currentPlaylistId={currentPlaylistId} store={store} />
             }
             return (
               <AgentRunEntry
@@ -517,13 +744,27 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
                 <button
                   key={item}
                   type="button"
-                  onClick={() => submit(item)}
+                  onClick={() => { setInput(item); inputRef.current?.focus() }}
                   className="shrink-0 rounded-md border border-white/10 px-2 py-1 font-mono text-[10px] text-zinc-400 transition hover:border-sky-300/30 hover:text-sky-100"
                 >
                   {item}
                 </button>
               ))}
             </div>
+          )}
+          {options.length > 0 && (
+            <ul role="listbox" id="agent-workflow-suggestions" aria-label={input.trimStart().startsWith('$') ? 'Skill của AuraTune' : 'Lệnh nhanh'}
+              className="mb-2 max-h-48 overflow-y-auto rounded-lg border border-white/10 bg-[#151722] text-xs">
+              {options.map((item, index) => (
+                <li key={item.trigger} id={'agent-workflow-option-' + index} role="option"
+                  aria-selected={item === currentOption}
+                  className={'cursor-pointer px-3 py-2 ' + (item === currentOption ? 'bg-sky-300/15' : '')}
+                  onMouseDown={event => event.preventDefault()} onClick={() => chooseOption(item)}>
+                  <span className="font-mono text-sky-100">{item.trigger}</span> · {item.description}
+                  {!item.available && <span className="ml-1 text-amber-300">Chưa khả dụng</span>}
+                </li>
+              ))}
+            </ul>
           )}
           <form
             onSubmit={(event) => {
@@ -551,15 +792,22 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
               }
               rows={1}
               maxLength={500}
-              value={input}
-              disabled={!available}
+              value={sessionChanged ? '' : input}
+              disabled={!workflowVersionEnabled && !available}
+              aria-controls={options.length ? 'agent-workflow-suggestions' : undefined}
+              aria-autocomplete={workflowVersionEnabled ? 'list' : undefined}
+              aria-activedescendant={currentOption ? 'agent-workflow-option-' + Math.min(highlight, options.length - 1) : undefined}
               onChange={(event) => {
                 setInput(event.target.value)
+                setDismissed(null)
+                setHighlight(0)
                 historyRef.current.index = -1
               }}
               onKeyDown={onInputKeyDown}
               className="block max-h-28 min-h-[22px] w-full resize-none bg-transparent text-base leading-[22px] text-zinc-100 outline-none placeholder:text-zinc-600 disabled:cursor-not-allowed md:text-[12.5px]"
             />
+            {workflowVersionEnabled && <button type="submit" disabled={running || !input.trim()}
+              className="text-sky-200 disabled:text-zinc-600">Gửi</button>}
           </form>
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 px-1 font-mono text-[9.5px] text-zinc-600">
             <span>⏎ gửi</span>
@@ -692,13 +940,15 @@ export function AgentRunEntry({
             </span>
             <span>
               <span className="font-semibold text-zinc-100">{call.name}</span>
-              <span className="text-zinc-500">{call.label.slice(call.name.length)}</span>
+              <span className="text-zinc-500">
+                {call.label?.slice(call.name.length) ?? `(${Object.values(call.args || {}).map((value) => JSON.stringify(value)).join(', ')})`}
+              </span>
             </span>
           </p>
           {state === 'confirm' ? (
             <div className="ml-4 mt-1 rounded-md border border-amber-300/25 bg-amber-300/[0.05] px-3 py-2">
               <p className="text-amber-100">
-                ? {call.confirm} <span className="text-zinc-500">[y/N]</span>
+                ? {typeof call.confirm === 'string' ? call.confirm : 'Xóa tất cả bài trong hàng chờ?'} <span className="text-zinc-500">[y/N]</span>
               </p>
               <div className="mt-2 flex gap-2">
                 <button

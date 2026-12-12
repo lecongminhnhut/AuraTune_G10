@@ -14,6 +14,8 @@ import { AppStoreProvider, useStore } from './context/AppStore.jsx'
 import { PlayerContext } from './context/PlayerContext.jsx'
 import { loginPath, navigate, useLocation } from './utils/navigation.jsx'
 import { shareLink, shareMessage, trackSharePath } from './utils/share.js'
+import { sessionIdentity } from './services/sessionApiClient.js'
+import { playThresholdSeconds } from './utils/playback.js'
 import { MAX_QUEUE_ITEMS } from './utils/queue.js'
 
 const UNAVAILABLE_MESSAGE = 'Bài hát này hiện không khả dụng.'
@@ -72,23 +74,40 @@ function AppShell() {
     openQueue()
   }, [store.currentUser, pathname])
 
-  // Ghi lịch sử nghe (041-FR-014): một phiên nghe chỉ thành lượt phát khi trình phát báo đã nghe liên tục
-  // 30 giây hoặc nửa bài (playCounted). Thời lượng nghe được cập nhật khi đổi bài, tạm dừng hoặc rời trang.
+  // Group 071 owns qualified play counting. Recovery can return to a prior media key.
   const sessionRef = useRef(null)
+  const countedPlays = useRef(new Map())
+  const historyOwner = useRef({ scope: null, mediaKey: null, from: 0 })
   const userId = store.currentUser?.id
   const { recordPlay, updateListened, rememberTracks } = store
-  const playSessionKey = `${userId}:${player.track.id}:${player.playKey}`
+  const scope = sessionIdentity(store.state.session) ?? userId
+  const playSessionKey = `${player.track.id}:${player.playKey}`
 
   useEffect(() => {
+    const owner = historyOwner.current
+    if (owner.scope !== scope) {
+      historyOwner.current = { scope, mediaKey: playSessionKey, from: player.listened }
+      countedPlays.current.clear()
+      sessionRef.current = null
+    } else if (owner.mediaKey !== playSessionKey) {
+      historyOwner.current = { scope, mediaKey: playSessionKey, from: 0 }
+    }
     const session = sessionRef.current
     if (session && session.key !== playSessionKey) {
       updateListened(session.entryId, session.listened)
       sessionRef.current = null
     }
-    if (!userId || !player.playCounted) return
-    if (sessionRef.current) sessionRef.current.listened = player.listened
-    else sessionRef.current = { key: playSessionKey, entryId: recordPlay(player.track.id, player.listened), listened: player.listened }
-  }, [playSessionKey, userId, player.playCounted, player.listened, player.track.id, recordPlay, updateListened])
+    const listened = Math.max(0, player.listened - historyOwner.current.from)
+    if (!userId || !player.playCounted || listened < playThresholdSeconds(player.duration)) return
+    if (sessionRef.current) sessionRef.current.listened = listened
+    else {
+      const existing = countedPlays.current.get(playSessionKey)
+      const entryId = existing ?? recordPlay(player.track.id, listened)
+      countedPlays.current.set(playSessionKey, entryId)
+      if (countedPlays.current.size > 40) countedPlays.current.delete(countedPlays.current.keys().next().value)
+      sessionRef.current = { key: playSessionKey, entryId, listened }
+    }
+  }, [playSessionKey, scope, userId, player.playCounted, player.listened, player.duration, player.track.id, recordPlay, updateListened])
 
   // Bài từ danh mục Supabase (vd. phát từ Tìm kiếm) được ghi nhớ để Lịch sử và việc khôi phục trình phát nhận ra.
   useEffect(() => {
@@ -100,7 +119,7 @@ function AppShell() {
     if (!player.isPlaying) flush()
     window.addEventListener('pagehide', flush)
     return () => window.removeEventListener('pagehide', flush)
-  }, [player.isPlaying, updateListened])
+  }, [player.isPlaying, scope, updateListened])
 
   const requireLogin = (message = 'Bạn cần đăng nhập để dùng tính năng này.') => {
     store.toast(message, 'error')

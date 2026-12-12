@@ -29,7 +29,19 @@ const toColumns = (patch) => {
 
 export function createPlaylistRepository(client = supabase) {
   const requireDb = () => { if (!client) throw missingDb(); return client; };
+  const scopedRpc = async (method, principal, args) => {
+    const { data, error } = await requireDb().rpc('playlist_workflow_' + method, {
+      p_actor: principal.id, p_session: principal.session_id, p_device: principal.device, ...args,
+    });
+    if (error) throw error;
+    return data;
+  };
   return {
+    workflowCreate: (principal, key, title, description) =>
+      scopedRpc('create', principal, { p_key: key, p_title: title, p_description: description }),
+    workflowReceipt: (principal, key) => scopedRpc('receipt', principal, { p_key: key }),
+    workflowAccess: (principal, id, action, expected = null, args = {}) =>
+      scopedRpc('access', principal, { p_playlist: id, p_action: action, p_expected: expected, p_args: args }),
     async listOwned(userId) {
       const { data, error } = await requireDb().from('playlists').select('*').eq('user_id_creator', userId).eq('is_official', false).order('updated_at', { ascending: false });
       if (error) throw error;
