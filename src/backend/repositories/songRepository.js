@@ -9,7 +9,7 @@ import { demoSongs } from '../data/demoSongs.js';
 const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205']);
 const INVALID_INPUT_CODES = new Set(['22P02']); // ví dụ: song_id là bigint nhưng mã truyền vào là 't1'
 const MISSING_RELATION_CODES = new Set(['42703', 'PGRST200']); // thiếu cột hoặc quan hệ để nhúng album/nghệ sĩ
-const SONG_SELECT = '*, song_id:song_id::text, albums(album_id, title, image_url, release_date, artists(artist_id, name))';
+const SONG_SELECT = '*, song_id:song_id::text, management_artist_id:management_artist_id::text, albums(album_id, title, image_url, release_date, artists(artist_id, name))';
 
 let songsTableMissing = false;
 
@@ -58,7 +58,7 @@ export function normalizeSong(row) {
 async function withManagerVisibility(rows, client = supabase) {
   const ids=[...new Set(rows.filter(row=>row.management_artist_id!=null).map(row=>String(row.management_artist_id)))];
   if(!ids.length)return rows;
-  const {data,error}=await client.from('artist_profile_public').select('id').in('id',ids);
+  const {data,error}=await client.from('artist_profile_public').select('id:id::text').in('id',ids);
   if(error && !MISSING_TABLE_CODES.has(error.code))throw new SongLookupError(error);
   const visible=new Set((data || []).map(row=>String(row.id)));
   return rows.map(row=>({...row,manager_public:row.management_artist_id!=null && visible.has(String(row.management_artist_id))}));
@@ -68,12 +68,30 @@ let embedUnavailable = false;
 
 // Lấy kèm album/nghệ sĩ; nếu Supabase chưa có quan hệ để nhúng thì đọc riêng bảng songs.
 async function selectSongs(applyFilter, client = supabase) {
-  if (!embedUnavailable) {
-    const result = await applyFilter(client.from('songs').select(SONG_SELECT));
-    if (!result.error || !MISSING_RELATION_CODES.has(result.error.code)) return result;
-    embedUnavailable = true;
+  let withEmbed = !embedUnavailable;
+  let withManagerId = true;
+  while (true) {
+    const select = withEmbed
+      ? (withManagerId ? SONG_SELECT : SONG_SELECT.replace('management_artist_id:management_artist_id::text, ', ''))
+      : `*, song_id:song_id::text${withManagerId ? ', management_artist_id:management_artist_id::text' : ''}`;
+    const result = await applyFilter(client.from('songs').select(select));
+    if (!result.error) return result;
+    if (result.error.code === '42703' && withManagerId &&
+        result.error.message?.includes('management_artist_id')) {
+      withManagerId = false;
+      continue;
+    }
+    if (withEmbed && MISSING_RELATION_CODES.has(result.error.code)) {
+      withEmbed = false;
+      embedUnavailable = true;
+      continue;
+    }
+    if (result.error.code === '42703' && withManagerId) {
+      withManagerId = false;
+      continue;
+    }
+    return result;
   }
-  return applyFilter(client.from('songs').select('*, song_id:song_id::text'));
 }
 
 // Đọc theo từng trang, sắp theo song_id để không bỏ sót hay lặp bài nào giữa các trang.

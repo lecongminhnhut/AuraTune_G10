@@ -36,13 +36,16 @@ test('AI lyric mapping and fallback exclude hidden, restricted and unverified ma
   ])
   const repository = createLyricsSearchRepository(client)
   const items = ['1', '2', '3', '4', '5'].map((id) => ({ id, matched_lyric: 'rain falls tonight' }))
-  assert.deepEqual((await repository.mapAiResults(items)).data.map((item) => item.id), ['1', '5'])
-  assert.deepEqual((await repository.searchFallback({ query: 'rain falls tonight' })).data.map((item) => item.id), ['5', '1'])
+  assert.deepEqual((await repository.mapAiResults(items)).data.map((item) => item.id), ['1'])
+  assert.deepEqual((await repository.searchFallback({ query: 'rain falls tonight' })).data.map((item) => item.id), ['1'])
+  const ready = createLyricsSearchRepository(client, { managedMediaReady: true })
+  assert.deepEqual((await ready.mapAiResults(items)).data.map((item) => item.id), ['1', '5'])
+  assert.deepEqual((await ready.searchFallback({ query: 'rain falls tonight' })).data.map((item) => item.id), ['5', '1'])
 })
 
 test('lyric searches recheck visibility after a cached candidate is hidden', async () => {
   const rows = [song('7', { management_artist_id: '7', artist_preference: 'active' })]
-  const repository = createLyricsSearchRepository(clientFor(rows))
+  const repository = createLyricsSearchRepository(clientFor(rows), { managedMediaReady: true })
   assert.equal((await repository.mapAiResults([{ id: '7', matched_lyric: 'rain' }])).data.length, 1)
   rows[0].artist_preference = 'hidden'
   assert.deepEqual((await repository.mapAiResults([{ id: '7', matched_lyric: 'rain' }])).data, [])

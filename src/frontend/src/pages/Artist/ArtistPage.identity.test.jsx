@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArtistIdentity } from './ArtistPage.jsx';
-import { loadPlayableArtistSong } from '../../utils/artistPlayback.js';
+import { loadPlayableArtistSong, pendingArtistSongOutcome } from '../../utils/artistPlayback.js';
 import { decodeArtistRouteId } from '../../utils/artistRoute.js';
 
 const artist = { id: '9007199254740993', name: 'Public Artist', imageUrl: null, biography: null };
@@ -50,4 +50,11 @@ test('featured song requires fresh active metadata before it can enter the playe
   assert.equal(await loadPlayableArtistSong('17', {
     fetchMetadata: async () => ({ id: '18', is_active: true }), trackStatus: () => 'active',
   }), null);
+});
+
+test('featured song waits for catalog then releases an unplayable selection', () => {
+  assert.equal(pendingArtistSongOutcome(false, null, false), 'waiting');
+  assert.equal(pendingArtistSongOutcome(true, null, false), 'unavailable');
+  assert.equal(pendingArtistSongOutcome(true, { id: '17' }, false), 'unavailable');
+  assert.equal(pendingArtistSongOutcome(true, { id: '17' }, true), 'play');
 });

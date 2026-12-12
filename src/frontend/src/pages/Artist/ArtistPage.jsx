@@ -8,7 +8,7 @@ import { copyArtistLink } from '../../utils/artistRoute.js'
 import { loadArtistSection } from '../../services/artistProfileService.js'
 import { Link } from '../../utils/navigation.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
-import { loadPlayableArtistSong } from '../../utils/artistPlayback.js'
+import { loadPlayableArtistSong, pendingArtistSongOutcome } from '../../utils/artistPlayback.js'
 
 function safeImage(value) {
   try {
@@ -96,12 +96,15 @@ export default function ArtistPage({ artistId }) {
     setPendingSongId(item.id)
   }
   useEffect(() => {
-    if (!pendingSongId || !player.catalogReadyForPlayback || !store.isPlayable(pendingSongId)) return
+    if (!pendingSongId) return
     const track = store.findTrack(pendingSongId)
+    const outcome = pendingArtistSongOutcome(player.catalogReadyForPlayback, track, store.isPlayable(pendingSongId))
+    if (outcome === 'waiting') return
     pendingRef.current = null
     setPendingSongId(null)
-    player.playTrack(track)
-  }, [pendingSongId, player.catalogReadyForPlayback, store.findTrack, store.isPlayable, player.playTrack])
+    if (outcome === 'play') player.playTrack(track)
+    else store.toast('Bài hát này hiện không khả dụng.', 'error')
+  }, [pendingSongId, player.catalogReadyForPlayback, store.findTrack, store.isPlayable, store.toast, player.playTrack])
   useEffect(() => {
     pendingRef.current = null
     setPendingSongId(null)

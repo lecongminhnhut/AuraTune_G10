@@ -23,7 +23,7 @@ class FakeResponse:
 
 
 class LyricsVisibilityTests(unittest.TestCase):
-    def search(self, songs, artists, *, limit=1, offset=0):
+    def search(self, songs, artists, *, limit=1, offset=0, managed_media_ready=False):
         requests = []
 
         def urlopen(request, timeout):
@@ -40,7 +40,8 @@ class LyricsVisibilityTests(unittest.TestCase):
                 patch.object(main.settings, "INTERNAL_API_KEY", "internal"), \
                 patch.object(main, "urlopen", side_effect=urlopen):
             result = asyncio.run(main.search_lyrics(
-                main.LyricsSearchRequest(query="đúng lời", limit=limit, offset=offset),
+                main.LyricsSearchRequest(query="đúng lời", limit=limit, offset=offset,
+                                         managed_media_ready=managed_media_ready),
                 SimpleNamespace(headers={"X-Internal-Api-Key": "internal"}),
             ))
         return result, requests
@@ -71,8 +72,10 @@ class LyricsVisibilityTests(unittest.TestCase):
             {"song_id": "1", "lyrics": "đúng lời", "management_artist_id": "10", "artist_preference": "active"},
             {"song_id": "2", "lyrics": "đúng lời", "management_artist_id": "11", "artist_preference": "active"},
         ]
-        result, _ = self.search(songs, [{"id": "11"}])
+        result, _ = self.search(songs, [{"id": "11"}], managed_media_ready=True)
         self.assertEqual([item["id"] for item in result["data"]], ["2"])
+        disabled, _ = self.search(songs, [{"id": "11"}])
+        self.assertEqual(disabled["data"], [])
 
 
 if __name__ == "__main__":

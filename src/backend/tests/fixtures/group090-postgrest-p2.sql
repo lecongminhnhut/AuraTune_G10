@@ -28,7 +28,8 @@ CREATE VIEW artist_profile_public AS SELECT artist_id AS id FROM artists WHERE p
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT SELECT ON songs, albums, artists, artist_profile_public TO anon;
 
-INSERT INTO artists VALUES (7, 'Public artist', true), (8, 'Private artist', false);
+INSERT INTO artists VALUES (7, 'Public artist', true), (8, 'Private artist', false),
+  (9007199254740993, 'Bigint public artist', true);
 INSERT INTO songs (song_id, title, lyrics, is_active, total_plays)
 VALUES (1, 'Hidden match', 'đúng lời', false, 10000);
 INSERT INTO songs (song_id, title, lyrics)
@@ -40,5 +41,7 @@ VALUES (1001, 'Public match', 'đúng lời', 10),
 INSERT INTO songs (song_id, title, lyrics, management_artist_id, artist_preference, total_plays)
 VALUES (2000, 'Managed public', 'đúng lời', 7, 'active', 100),
        (2001, 'Managed private', 'đúng lời', 8, 'active', 200);
+INSERT INTO songs (song_id, title, management_artist_id, artist_preference, total_plays)
+VALUES (3000, 'Bigint managed artist', 9007199254740993, 'active', 50);
 INSERT INTO songs (song_id, title, total_plays)
 VALUES (9007199254740993, 'Bigint legacy', 500);

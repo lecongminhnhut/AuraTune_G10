@@ -92,7 +92,7 @@ async function readRows(table, columns, order, filter = (query) => query) {
 
 async function readPublicArtists() {
   try {
-    return await readRows('artist_profile_public', 'id,name,biography,image_url', 'id');
+    return await readRows('artist_profile_public', 'id:id::text,name,biography,image_url', 'id');
   } catch (error) {
     // Older deployments have no public artist profile route backed by this view.
     if (error.code === 'PGRST205' || error.code === '42P01') return [];

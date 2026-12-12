@@ -17,7 +17,7 @@ import statsRoutes from './routes/statsRoutes.js';
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import moodRecommendationRoutes from './routes/moodRecommendationRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
-import lyricsSearchRoutes from './routes/lyricsSearchRoutes.js';
+import {createLyricsSearchRouter} from './routes/lyricsSearchRoutes.js';
 import playlistRoutes from './routes/playlistRoutes.js';
 import artistRoutes from './routes/artistRoutes.js';
 import userRoutes from './routes/userRoutes.js';
@@ -107,7 +107,7 @@ app.use('/api/v1/users/me/stats', statsRoutes);
 app.use('/api/v1/recommendations/mood-context', moodRecommendationRoutes);
 app.use('/api/v1/recommendations', recommendationRoutes);
 app.use('/api/v1', searchRoutes);
-app.use('/api/v1', lyricsSearchRoutes);
+app.use('/api/v1', createLyricsSearchRouter(localRuntime || managedRuntime || {}));
 app.use('/api/v1', playlistRoutes);
 // Group 040 Music Player: persisted play events (041-FR-014)
 app.use('/api/v1/users/me/history', historyRoutes);

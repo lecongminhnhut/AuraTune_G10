@@ -4,7 +4,7 @@ import { validateLyricQuery } from '../utils/lyricsSearch.js'
 
 const validation = (details) => ({ success: false, message: 'Lyric search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
 
-export function createLyricsSearchController({ repository = defaultRepository, aiSearch = defaultAiSearch } = {}) {
+export function createLyricsSearchController({ repository = defaultRepository, aiSearch = defaultAiSearch, managedMediaReady = false } = {}) {
   return async (req, res) => {
     const details = []
     for (const key of Object.keys(req.query)) if (!['q', 'limit', 'offset'].includes(key)) details.push({ field: key, issue: 'Unknown query parameter' })
@@ -15,7 +15,7 @@ export function createLyricsSearchController({ repository = defaultRepository, a
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) details.push({ field: 'limit', issue: 'Must be an integer between 1 and 50' })
     if (!Number.isInteger(offset) || offset < 0) details.push({ field: 'offset', issue: 'Must be a non-negative integer' })
     if (details.length) return res.status(400).json(validation(details))
-    const payload = { query, limit, offset }
+    const payload = { query, limit, offset, managed_media_ready: managedMediaReady }
     try {
       const ai = await aiSearch(payload, { signal: req.signal })
       const mapped = await repository.mapAiResults(ai.data, ai.pagination)

@@ -28,7 +28,7 @@ export async function readPublicSongRows(client, select, filterSongs = (query) =
   let publicArtistIds = new Set()
   if (songs.some((song) => song.management_artist_id != null)) {
     try {
-      publicArtistIds = new Set((await read('artist_profile_public', 'id')).map((artist) => String(artist.id)))
+      publicArtistIds = new Set((await read('artist_profile_public', 'id:id::text')).map((artist) => String(artist.id)))
     } catch (error) {
       if (!missingPublicView(error)) throw error
     }

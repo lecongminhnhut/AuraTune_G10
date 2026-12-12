@@ -29,13 +29,19 @@ class LyricsPostgrestTests(unittest.TestCase):
             client = TestClient(main.app)
             pages = [client.post("/ai/search/lyrics", json={
                 "query": "đúng lời", "limit": 1, "offset": offset,
-            }, headers={"X-Internal-Api-Key": "fixture-internal"}) for offset in range(3)]
+            }, headers={"X-Internal-Api-Key": "fixture-internal"}) for offset in range(2)]
+            enabled = client.post("/ai/search/lyrics", json={
+                "query": "đúng lời", "limit": 1, "offset": 0,
+                "managed_media_ready": True,
+            }, headers={"X-Internal-Api-Key": "fixture-internal"})
 
-        self.assertEqual([response.status_code for response in pages], [200, 200, 200])
+        self.assertEqual([response.status_code for response in pages], [200, 200])
         self.assertEqual([page.json()["data"][0]["id"] for page in pages],
-                         ["2000", "1001", "1002"])
+                         ["1001", "1002"])
         self.assertEqual([page.json()["pagination"]["next_offset"] for page in pages],
-                         [1, 2, None])
+                         [1, None])
+        self.assertEqual(enabled.status_code, 200)
+        self.assertEqual(enabled.json()["data"][0]["id"], "2000")
 
 
 if __name__ == "__main__":

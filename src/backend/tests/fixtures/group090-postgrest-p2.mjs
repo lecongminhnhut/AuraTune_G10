@@ -25,6 +25,9 @@ const client = createClient(endpoint, 'fixture-key', {
 test('PostgREST metadata keeps a bigint song ID exact', async () => {
   const song = await findSongById('9007199254740993', { client });
   assert.equal(song.song_id, '9007199254740993');
+  const managed = await findSongById('3000', { client });
+  assert.equal(managed.management_artist_id, '9007199254740993');
+  assert.equal(managed.is_active, true);
 });
 
 test('catalog and HTTP metadata agree with disabled managed playback', async () => {
@@ -51,6 +54,8 @@ test('catalog and HTTP metadata agree with disabled managed playback', async () 
     assert.equal((await catalog.json()).data.some((song) => song.song_id === '2000'), false);
     assert.equal((await listCatalogSongs({ client, managedMediaReady: true })).songs
       .some((song) => song.song_id === '2000'), true);
+    assert.equal((await listCatalogSongs({ client, managedMediaReady: true })).songs
+      .some((song) => song.song_id === '3000'), true);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -63,6 +68,9 @@ test('lyrics fallback and AI mapping use the full public PostgREST catalog', asy
   assert.equal(fallbackIds.includes('1'), false);
   assert.equal(fallbackIds.includes('1001'), true);
   assert.equal(fallbackIds.includes('2001'), false);
+  assert.equal(fallbackIds.includes('2000'), false);
   const mapped = await repository.mapAiResults([{ id: '1' }, { id: '1001' }, { id: '2001' }]);
   assert.deepEqual(mapped.data.map((song) => song.id), ['1001']);
+  assert.equal((await createLyricsSearchRepository(client, { managedMediaReady: true })
+    .searchFallback({ query: 'đúng lời' })).data.some((song) => song.id === '2000'), true);
 });

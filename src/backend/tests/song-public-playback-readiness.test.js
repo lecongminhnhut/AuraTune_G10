@@ -18,6 +18,26 @@ test('metadata lookup requests song_id as text before PostgREST can round a bigi
   assert.match(selections[0], /song_id:song_id::text/)
 })
 
+test('managed artist IDs stay exact on both sides of the public-view lookup', async () => {
+  const client = { from(table) {
+    if (table === 'artist_profile_public') return {
+      select(columns) { assert.match(columns, /id:id::text/); return this },
+      async in() { return { data: [{ id: BIG_ID }], error: null } },
+    }
+    assert.equal(table, 'songs')
+    return {
+      select(columns) { assert.match(columns, /management_artist_id:management_artist_id::text/); return this },
+      eq() { return this },
+      async maybeSingle() { return { data: {
+        song_id: '3000', management_artist_id: BIG_ID, artist_preference: 'active',
+      }, error: null } },
+    }
+  } }
+  const song = await findSongById('3000', { client })
+  assert.equal(song.management_artist_id, BIG_ID)
+  assert.equal(song.is_active, true)
+})
+
 test('catalog and metadata require a configured managed media adapter', async () => {
   const rows = [
     { song_id: '1', title: 'Legacy', audio_url: 'legacy.mp3' },
