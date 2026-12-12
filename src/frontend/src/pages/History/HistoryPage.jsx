@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, Clock3, History, Trash2 } from 'lucide-react'
+import { BarChart3, Clock3, History, RefreshCw, Trash2 } from 'lucide-react'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, LoginRequired, Modal, PageHeader, chipClass, secondaryButton } from '../../components/common/ui.jsx'
 import { formatTotalDuration, useStore } from '../../context/AppStore.jsx'
@@ -37,6 +37,7 @@ export default function HistoryPage() {
   const [statsData, setStatsData] = useState(null)
   const [loadingStats, setLoadingStats] = useState(false)
   const [statsError, setStatsError] = useState(null)
+  const [statsRefresh, setStatsRefresh] = useState(0)
 
   const history = store.library?.history || []
 
@@ -91,7 +92,7 @@ export default function HistoryPage() {
     return () => {
       cancelled = true
     }
-  }, [tab, range, history, store.currentUser?.id])
+  }, [tab, range, history, store.currentUser?.id, statsRefresh])
 
   // Guard unauthenticated visitors (FR-005, T026). It comes after every hook: the session is restored
   // asynchronously after a reload, and an early return would change the hook order between renders.
@@ -152,6 +153,7 @@ export default function HistoryPage() {
               </button>
             ))}
           </div>
+          {tab === 'stats' && <button type="button" onClick={() => setStatsRefresh((value) => value + 1)} className={`${secondaryButton} ml-auto`}><RefreshCw size={13} /> Làm mới</button>}
         </div>
 
         {tab === 'history' ? (
@@ -213,7 +215,7 @@ export default function HistoryPage() {
           /* Tab: Thống kê */
           loadingStats && !statsData ? (
             <div className="mt-12 text-center text-sm text-zinc-500">Đang tải thống kê nghe nhạc...</div>
-          ) : statsData && (!statsData.hasSufficientData || statsData.totalPlays < 1) ? (
+          ) : statsData && (!statsData.hasSufficientData || statsData.totalPlays < 5) ? (
             <div className="mt-8">
               <EmptyState
                 icon={Clock3}
@@ -260,6 +262,39 @@ export default function HistoryPage() {
                 ) : (
                   <p className="mt-4 text-xs text-zinc-500">Chưa có bản ghi bài hát nào gắn thể loại trong khoảng thời gian này.</p>
                 )}
+              </section>
+
+              <section className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-2xl bg-white/[0.03] p-5">
+                  <h2 className="text-base font-bold text-white">Xu hướng nghe · 7 ngày</h2>
+                  <div className="mt-5 grid grid-cols-7 items-end gap-2" role="img" aria-label="Thời lượng nghe từng ngày trong 7 ngày gần nhất">
+                    {(statsData.dailyTrend || []).map((day) => {
+                      const max = Math.max(1, ...(statsData.dailyTrend || []).map((item) => item.durationSeconds))
+                      const height = day.durationSeconds ? Math.max(8, (day.durationSeconds / max) * 100) : 3
+                      return <div key={day.date} className="flex min-w-0 flex-col items-center gap-2" title={`${day.date}: ${formatTotalDuration(day.durationSeconds)}`}>
+                        <div className="flex h-28 w-full items-end rounded-md bg-white/[0.04]"><div className="w-full rounded-md bg-gradient-to-t from-violet-500 to-sky-300" style={{ height: `${height}%` }} /></div>
+                        <span className="text-[9px] text-zinc-500">{day.date.slice(5)}</span>
+                      </div>
+                    })}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/[0.03] p-5">
+                  <h2 className="text-base font-bold text-white">Top nghệ sĩ</h2>
+                  {(statsData.topArtists || []).length ? <ol className="mt-3 space-y-2">{statsData.topArtists.map((artist) => <li key={artist.artistId} className="flex justify-between gap-3 text-xs"><span className="truncate text-zinc-200">{artist.rank}. {artist.artistName}</span><span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span></li>)}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
+                </div>
+              </section>
+
+              <section className="rounded-2xl bg-white/[0.03] p-5">
+                <h2 className="text-base font-bold text-white">Thể loại được nghe nhiều</h2>
+                <ol className="mt-3 flex flex-wrap gap-2">{(statsData.genreDistribution || []).map((genre) => <li key={genre.genreName} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-zinc-300">{genre.genreName} <span className="text-zinc-500">{genre.playsCount}</span></li>)}</ol>
+              </section>
+
+              <section className="rounded-2xl bg-white/[0.03] p-5">
+                <h2 className="text-base font-bold text-white">Top bài hát</h2>
+                {(statsData.topTracks || []).length ? <ol className="mt-3 space-y-1">{statsData.topTracks.map((track) => {
+                  const playable = store.findTrack?.(track.songId)
+                  return <li key={track.songId}><button type="button" disabled={!playable} onClick={() => playable && player.playTrack(playable)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white/[0.05] disabled:opacity-60"><span className="w-5 text-xs text-zinc-500">{track.rank}</span><span className="min-w-0 flex-1 truncate text-xs text-zinc-200">{track.title || track.songId}<span className="ml-2 text-zinc-500">{track.artistName}</span></span><span className="text-xs text-zinc-500">{track.playsCount} lượt</span></button></li>
+                })}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có bài hát phù hợp.</p>}
               </section>
             </div>
           ) : statsError ? (
