@@ -28,6 +28,26 @@ test('profile content uses explicit credits, public albums and official playlist
  assert.deepEqual(read('songs'),[{id:'21',title:'Second'},{id:'20',title:'First'}]);
  assert.deepEqual(read('albums'),[{id:'10',title:'New album'},{id:'9',title:'Synthetic album'}]);
  assert.deepEqual(read('playlists'),[{id:'1',title:'Official'}]);
+ sql(`
+   ALTER TABLE songs ADD COLUMN is_active boolean, ADD COLUMN status text;
+   INSERT INTO songs(song_id,title,audio_url,total_plays,is_active,status) VALUES
+     (26,'Turned off','fixture',1000,false,'active'),
+     (27,'Inactive','fixture',1001,true,'InAcTiVe'),
+     (28,'Hidden by status','fixture',1002,NULL,'hidden'),
+     (29,'Deleted by status','fixture',1003,NULL,'deleted');
+   INSERT INTO artist_song_credits VALUES(7,26),(7,27),(7,28),(7,29);
+   INSERT INTO playlists VALUES
+     (4,'Turned off only','Public',true,'2026-01-01'),
+     (5,'Inactive only','Public',true,'2026-01-02');
+   INSERT INTO artist_official_playlists VALUES(7,4),(7,5);
+   INSERT INTO playlist_songs VALUES(1,26),(4,26),(5,27);
+ `);
+ assert.deepEqual(read('songs').map(song=>song.id),['21','20']);
+ assert.deepEqual(read('playlists'),[{id:'1',title:'Official'}]);
+
+ sql('UPDATE songs SET total_plays=NULL WHERE song_id=26');
+ assert.deepEqual(read('songs').map(song=>song.id),['21','20']);
+
  sql("INSERT INTO albums(album_id,artist_id,title,release_date,artist_profile_public) VALUES(13,7,'Unknown release',NULL,true); UPDATE songs SET release_date=NULL WHERE song_id=20;");
  assert.deepEqual(read('albums').map(x=>x.id),['10','9','13']);
  assert.deepEqual(read('songs').map(x=>x.id),['21','20']);

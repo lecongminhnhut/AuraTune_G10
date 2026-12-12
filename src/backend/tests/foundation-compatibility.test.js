@@ -47,6 +47,49 @@ test('ordered migrations preserve pre-existing tables, keys, rows and grant boun
   } finally {await db.close();}
 });
 
+test('shared rollout creates a missing follow table and preserves the timestamp guard', async () => {
+  const rollout = await readFile(new URL('../../database/rollouts/group090_shared_atomic.sql', import.meta.url), 'utf8');
+  const db = await fixture();
+  try {
+    await db.exec(`
+      ALTER TABLE albums ADD COLUMN release_date date;
+      CREATE TABLE playlists (
+        playlist_id bigint PRIMARY KEY,
+        name text NOT NULL,
+        status text NOT NULL,
+        is_official boolean NOT NULL,
+        updated_at timestamptz NOT NULL
+      );
+      CREATE TABLE playlist_songs (
+        playlist_id bigint REFERENCES playlists(playlist_id),
+        song_id bigint REFERENCES songs(song_id),
+        PRIMARY KEY (playlist_id, song_id)
+      );
+      INSERT INTO user_follows_artist VALUES ('canonical-id', 7, NULL);
+    `);
+    await failed(db, rollout, /Follow history (contains NULL|has missing) created_at/);
+    const { rows: [before] } = await db.query(`
+      SELECT (SELECT created_at FROM user_follows_artist WHERE artist_id = 7) AS followed_at,
+             EXISTS (
+               SELECT FROM information_schema.columns
+               WHERE table_name = 'artists' AND column_name = 'artist_visibility'
+             ) AS visibility_added
+    `);
+    assert.deepEqual(before, { followed_at: null, visibility_added: false });
+
+    await db.exec('DROP TABLE user_follows_artist');
+    await db.exec(rollout);
+    const { rows: [after] } = await db.query(`
+      SELECT is_nullable
+      FROM information_schema.columns
+      WHERE table_name = 'user_follows_artist' AND column_name = 'created_at'
+    `);
+    assert.deepEqual(after, { is_nullable: 'NO' });
+  } finally {
+    await db.close();
+  }
+});
+
 test('NULL follow history aborts 005 without backfill or partial function', async()=>{const db=await fixture();try{await run(db,2);await db.exec("INSERT INTO user_follows_artist VALUES('canonical-id',7,NULL)");await failed(db,sql[2],/Follow history contains NULL created_at/);const {rows:[x]}=await db.query("SELECT (SELECT count(*)::int FROM user_follows_artist WHERE created_at IS NULL) n, to_regprocedure('public.artist_follow_set(text,text,text,bigint,boolean)') f");assert.equal(x.n,1);assert.equal(x.f,null);}finally{await db.close();}});
 test('missing relation aborts 003 transaction',async()=>{const db=await fixture();try{await db.exec('DROP TABLE artists CASCADE');await failed(db,sql[0],/relation.*artists.*does not exist/);}finally{await db.close();}});
 test('incompatible existing visibility column aborts 003 with no constraint',async()=>{const db=await fixture();try{await db.exec('ALTER TABLE artists ADD COLUMN artist_visibility integer');await failed(db,sql[0],/column.*artist_visibility.*already exists/);const {rows:[x]}=await db.query("SELECT count(*)::int n FROM pg_constraint WHERE conname='artists_artist_visibility_check'");assert.equal(x.n,0);}finally{await db.close();}});

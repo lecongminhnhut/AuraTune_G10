@@ -37,10 +37,6 @@ BEGIN
     RAISE EXCEPTION 'Group 090 columns are already partially applied; stop and inspect before rerunning';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM public.user_follows_artist WHERE created_at IS NULL) THEN
-    RAISE EXCEPTION 'Follow history has missing created_at; resolve original timestamps first';
-  END IF;
-
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'songs'
@@ -421,14 +417,19 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.artist_profile_public WHERE id=p_artist_id::text) THEN
     RAISE EXCEPTION USING ERRCODE='P0404',MESSAGE='Artist not found';
   END IF;
+  -- Some catalog schemas omit is_active and status.
   IF p_section='songs' THEN
     IF EXISTS(SELECT 1 FROM public.artist_song_credits c JOIN public.songs s USING(song_id)
       WHERE c.artist_id=p_artist_id AND s.deleted_at IS NULL AND NOT s.admin_restricted AND NULLIF(btrim(s.audio_url),'') IS NOT NULL
+      AND (to_jsonb(s) -> 'is_active') IS DISTINCT FROM 'false'::jsonb
+      AND lower(COALESCE(to_jsonb(s) ->> 'status', '')) NOT IN ('hidden', 'inactive', 'deleted')
       AND (s.management_artist_id IS NULL OR (current_setting('app.managed_playback_ready',true)='on' AND s.artist_preference='active' AND EXISTS(SELECT 1 FROM public.artist_profile_public a WHERE a.id=s.management_artist_id::text))) AND s.total_plays IS NULL)
     THEN RAISE EXCEPTION 'Missing play counts'; END IF;
     SELECT COALESCE(jsonb_agg(jsonb_build_object('id',x.song_id::text,'title',x.title) ORDER BY x.total_plays DESC,x.release_date DESC NULLS LAST,x.song_id ASC),'[]'::jsonb) INTO result FROM (
       SELECT s.song_id,s.title,s.total_plays,s.release_date FROM public.artist_song_credits c JOIN public.songs s USING(song_id)
       WHERE c.artist_id=p_artist_id AND s.deleted_at IS NULL AND NOT s.admin_restricted AND NULLIF(btrim(s.audio_url),'') IS NOT NULL
+      AND (to_jsonb(s) -> 'is_active') IS DISTINCT FROM 'false'::jsonb
+      AND lower(COALESCE(to_jsonb(s) ->> 'status', '')) NOT IN ('hidden', 'inactive', 'deleted')
       AND (s.management_artist_id IS NULL OR (current_setting('app.managed_playback_ready',true)='on' AND s.artist_preference='active' AND EXISTS(SELECT 1 FROM public.artist_profile_public a WHERE a.id=s.management_artist_id::text)))
       ORDER BY s.total_plays DESC,s.release_date DESC NULLS LAST,s.song_id ASC LIMIT 5) x;
   ELSIF p_section='albums' THEN
@@ -440,6 +441,8 @@ BEGIN
       WHERE ap.artist_id=p_artist_id AND p.status='Public' AND p.is_official AND EXISTS(
         SELECT 1 FROM public.playlist_songs ps JOIN public.artist_song_credits c ON c.song_id=ps.song_id JOIN public.songs s ON s.song_id=c.song_id
         WHERE ps.playlist_id=p.playlist_id AND c.artist_id=p_artist_id AND s.deleted_at IS NULL AND NOT s.admin_restricted AND NULLIF(btrim(s.audio_url),'') IS NOT NULL
+        AND (to_jsonb(s) -> 'is_active') IS DISTINCT FROM 'false'::jsonb
+        AND lower(COALESCE(to_jsonb(s) ->> 'status', '')) NOT IN ('hidden', 'inactive', 'deleted')
         AND (s.management_artist_id IS NULL OR (current_setting('app.managed_playback_ready',true)='on' AND s.artist_preference='active' AND EXISTS(SELECT 1 FROM public.artist_profile_public a WHERE a.id=s.management_artist_id::text))))
       ORDER BY p.updated_at DESC,p.playlist_id ASC LIMIT 6) x;
   ELSE RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='Invalid section'; END IF;
