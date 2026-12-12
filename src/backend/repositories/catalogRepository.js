@@ -66,6 +66,12 @@ export function isAvailable(entity) {
     && !['hidden', 'inactive', 'deleted'].includes(entity.status?.toLowerCase());
 }
 
+export function isPublicSong(row, publicArtistIds) {
+  const managerId = row.manager_ref ?? row.management_artist_id;
+  return isAvailable(row) && (managerId == null ||
+    (row.artist_preference === 'active' && publicArtistIds.has(String(managerId))));
+}
+
 export function indexCatalog(entities) {
   return Object.fromEntries(Object.entries(entities).map(([type, rows]) => [
     type, new Map(rows.filter(isAvailable).map((row) => [String(row.id), row])),
@@ -86,7 +92,7 @@ async function readRows(table, columns, order, filter = (query) => query) {
 
 async function readPublicArtists() {
   try {
-    return await readRows('artist_profile_public', 'id,name,biography,image_url', 'id');
+    return await readRows('artist_profile_public', 'id:id::text,name,biography,image_url', 'id');
   } catch (error) {
     // Older deployments have no public artist profile route backed by this view.
     if (error.code === 'PGRST205' || error.code === '42P01') return [];
@@ -114,11 +120,11 @@ export async function loadCatalog() {
 
   const publicArtistIds = new Set(artists.map((row) => row.id));
   const albumsById = new Map(albumRows.filter(isAvailable).map((row) => [row.catalog_id, row]));
-  const songs = songRows.filter((row) => isAvailable(row) &&
-    (!row.manager_ref || (row.artist_preference === 'active' && publicArtistIds.has(row.manager_ref))))
+  const songs = songRows.filter((row) => isPublicSong(row, publicArtistIds))
     .map((row) => {
       const album = albumsById.get(row.album_ref);
       const song = normalizeSong({
+        manager_public: true,
         ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
         albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
       });

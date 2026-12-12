@@ -36,7 +36,11 @@ export async function fetchSongMetadata(songId) {
 }
 
 // Songs returned by the live catalog use numeric database identifiers.
-export const isCatalogSongId = (id) => /^\d{1,18}$/.test(String(id ?? ''))
+export const isCatalogSongId = (id) => {
+  if (typeof id === 'number' && !Number.isSafeInteger(id)) return false
+  const value = String(id ?? '')
+  return /^\d{1,19}$/.test(value) && BigInt(value) <= 9223372036854775807n
+}
 
 // Feature 044 (T031): lyrics of one catalog song (GET /api/v1/songs/:id/lyrics).
 // Resolves to { synced: [{ time, text }], plain: string | null }; throws when the request fails.

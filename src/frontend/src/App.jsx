@@ -41,6 +41,11 @@ export default function App() {
 function AppShell() {
   const store = useStore()
   const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady: store.catalogLoaded })
+  const [catalogReadyForPlayback, setCatalogReadyForPlayback] = useState(false)
+  useEffect(() => {
+    // The player applies the catalog in its own effect. Publish readiness on the next render.
+    setCatalogReadyForPlayback(store.catalogLoaded)
+  }, [store.catalogLoaded])
   const activePlaylist = player.playlistId ? store.findPlaylistById(player.playlistId) : null
   const playlistContext = activePlaylist && activePlaylist.trackIds?.includes(player.track.id) ? activePlaylist.title : (player.playlistId ? 'Danh sách chờ' : null)
   const [chatOpen, setChatOpen] = useState(false)
@@ -247,6 +252,7 @@ function AppShell() {
 
   const playerValue = {
     ...player,
+    catalogReadyForPlayback: store.catalogLoaded && catalogReadyForPlayback,
     playTrack, playCollection, playAlbum, playSelectedTrack, playPlaylist, addToQueue, playNext, addManyToQueue,
     requestAddToPlaylist, share, requireLogin, openQueue, downloadTrack,
   }

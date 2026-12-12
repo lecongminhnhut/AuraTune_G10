@@ -355,7 +355,7 @@ describe('homeRepository', () => {
     const client = fakeClient({ artist_profile_public: { rows: [{ id: '3', name: 'B', image_url: null }] } });
     assert.deepEqual(await createHomeRepository({ client }).listPublicArtists(), [{ id: '3', name: 'B', image_url: null }]);
     assert.equal(client.calls[0].table, 'artist_profile_public');
-    assert.equal(client.calls[0].select, 'id,name,image_url');
+    assert.equal(client.calls[0].select, 'id:id::text,name,image_url');
 
     const missing = fakeClient({ artist_profile_public: { error: { code: 'PGRST205', message: 'not found' } } });
     assert.deepEqual(await createHomeRepository({ client: missing }).listPublicArtists(), []);

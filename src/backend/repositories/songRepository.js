@@ -9,7 +9,7 @@ import { demoSongs } from '../data/demoSongs.js';
 const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205']);
 const INVALID_INPUT_CODES = new Set(['22P02']); // ví dụ: song_id là bigint nhưng mã truyền vào là 't1'
 const MISSING_RELATION_CODES = new Set(['42703', 'PGRST200']); // thiếu cột hoặc quan hệ để nhúng album/nghệ sĩ
-const SONG_SELECT = '*, albums(album_id, title, image_url, release_date, artists(artist_id, name))';
+const SONG_SELECT = '*, song_id:song_id::text, management_artist_id:management_artist_id::text, albums(album_id, title, image_url, release_date, artists(artist_id, name))';
 
 let songsTableMissing = false;
 
@@ -46,23 +46,52 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: row.audio_url ?? row.file_url ?? null,
+    audio_url: row.management_artist_id == null ? (row.audio_url ?? row.file_url ?? null) : null,
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
-    is_active: !row.deleted_at && (row.is_active ?? (row.status ? row.status === 'active' : true)),
+    managed: row.management_artist_id != null,
+    management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
+    is_active: !row.deleted_at && !row.admin_restricted && (row.management_artist_id == null || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
     source: 'database',
   };
+}
+
+async function withManagerVisibility(rows, client = supabase) {
+  const ids=[...new Set(rows.filter(row=>row.management_artist_id!=null).map(row=>String(row.management_artist_id)))];
+  if(!ids.length)return rows;
+  const {data,error}=await client.from('artist_profile_public').select('id:id::text').in('id',ids);
+  if(error && !MISSING_TABLE_CODES.has(error.code))throw new SongLookupError(error);
+  const visible=new Set((data || []).map(row=>String(row.id)));
+  return rows.map(row=>({...row,manager_public:row.management_artist_id!=null && visible.has(String(row.management_artist_id))}));
 }
 
 let embedUnavailable = false;
 
 // Lấy kèm album/nghệ sĩ; nếu Supabase chưa có quan hệ để nhúng thì đọc riêng bảng songs.
 async function selectSongs(applyFilter, client = supabase) {
-  if (!embedUnavailable) {
-    const result = await applyFilter(client.from('songs').select(SONG_SELECT));
-    if (!result.error || !MISSING_RELATION_CODES.has(result.error.code)) return result;
-    embedUnavailable = true;
+  let withEmbed = !embedUnavailable;
+  let withManagerId = true;
+  while (true) {
+    const select = withEmbed
+      ? (withManagerId ? SONG_SELECT : SONG_SELECT.replace('management_artist_id:management_artist_id::text, ', ''))
+      : `*, song_id:song_id::text${withManagerId ? ', management_artist_id:management_artist_id::text' : ''}`;
+    const result = await applyFilter(client.from('songs').select(select));
+    if (!result.error) return result;
+    if (result.error.code === '42703' && withManagerId &&
+        result.error.message?.includes('management_artist_id')) {
+      withManagerId = false;
+      continue;
+    }
+    if (withEmbed && MISSING_RELATION_CODES.has(result.error.code)) {
+      withEmbed = false;
+      embedUnavailable = true;
+      continue;
+    }
+    if (result.error.code === '42703' && withManagerId) {
+      withManagerId = false;
+      continue;
+    }
+    return result;
   }
-  return applyFilter(client.from('songs').select('*'));
 }
 
 // Đọc theo từng trang, sắp theo song_id để không bỏ sót hay lặp bài nào giữa các trang.
@@ -77,7 +106,7 @@ async function readActiveSongPages(client, applyFilter, { pageSize = 1000, maxRo
     rows.push(...(data ?? []));
     if (!data || data.length < pageSize) break;
   }
-  return rows.map(normalizeSong).filter((song) => song.is_active);
+  return (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active);
 }
 
 // Toàn bộ bài đang hoạt động (Group 020 xếp hạng trên cả danh mục trước khi cắt theo limit).
@@ -94,10 +123,10 @@ export async function listSongsByAlbumIds(albumIds, { client = supabase, pageSiz
   return readActiveSongPages(client, (query) => query.in('album_id', ids), { pageSize });
 }
 
-async function findInDatabase(songId) {
-  if (!supabase || songsTableMissing) return { song: null };
-  const { data, error } = await selectSongs((query) => query.eq('song_id', songId).maybeSingle());
-  if (!error) return { song: data ? normalizeSong(data) : null };
+async function findInDatabase(songId, client = supabase) {
+  if (!client || songsTableMissing) return { song: null };
+  const { data, error } = await selectSongs((query) => query.eq('song_id', songId).maybeSingle(), client);
+  if (!error) return { song: data ? normalizeSong((await withManagerVisibility([data], client))[0]) : null };
   if (MISSING_TABLE_CODES.has(error.code)) {
     songsTableMissing = true;
     console.warn('Bảng songs chưa có trên Supabase; trình phát dùng danh mục demo.');
@@ -107,8 +136,8 @@ async function findInDatabase(songId) {
   return { song: null, error };
 }
 
-export async function findSongById(songId) {
-  const { song, error } = await findInDatabase(songId);
+export async function findSongById(songId, { client = supabase } = {}) {
+  const { song, error } = await findInDatabase(songId, client);
   if (song) return song;
   const demo = demoSongs.find((item) => item.song_id === songId);
   if (demo) return { ...demo };
@@ -116,17 +145,17 @@ export async function findSongById(songId) {
   return null;
 }
 
-export async function listCatalogSongs({ limit = 100, offset = 0 } = {}) {
-  if (!supabase) throw new SongLookupError(new Error('Supabase is not configured'));
+export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false } = {}) {
+  if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
   const { data, error } = await selectSongs((query) => query
     .order('total_plays', { ascending: false })
     .order('song_id', { ascending: true })
-    .range(offset, offset + limit - 1));
+    .range(offset, offset + limit - 1), client);
   if (error) throw new SongLookupError(error);
   // Keep pagination based on source rows. Filtering inactive songs after the range
   // can make a short page look like the end of the catalog to clients.
   const rows = data || [];
-  return { songs: rows.map(normalizeSong).filter((song) => song.is_active), hasMore: rows.length === limit };
+  return { songs: (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active && (!song.managed || managedMediaReady)), hasMore: rows.length === limit };
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;
@@ -142,7 +171,7 @@ export async function findSongsByIds(songIds) {
       ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds)));
     }
     if (error) console.warn('Không đọc được metadata bài hát cho lịch sử nghe:', error.message);
-    for (const row of data ?? []) found.set(String(row.song_id ?? row.id), normalizeSong(row));
+    for (const row of await withManagerVisibility(data ?? [])) found.set(String(row.song_id ?? row.id), normalizeSong(row));
   }
   for (const id of ids) {
     if (found.has(id)) continue;

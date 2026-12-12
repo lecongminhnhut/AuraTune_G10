@@ -29,3 +29,22 @@ export async function loadArtistProfile(id, { signal, fetchImpl = globalThis.fet
     throw new ArtistProfileError('unavailable');
   }
 }
+
+// Sections are independent: an unavailable source must never look like an empty catalog.
+export async function loadArtistSection(id, section, {signal, fetchImpl = globalThis.fetch} = {}) {
+  if (!validArtistId(id) || !['songs','albums','playlists'].includes(section)) throw new ArtistProfileError('unavailable');
+  try {
+    const response=await fetchImpl(`${API_BASE_URL}/artists/${encodeURIComponent(id)}/${section}`,{signal,credentials:'omit',cache:'no-store'});
+    const body=await response.json();
+    if(response.status===404 && body.success===false && body.error?.code==='NOT_FOUND')throw new ArtistProfileError('not-found');
+    if (!response.ok || body.success!==true || body.error!==null || !Array.isArray(body.data)) throw new ArtistProfileError('unavailable');
+    const seen=new Set();
+    return body.data.map(item=>{
+      if (typeof item?.id!=='string' || (section==='playlists'?!/^[A-Za-z0-9_-]{1,128}$/.test(item.id):!validArtistId(item.id)) || seen.has(item.id) || typeof item.title!=='string' || !item.title.trim()) throw new ArtistProfileError('unavailable');
+      seen.add(item.id);return {id:item.id,title:item.title};
+    });
+  } catch(error) {
+    if(error?.name==='AbortError' || error instanceof ArtistProfileError)throw error;
+    throw new ArtistProfileError('unavailable');
+  }
+}

@@ -14,7 +14,6 @@ import re
 import unicodedata
 from urllib.parse import quote
 from urllib.request import Request as UrlRequest, urlopen
-import unicodedata
 
 from config import settings
 from agent import stream_agent, get_gemini_client
@@ -83,6 +82,7 @@ class LyricsSearchRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=200)
     limit: int = Field(default=20, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
+    managed_media_ready: bool = False
 
 def _normalize_lyrics(value: str) -> str:
     value = re.sub(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]", "", value or "")
@@ -91,7 +91,7 @@ def _normalize_lyrics(value: str) -> str:
     value = re.sub(r"[^\w\s]", " ", value.lower(), flags=re.UNICODE)
     return re.sub(r"\s+", " ", value).strip()
 
-def _lyrics_catalog() -> list[dict[str, Any]]:
+def _lyrics_catalog(managed_media_ready: bool = False) -> list[dict[str, Any]]:
     if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
         raise RuntimeError("Lyrics catalog service is unavailable")
     base = settings.SUPABASE_URL.rstrip("/")
@@ -99,10 +99,46 @@ def _lyrics_catalog() -> list[dict[str, Any]]:
         endpoint = base
     else:
         endpoint = f"{base}/rest/v1"
-    select = "song_id,title,album_id,genre,duration,total_plays,image_url,lyrics"
-    request = UrlRequest(f"{endpoint}/songs?select={quote(select)}&lyrics=not.is.null", headers={"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"})
-    with urlopen(request, timeout=2.5) as response:
-        return [row for row in json.loads(response.read().decode("utf-8")) if str(row.get("lyrics") or "").strip()]
+    headers = {"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"}
+
+    def read_pages(table: str, select: str, extra: str = "") -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            url = f"{endpoint}/{table}?select={quote(select)}&order={'song_id' if table == 'songs' else 'id'}.asc&limit=500&offset={offset}{extra}"
+            request = UrlRequest(url, headers=headers)
+            with urlopen(request, timeout=2.5) as response:
+                page = json.loads(response.read().decode("utf-8"))
+            rows.extend(page)
+            if len(page) < 500:
+                return rows
+            offset += 500
+
+    songs = read_pages("songs", "*", "&lyrics=not.is.null")
+    public_artist_ids: set[str] = set()
+    if any((row.get("manager_ref") or row.get("management_artist_id")) is not None for row in songs):
+        try:
+            public_artist_ids = {str(row["id"]) for row in read_pages("artist_profile_public", "id")}
+        except HTTPError as error:
+            try:
+                code = json.loads(error.read().decode("utf-8")).get("code")
+            except (ValueError, UnicodeDecodeError):
+                code = None
+            if code not in {"PGRST205", "42P01"}:
+                raise
+
+    def is_public(row: dict[str, Any]) -> bool:
+        manager_id = row.get("manager_ref") or row.get("management_artist_id")
+        return (bool(str(row.get("lyrics") or "").strip())
+                and row.get("is_active") is not False
+                and not row.get("deleted_at")
+                and not row.get("admin_restricted")
+                and str(row.get("status") or "").lower() not in {"hidden", "inactive", "deleted"}
+                and (manager_id is None or
+                     (managed_media_ready and row.get("artist_preference") == "active"
+                      and str(manager_id) in public_artist_ids)))
+
+    return [row for row in songs if is_public(row)]
 
 @app.post("/ai/search/lyrics")
 async def search_lyrics(req: LyricsSearchRequest, request: Request):
@@ -114,7 +150,7 @@ async def search_lyrics(req: LyricsSearchRequest, request: Request):
         query = _normalize_lyrics(req.query)
         words = set(query.split())
         candidates = []
-        for row in _lyrics_catalog():
+        for row in _lyrics_catalog(req.managed_media_ready):
             lyric = _normalize_lyrics(row.get("lyrics", ""))
             matched = len(words.intersection(lyric.split()))
             if matched:

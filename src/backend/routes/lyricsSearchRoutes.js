@@ -1,6 +1,15 @@
 import { Router } from 'express'
-import { lyricsSearchController } from '../controllers/lyricsSearchController.js'
+import { createLyricsSearchController } from '../controllers/lyricsSearchController.js'
+import { createLyricsSearchRepository } from '../repositories/lyricsSearchRepository.js'
 
-const router = Router()
-router.get('/search/lyrics', lyricsSearchController)
-export default router
+export function createLyricsSearchRouter({ managedMedia = null } = {}) {
+  const router = Router()
+  const managedMediaReady = typeof managedMedia?.open === 'function'
+  router.get('/search/lyrics', createLyricsSearchController({
+    repository: createLyricsSearchRepository(undefined, { managedMediaReady }),
+    managedMediaReady,
+  }))
+  return router
+}
+
+export default createLyricsSearchRouter()

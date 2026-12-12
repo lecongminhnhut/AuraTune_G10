@@ -24,9 +24,12 @@ export function createArtistRouter(repository = createArtistRepository(), follow
     }
   });
   router.get('/:id', getArtistProfile);
-  // Content producers are not implemented by identity-first delivery. After
-  // parent checks, those requests fall through to the ordinary route fallback.
-  // No placeholder arrays, fake successful sections or personalized fields.
+  for(const section of ['songs','albums','playlists'])router.get(`/:id/${section}`,async(req,res)=>{
+    try {if(Object.keys(req.query).length)return artistError(res,400,'VALIDATION_ERROR','Invalid request');
+      const data=await repository.readContent(req.params.id,section);
+      return res.json({success:true,message:'Artist content loaded',data,error:null});
+    } catch(error) {if(error.notFound)return artistError(res,404,'NOT_FOUND','Artist not found');return artistError(res,500,'INTERNAL_ERROR','Artist content temporarily unavailable');}
+  });
   router.use((error, req, res, next) => {
     if (error instanceof URIError) {
       res.set('Cache-Control', ['PUT','DELETE'].includes(req.method) ? 'private, no-store' : 'no-store');
