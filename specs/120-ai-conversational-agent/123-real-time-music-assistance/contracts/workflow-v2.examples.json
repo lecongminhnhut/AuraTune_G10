@@ -1,0 +1,397 @@
+{
+  "WorkflowRequest": [
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-natural",
+      "prompt": "Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu",
+      "context": {
+        "currentTrack": {
+          "id": "300"
+        },
+        "isPlaying": true
+      }
+    }
+  ],
+  "WorkflowPlan": [
+    {
+      "workflowId": "w-pause",
+      "planId": "w-pause-1",
+      "steps": [
+        {
+          "stepId": "pause",
+          "op": "player.setPlayback",
+          "dependsOn": [],
+          "args": {
+            "state": "paused"
+          }
+        }
+      ],
+      "constraints": {}
+    },
+    {
+      "workflowId": "w-focus",
+      "planId": "w-focus-1",
+      "steps": [
+        {
+          "stepId": "inspect",
+          "op": "player.read",
+          "dependsOn": [],
+          "args": {}
+        },
+        {
+          "stepId": "readQueue",
+          "op": "queue.read",
+          "dependsOn": [
+            "inspect"
+          ],
+          "args": {}
+        },
+        {
+          "stepId": "find",
+          "op": "catalog.search",
+          "dependsOn": [
+            "readQueue"
+          ],
+          "args": {
+            "mode": "semantic",
+            "query": "nhạc không lời để học",
+            "limit": 5,
+            "instrumental": true
+          }
+        },
+        {
+          "stepId": "queue",
+          "op": "queue.add",
+          "dependsOn": [
+            "find"
+          ],
+          "args": {
+            "tracks": {
+              "stepId": "find",
+              "output": "tracks"
+            }
+          }
+        }
+      ],
+      "constraints": {
+        "keepCurrentPlayback": true,
+        "instrumental": true
+      }
+    },
+    {
+      "workflowId": "w-focus-playlist",
+      "planId": "w-focus-playlist-1",
+      "steps": [
+        {
+          "stepId": "inspect",
+          "op": "player.read",
+          "dependsOn": [],
+          "args": {}
+        },
+        {
+          "stepId": "readQueue",
+          "op": "queue.read",
+          "dependsOn": ["inspect"],
+          "args": {}
+        },
+        {
+          "stepId": "source",
+          "op": "playlist.get",
+          "dependsOn": ["readQueue"],
+          "args": {
+            "playlistId": "250",
+            "selection": { "limit": 5, "instrumental": true }
+          }
+        },
+        {
+          "stepId": "queue",
+          "op": "queue.add",
+          "dependsOn": ["source"],
+          "args": {
+            "tracks": { "stepId": "source", "output": "tracks" }
+          }
+        }
+      ],
+      "constraints": {
+        "keepCurrentPlayback": true,
+        "instrumental": true
+      }
+    },
+    {
+      "workflowId": "w-playlist",
+      "planId": "w-playlist-1",
+      "steps": [
+        {
+          "stepId": "find",
+          "op": "catalog.search",
+          "dependsOn": [],
+          "args": {
+            "mode": "semantic",
+            "query": "indie Việt",
+            "limit": 5,
+            "genre": "indie"
+          }
+        },
+        {
+          "stepId": "create",
+          "op": "playlist.create",
+          "dependsOn": [
+            "find"
+          ],
+          "args": {
+            "title": "Đi làm",
+            "visibility": "Private"
+          }
+        },
+        {
+          "stepId": "add",
+          "op": "playlist.add",
+          "dependsOn": [
+            "find",
+            "create"
+          ],
+          "args": {
+            "playlist": {
+              "stepId": "create",
+              "output": "playlist_id"
+            },
+            "tracks": {
+              "stepId": "find",
+              "output": "tracks"
+            }
+          }
+        }
+      ],
+      "constraints": {
+        "genre": "indie"
+      }
+    },
+    {
+      "workflowId": "w-natural",
+      "planId": "w-natural-1",
+      "steps": [
+        {
+          "stepId": "find",
+          "op": "catalog.search",
+          "dependsOn": [],
+          "args": {
+            "mode": "semantic",
+            "query": "nhạc không lời để học",
+            "limit": 5,
+            "instrumental": true
+          }
+        },
+        {
+          "stepId": "queue",
+          "op": "queue.add",
+          "dependsOn": [
+            "find"
+          ],
+          "args": {
+            "tracks": {
+              "stepId": "find",
+              "output": "tracks"
+            }
+          }
+        },
+        {
+          "stepId": "play",
+          "op": "player.play",
+          "dependsOn": [
+            "find",
+            "queue"
+          ],
+          "args": {
+            "track": {
+              "stepId": "find",
+              "output": "track_at",
+              "index": 1
+            },
+            "queuePolicy": "preserve_upcoming"
+          }
+        }
+      ],
+      "constraints": {
+        "instrumental": true
+      }
+    }
+  ],
+  "PlannerEvent": [
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-natural",
+      "sequence": 1,
+      "type": "plan",
+      "plan": {
+        "workflowId": "w-natural",
+        "planId": "w-natural-1",
+        "steps": [
+          {
+            "stepId": "find",
+            "op": "catalog.search",
+            "dependsOn": [],
+            "args": {
+              "mode": "semantic",
+              "query": "nhạc không lời để học",
+              "limit": 5,
+              "instrumental": true
+            }
+          },
+          {
+            "stepId": "queue",
+            "op": "queue.add",
+            "dependsOn": [
+              "find"
+            ],
+            "args": {
+              "tracks": {
+                "stepId": "find",
+                "output": "tracks"
+              }
+            }
+          },
+          {
+            "stepId": "play",
+            "op": "player.play",
+            "dependsOn": [
+              "find",
+              "queue"
+            ],
+            "args": {
+              "track": {
+                "stepId": "find",
+                "output": "track_at",
+                "index": 1
+              },
+              "queuePolicy": "preserve_upcoming"
+            }
+          }
+        ],
+        "constraints": {
+          "instrumental": true
+        }
+      }
+    },
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-natural",
+      "sequence": 2,
+      "type": "done",
+      "outcome": "ready",
+      "planId": "w-natural-1",
+      "totalDurationMs": 2300,
+      "source": {
+        "provider": "gemini",
+        "model": "gemini-2.5-flash",
+        "responseId": "example-response-id"
+      }
+    },
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-provider-fail",
+      "sequence": 3,
+      "type": "done",
+      "outcome": "reply",
+      "totalDurationMs": 430,
+      "source": {
+        "provider": "local_fallback",
+        "reason": "model_not_found"
+      }
+    }
+  ],
+  "WorkflowEvent": [
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-pause",
+      "sequence": 1,
+      "type": "step",
+      "stepId": "pause",
+      "attempt": 1,
+      "result": {
+        "status": "completed",
+        "summary": "Đã tạm dừng.",
+        "retryable": false,
+        "verified": {
+          "kind": "playback",
+          "trackId": "300",
+          "state": "paused"
+        }
+      }
+    },
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-playlist",
+      "sequence": 3,
+      "type": "step",
+      "stepId": "add",
+      "attempt": 1,
+      "result": {
+        "status": "unverified",
+        "summary": "Mất kết nối khi thêm bài. Kiểm tra lại playlist trước khi thử lại.",
+        "retryable": true,
+        "code": "WRITE_OUTCOME_UNKNOWN"
+      }
+    },
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-clear",
+      "sequence": 1,
+      "type": "preview",
+      "stepId": "clear",
+      "preview": {
+        "previewId": "p1",
+        "targetRevision": "queue-12",
+        "summary": "Xóa 2 bài trong hàng chờ",
+        "before": "2 bài",
+        "after": "0 bài"
+      }
+    },
+    {
+      "protocolVersion": 2,
+      "workflowId": "w-focus",
+      "sequence": 4,
+      "type": "step",
+      "stepId": "queue",
+      "attempt": 1,
+      "result": {
+        "status": "completed",
+        "summary": "Đã thêm hai bài. Bài đang phát tiếp tục.",
+        "retryable": false,
+        "verified": {
+          "kind": "queue",
+          "occurrenceIds": [
+            "occ-a",
+            "occ-b"
+          ],
+          "trackIds": [
+            "1",
+            "2"
+          ]
+        }
+      }
+    }
+  ],
+  "WorkflowControl": [
+    {
+      "workflowId": "w-clear",
+      "stepId": "clear",
+      "previewId": "p1",
+      "decision": "confirm"
+    },
+    {
+      "workflowId": "w-playlist",
+      "stepId": "add",
+      "decision": "retry"
+    }
+  ],
+  "PlaylistTrackAddRequest": [
+    {
+      "songIds": ["102", "104", "105"],
+      "placements": [
+        { "songId": "102", "beforeSongId": "103" },
+        { "songId": "104", "beforeSongId": null },
+        { "songId": "105", "beforeSongId": null }
+      ]
+    }
+  ]
+}

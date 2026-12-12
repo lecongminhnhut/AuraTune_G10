@@ -9,11 +9,20 @@ import {createStudioRouter} from '../routes/studioRoutes.js';
 let db,server,base;
 before(async()=>{
   db=await createStudioDatabase();const app=express();app.use('/studio',createStudioRouter(createArtistTrackRepository({getClient:async()=>studioSqlClient(db)})));
+  const previousEnv=process.env.NODE_ENV;
+  try {process.env.NODE_ENV='production';app.use('/production',createStudioRouter(createArtistTrackRepository({getClient:async()=>studioSqlClient(db)})));}
+  finally {if(previousEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previousEnv;}
   server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));base=`http://127.0.0.1:${server.address().port}`;
 });
 after(async()=>{await new Promise(resolve=>server?.close(resolve));await db?.close();});
 const token=(user='account-a',session='session-a')=>jwt.sign({user_id:user,session_id:session},JWT_SECRET,{expiresIn:'1h'});
 async function get(path,auth=token()) {const response=await fetch(base+path,{headers:auth?{Authorization:`Bearer ${auth}`}:{}});return {status:response.status,body:await response.json(),cache:response.headers.get('Cache-Control')};}
+test('production capability matches metadata route availability',async()=>{
+  assert.equal((await get('/production/me/tracks')).body.data.capabilities.editMetadata,false);
+  assert.equal((await get('/studio/me/tracks')).body.data.capabilities.editMetadata,true);
+  const response=await fetch(base+'/production/me/tracks/1/metadata',{method:'PUT',headers:{Authorization:`Bearer ${token()}`}});
+  assert.equal(response.status,503);assert.equal((await response.json()).error.code,'FEATURE_UNAVAILABLE');
+});
 test('real Studio identity/catalog/stats enforce Artist role, server link and no owner selectors',async()=>{
   for(const path of ['/studio/me','/studio/me/tracks','/studio/me/stats']) {
     assert.equal((await get(path,null)).status,401);

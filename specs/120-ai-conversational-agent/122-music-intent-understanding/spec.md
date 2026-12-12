@@ -13,12 +13,15 @@
 ### Session 2026-10-30
 
 - Q: Which core categories of music intents must the intent understanding engine officially support and classify in version 1? (FR-002) → A: Extended scope including playback, search/discovery, information inquiries, general chat, and library management (Option B: `play_music`, `search_music`, `query_music_info`, `manage_library`, `general_chitchat`).
-- Q: How should the intent understanding engine handle user messages that lack necessary slot entities or contain multiple conflicting intents? (FR-005) → A: Smart heuristic defaults (Option C). When an intent lacks explicit slot entities (e.g., "bật nhạc đi"), the system automatically infers reasonable defaults (e.g., falling back to trending tracks or user personalized recommendations) rather than blocking on clarifying questions; for multi-intent inputs, it prioritizes the primary actionable playback intent with inferred defaults and preserves secondary intents in context metadata.
-- Q: What routing architecture should be used to forward the structured intent result to downstream execution and response components? (FR-007) → A: Centralized AI Agent Orchestrator pattern (Option A). The intent understanding module outputs a standardized JSON payload (`intent_type`, `confidence_score`, `completeness_status`, `extracted_entities`, `suggested_action`) to the backend AI Conversational Agent Orchestrator, which centrally coordinates and routes requests to Real-time Music Assistance (spec 123), Search/Recommendations (030/100), or Conversational Interface (spec 121).
+- Q: When may AI Host apply defaults? (FR-005) → A: A broad playback request such as "bật nhạc đi" can use the existing personalized or trending defaults. For workflows, the listener's constraints and explicit choices take precedence, and ambiguous mutation targets require clarification.
 
 ### Session 2026-11-01
 
-- Q: How should compound or chained commands containing multiple clauses be handled? (FR-005) → A: Sequential clause decomposition. The engine decomposes compound messages separated by commas, "rồi", or "sau đó" (e.g., "phát nhạc chill rồi giảm âm lượng xuống 30%") into ordered action clauses, mapping each clause to its respective intent and parameter slots for sequential execution.
+- Q: How should compound or chained commands containing multiple clauses be handled? (FR-005) → A: Use ordered steps that respect the requested sequence and dependencies. Words such as "rồi" and "sau đó" can indicate order. A comma may introduce a parameter or constraint.
+
+### Agent Scope Update
+
+- Feature 122 owns goal recognition, step selection, command and skill arguments, and references within the active conversation. [Feature 121](../121-conversational-interface/spec.md) owns composition and display. [Feature 123](../123-real-time-music-assistance/spec.md) owns reading live state for execution, applying changes and verifying outcomes within its operation scope.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -100,40 +103,95 @@ As an authenticated listener, I want my personal identity information (real name
 
 ---
 
+### User Story 6 - Delegate a Multi-Step Goal (Priority: P1)
+
+As a listener, I want to state my goal in one sentence so AI Host can determine the relevant reads and actions.
+
+**Why this priority**: The listener can delegate a task that would otherwise need search and several player controls.
+
+**Independent Test**: Send a search-to-play request with a catalog containing known instrumental tracks and check the steps and result in chat and the player.
+
+**Acceptance Scenarios**:
+
+1. **Given** two matching playable catalog tracks A and B will be returned in that order and the upcoming queue is empty, **When** I send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`, **Then** the workflow searches for instrumental study tracks, adds the matches, and plays A as the first result from that search. Chat, the player, and the queue show A playing and B upcoming.
+2. **Given** track C is currently playing and the same catalog is available, **When** I send `Tìm nhạc không lời để học, thêm vào hàng chờ, đừng đổi bài đang phát`, **Then** chat shows search and queue updates, A and B are upcoming, and C continues at its current position.
+
+---
+
+### User Story 7 - Refer to Results and Resolve Ambiguity (Priority: P1)
+
+As a listener, I want to refer to a displayed result or a newly created playlist without repeating its name.
+
+**Why this priority**: Follow-up requests should work for the items the listener saw and show a question when the target has changed.
+
+**Independent Test**: Show an ordered result list, refer to an item by position, and repeat with a stale or ambiguous target.
+
+**Acceptance Scenarios**:
+
+1. **Given** AI Host displayed A, B, C in that order in its most recent search list, **When** I send `Thêm bài thứ hai vào hàng chờ`, **Then** B is added and named in chat even if the same catalog search now returns a different order.
+2. **Given** B in scenario 1 became unavailable or materially changed since that result was shown, **When** I send `Thêm bài thứ hai vào hàng chờ`, **Then** AI Host asks me to choose from current accessible results before making a queue change.
+3. **Given** I can edit two playlists named `Đi làm`, **When** I send `Thêm bài này vào playlist Đi làm`, **Then** AI Host shows accessible choices with distinguishing details and waits for my answer. After I select one, only that playlist receives the current track if its identity and my access still hold.
+4. **Given** the session just verified a playlist created by my workflow, **When** I send `Mở playlist vừa tạo`, **Then** the playlist page shows that specific playlist, even if another has the same name.
+
+---
+
+### User Story 8 - Run a Built-in Skill with Personal Constraints (Priority: P1)
+
+As a listener, I want to invoke a reusable workflow and describe how it should handle the current player or collection.
+
+**Why this priority**: Named skills shorten recurring requests and preserve the listener's choices.
+
+**Independent Test**: Submit a focus skill while another track plays and check the search constraints, queue changes, and playback continuity.
+
+**Acceptance Scenarios**:
+
+1. **Given** C is playing, the upcoming queue is empty, and playable instrumental tracks A and B match study mode, **When** I submit `$focus nhạc không lời, giữ bài đang phát`, **Then** A and B appear in the queue in result order, chat reports how many tracks were added, and C continues playing without restarting.
+2. **Given** the same setup, **When** I submit `$focus nhạc không lời, phát bài đầu ngay`, **Then** the skill respects the explicit start instruction and chat verifies A is playing. **When** a single input explicitly requests both starting a different track and keeping C playing, **Then** chat asks which to prioritize before making changes.
+3. **Given** an authenticated listener, **When** I send `$playlist` or `$playlist Đi làm, 0 bài indie Việt`, **Then** chat asks for the required playlist name or a valid count, respectively, and no playlist is created.
+
 ### Edge Cases
 
 - **Mixed Vietnamese and English queries**: A user queries with bilingual syntax (e.g., "play bài Em của ngày hôm qua của Son Tung"). The system must extract the intent ("play") and entities ("Em của ngày hôm qua", "Son Tung") despite language mixing.
 - **Typographical errors and informal slang**: A user misspells an artist or song name (e.g., "bật sơm tùng mtp"). The entity extractor should extract the approximate text token with an ambiguity/confidence indicator.
-- **Multiple conflicting intents in a single message**: A user asks to "bật bài Nắng ấm xa dần và cho hỏi thông tin ca sĩ Mỹ Tâm". The system prioritizes the primary actionable playback intent ("bật bài Nắng ấm xa dần") and captures the secondary informational inquiry in the structured result context.
-- **External AI service timeout or error**: If the natural language parsing service times out (e.g., > 1,500ms) or is unreachable, the system must trigger a deterministic keyword-matching fallback or return an explicit unavailable status without disrupting the rest of the application.
+- **Multiple goals and incompatible constraints**: "bật bài Nắng ấm xa dần và cho hỏi thông tin ca sĩ Mỹ Tâm" retains both goals. If two explicit instructions conflict, ask which one applies before making the affected change.
+- **No reference after reset**: If "bài thứ hai" has no matching displayed list in this session, including after `/clear`, ask which list or track the listener means.
+- **Intent analysis timeout or error**: Return a supported fallback result or show that the request could not be resolved. Playback continues.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001**: System MUST analyze natural language messages submitted within an active conversation thread and identify the underlying music intent and associated entity parameters.
-- **FR-002**: System MUST categorize message intents into five supported intent categories: playback and playback controls (`play_music`), music search and discovery (`search_music`), music and artist information inquiry (`query_music_info`), playlist and library management (`manage_library`: create playlist, add to playlist, like song, follow artist via chat commands), and general chit-chat / unsupported out-of-scope conversation (`general_chitchat`).
+- **FR-002**: System MUST recognize playback and queue operations, catalog search and discovery, music information including albums and artists, playlist and library operations, listening history reads, listener navigation, and general chat. Feature 123's operation matrix determines executable scope. A request for suggestions or information alone MUST leave playback, queue, and library unchanged.
 - **FR-003**: System MUST extract relevant musical entity slots from the user message, including song title, artist name, album title, genre, mood, activity, playback control actions, playlist name, and library target entity when present in the user text.
-- **FR-004**: System MUST utilize conversation context (including current playback state and active track ID if provided) to resolve contextual references (such as "bài này", "ca sĩ này", "tiếp theo").
-- **FR-005**: System MUST resolve messages with missing required slot entities, compound requests, or multi-intent commands: when an intent lacks explicit entities (such as "bật nhạc đi"), the system MUST automatically supply a sensible default target (such as trending songs or personal recommendations) without blocking on clarifying questions; for compound messages containing multiple chained clauses (separated by commas, "rồi", "sau đó"), the system MUST decompose the input into sequential intent clauses for ordered execution.
+- **FR-004**: System MUST bind “bài này” and “ca sĩ này” to the relevant item shown in chat or current playback at submission. If both are plausible and differ, ask which one the listener means. Ordinals such as “bài thứ hai” use the order of the relevant results actually shown to the listener. Use the latest relevant list unless the listener specifies another. “Playlist vừa tạo” refers to the most recent verified playlist creation in the conversation.
+- **FR-005**: System MUST derive the ordered steps necessary for the goal, including relevant reads and dependencies on earlier results. For an open-ended `Bật nhạc đi`, it MAY use AuraTune's existing personalized recommendations, with trending tracks as the fallback where available. Defaults MUST NOT resolve competing targets or override an explicit parameter or constraint.
 - **FR-006**: System MUST assign a confidence evaluation or completeness status to each recognized intent, marking messages that fall below a confidence threshold as unrecognized or requiring clarification.
-- **FR-007**: System MUST produce a standardized structured intent result (including intent type, confidence score, completeness status, extracted entities, and suggested action) and forward it to the backend Centralized AI Agent Orchestrator, which centrally dispatches downstream requests to Real-time Music Assistance (spec `123-real-time-music-assistance`), Search/Recommendations (Group `030`/`100`), or Conversational Interface (spec `121-conversational-interface`).
+- **FR-007**: System MUST make the resolved goal, recognition status, ordered actions, target references, dependencies, and constraints available to 123 for verification and execution. A missing input, conflict, or unsupported action MUST produce an actionable explanation or clarification for 121.
 - **FR-008**: System MUST sanitize and strip personal identifiable information (PII) including email addresses, phone numbers, and account credentials from messages before submitting text to external AI natural language processing services, adhering to Decree 13/2023/ND-CP.
 - **FR-009**: System MUST isolate intent understanding processing strictly within the context of the authenticated user's session, preventing any cross-user data leakage.
-- **FR-010**: System MUST provide a fallback mechanism (e.g., rule-based keyword matching or a graceful unrecognized status response) if the external AI language processing service times out or is unreachable, ensuring continuous system availability.
+- **FR-010**: System MUST use a supported fallback or return an explicit unavailable or unrecognized outcome if intent processing fails. An uncertain mutation MUST wait for clarification.
 - **FR-011**: System MUST process intent understanding in a timely manner (producing recognized intent structure within defined timeout limits) without blocking client-side audio playback or navigation.
 - **FR-012**: System MUST NOT execute playback actions, mutate the music player state, or render chat UI components directly, maintaining strict boundary separation from spec `121-conversational-interface` and spec `123-real-time-music-assistance`.
+- **FR-013**: System MUST interpret quick commands and built-in skills using their stated inputs. Unknown names, missing required inputs and unsupported or out-of-range values MUST produce a helpful explanation with valid choices. Explicit input takes precedence over skill defaults. Multiple conflicting explicit inputs MUST prompt for clarification before mutation.
+- **FR-014**: Before a mutation proceeds, duplicate accessible matches MUST be disambiguated using available details such as owner and playlist title. If 123 reports that the referenced item was deleted, became unavailable, or changed in a way that affects the request, system MUST ask for a new selection or confirmation of the revised target before changing state. It MUST NOT silently substitute an item, use a new ranking, or disclose inaccessible candidates.
+
+### Built-in Skills
+
+| Skill | Description | Required inputs | Optional inputs and defaults | Workflow and verified result |
+| --- | --- | --- | --- | --- |
+| `$focus` | Queue music for a focus session. | None. | Music description or filters, including an explicitly named playlist source (default: focus/study recommendations from the catalog), positive track count up to 20 (default: 5), and playback instruction (default: keep a loaded track and its play/pause state, or start the first match if no track is loaded). | Read player and queue, find playable tracks that satisfy the requested source and filters, add distinct matches in result order, then start the first match only if requested or allowed by the no-track default. Report how many were added, a shortfall if fewer qualified, and what is playing or paused. If a named source is inaccessible or no tracks qualify, explain the outcome without changes. |
+| `$playlist` | Create and fill a listener's playlist from the catalog. | New playlist name, before the first unquoted comma. Quotes allow commas in a name. | Music description (default: personalized or trending), positive track count up to 20 (default: 5). New playlist visibility defaults to Private. | Find distinct playable matches first. With at least one match, create one private playlist and add the matches in result order. Verify the playlist and its contents and show the count, any shortfall, and a link. With zero matches, explain and leave the library unchanged. If adding fails, keep the created playlist and retry only the missing songs on that playlist as specified in 123. |
+| `$clean-queue` | Remove duplicate upcoming entries while preserving the first occurrence. | None. | Cleanup policy (default and supported policy: remove duplicate entries of the same catalog track and keep the first upcoming occurrence). The example `bỏ bài trùng, giữ lần xuất hiện đầu tiên` states that policy explicitly. | Read current playback and ordered upcoming entries. If duplicates exist, show the exact removals and retained order, wait for Xác nhận or Hủy, and on confirmation verify the new order. Report a no-change result when there are no duplicates or the listener cancels. The current track is outside cleanup scope. |
+
+The initial release uses the shipped skill list. See [Feature 123](../123-real-time-music-assistance/spec.md#scope-decisions) for the dependency on occurrence-level queue edits and the team decision on creating, editing, or sharing skills.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Intent Analysis Request**: Represents the input payload for intent evaluation, containing the raw message text, user session context, and optional playback state snapshot (e.g., `current_song_id`, playback status).
-- **Intent Understanding Result**: Represents the structured outcome of language analysis. Key attributes include:
-  - `intent_type`: The classified intent category (e.g., `play_music`, `search_music`, `query_music_info`, `manage_library`, `general_chitchat`, `unknown`).
-  - `confidence_score`: A normalized numerical score indicating classification confidence.
-  - `completeness_status`: Indicator of whether all required parameters for intent fulfillment are present (`complete`, `missing_parameters`, `ambiguous`).
-  - `extracted_entities`: Key-value map of recognized slots (such as `song_title`, `artist_name`, `album_name`, `genre`, `mood`, `activity`, `control_action`).
-  - `suggested_action`: Recommended routing destination (e.g., `real_time_assistance`, `search_service`, `dialogue_response`).
-- **Music Entity Slot**: Represents an extracted domain entity token mapped to a specific catalog or conversational attribute (e.g., entity type, raw text token, resolved catalog candidate ID if matchable).
+- **Intent Analysis Request**: The submitted text and relevant listener and conversation context.
+- **Intent Understanding Result**: The goal, ordered reads and actions, references, parameters, constraints, and any questions still open before execution.
+- **Conversation Reference**: An item in a displayed result list, the current track, or a verified workflow result, scoped to the active conversation.
+- **Built-in Skill**: An AuraTune-provided named workflow with supported inputs, defaults, and expected outcomes.
 
 ## Success Criteria *(mandatory)*
 
@@ -144,12 +202,12 @@ As an authenticated listener, I want my personal identity information (real name
 - **SC-003**: In 100% of test cases containing personal identifiers (emails, phone numbers), the sensitive data is stripped before reaching external AI natural language parsing endpoints.
 - **SC-004**: 100% of non-music messages (such as general greetings or out-of-scope chit-chat) are safely classified without triggering accidental player actions or music queue mutations.
 - **SC-005**: In 100% of simulated AI parsing service outages or timeouts, a fallback classification or safe unrecognized response is returned without crashing the host application or halting audio playback.
+- **SC-006**: Every multi-step and follow-up acceptance case preserves the requested dependencies and explicit constraints. In all ambiguous or stale-target cases, the affected mutation waits for clarification.
 
 ## Assumptions
 
 - Messages analyzed by this feature are provided as sanitized text strings by the Conversational Interface (`121-conversational-interface`).
 - Direct execution of player commands (such as play, pause, queue addition) is handled by Real-Time Music Assistance (`123-real-time-music-assistance`) and Music Player / Queue features (`040`/`050`), not by this intent understanding module.
-- Catalog entity verification (checking if an extracted song or artist name exists in the AuraTune database) is performed using the existing database schema (`songs`, `artists`, `albums`).
-- Communication with external AI natural language models or text processing APIs is mediated by backend server-side components with credentials safely secured in environment variables.
+- The source for catalog matching depends on the operation in 123. A fallback may broaden suggestions only with the listener's consent when the original request names an explicit filter such as instrumental music.
 - Listeners may communicate in Vietnamese, English, or a mix of both when referencing artists and track names.
 - In compliance with Decree 13/2023/ND-CP and project rules, intent extraction does not store raw user-identifying conversational profiling data without consent.

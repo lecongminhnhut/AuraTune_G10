@@ -44,8 +44,8 @@ export function createSSEResponse(res) {
     sendError: (message, code = 'AI_SERVICE_UNAVAILABLE') => {
       send('error', { type: 'error', message, code });
     },
-    sendDone: (totalDurationMs) => {
-      send('done', { type: 'done', totalDurationMs });
+    sendDone: (totalDurationMs, { provider, model, responseId, reason } = {}) => {
+      send('done', { type: 'done', totalDurationMs, provider, model, responseId, reason });
       if (!res.writableEnded) {
         res.end();
       }
@@ -55,6 +55,21 @@ export function createSSEResponse(res) {
         res.end();
       }
     }
+  };
+}
+
+export function createWorkflowSSEResponse(res, workflowId) {
+  const stream = createSSEResponse(res);
+  let sequence = 0;
+  const send = (type, fields) => stream.sendRaw(type, { protocolVersion: 2, workflowId, sequence: ++sequence, type, ...fields });
+  return {
+    isClosed: stream.isClosed,
+    sendThinking: text => send('thinking', { text }),
+    sendText: delta => send('text', { delta }),
+    sendPlan: plan => send('plan', { plan }),
+    sendError: (message, code = 'AI_SERVICE_UNAVAILABLE') => send('error', { message, code }),
+    sendDone: fields => { send('done', fields); stream.end(); },
+    end: stream.end,
   };
 }
 

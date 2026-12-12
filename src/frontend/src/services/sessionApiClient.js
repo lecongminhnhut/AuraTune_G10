@@ -22,8 +22,15 @@ export function sessionIdentity(session) {
   try {
     const segment = session.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const claims = JSON.parse(atob(segment));
+    if (!claims.user_id || !claims.session_id || claims.user_id !== session.userId) return null;
     return `${session.userId}/${claims.user_id}/${claims.session_id}`;
   } catch { return null; }
+}
+
+export async function verifyWorkflowSession(signal) {
+  if (!currentAuthIdentity()) return false;
+  const response = await apiFetch('/agent/session', { method: 'GET', cache: 'no-store', signal });
+  return response.status === 204;
 }
 
 export function configureAuthContext(authContext = {}) {
@@ -32,6 +39,7 @@ export function configureAuthContext(authContext = {}) {
 }
 
 export async function apiFetch(url, options = {}, authContext = sharedAuthContext) {
+  const { retryUnauthorized = true, ...requestOptions } = options;
   const { getAccessToken, refreshSession, onSessionRevoked } = authContext;
   const generation = authGeneration;
   const origin = authContext.getSessionIdentity?.() ?? getAccessToken?.() ?? null;
@@ -55,7 +63,7 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
   }
 
   const fetchOptions = {
-    ...options,
+    ...requestOptions,
     headers,
     credentials: 'include', // Transmit HttpOnly Refresh Token cookie
   };
@@ -66,6 +74,7 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
 
     const isCredentialRequest = /\/auth\/(?:login|register|forgot-password|reset-password|refresh|firebase\/exchange|oauth\/(?:login|callback))(?:$|\?)/.test(fullUrl);
     if (
+      retryUnauthorized &&
       response.status === 401 &&
       refreshSession &&
       !isCredentialRequest &&
@@ -237,16 +246,16 @@ const readAlbumEnvelope = async (response) => {
 };
 
 export const albumApi = {
-  async getSavedAlbums() {
-    return readAlbumEnvelope(await apiFetch('/users/me/saved-albums', { method: 'GET' }));
+  async getSavedAlbums({ signal } = {}) {
+    return readAlbumEnvelope(await apiFetch('/users/me/saved-albums', { method: 'GET', cache: 'no-store', signal }));
   },
 
-  async saveAlbum(albumId) {
-    return readAlbumEnvelope(await apiFetch(`/albums/${encodeURIComponent(albumId)}/save`, { method: 'PUT' }));
+  async saveAlbum(albumId, { signal } = {}) {
+    return readAlbumEnvelope(await apiFetch(`/albums/${encodeURIComponent(albumId)}/save`, { method: 'PUT', signal }));
   },
 
-  async removeSavedAlbum(albumId) {
-    return readAlbumEnvelope(await apiFetch(`/albums/${encodeURIComponent(albumId)}/save`, { method: 'DELETE' }));
+  async removeSavedAlbum(albumId, { signal } = {}) {
+    return readAlbumEnvelope(await apiFetch(`/albums/${encodeURIComponent(albumId)}/save`, { method: 'DELETE', signal }));
   },
 };
 

@@ -82,7 +82,7 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       for (let from = 0; ; from += PAGE_SIZE) {
         const { data, error } = await db
           .from('artist_profile_public')
-          .select('id,name,image_url')
+          .select('id:id::text,name,image_url')
           .order('id', { ascending: true })
           .range(from, from + PAGE_SIZE - 1);
         if (error) {

@@ -6,11 +6,11 @@ Service "Bộ não AI" cho nền tảng âm nhạc thông minh **AuraTune**, đ�
 
 ## 1. Kiến trúc & Tính năng cốt lõi
 
-1. **AI Model**: Sử dụng mô hình `gemini-2.5-flash` thông qua SDK chính thức `google-genai` của Google AI Studio (API version `v1beta`).
+1. **AI Model**. Mặc định dùng `gemini-2.5-flash` qua SDK `google-genai` (API `v1beta`). Đặt `GEMINI_MODEL` để chọn model khác có hỗ trợ function calling. `GEMINI_CHAT_TIMEOUT_SECONDS` mặc định là 8 giây.
 2. **ReAct & Function Calling**:
    - Tự động phân tích hội thoại người dùng để quyết định kích hoạt các công cụ điều khiển nhạc:
      - `play_playlist(playlist_id)`: Bật playlist (ví dụ: `lofi-chill`, `deep-focus`, `aura-mix`, `indie-viet`, `nang-len`, `dem-thanh-pho`).
-     - `play_tracks(track_ids)`: Phát danh sách bài hát theo mã ID (`t1` đến `t10`).
+     - `play_tracks(track_ids)`: Phát bài hát theo ID trong catalog Supabase.
      - `playback(action)`: Điều khiển playback (`pause`, `resume`, `next`, `previous`).
      - `set_volume(value)`: Tùy chỉnh âm lượng (0 - 100%).
      - `queue_add(track_ids)`: Thêm bài hát vào hàng đợi.
@@ -20,7 +20,7 @@ Service "Bộ não AI" cho nền tảng âm nhạc thông minh **AuraTune**, đ�
    - `thinking`: Hiển thị accordion suy nghĩ, trạng thái tính toán.
    - `tool_call`: Bắn action payload cho Web Client thực thi ngay lập tức qua `PlayerContext` & `AppStore`.
    - `text`: Stream câu trả lời tự nhiên theo từng từ (typewriter).
-   - `done`: Báo kết thúc luồng kèm thời gian xử lý.
+   - `done`: Báo kết thúc luồng kèm thời gian xử lý và `provider`. Lượt Gemini có thêm `model` và `responseId` nếu API trả ID. Lượt fallback trong FastAPI có `reason`.
 4. **Zero Audio Disruption & Safe Fallback**:
    - Nếu Gemini API quá tải hoặc rớt mạng, hệ thống tự động kích hoạt **Local Rule-Based NLU fallback** để thực hiện hành động mượt mà, không bao giờ làm ngắt nhạc đang phát.
 
@@ -31,7 +31,7 @@ Service "Bộ não AI" cho nền tảng âm nhạc thông minh **AuraTune**, đ�
 ### Yêu cầu tiên quyết
 - Python 3.10+ (Đã xác thực hoạt động ổn định trên Python 3.13 standard build `py -3.13`).
 - Đã cấu hình `GEMINI_API_KEY` trong `src/ai-service/.env`, `src/.env` (dùng chung với backend) hoặc `.env` ở root project. Service đọc cả ba file nếu có; file đứng trước được ưu tiên.
-- Tạo playlist bằng AI (`/ai/playlist/generate`) còn cần `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` để đọc kho nhạc; `src/.env` của backend đã có hai biến này.
+- AI Host và tạo playlist bằng AI đọc kho nhạc qua `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY`.
 
 ### Cài đặt thư viện
 ```bash

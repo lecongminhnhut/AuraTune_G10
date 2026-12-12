@@ -16,6 +16,7 @@ node_modules/
 dist/
 build/
 .vite/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -60,6 +61,8 @@ venv.bak/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+.chroma/
+chroma.sqlite3
 
 # Hệ điều hành & IDE
 .DS_Store
@@ -81,3 +84,12 @@ PA/
 
 /docs/management/pa4-readiness-checklist.md
 /docs/management/pa4-readiness-checklist.pdf
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Firebase credentials
+serviceAccountKey.json
+*-firebase-adminsdk-*.json

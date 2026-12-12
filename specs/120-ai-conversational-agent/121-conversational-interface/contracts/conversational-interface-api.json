@@ -202,7 +202,24 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": ["thinking", "text", "error", "done"]
+            "enum": ["thinking", "tool_call", "text", "error", "done"]
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["gemini", "local_fallback", "backend_fallback"],
+            "description": "Source of a completed turn"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model version reported by Gemini for a completed turn"
+          },
+          "responseId": {
+            "type": "string",
+            "description": "Response ID reported by Gemini when present"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Fallback reason when available"
           }
         },
         "required": ["type"]

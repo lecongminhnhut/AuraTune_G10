@@ -19,7 +19,7 @@ This guide outlines runnable end-to-end validation scenarios to verify that **Fe
    npm run dev
    ```
 4. **Access Application**:
-   Navigate to `http://localhost:5173` in a modern browser.
+   Navigate to `http://localhost:5173` in a modern browser. For agent acceptance, use a configured AuraTune build with the agent available, a dedicated listener account, and the [shared fixtures](../123-real-time-music-assistance/quickstart.md#prerequisites--environment-setup).
 
 ---
 
@@ -87,6 +87,7 @@ This guide outlines runnable end-to-end validation scenarios to verify that **Fe
   - No network requests are dispatched to backend or external AI services.
   - Pressing `ArrowUp` still recalls `/clear` and previous prompts from memory.
   - Background audio playback in `BottomPlayer` continues uninterrupted.
+  - If the cleared chat displayed search results, send `Thêm bài thứ hai vào hàng chờ` before running a new search. Chat asks which item is intended and the queue remains unchanged.
 
 ---
 
@@ -96,22 +97,22 @@ This guide outlines runnable end-to-end validation scenarios to verify that **Fe
 - **Steps**:
   1. Type `/help` into the prompt textarea and press `Enter`.
 - **Expected Outcome**:
-  - An inline cheat sheet renders displaying shortcuts (`/help`, `/clear`, `↑ ↓`, `esc`, `y / n`).
+  - An inline cheat sheet renders the quick commands, skill picker, and shortcuts (`↑ ↓`, `esc`, `y / n`).
   - No external AI requests are triggered.
 
 ---
 
 ### Scenario 6: In-Flight Turn Cancellation via `Esc` Key
 
-- **Objective**: Verify listener abort of a running agent turn.
+- **Objective**: Verify the listener can stop unstarted steps.
 - **Steps**:
-  1. Submit a prompt.
-  2. While the thinking spinner is active (`running === true`), press `Escape`.
+  1. Start track C with an empty upcoming queue and the study fixture from 123.
+  2. Submit `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. In the test environment, hold the queue step after search has completed and before the queue step starts.
+  3. With suggestions closed, press Escape. Repeat the test with Dừng.
 - **Expected Outcome**:
-  - The active `AbortController` triggers.
-  - The running stream immediately halts.
-  - The turn status updates to `■ Đã dừng` (amber).
-  - The prompt input is re-enabled immediately.
+  - Search is still shown as completed. The queue and play steps are stopped.
+  - The queue stays empty and C keeps playing.
+  - Chat shows the stopped outcome and accepts a new prompt.
 
 ---
 
@@ -142,6 +143,27 @@ This guide outlines runnable end-to-end validation scenarios to verify that **Fe
   - Unauthenticated visitors attempting to open the agent are prompted with a login dialog.
 
 ---
+
+### Scenario 9: Find and Submit a Quick Command or Skill (FR-013, FR-014, SC-006)
+
+Reset the composer and playback state between rows. Use track C with enough time left to observe whether its position advances.
+
+| Initial state | Input and interaction | Checks in chat, player or queue |
+| --- | --- | --- |
+| C playing, empty composer | Type `/pa`, use Up/Down to highlight `/pause`, then press Enter. Press Enter again. | Selection fills the composer and leaves C playing. The second Enter submits once, pauses C, and chat identifies C as paused. |
+| C paused, B next, shuffle and repeat off | Send `/resume`, then `/queue`, then `/next`. | C resumes from its position. Chat shows C and upcoming B separately when reading the queue. The next command starts B and chat names B. |
+| C playing, study catalog available | Type `$fo` and select `$focus` with Tab. Append `nhạc không lời, giữ bài đang phát` and send. | The draft is editable and nothing runs before Send. After Send, chat shows the steps, matching songs enter the queue, and C keeps playing. |
+| C playing, previous prompt in recall history | Type `/`, then press Escape. Use Up with the suggestion list closed and the caret at the start of the draft or in an empty composer. | Escape closes suggestions without triggering a command or closing chat. Up recalls the earlier prompt. |
+| Empty composer, C playing | Submit `/pausse`, `/pause now`, `$focsu`, and `$clean-queue` with its dependency unavailable. | Each submission explains the problem and offers available choices. Neither playback nor queue membership changes. |
+| Empty composer, C playing | Type each of `rock/pop`, `/library`, `/library/liked`, `https://example.test/search`, and `$10` in a fresh draft. | The strings remain ordinary text and neither command nor skill suggestions open. |
+
+### Scenario 10: Inspect Preview, Partial Progress and Chat Failure (FR-009, FR-011, FR-015, FR-016)
+
+| Initial state | Input and interaction | Checks in chat, player or queue |
+| --- | --- | --- |
+| C playing, upcoming A, B, A; cleanup dependency enabled | Send `$clean-queue bỏ bài trùng, giữ lần xuất hiện đầu tiên`. Use `n` with an empty composer, then repeat and use `y`. | Chat labels the step as waiting for confirmation and shows the removal and retained order. Cancel leaves A, B, A. Confirmation leaves A, B. C keeps playing and chat shows the verified status. |
+| C playing, empty upcoming queue, study catalog available, playback of A is configured to fail | Send `Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu`. | Watch the running step, then completed search and queue steps. The failed playback step is labeled and the summary names what completed. Chat does not claim A is playing. |
+| C playing, chat available at open, message delivery alone fails | Send `Bài đang phát là gì?`. Restore chat and choose Retry. | The original text and inline failure are visible. C keeps playing and elapsed time advances. Retry requires no retyping and shows C as the current track. |
 
 ## Automated Verification Commands
 

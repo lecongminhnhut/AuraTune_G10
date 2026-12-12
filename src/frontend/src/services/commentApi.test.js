@@ -67,6 +67,10 @@ describe('lyrics client', () => {
   test('isCatalogSongId', () => {
     assert.equal(isCatalogSongId('17'), true)
     assert.equal(isCatalogSongId(17), true)
+    assert.equal(isCatalogSongId('9007199254740993'), true)
+    assert.equal(isCatalogSongId('9223372036854775807'), true)
+    assert.equal(isCatalogSongId('9223372036854775808'), false)
+    assert.equal(isCatalogSongId(9007199254740993), false)
     assert.equal(isCatalogSongId('t1'), false)
     assert.equal(isCatalogSongId(''), false)
     assert.equal(isCatalogSongId(null), false)

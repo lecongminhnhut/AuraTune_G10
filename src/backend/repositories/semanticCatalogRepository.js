@@ -1,6 +1,7 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
+import { readPublicSongRows } from './publicSongRows.js'
 
-const select = 'song_id,title,album_id,genre,duration,total_plays,image_url,lyrics,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))'
+const select = '*,song_id:song_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))'
 const relation = (value) => Array.isArray(value) ? value[0] ?? null : value ?? null
 
 const mapTrack = (row, aiReason = null) => {
@@ -24,15 +25,7 @@ const mapTrack = (row, aiReason = null) => {
 }
 
 export function createSemanticCatalogRepository(client = defaultSupabase) {
-  let cache = null
-  const load = async () => {
-    if (cache) return cache
-    if (!client) throw new Error('Catalog service is unavailable.')
-    const result = await client.from('songs').select(select)
-    if (result.error) throw result.error
-    cache = result.data ?? []
-    return cache
-  }
+  const load = () => readPublicSongRows(client, select)
   const page = (items, limit, offset) => {
     const data = items.slice(offset, offset + limit)
     const hasMore = offset + data.length < items.length

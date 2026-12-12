@@ -3,6 +3,7 @@
 import re
 import unicodedata
 import os
+from pathlib import Path
 from typing import Any
 
 try:
@@ -40,7 +41,7 @@ class SemanticEngine:
         except Exception:
             self.model = None
         try:
-            self.client = chromadb.PersistentClient(path="src/ai-service/.chroma") if chromadb else None
+            self.client = chromadb.PersistentClient(path=str(Path(__file__).resolve().parent / ".chroma")) if chromadb else None
         except Exception:
             self.client = None
 

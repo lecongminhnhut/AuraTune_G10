@@ -13,6 +13,17 @@ test('lyrics route maps approved AI success envelope', async () => {
   assert.equal(result.statusCode, 200); assert.equal(result.body.meta.search_mode, 'ai'); assert.equal(result.body.data[0].matched_lyric, 'line')
 })
 
+test('lyrics AI receives the same managed playback readiness as the catalog', async () => {
+  let sent = null
+  const controller = createLyricsSearchController({
+    managedMediaReady: true,
+    aiSearch: async (payload) => { sent = payload; return { data: [], pagination: null } },
+    repository: { mapAiResults: async () => ({ data: [], pagination: null }) },
+  })
+  await controller({ query: { q: 'three lyric words' } }, response())
+  assert.equal(sent.managed_media_ready, true)
+})
+
 test('503 automatically uses lyrics-only fallback', async () => {
   const controller = createLyricsSearchController({ aiSearch: async () => { const error = new Error('offline'); error.status = 503; throw error }, repository: { searchFallback: async () => ({ data: [], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false } }) } })
   const result = response(); await controller({ query: { q: 'three lyric words' } }, result)

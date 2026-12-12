@@ -1,5 +1,6 @@
-import { createSSEResponse } from '../utils/sseResponse.js';
-import { streamConversation, validatePrompt } from '../services/agentConversationService.js';
+import { createSSEResponse, createWorkflowSSEResponse } from '../utils/sseResponse.js';
+import { streamConversation, streamWorkflowConversation, validatePrompt } from '../services/agentConversationService.js';
+import { validateWorkflowRequest } from '../services/agentWorkflowPlan.js';
 import agentConfig from '../config/agentConfig.js';
 
 /**
@@ -28,10 +29,12 @@ export async function getAgentHealth(req, res) {
  */
 export async function streamAgentChat(req, res) {
   const { prompt, context = {} } = req.body || {};
+  let workflow;
 
   // Input validation
   try {
-    validatePrompt(prompt);
+    if (Object.hasOwn(req.body ?? {}, 'protocolVersion')) workflow = validateWorkflowRequest(req.body);
+    else validatePrompt(prompt);
   } catch (err) {
     return res.status(400).json({
       success: false,
@@ -63,10 +66,10 @@ export async function streamAgentChat(req, res) {
   }
 
   // Initialize SSE stream
-  const sseEmitter = createSSEResponse(res);
+  const sseEmitter = workflow ? createWorkflowSSEResponse(res, workflow.workflowId) : createSSEResponse(res);
 
   const abortController = new AbortController();
-  req.on('close', () => {
+  res.on('close', () => {
     abortController.abort();
   });
 
@@ -75,11 +78,13 @@ export async function streamAgentChat(req, res) {
     if (!sseEmitter.isClosed()) {
       sseEmitter.sendError('Yêu cầu xử lý quá thời gian quy định (15s)', 'AI_SERVICE_TIMEOUT');
       sseEmitter.end();
+      abortController.abort();
     }
   }, agentConfig.agentTimeoutMs);
 
   try {
-    await streamConversation({
+    if (workflow) await streamWorkflowConversation(workflow, sseEmitter, abortController.signal);
+    else await streamConversation({
       prompt,
       context,
       user: req.user,

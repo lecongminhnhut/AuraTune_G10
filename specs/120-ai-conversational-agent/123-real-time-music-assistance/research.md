@@ -1,141 +1,53 @@
-# Phase 0 Research: Real-Time Music Assistance (Feature 123)
+# Research: Verified AI Host Workflows (Feature 123)
 
-## Overview
+**Date**: 2026-11-30 | **Phase**: 0 | **Inputs**: [Spec 123](spec.md), [121](../121-conversational-interface/spec.md), [122](../122-music-intent-understanding/spec.md), and the [live Gemini/SSE evidence](../../../docs/test/120_AI_Conversational_Agent_evidence.md).
 
-This research document consolidates architectural findings, design decisions, and technology choices for **Feature 123: Real-Time Music Assistance** under **Group 120 – AI Conversational Agent** in AuraTune.
+## R1. Planning transport and provider
 
-Feature 123 executes actionable musical operations in response to conversational instructions from authenticated listeners. Operating downstream from Intent Understanding (Feature 122), it coordinates playback controls, queue management, discovery streaming, and library interactions, providing real-time visual execution indicators, interactive confirmation for destructive operations, and guaranteed audio playback continuity.
+**Decision**: Keep React → authenticated Express `POST /api/v1/agent/chat` → FastAPI `POST /ai/agent/stream` → Gemini. Negotiate workflow protocol 2 in the request. For natural language, validate an allowlisted proposed plan and accept it only after the planning stream finishes successfully. Keep the deployed default `gemini-2.5-flash` configurable with `GEMINI_MODEL`, and preserve the existing provider timeout configuration and provenance. Deterministically compile quick commands and built-in skills in the browser. Feature 122 owns the shared input and intent rules. Use existing 122 rules only for bounded fallback when semantics are known.
 
----
+**Rationale**: The existing live path reports `provider`, `model` and optional `responseId`. Existing error handling discards Gemini proposals before model fallback and avoids fallback replay after forwarded output. V2 makes a clean terminal `done` the point at which a validated plan becomes eligible. Model fields describe planning provenance. Verified outcomes come from the executor and owning features. See [Express service](../../../src/backend/services/agentConversationService.js), [FastAPI agent](../../../src/ai-service/agent.py), and [browser streaming client](../../../src/frontend/src/utils/agentService.js).
 
-## Research Tasks & Findings
+**Alternatives considered**: Dispatch streamed `tool_call` events directly, or let Gemini trigger feature APIs. Either makes authorization, confirmation, and reconciliation depend on a provider attempt.
 
-### 1. Action Coordination Architecture: Client-Side Tool Dispatching vs Server-Side Player Control
+## R2. Execution boundary and privacy
 
-- **Context & Constraints**:
-  - `spec.md` (FR-002, FR-003, Clarification 2026-10-30): The assistant must execute three categories of actions: core playback controls, queue management & discovery streaming, and personal library interactions.
-  - Runtime environment: The HTML5 audio element, audio streaming buffer, and active player queue reside strictly within the client browser DOM in `PlayerContext.jsx` (`040-music-player` / `050-queue-management`).
-  - Performance requirement (`SC-001`): Playback commands must be received and dispatched to the player within 1,000 milliseconds.
-- **Decision**:
-  - Implement a **Client-Side Tool Dispatching Architecture**:
-    1. The backend AI Conversational Agent Orchestrator outputs structured `tool_call` directives (`{ id, name, args, label, confirm? }`) over the SSE stream.
-    2. The client conversational interface (`AIHostChat.jsx`) receives these events and immediately delegates execution to `executeTool` in `src/frontend/src/components/chat/agentTools.js`.
-    3. Direct player actions (`play_playlist`, `play_tracks`, `playback`, `set_volume`, `queue_add`, `clear_queue`) operate locally on `PlayerContext` and `AppStore`.
-    4. Library actions (`like_track`, `save_to_playlist`, `follow_artist`) invoke the respective backend authenticated REST APIs.
-- **Rationale**:
-  - Eliminates the need for stateful server-managed WebSockets for audio control, minimizing latency (< 50ms execution time on the client).
-  - Directly matches the established implementation in `agentTools.js` and `AIHostChat.jsx`.
-  - Ensures accurate synchronization between visual player widgets and audio streaming.
-- **Alternatives Considered**:
-  - *Server-Side Audio Orchestration*: Rejected because the server cannot directly manipulate client audio hardware or browser `<audio>` tags without complex, error-prone bidirectional socket channels.
+**Decision**: Use one browser workflow controller for both provider and locally compiled plans. It resolves a bounded ordered list against verified step outputs, while player/queue and feature APIs retain authority. Keep active plans and conversation references in session memory. Verify the Group 013 session for workflow planning and authenticated writes, including the existing agent-route compatibility exception. Shape model context in Express through an allowlist and PII filtering. Keep session credentials, private playlist contents, and raw personal histories in their owning features.
 
----
+**Rationale**: Browser state owns the player and media element. The owning API is responsible for saved permissions and resource changes. Search ordinals need stable IDs from the list the listener saw. Session generation fences late callbacks without pausing audio. See [auth middleware](../../../src/backend/middleware/authMiddleware.js), [session client](../../../src/frontend/src/services/sessionApiClient.js), and [API conventions](../../../docs/design/api/api-conventions.md).
 
-### 2. Action Confirmation Policy & Safety Invariants (FR-013, Clarification 2026-11-01)
+**Alternatives considered**: Run a durable server job or forward complete browser state to the model. Both require additional session coordination and data sharing for interactive player operations.
 
-- **Context & Constraints**:
-  - `spec.md` (FR-013, Clarification 2026-11-01): The system must balance conversational speed with user safety.
-  - Risk analysis: Certain commands, such as clearing the entire playback queue, are irreversible and can wipe out a carefully assembled queue of dozens of songs.
-- **Decision**:
-  - Implement a **Destructive-Only Confirmation Policy**:
-    - **Immediate Execution**: Playback (`play_tracks`, `play_playlist`), controls (`pause`, `resume`, `next`, `previous`), volume adjustments (`set_volume`), queue additions (`queue_add`), and favorites (`like_track`) execute immediately without user confirmation.
-    - **Interactive Confirmation**: Irreversible destructive actions—specifically `clear_queue`—require explicit confirmation (`confirm: 'Xóa tất cả bài trong hàng chờ?' [y/N]`).
-    - The client renders an inline interactive prompt with buttons `y · Đồng ý` and `n · Hủy`, accepting keyboard shortcuts (`y`, `n`, `Enter`).
-    - If rejected or aborted via `Esc`, the tool is marked as `skipped` with message `Đã hủy theo yêu cầu` and execution proceeds safely.
-- **Rationale**:
-  - Prevents accidental queue destruction from ambiguous or misclassified voice/text instructions.
-  - Avoids annoying conversational friction for standard, non-destructive listening requests.
-- **Alternatives Considered**:
-  - *Confirm every action*: High friction; listeners do not want to confirm every time they ask to skip a track or lower the volume.
-  - *No confirmation for any action*: High risk of accidental data loss and listener dissatisfaction.
+## R3. Player and queue correctness
 
----
+**Decision**: Extend Group 040/050's owning state with stable occurrence IDs, queue revision and player generation. Adopt a backward-compatible snapshot upgrade and audit manual selection, pinned-next and shuffle semantics. Use a verified target transition that retains other upcoming entries in their relative order. Treat the media element as the source for verified pause/play status. On failed start, keep or restore the previous track and eligible position if the same user intent still owns the transition. Never auto-select a substitute for the failed request.
 
-### 3. Sequential Compound Tool Dispatching & Real-Time Indicators (FR-014, Clarification 2026-11-01)
+**Rationale**: Current `removeFromQueue(trackId)` can remove every duplicate, current `playFromQueue` can advance past unrelated entries, and optimistic `isPlaying` does not prove media start. Ordinary additions still deduplicate by song ID. Stage the next source where feasible, or restore the prior source/position after failure if its generation remains current. Preserve normal history accounting across failed transitions. See [player hook](../../../src/frontend/src/hooks/useAudioPlayer.js), [queue UI](../../../src/frontend/src/components/player/QueuePanel.jsx), and [player storage](../../../src/frontend/src/utils/playerStorage.js).
 
-- **Context & Constraints**:
-  - `spec.md` (FR-014, Clarification 2026-11-01): Multi-intent compound instructions (e.g. *"thêm nhạc năng lượng vào hàng chờ, âm lượng 40%"*) produce sequential tool calls.
-  - Visual requirement: Real-time indicators for each step in the terminal stream.
-- **Decision**:
-  - Maintain an asynchronous sequential execution queue in `AIHostChat.jsx`:
-    ```typescript
-    interface ToolItemState {
-      call: ToolCallEvent;
-      state: 'running' | 'confirm' | 'ok' | 'error' | 'skipped';
-      output: string;
-    }
-    ```
-  - Tools are executed in strict left-to-right chronological order.
-  - Visual status states:
-    - `running`: Pulsating sky-blue dot (`●`) while tool is executing.
-    - `confirm`: Amber dot (`●`) with confirmation box.
-    - `ok`: Emerald dot (`●`) with output summary (e.g. `⎿ Âm lượng 40%`).
-    - `error`: Rose dot (`●`) with error description (e.g. `⎿ Không có bài nào phát được`).
-    - `skipped`: Muted zinc dot (`●`) when aborted.
-- **Rationale**:
-  - Full observability: The user can inspect exactly which actions succeeded or failed.
-  - Preserves dependency order (e.g., adding to queue before initiating playback).
-- **Alternatives Considered**:
-  - *Parallel execution*: Rejected because player mutations have temporal dependencies (e.g. queue addition followed by volume change).
+**Alternatives considered**: Filter a song ID and re-add the first occurrence, or replace the queue by calling `playCollection`. Both lose either occurrence identity or unrelated queue state.
 
----
+## R4. Playlist recovery and protected writes
 
-### 4. Interactive Rich Preview Card Widgets (FR-004, Clarification 2026-10-30)
+**Decision**: Reuse separate Group 060 create, add and read APIs. Add a server-side creation receipt keyed by authenticated account and a stable operation key, written in the same transaction as playlist creation. Use owning API conditional writes with a revision enforced in the transaction for membership, metadata, visibility and deletion. Compare all writes that affect a preview, including manual and collaborator changes. Read before retry and after each mutation.
 
-- **Context & Constraints**:
-  - `spec.md` (FR-004, Clarification 2026-10-30): Successful music assistance must deliver conversational confirmation paired with rich interactive preview card widgets.
-- **Decision**:
-  - When the assistant executes `play_playlist` or discovery streaming:
-    - The SSE stream emits an event: `{ type: 'playlist', playlistId: string }`.
-    - `AIHostChat.jsx` stores `run.playlistId`.
-    - Upon completion, the component renders `<PlaylistCard compact playlist={playlist} onPlayPlaylist={onPlayPlaylist} isPlaying={isPlaying && currentPlaylistId === playlist.id} />` directly within the conversation thread.
-    - The card displays artwork, title, track count, and allows interactive play/pause toggling.
-- **Rationale**:
-  - Provides rich visual and tactile feedback directly in the dialogue without requiring the user to navigate to the library.
-- **Alternatives Considered**:
-  - *Raw Markdown links only*: Lacks artwork, active play indicators, and tactile interactive controls.
+**Rationale**: The current composite store create helper can delete a playlist after an add failure. A title lookup cannot distinguish concurrent or same-name playlists. The existing playlist repository deduplicates songs during normal additions, but a separate max-sort read and write can race. A commit acknowledgement alone does not prove contents. See [playlist routes](../../../src/backend/routes/playlistRoutes.js), [service](../../../src/backend/services/playlistService.js), [repository](../../../src/backend/repositories/playlistRepository.js), and [AppStore](../../../src/frontend/src/context/AppStore.jsx).
 
----
+**Alternatives considered**: Browser-only request IDs or replaying the complete prompt. Both can create another playlist after a lost response. Destructive blind retries could also apply a stale approval.
 
-### 5. Playback Continuity & Failure Isolation Invariant (FR-008, SC-003)
+## R5. Catalog filters and feature readiness
 
-- **Context & Constraints**:
-  - `spec.md` (FR-008, SC-003): In 100% of failed assistance scenarios (catalog miss, parameter error, 503 outage), currently active audio streaming must NEVER be interrupted or stopped.
-- **Decision**:
-  - Tool execution in `agentTools.js` employs defensive validation:
-    - Before calling `player.playCollection`, verify tracks exist and are playable (`store.isPlayable(track.id)`).
-    - If no tracks match, return `{ ok: false, output: 'Không tìm thấy bài hát hoặc playlist trống' }`.
-    - Never invoke `player.stop()` or `player.togglePlayback()` on failure conditions.
-    - Catch all unexpected exceptions inside `executeTool` and convert to `{ ok: false, output: error.message }`.
-- **Rationale**:
-  - Audio playback continuity is paramount; an AI assistant error must never ruin the listener's ongoing music experience.
-- **Alternatives Considered**:
-  - *Throwing errors up the React tree*: Crashes the UI and can reset context providers, killing the audio stream.
+**Decision**: Use metadata search for direct names and semantic or mood endpoints for candidate ranking. Hydrate with authoritative catalog records before offering results that will enter a workflow. Keep ranked result order and enforce hard user filters independently of ranking. If required evidence is unavailable, report that and block dependent mutations. Enable lower-priority feature adapters after same-account authoritative reads and write verification are demonstrated.
 
----
+**Rationale**: `/search?mode=semantic` accepts a narrower query than metadata search. Semantic and mood fallback can rank related genres without proving a recording is instrumental. Existing genre names and fixture values are useful for validation after the owning team confirms the supported catalog attributes. See [search controller](../../../src/backend/controllers/searchController.js), [semantic catalog repository](../../../src/backend/services/semanticCatalogRepository.js), and [mood catalog](../../../src/backend/repositories/moodCatalogRepository.js).
 
-### 6. Personal Library & History Integration (FR-002, FR-010, SC-002, SC-005)
+**Alternatives considered**: Infer absence of vocals from blank lyrics or trust the model's description. Both can violate an explicit filter.
 
-- **Context & Constraints**:
-  - `spec.md` (FR-002, FR-010): Assistance includes liking songs, following artists, and recording playback into `listening_history`.
-- **Decision**:
-  - **Favorites (`like_track`)**:
-    - Invokes `store.toggleLike(trackId)`, which calls `PUT /api/v1/songs/:id/like`.
-    - Requires active session; if unauthenticated, returns `{ ok: false, output: 'Cần đăng nhập để thích bài hát' }`.
-  - **Listening History Recording (`POST /api/v1/users/me/history`)**:
-    - Triggered automatically via `PlayerContext` playback lifecycle whenever assisted playback begins, ensuring 100% consistency with Group 070.
-- **Rationale**:
-  - Leverages existing core application infrastructure without reinventing auth or analytics layers.
+## Team decisions and affected work
 
----
+| Question | Affected work | Baseline until confirmed |
+| --- | --- | --- |
+| Which official catalog fields or tags establish “không lời” and “indie Việt” for production data? | T057/T062/T071 filter paths and T085 production acceptance. | The catalog owner must confirm the specific fields or tags. Use explicit fixture labels for contract verification. Show unavailability and keep dependent writes pending when evidence is absent. |
 
-## Summary of Architectural Decisions
+The confirmed limits match spec 122: five tracks by default and a maximum of 20 for `$focus` and `$playlist`.
 
-| Area | Decision | Primary Rationale |
-|---|---|---|
-| **Action Execution** | Client-Side Tool Dispatching (`agentTools.js`) | Controls HTML5 audio element directly in browser; sub-second latency (< 1,000ms). |
-| **Safety Invariant** | Destructive-Only Confirmation (`clear_queue`) | Protects listener playlists/queue while keeping standard commands frictionless. |
-| **Compound Execution** | Sequential Tool Pipeline with Step Indicators | Visual execution feedback (`running`, `confirm`, `ok`, `error`, `skipped`). |
-| **Visual Feedback** | Embedded Compact `PlaylistCard` Widget | Rich tactile interaction (artwork, play/pause) inside the conversation log. |
-| **Resilience** | Zero Audio Disruption Invariant | Defensive validation in `agentTools`; ongoing music never stops on failed actions. |
-| **Library & History** | Direct `AppStore` / `PlayerContext` integration | Enforces user permissions; registers playback in listening history automatically. |
+The initial design does not require selecting scope for Studio, Admin, custom skills, collaboration management, or history deletion. Those decisions belong to later scope reviews.

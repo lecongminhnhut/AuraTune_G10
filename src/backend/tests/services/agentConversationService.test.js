@@ -45,6 +45,26 @@ describe('agentConversationService (T015 - US2 Unit Tests)', () => {
   });
 
   describe('streamConversation pipeline', () => {
+    test('a truncated upstream stream does not start a second response after a tool call', async (t) => {
+      const events = [];
+      t.mock.method(globalThis, 'fetch', async () => new Response(
+        'event: tool_call\ndata: {"type":"tool_call","id":"one","name":"clear_queue"}\n\n',
+      ));
+      await streamConversation({
+        prompt: 'Xóa hàng chờ',
+        sseEmitter: {
+          isClosed: () => false,
+          sendToolCall: (call) => events.push(call.id),
+          sendError: (_message, code) => events.push(code),
+          sendThinking: () => events.push('thinking'),
+          sendText: () => events.push('text'),
+          sendDone: () => events.push('done'),
+          end: () => events.push('end'),
+        },
+      });
+      assert.deepEqual(events, ['one', 'AI_SERVICE_ERROR', 'end']);
+    });
+
     test('emits thinking, text chunks, and done events in proper sequence', async () => {
       const events = [];
       const sseEmitter = {

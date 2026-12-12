@@ -28,7 +28,8 @@ export const playThresholdSeconds = (durationSeconds) => (
 // - Trả về null khi chạm đầu/cuối hàng chờ mà không bật lặp lại danh sách (041-FR-007, 043-FR-006).
 export function pickAdjacentTrack(state, direction, { isPlayable = () => true, random = Math.random } = {}) {
   const queue = state.queue.filter((track) => track.id === state.track.id || isPlayable(track.id))
-  const currentIndex = queue.findIndex((track) => track.id === state.track.id)
+  const currentIndex = queue.findIndex(track =>
+    state.currentOccurrenceId ? track.occurrenceId === state.currentOccurrenceId : track.id === state.track.id)
 
   if (direction > 0 && state.shuffle && queue.length > 1) {
     const pinned = queue.slice(currentIndex + 1).find((track) => state.pinnedNextIds?.includes(track.id))

@@ -49,3 +49,20 @@ Catalog hiện có dùng thể loại để khớp tag. Với playlist chưa g�
 
 - View `artist_profile_public` dùng cho trang chi tiết nghệ sĩ chưa có. Ca 102 trả và mở nghệ sĩ đã qua trên Supabase cục bộ khi có migration 003–004 và dữ liệu công khai.
 - Tại thời điểm kiểm tra, Supabase dùng chung chỉ có playlist riêng tư và chưa có playlist chính thức công khai để đối chiếu. Các ca playlist của 102–103 và lọc playlist riêng tư đã qua với dữ liệu kiểm thử trên Supabase cục bộ.
+
+## Tái kiểm thử FE100 · 2026-12-08
+
+Commit `6504c07` trên nhánh `fix/120-gemini-chat-streaming`. Chạy Chromium qua Vite, Express và FastAPI với Supabase cục bộ riêng và 12 bản ghi catalog thử. Hai tài khoản tạm A và B dùng phiên trình duyệt riêng. Lượt nghe của A được ghi qua `POST /api/v1/users/me/history`. B bắt đầu với lịch sử trống. Các bài gợi ý của A dùng tệp nhạc gốc từ bộ seed của dự án, phục vụ qua API phát nhạc cục bộ.
+
+| Ca kiểm thử | Trạng thái | Kết quả thực tế |
+| --- | --- | --- |
+| 101 · A mở Lịch sử nghe → Thống kê | **Đạt** | Ghi bài `9` 100 giây, bài `11` 50 giây và bài `14` 90 giây. Cả ba lượt ghi trả HTTP 201. API thống kê trả HTTP 200, 3 lượt, tổng 240 giây, Soundtrack hạng 1 với 150 giây và Soul-RnB hạng 2 với 90 giây. UI hiện **4 phút** và cùng thứ hạng. |
+| 101 · A mở lại tab sau khi nghe thêm | **Đạt** | Ghi bài `15` thêm 135 giây Soul-RnB, HTTP 201. Rời tab Thống kê rồi mở lại. API trả 4 lượt, tổng 375 giây, Soul-RnB hạng 1 với 225 giây và Soundtrack hạng 2 với 150 giây. UI hiện **6 phút** và cùng thứ hạng mới. |
+| 101 · B mở Thống kê | **Đạt** | API trả HTTP 200, 0 giây, 0 lượt và danh sách thể loại rỗng. UI hiện “Chưa có đủ dữ liệu để phân tích”. |
+| 102 · A mở Trang chủ và phát từng bài gợi ý | **Đạt** | API trả HTTP 200, `is_fallback: false` và các ID `[9, 11, 14, 15, 16]`. UI hiện đúng thứ tự, mỗi ID một lần. API chi tiết trả HTTP 200 cho cả năm. Bấm phát từng thẻ, cả năm luồng audio trả HTTP 206 và đồng hồ phát thực tăng trên đúng bài. |
+| 102 · B mở Trang chủ | **Đạt** | API trả HTTP 200, `fallback_reason: COLD_START` và các ID `[2, 85106, 3, 9, 11]`. UI hiện đúng năm bài theo thứ tự đó, mỗi bài có nhãn Phổ biến. Không ghi nhận yêu cầu xếp hạng cho B. |
+| 102 · Ngưỡng 29/30 giây của A | **Đạt** | API lịch sử lưu bài `16` ở 29 giây và bài `17` ở 30 giây, đều HTTP 201. Yêu cầu Express gửi đến FastAPI `/ai/recommend` có `played_song_ids` là `[17, 15, 14, 11, 9]`. Tín hiệu 29 giây của bài `16` bị loại và tín hiệu 30 giây của bài `17` được gửi tới bộ xếp hạng. |
+| 103 · Đổi nhanh `chill` → `focus` → `workout` | **Đạt** | Giữ ba phản hồi HTTP 200 thật rồi nhả theo thứ tự `workout`, `focus`, `chill`, lần lượt khoảng 0,22, 1,06 và 1,78 giây từ lúc bắt đầu chuỗi thao tác. Sau khi đã nhả cả ba, UI vẫn chọn Workout và chỉ hiện Workout Fixture `85106`, đúng với API cho `workout`. |
+| 103 · Tag trống và chip thay thế | **Đạt** | `melancholy` trả HTTP 200 với 0 mục và các gợi ý `chill`, `focus`, `late_night`. UI hiện ba chip tương ứng. Bấm `#focus`, API trả `[9, 11, 85101, 85102]` và UI đổi sang Tập trung, hiển thị đúng bốn bài theo thứ tự đó. |
+| 102 · AI service gián đoạn | **Đạt** | Kết nối từ Express sang cổng AI thử bị từ chối (`ECONNREFUSED`). Trang chủ của A vẫn nhận HTTP 200 với `AI_SERVICE_UNAVAILABLE` và danh sách Phổ biến `[2, 85106, 3, 9, 11]`. UI hiển thị năm bài và thông báo hệ thống gợi ý đang bảo trì. |
+| 103 · AI service gián đoạn | **Đạt** | Kết nối AI bị từ chối. API `workout` vẫn trả HTTP 200 với `is_service_degraded: true` và bài Workout Fixture `85106` thuộc thể loại Rock trong catalog. UI hiện đúng bài, banner gián đoạn và hai lối tắt khám phá. |

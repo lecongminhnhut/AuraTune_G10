@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
 import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
-import { addTrack, addTracks, clearUpcomingTracks, fitQueue, moveUpcoming, playNextTrack, removeTrack, startQueue, upcomingOf as upcomingIn } from '../utils/queue.js'
+import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
 
 // Trình phát nhạc dùng chung (Group 040) phát âm thanh thật qua phần tử <audio>.
@@ -16,7 +16,19 @@ const idleTrack = { id: '', title: 'Chưa phát nhạc', artist: '', album: '', 
 const libraryQueue = []
 const defaultFindTrack = () => null
 const sessionKey = (state) => `${state.track?.id || ''}#${state.playKey}`
-const upcomingOf = (state) => upcomingIn(state.queue, state.track?.id)
+const activeIndex = state => state.queue.findIndex(entry =>
+  state.currentOccurrenceId ? entry.occurrenceId === state.currentOccurrenceId : entry.id === state.track?.id)
+const upcomingOf = state => state.queue.slice(activeIndex(state) + 1)
+const visibleQueue = state => state.queue.slice(Math.max(0, activeIndex(state)))
+export const makeOccurrence = track => ({ ...track, occurrenceId: crypto.randomUUID?.() ?? 'occ-' + Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') })
+const withOccurrences = items => {
+  const seen = new Set()
+  return items.map(item => {
+    const entry = item.occurrenceId && !seen.has(item.occurrenceId) ? item : makeOccurrence(item)
+    seen.add(entry.occurrenceId)
+    return entry
+  })
+}
 const clampVolume = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
 
 const ERROR_MESSAGES = {
@@ -31,14 +43,15 @@ function initialState(options) {
     track: idleTrack, queue: libraryQueue, playlistId: null, elapsed: 0,
     shuffle: false, repeatMode: 'off', pinnedNextIds: [],
     ...loadPlayerSnapshot(browserStorage(), options),
-    isPlaying: false, playKey: 0,
+    isPlaying: false, playKey: 0, generation: 0, queueRevision: 0,
   }
-  return { ...state, queue: fitQueue(state.queue, state.track.id) }
+  return { ...state, queue: fitQueueFromIndex(state.queue, activeIndex(state)) }
 }
 
 // Bắt đầu một bài từ đầu, giữ nguyên trạng thái phát/dừng trừ khi được ghi đè.
 const startTrack = (state, track, overrides = {}) => ({
   ...state, track, elapsed: 0, playKey: state.playKey + 1,
+  currentOccurrenceId: track.occurrenceId ?? null,
   pinnedNextIds: state.pinnedNextIds.filter((id) => id !== track.id),
   ...overrides,
 })
@@ -78,25 +91,44 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     loadedTrackRef.current = state.track.id
   }
 
-  const commit = (next, { seekTo = null } = {}) => {
+  const commit = (next, { seekTo = null, forceMedia = false } = {}) => {
     const previous = stateRef.current
+    const keyChanged = sessionKey(previous) !== sessionKey(next)
+    const changedPlayback = keyChanged || previous.isPlaying !== next.isPlaying || seekTo !== null
+    const entries = withOccurrences(next.queue)
+    let index = entries.findIndex(entry => entry.occurrenceId === next.currentOccurrenceId && entry.id === next.track.id)
+    if (index === -1) index = entries.findIndex(entry => entry.id === next.track.id)
+    const currentOccurrenceId = entries[index]?.occurrenceId ?? null
+    const queue = fitQueueFromIndex(entries, index)
+    const changedQueue = previous.queue.length !== queue.length ||
+      previous.queue.some((entry, index) => entry.occurrenceId !== queue[index]?.occurrenceId) ||
+      currentOccurrenceId !== previous.currentOccurrenceId ||
+      previous.pinnedNextIds.join('|') !== next.pinnedNextIds.join('|')
+    next = { ...next, queue, currentOccurrenceId,
+      generation: previous.generation + Number(changedPlayback || forceMedia),
+      queueRevision: previous.queueRevision + Number(changedQueue),
+    }
     stateRef.current = next
     setState(next)
-    const keyChanged = sessionKey(previous) !== sessionKey(next)
     if (keyChanged) {
       resetListen(next)
       setError(null)
       setStatus('idle')
     }
-    if (!audio) return
+    if (!audio || !changedPlayback && !forceMedia) return
 
     if (next.isPlaying && next.track?.id) {
       loadSource(next)
       if (seekTo !== null) applySeek(seekTo)
       if (audio.paused) {
-        audio.play()?.catch((reason) => {
-          if (reason?.name === 'NotAllowedError') commit({ ...stateRef.current, isPlaying: false })
+        const intendedGeneration = next.generation
+        return audio.play()?.then(() => true, (reason) => {
+          if (reason?.name === 'NotAllowedError' && stateRef.current.generation === intendedGeneration) {
+            stateRef.current = { ...stateRef.current, isPlaying: false }
+            setState(stateRef.current)
+          }
           // AbortError: nguồn vừa đổi; NotSupportedError: sự kiện 'error' sẽ báo cho người nghe.
+          return false
         })
       }
     } else {
@@ -119,7 +151,7 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     // 041-FR-009: thử tải lại bài đang lỗi từ vị trí đang dừng.
     retry() {
       loadedKeyRef.current = null
-      commit({ ...stateRef.current, isPlaying: true })
+      commit({ ...stateRef.current, isPlaying: true }, { forceMedia: true })
     },
 
     // 042-FR-003/004: tua trong khoảng [0, thời lượng].
@@ -159,8 +191,8 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
 
     playTrack(track, { queue, playlistId = null } = {}) {
       const state = stateRef.current
-      const baseQueue = queue?.length ? queue : (state.queue.some((item) => item.id === track.id) ? state.queue : libraryQueue)
-      const nextQueue = startQueue(baseQueue.some((item) => item.id === track.id) ? baseQueue : [track, ...baseQueue], track.id)
+      const baseQueue = queue?.length ? uniqueTracks(queue) : (state.queue.some((item) => item.id === track.id) ? state.queue : libraryQueue)
+      const nextQueue = baseQueue.some((item) => item.id === track.id) ? baseQueue : [track, ...baseQueue]
       const pinned = queue?.length ? [] : state.pinnedNextIds.filter((id) => nextQueue.some((item) => item.id === id))
       commit(startTrack({ ...state, pinnedNextIds: pinned }, track, { isPlaying: true, playlistId, queue: nextQueue }))
     },
@@ -168,10 +200,11 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     // 043-FR-012: bắt đầu một danh sách ở chế độ ngẫu nhiên mà không xáo thứ tự hiển thị (043-FR-003).
     // 051-FR-013: hàng chờ giữ tối đa 50 bài tính từ bài bắt đầu.
     playCollection(collectionTracks, { playlistId = null, shuffle = false } = {}) {
-      if (!collectionTracks.length) return
+      const queue = uniqueTracks(collectionTracks)
+      if (!queue.length) return
       const state = stateRef.current
-      const first = shuffle ? collectionTracks[Math.floor(Math.random() * collectionTracks.length)] : collectionTracks[0]
-      commit(startTrack(state, first, { isPlaying: true, playlistId, queue: startQueue(collectionTracks, first.id), shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
+      const first = shuffle ? queue[Math.floor(Math.random() * queue.length)] : queue[0]
+      commit(startTrack(state, first, { isPlaying: true, playlistId, queue, shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
     },
 
     setCatalog(catalogTracks) {
@@ -183,33 +216,43 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
       const queue = currentIsValid
         ? state.queue.filter((item) => valid.has(item.id))
         : (restored?.queue?.length ? restored.queue : catalogTracks)
-      const nextQueue = fitQueue(track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue, track.id)
-      commit({ ...state, track, queue: nextQueue, playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null), elapsed: currentIsValid ? state.elapsed : (restored?.elapsed ?? 0), isPlaying: false })
+      const nextQueue = track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue
+      commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
+        playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null), elapsed: currentIsValid ? state.elapsed : (restored?.elapsed ?? 0),
+        isPlaying: currentIsValid && state.isPlaying })
     },
 
-    // ---------- Hàng chờ (Group 050), logic trong utils/queue.js ----------
+    // ---------- Hàng chờ (Group 050) ----------
     // Trả về 'added' | 'playing' | 'duplicate' | 'full'.
     addToQueue(track) {
       const state = stateRef.current
-      const { status, queue } = addTrack(state.queue, state.track.id, track)
-      if (status === 'added') commit({ ...state, queue })
-      return status
+      if (track.id === state.track.id) return 'playing'
+      const { added, overflow } = actions.addManyToQueue([track])
+      return added ? 'added' : overflow ? 'full' : 'duplicate'
     },
 
     // Trả về { added, skipped, overflow }.
     addManyToQueue(items) {
       const state = stateRef.current
-      const { queue, ...result } = addTracks(state.queue, state.track.id, items)
-      if (result.added) commit({ ...state, queue })
+      const { queue, ...result } = addTracks(visibleQueue(state), state.track.id, items)
+      if (result.added) {
+        const addedIds = new Set(queue.slice(-result.added).map(item => item.id))
+        const played = state.queue.slice(0, Math.max(0, activeIndex(state))).filter(item => !addedIds.has(item.id))
+        commit({ ...state, queue: [...played, ...queue] })
+      }
       return result
     },
 
     // Trả về 'queued' | 'playing' | 'full'.
     playNext(track) {
       const state = stateRef.current
-      const { status, queue, pinnedNextIds } = playNextTrack(state.queue, state.track.id, state.pinnedNextIds, track)
-      if (status === 'queued') commit({ ...state, queue, pinnedNextIds })
-      return status
+      if (track.id === state.track.id) return 'playing'
+      const existing = upcomingOf(state).find(item => item.id === track.id)
+      if (!existing && !freeSlots(visibleQueue(state), state.track.id)) return 'full'
+      const rest = existing ? state.queue.filter(item => item !== existing) : state.queue.filter(item => item.id !== track.id)
+      rest.splice(activeIndex({ ...state, queue: rest }) + 1, 0, existing ?? track)
+      commit({ ...state, queue: rest, pinnedNextIds: [track.id, ...state.pinnedNextIds.filter((id) => id !== track.id)] })
+      return 'queued'
     },
 
     removeFromQueue(trackId) {
@@ -219,28 +262,144 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     },
 
     // Đưa một bài tiếp theo tới vị trí `toIndex` trong phần "tiếp theo" (kéo thả và nút lên/xuống).
-    moveQueueTrack(trackId, toIndex) {
+    moveQueueTrack(entryId, toIndex) {
       const state = stateRef.current
-      const queue = moveUpcoming(state.queue, state.track.id, trackId, toIndex)
-      if (queue) commit({ ...state, queue })
+      const upcoming = upcomingOf(state)
+      const occurrenceIndex = upcoming.findIndex(item => item.occurrenceId === entryId)
+      const fromIndex = occurrenceIndex >= 0 ? occurrenceIndex : upcoming.findIndex(item => item.id === entryId)
+      if (fromIndex < 0 || !Number.isInteger(toIndex) || toIndex < 0 || toIndex >= upcoming.length || fromIndex === toIndex) return false
+      const [moved] = upcoming.splice(fromIndex, 1)
+      upcoming.splice(toIndex, 0, moved)
+      return actions.replaceUpcoming(state.queueRevision, upcoming)
     },
 
     // from/to là vị trí trong phần "tiếp theo" (không tính bài đang phát).
     moveInQueue(from, to) {
-      const trackId = upcomingOf(stateRef.current)[from]?.id
-      if (trackId) actions.moveQueueTrack(trackId, to)
+      const entry = upcomingOf(stateRef.current)[from]
+      return entry ? actions.moveQueueTrack(entry.occurrenceId ?? entry.id, to) : false
     },
 
     clearUpcoming() {
       const state = stateRef.current
-      commit({ ...state, queue: clearUpcomingTracks(state.queue, state.track.id), pinnedNextIds: [] })
+      actions.replaceUpcoming(state.queueRevision, [])
     },
 
     playFromQueue(trackId) {
       const state = stateRef.current
-      const track = state.queue.find((item) => item.id === trackId)
+      const track = state.queue.find(item => item.occurrenceId === trackId) ?? state.queue.find(item => item.id === trackId)
       if (track) commit(startTrack(state, track, { isPlaying: true }))
     },
+
+    replaceUpcoming(expectedRevision, upcoming, { pinId } = {}) {
+      const state = stateRef.current
+      const index = activeIndex(state)
+      if (expectedRevision !== state.queueRevision || upcoming.length + Number(index >= 0) > MAX_QUEUE_ITEMS) return false
+      const head = state.queue.slice(0, index + 1)
+      const queue = [...head, ...upcoming]
+      if (new Set(queue.map(item => item.occurrenceId)).size !== queue.length) return false
+      const pins = state.pinnedNextIds.filter(id => id !== pinId && upcoming.some(item => item.id === id))
+      commit({ ...state, queue, pinnedNextIds: pinId ? [pinId, ...pins] : pins })
+      return true
+    },
+
+    removeUpcomingOccurrence(occurrenceId) {
+      const state = stateRef.current
+      return actions.replaceUpcoming(state.queueRevision, upcomingOf(state).filter(item => item.occurrenceId !== occurrenceId))
+    },
+
+    readAgentPlayer() {
+      const state = stateRef.current
+      const loaded = Boolean(audio && loadedKeyRef.current === sessionKey(state))
+      return {
+        track: state.track.id ? state.track : null,
+        occurrenceId: state.currentOccurrenceId, upcoming: upcomingOf(state), pinnedNextIds: state.pinnedNextIds,
+        generation: state.generation, revision: state.queueRevision,
+        status: !state.track.id ? 'idle' : audio?.error && loadedTrackRef.current === state.track.id ? 'error' : !audio ? 'unverified' :
+          loaded && !audio.paused && audio.readyState >= 2 && audio.currentSrc === audio.src ? 'playing' :
+            audio.paused && !state.isPlaying ? 'paused' : 'unverified',
+        elapsed: loaded ? audio.currentTime : state.elapsed,
+        volume: audio ? Math.round(audio.volume * 100) : null,
+        muted: audio?.muted,
+      }
+    },
+  }
+
+  actions.controlAgentPlayback = async ({ expectedGeneration, action, track, occurrenceId, preserve = true, collection, playlistId = null, assertSession }) => {
+    const state = stateRef.current
+    if (!audio || state.generation !== expectedGeneration) return { stale: true }
+    const before = actions.readAgentPlayer()
+    const previousListen = { ...listenRef.current }
+    if (action === 'pause' || action === 'resume') {
+      if (!state.track.id) return { before, after: before, empty: true }
+      const playing = action === 'resume'
+      const next = playing && state.elapsed >= durationRef.current - 0.5 && durationRef.current > 0
+        ? { ...state, elapsed: 0, playKey: state.playKey + 1, isPlaying: true }
+        : { ...state, isPlaying: playing }
+      if (before.status === (playing ? 'playing' : 'paused')) return { before, after: before }
+      const pending = commit(next, { forceMedia: true })
+      const generation = stateRef.current.generation
+      await waitForMedia(pending, generation, playing)
+      const after = actions.readAgentPlayer()
+      return { before, after, stale: after.generation !== generation && after.status !== 'error' }
+    }
+    let next
+    if (action === 'play') {
+      const target = occurrenceId ? upcomingOf(state).find(item => item.occurrenceId === occurrenceId)
+        : upcomingOf(state).find(item => item.id === track?.id) ?? track
+      if (!target) return { before, after: before, empty: true }
+      const head = state.queue.slice(0, activeIndex(state) + 1)
+      const selected = target.occurrenceId ? target : makeOccurrence(target)
+      const rest = upcomingOf(state).filter(item => item.occurrenceId !== selected.occurrenceId)
+      const queue = preserve ? [...head, selected, ...rest] : [selected, ...(collection || []).filter(item => item.id !== selected.id)]
+      next = startTrack(state, selected, { isPlaying: true, queue, playlistId })
+    } else {
+      if (!state.track.id) return { before, after: before, empty: true }
+      const target = action === 'previous' && state.elapsed > 3 ? state.track
+        : pickAdjacentTrack(state, action === 'previous' ? -1 : 1, optionsRef.current)
+      if (!target) return { before, after: before, empty: true }
+      next = startTrack(state, target, { isPlaying: state.isPlaying })
+    }
+    const pending = commit(next)
+    const applied = stateRef.current
+    await waitForMedia(pending, applied.generation, next.isPlaying)
+    assertSession?.()
+    let after = actions.readAgentPlayer()
+    if (after.generation !== applied.generation) return { before, after, stale: true }
+    if (after.track?.id === next.track.id && after.status === (next.isPlaying ? 'playing' : 'paused')) {
+      return { before, after, targetId: next.track.id }
+    }
+    const latest = stateRef.current
+    const revertQueue = latest.queueRevision === applied.queueRevision
+    const restored = commit({ ...state, ...(revertQueue ? {} : { queue: latest.queue, pinnedNextIds: latest.pinnedNextIds }),
+      elapsed: before.elapsed }, { forceMedia: true })
+    if (before.track && previousListen.key === sessionKey(state)) {
+      listenRef.current = { ...previousListen, last: before.elapsed }
+      setListen({ seconds: previousListen.reported, counted: previousListen.counted })
+    }
+    await waitForMedia(restored, stateRef.current.generation, state.isPlaying)
+    after = actions.readAgentPlayer()
+    return { before, after, targetId: next.track.id, failed: true }
+  }
+
+  function waitForMedia(pending, generation, playing) {
+    if (!playing) return Promise.resolve()
+    const settled = () => stateRef.current.generation !== generation ||
+      !stateRef.current.isPlaying || actions.readAgentPlayer().status !== 'unverified'
+    if (settled()) return Promise.resolve()
+    const events = ['playing', 'canplay', 'seeked', 'timeupdate', 'error']
+    let timer
+    let observe
+    const observation = new Promise(resolve => {
+      observe = () => { if (settled()) resolve() }
+      events.forEach(event => audio.addEventListener(event, observe))
+      if (pending) void pending.then(observe)
+      timer = setTimeout(resolve, 5000)
+      observe()
+    })
+    return observation.finally(() => {
+      clearTimeout(timer)
+      events.forEach(event => audio.removeEventListener(event, observe))
+    })
   }
 
   // ---------- Sự kiện của phần tử <audio> ----------
@@ -294,11 +453,14 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
       return next ? commit(startTrack(state, next, { isPlaying: true })) : stopAtEnd(state)
     },
     error() {
-      if (!audio.getAttribute('src')) return
+      if (!audio.error || !audio.getAttribute('src') || loadedKeyRef.current !== sessionKey(stateRef.current)) return
       loadedKeyRef.current = null
       setError(ERROR_MESSAGES[audio.error?.code] ?? ERROR_MESSAGES[4])
       setStatus('error')
-      if (stateRef.current.isPlaying) commit({ ...stateRef.current, isPlaying: false })
+      if (stateRef.current.isPlaying) {
+        stateRef.current = { ...stateRef.current, isPlaying: false }
+        setState(stateRef.current)
+      }
     },
     // Đồng bộ khi trình duyệt/hệ điều hành tự tạm dừng hoặc phát (tai nghe, phím media...).
     pause() {
@@ -408,7 +570,12 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   const upcoming = useMemo(() => upcomingOf(state), [state])
 
   const setVolume = (value) => {
-    setVolumeState(clampVolume(value))
+    const next = clampVolume(value)
+    if (audio) {
+      audio.volume = next / 100
+      audio.muted = false
+    }
+    setVolumeState(next)
     setMuted(false) // 042-FR-009: kéo thanh âm lượng thì bỏ tắt tiếng
   }
 

@@ -54,13 +54,16 @@ CATALOG_PLAYLISTS = {
 
 class ToolCollector:
     """Ghi nhận lại các lệnh gọi tool phát sinh trong phiên trò chuyện để chuyển giao cho client."""
-    def __init__(self):
+    def __init__(self, tracks=None):
         self.recorded_calls = []
+        self.tracks = CATALOG_TRACKS if tracks is None else tracks
 
     def play_playlist(self, playlist_id: str) -> dict:
         """Phát playlist nhạc theo playlist_id (ví dụ: 'lofi-chill', 'deep-focus', 'aura-mix', 'indie-viet', 'dem-thanh-pho', 'nang-len')."""
-        pl = CATALOG_PLAYLISTS.get(playlist_id, {})
-        title = pl.get("title", playlist_id)
+        playlist = CATALOG_PLAYLISTS.get(playlist_id)
+        if not playlist:
+            return {"status": "not_found"}
+        title = playlist["title"]
         self.recorded_calls.append({
             "name": "play_playlist",
             "args": {"playlistId": playlist_id},
@@ -69,9 +72,11 @@ class ToolCollector:
         return {"status": "success", "playlistId": playlist_id, "title": title}
 
     def play_tracks(self, track_ids: List[str]) -> dict:
-        """Phát danh sách bài hát theo các mã track_id (ví dụ: ['t1', 't2', 't8'])."""
-        valid_ids = [tid for tid in track_ids if tid in CATALOG_TRACKS] or track_ids
-        first_title = CATALOG_TRACKS.get(valid_ids[0], {}).get("title", valid_ids[0]) if valid_ids else ""
+        """Phát danh sách bài hát theo các track_id trong danh mục hiện tại."""
+        valid_ids = list(dict.fromkeys(tid for tid in track_ids if tid in self.tracks))
+        if not valid_ids:
+            return {"status": "not_found"}
+        first_title = self.tracks[valid_ids[0]]["title"]
         self.recorded_calls.append({
             "name": "play_tracks",
             "args": {"trackIds": valid_ids},
@@ -84,7 +89,7 @@ class ToolCollector:
         valid_actions = ["pause", "resume", "next", "previous"]
         act = action.lower().strip()
         if act not in valid_actions:
-            act = "pause" if "dừng" in act or "pause" in act else "resume"
+            return {"status": "unsupported_action"}
         self.recorded_calls.append({
             "name": "playback",
             "args": {"action": act},
@@ -104,7 +109,9 @@ class ToolCollector:
 
     def queue_add(self, track_ids: List[str]) -> dict:
         """Thêm các bài hát vào hàng đợi phát tiếp theo theo danh sách track_id."""
-        valid_ids = [tid for tid in track_ids if tid in CATALOG_TRACKS] or track_ids
+        valid_ids = list(dict.fromkeys(tid for tid in track_ids if tid in self.tracks))
+        if not valid_ids:
+            return {"status": "not_found"}
         self.recorded_calls.append({
             "name": "queue_add",
             "args": {"trackIds": valid_ids},
@@ -123,6 +130,8 @@ class ToolCollector:
 
     def like_track(self, track_id: str) -> dict:
         """Thích/lưu bài hát vào danh sách Bài hát đã thích của người dùng."""
+        if track_id not in self.tracks:
+            return {"status": "not_found"}
         self.recorded_calls.append({
             "name": "like_track",
             "args": {"trackId": track_id},

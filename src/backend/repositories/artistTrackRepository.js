@@ -2,11 +2,32 @@ import {isArtistId} from './artistRepository.js';
 export class StudioError extends Error {
   constructor(status,code) {super(code);this.status=status;this.code=code;}
 }
-const mapped={P0401:[401,'UNAUTHORIZED'],P0403:[403,'USER_BANNED'],P0405:[403,'FORBIDDEN']};
+const mapped={P0401:[401,'UNAUTHORIZED'],P0403:[403,'USER_BANNED'],P0405:[403,'FORBIDDEN'],P0404:[404,'NOT_FOUND'],'22023':[400,'VALIDATION_ERROR']};
 const count=value=>typeof value==='string' && /^(?:0|[1-9]\d*)$/.test(value);
 const safeImage=value=>{try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:null;}catch{return null;}};
 export function createArtistTrackRepository({getClient=async()=>(await import('../../database/supabaseClient.js')).supabase}={}) {
-  return {async read(actor,section) {
+  return {async albums(actor) {
+    try {
+      const client=await getClient();if(!client)throw Error('Unavailable');
+      const {data,error}=await client.rpc('artist_studio_albums',{p_user_id:actor.userId,p_session_id:actor.sessionId,p_device:actor.device});
+      if(error)throw new StudioError(...(mapped[error.code] || [500,'INTERNAL_ERROR']));
+      if(!isArtistId(data?.artistId) || data.complete!==true || !Array.isArray(data.albums))throw Error('Invalid albums');
+      const seen=new Set();const albums=data.albums.map(album=>{if(!isArtistId(album.id) || seen.has(album.id) || typeof album.title!=='string')throw Error('Invalid album');seen.add(album.id);return {id:album.id,title:album.title};});
+      return {artistId:data.artistId,complete:true,albums};
+    } catch(error) {if(error instanceof StudioError)throw error;throw new StudioError(500,'INTERNAL_ERROR');}
+  },async lifecycle(actor,id,action,preference=null) {
+    try {
+      const client=await getClient();if(!client)throw Error('Unavailable');
+      const {error}=await client.rpc('artist_studio_lifecycle',{p_user_id:actor.userId,p_session_id:actor.sessionId,p_device:actor.device,p_song_id:id,p_action:action,p_preference:preference});
+      if(error)throw new StudioError(...(mapped[error.code] || [500,'INTERNAL_ERROR']));
+    } catch(error) {if(error instanceof StudioError)throw error;throw new StudioError(500,'INTERNAL_ERROR');}
+  },async updateMetadata(actor,id,patch) {
+    try {
+      const client=await getClient();if(!client)throw Error('Unavailable');
+      const {error}=await client.rpc('artist_studio_update_metadata',{p_user_id:actor.userId,p_session_id:actor.sessionId,p_device:actor.device,p_song_id:id,p_patch:patch});
+      if(error)throw new StudioError(...(mapped[error.code] || [500,'INTERNAL_ERROR']));
+    } catch(error) {if(error instanceof StudioError)throw error;throw new StudioError(500,'INTERNAL_ERROR');}
+  },async read(actor,section) {
     try {
       if(!['identity','catalog','stats'].includes(section))throw Error('Invalid section');
       const client=await getClient();if(!client)throw Error('Unavailable');

@@ -1,141 +1,50 @@
-# Data Model: Real-Time Music Assistance (Feature 123)
+# Data Model: Verified AI Host Workflows (Feature 123)
 
-## Overview
+## Entities and ownership
 
-This document specifies the logical data model, entity structures, validation constraints, and state machines for **Feature 123: Real-Time Music Assistance** in AuraTune.
+| Entity | Fields and relationships | Authority and validation |
+| --- | --- | --- |
+| Workflow request | `protocolVersion`, client `workflowId`, prompt, optional minimal context, retained input/constraints after validation | Browser creates one ID per explicit Send. Server derives identity from Group 013, validates the 500-character prompt and context, and filters PII. Raw private context stays in its owning feature. |
+| Workflow plan | Workflow/plan ID, source, ordered steps, origin intent constraints, available typed references | Immutable after acceptance. One bounded plan per successful planning attempt. Local commands/skills use the same shape. Step IDs are unique, and dependencies and output references point to earlier steps and matching output kinds. Every effect must be supported by the independently resolved listener intent before any step starts. |
+| Workflow step | `stepId`, operation and typed args, dependencies, optional registered-skill condition, current state, attempt number | Operation registry chooses owner, policy and verification. No arbitrary URLs, code or provider-supplied approval policy. Resolve typed refs from verified results. Scoped to workflow and session. |
+| Conversation reference | Ordered visible list of catalog IDs, entity kind, and display labels, or verified playlist ID and kind | Session memory. An ordinal binds to the displayed list, not to a new ranking. Check access and availability before execution. Reset on `/clear`, logout, account switch and reload. |
+| Player/queue snapshot | Per-tab/session generation, manual intent generation, current song/occurrence and media transition generation, position/status, ordered upcoming occurrences, queue revision | Group 040/050. Song IDs are distinct from occurrence IDs. A position tick has no edit revision. Playback or queue changes affecting a pending action invalidate the corresponding precondition. Upgrade existing saved queues without clearing pending entries or assuming song identity is occurrence identity. |
+| Approval preview | One-time `previewId`, workflow/step, target ID, canonical resolved effect, owning revision, relevant player/session generation, before/after display | Executor creates the preview after fresh scope checks. Accept only for the matching pending preview. No re-use after Cancel, Stop or relevant state change. Stale approval leaves state as read then requests review of an updated impact. |
+| Execution journal and result | Per step attempts, verification status, matched target, order/presence evidence, localized summary, retryability, error category and affected IDs | Memory only. Mark completed after readback. On loss or ambiguity, preserve known state and record `unverified`. Store only results the active listener may read. |
+| Playlist write receipt and revision | `userId`, original session binding, stable create key, canonical create input fingerprint, created playlist ID, creation timestamp and tombstone when removed, plus owning playlist revision | PostgreSQL/Supabase under Group 060. Create and receipt commit atomically. Account-scoped uniqueness, normal authorization on resume, and tombstones to prevent recreating a deleted target. Do not store prompt, tokens or transcript. For membership/order verification retain internal ordered IDs and expose only authorized projections. |
 
-Feature 123 executes actionable musical commands dispatched by the AI Conversational Agent Orchestrator. Using a Client-Side Tool Dispatching model, it operates on browser player context, local audio controllers, and personal library endpoints.
+Catalog and playlist IDs are strings at API boundaries, including numeric database IDs. Queue-local occurrence IDs are separate opaque strings. Feature catalogs filter visibility at reads and during authorization. A filtered UI projection cannot prove a stored membership is missing. Owning backend membership checks must distinguish inaccessible from absent without leaking song details to the agent or model.
 
----
-
-## 1. Domain Entities & Schemas
-
-### 1.1. `AssistanceActionCommand` (Tool Call Directive)
-
-Represents an individual executable domain operation emitted by the AI Orchestrator to the client (FR-003, FR-014).
-
-| Field | Type | Required | Description | Constraints / Validation |
-|---|---|---|---|---|
-| `id` | `String` | Yes | Unique tool call identifier. | Prefix `call_` followed by sequence integer. |
-| `name` | `String` | Yes | Name of the tool to execute. | Whitelisted tool enum (see Section 1.2). |
-| `args` | `Object` | Yes | Parameters passed to the tool function. | Validated against specific tool schema. |
-| `label` | `String` | Yes | Display label for terminal UI log. | Descriptive string (e.g., `set_volume(40)`). |
-| `confirm` | `String | null` | No | Confirmation prompt text if destructive. | Present ONLY for `clear_queue` (FR-013). |
-
----
-
-### 1.2. Tool Registry & Parameter Schemas (`agentTools`)
-
-| Tool Name | Parameters | Target Layer | Description | Confirmation Required? |
-|---|---|---|---|:---:|
-| `play_playlist` | `{ playlistId: String }` | `PlayerContext` | Resolves tracks and begins playback of a playlist. | No |
-| `play_tracks` | `{ trackIds: String[] }` | `PlayerContext` | Loads specified track IDs into player and begins playing. | No |
-| `playback` | `{ action: 'pause' \| 'resume' \| 'next' \| 'previous' }` | `PlayerContext` | Toggles or skips audio stream. | No |
-| `set_volume` | `{ value: Integer (0–100) }` | `PlayerContext` | Unmutes and sets master volume level. | No |
-| `queue_add` | `{ trackIds: String[] }` | `PlayerContext` | Appends tracks to upcoming playback queue. | No |
-| `clear_queue` | `{}` | `PlayerContext` | Clears all upcoming tracks from queue. | **Yes (`[y/N]`)** |
-| `like_track` | `{ trackId: String }` | `AppStore` / REST API | Adds track to user's liked songs. | No |
-| `navigate` | `{ path: String }` | `navigation.jsx` | Routes client to a platform view. | No |
-
----
-
-### 1.3. `ToolExecutionResult` (Execution Feedback)
-
-The immediate outcome produced by executing a tool function on the client.
-
-| Field | Type | Required | Description | Values / Examples |
-|---|---|---|---|---|
-| `ok` | `Boolean` | Yes | Execution success flag. | `true` if operation succeeded; `false` on failure. |
-| `output` | `String` | Yes | Summary text displayed under the tool line in UI. | E.g., `⎿ Âm lượng 40%`, `⎿ Đã xóa hàng chờ`. |
-| `state` | `String` | Yes | Terminal lifecycle status dot indicator. | `'running'`, `'confirm'`, `'ok'`, `'error'`, `'skipped'`. |
-
----
-
-### 1.4. `AssistanceExecutionPlan` (Orchestrator Payload)
-
-The complete structured execution bundle returned to the Conversational Interface.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `planId` | `String` | Yes | Unique plan tracking identifier. |
-| `tools` | `List<AssistanceActionCommand>` | Yes | Array of ordered tool calls to execute sequentially (FR-014). |
-| `embeddedWidget` | `EmbeddedWidget | null` | No | Rich interactive card attached to the turn (FR-004). |
-| `confirmationText`| `String` | Yes | Natural language conversational response from AI host. |
-
----
-
-### 1.5. `EmbeddedWidget` (Interactive Preview Card)
-
-Attached when an action results in an interactive playlist or album presentation (FR-004).
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `type` | `String` | Yes | Widget type: `'playlist'`. |
-| `playlistId` | `String` | Yes | Identifier of the playlist resolved in catalog. |
-
----
-
-## 2. Entity Relationships
-
-```mermaid
-erDiagram
-    ASSISTANCE_EXECUTION_PLAN ||--o{ ASSISTANCE_ACTION_COMMAND : "contains ordered"
-    ASSISTANCE_ACTION_COMMAND ||--|| TOOL_EXECUTION_RESULT : "produces on client"
-    ASSISTANCE_EXECUTION_PLAN ||--o| EMBEDDED_WIDGET : "optionally attaches"
-    ASSISTANCE_ACTION_COMMAND }|--|| PLAYER_CONTEXT : "mutates audio/queue"
-    ASSISTANCE_ACTION_COMMAND }|--|| APP_STORE : "mutates library/likes"
-```
-
----
-
-## 3. Tool Execution State Machine
+## Lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Dispatched: Tool call event received by client
-    
-    Dispatched --> CheckConfirm: Has 'confirm' property?
-    
-    CheckConfirm --> AwaitingConfirmation: Yes (clear_queue)
-    CheckConfirm --> Running: No (Regular tool)
-    
-    state AwaitingConfirmation {
-        [*] --> PromptRendered: Render [y/N] prompt buttons
-        PromptRendered --> Confirmed: User clicks 'y' or presses 'y'/Enter
-        PromptRendered --> Rejected: User clicks 'n' or presses 'n'/Esc
-    }
-    
-    Confirmed --> Running: Proceed with execution
-    Rejected --> Skipped: Mark tool as 'skipped' (output: "Đã hủy theo yêu cầu")
-    
-    state Running {
-        [*] --> ExecuteLocalAction: Call agentTools[name](args, context)
-        ExecuteLocalAction --> EvaluateResult: Check result.ok
-        EvaluateResult --> Ok: result.ok === true
-        EvaluateResult --> Error: result.ok === false or exception
-    }
-    
-    Ok --> Finalized: Render green dot ● + output summary
-    Error --> Finalized: Render red dot ● + error message
-    Skipped --> Finalized: Render gray dot ●
-    
-    Finalized --> NextTool: Dispatch next tool in sequence
-    Finalized --> [*]: All tools completed; stream AI response
+    [*] --> pending
+    pending --> running
+    pending --> waiting_for_clarification
+    pending --> waiting_for_confirmation
+    waiting_for_clarification --> pending: explicit choice
+    waiting_for_confirmation --> pending: fresh explicit approval
+    waiting_for_confirmation --> waiting_for_confirmation: replace stale preview
+    running --> completed: verified effect
+    running --> failed: verified failure
+    running --> unverified: commit or result unknown
+    failed --> pending: eligible Retry after reconciliation
+    unverified --> completed: readback proves effect
+    unverified --> pending: readback permits remaining work
+    unverified --> waiting_for_clarification: conflicting or unknown target
+    pending --> stopped
+    waiting_for_confirmation --> stopped: Cancel or Stop
+    waiting_for_clarification --> stopped: Stop
 ```
 
----
+Pending steps stop when a predecessor fails, is unverified or is cancelled. A retry may reopen dependent steps only after reconciliation and a verified successful predecessor. An in-flight effect can finish after Stop. Record its actual outcome when readable, and keep all unstarted steps stopped. Account change invalidates both execution and rendering callbacks.
 
-## 4. Safety & Invariant Rules
+## Compatibility and recovery invariants
 
-1. **Audio Playback Continuity Invariant (FR-008, SC-003)**:
-   - Tool execution failure (`ok === false`) MUST NEVER invoke `player.stop()`, pause audio, or mute sound.
-   - If a requested track or playlist cannot be found, the tool returns an error status and the current song keeps playing.
-2. **Destructive Operation Confirmation Invariant (FR-013)**:
-   - `clear_queue` is the ONLY tool that requires user confirmation.
-   - It cannot execute until `confirmRef.current` resolves `true`.
-3. **Sequential Execution Invariant (FR-014)**:
-   - Tool $N+1$ cannot execute until Tool $N$ transitions out of `running` / `confirm` state into `ok`, `error`, or `skipped`.
-4. **Library Permission Invariant (FR-005, SC-002)**:
-   - Library tools (`like_track`, `save_to_playlist`) verify `store.currentUser`. If null, execution halts with an unauthenticated error without mutating data.
-5. **Listening History Registration (FR-010, SC-005)**:
-   - Starting track playback via `play_tracks` or `play_playlist` triggers the standard playback event in `listening_history`.
+- Workflow identity, step ID and create key remain constant across auth refresh and Retry. Provider `responseId` and SSE sequence IDs identify transport or provenance only.
+- Group 060 compares expected revision and current rights in the same transaction as a protected mutation. Every relevant writer advances the revision. Media effects use an equivalent synchronous state check and generation guard in the browser.
+- A changed player generation invalidates late observations or restoration when the listener acted manually. A failed requested start keeps or restores the prior playable source and position when possible, otherwise reports the actual media state. A substitute requires an explicit listener choice.
+- An unknown playlist create can be resolved by its receipt, followed by authenticated readback. Full append loss completes on readback. Partial additions insert only missing tracks under the current revision, preserving requested relative order and compatible manual edits. Removal/reordering conflicts require a listener choice. Retry cannot infer existence by title or create a new playlist key.
+- A protected delete with a lost response stays `unverified` when owning readback cannot distinguish deletion from access loss. The executor waits for authoritative evidence and does not replay the delete automatically.
+- Qualified listening history remains a 071 side effect of the owning player. The executor performs no independent write on playback start.

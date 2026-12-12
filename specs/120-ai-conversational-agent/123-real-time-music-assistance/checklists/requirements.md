@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-10-30
-**Feature**: [spec.md](file:///F:/CSC_HCMUS/Chuy%C3%AAn%20ng%C3%A0nh/NM%20SE/AuraTune/specs/120-ai-conversational-agent/123-real-time-music-assistance/spec.md)
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- All 3 `[NEEDS CLARIFICATION]` markers have been resolved through the clarification session on 2026-10-30. The specification is complete and ready for planning (`/speckit-plan`).
+- Agent scope update reviewed on 2026-11-30. The operation matrix identifies owners, verification, confirmation and availability. User Stories 6–8 and the [quickstart](../quickstart.md) cover verified playback, Cancel and Confirm, partial retry, access denial, and playback continuity. Scope decisions and the queue cleanup dependency are recorded for planning.

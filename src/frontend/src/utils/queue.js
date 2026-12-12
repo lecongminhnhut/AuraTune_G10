@@ -20,9 +20,10 @@ export const visibleCount = (queue, currentId) => {
 export const freeSlots = (queue, currentId, max = MAX_QUEUE_ITEMS) => Math.max(0, max - visibleCount(queue, currentId))
 
 // Giữ tối đa `max` bài: bỏ bài đã phát trước, rồi mới cắt cuối danh sách.
-export function fitQueue(queue, currentId, max = MAX_QUEUE_ITEMS) {
+export const fitQueue = (queue, currentId, max = MAX_QUEUE_ITEMS) => fitQueueFromIndex(queue, currentIndexOf(queue, currentId), max)
+
+export function fitQueueFromIndex(queue, index, max = MAX_QUEUE_ITEMS) {
   if (queue.length <= max) return queue
-  const index = currentIndexOf(queue, currentId)
   const dropPlayed = Math.min(Math.max(index, 0), queue.length - max)
   return queue.slice(dropPlayed, dropPlayed + max)
 }

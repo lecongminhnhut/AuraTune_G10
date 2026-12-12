@@ -19,6 +19,7 @@ import AdminPage from '../pages/Admin/AdminPage.jsx'
 import { NotFound } from '../components/common/ui.jsx'
 import { useLocation } from '../utils/navigation.jsx'
 import { decodeArtistRouteId } from '../utils/artistRoute.js'
+import { isListenerPath, listenerRouteEvent } from '../utils/listenerRoutes.js'
 
 const routes = [
   { pattern: /^\/$/, render: () => <HomePage /> },
@@ -47,6 +48,7 @@ export default function AppRouter() {
 
   useEffect(() => {
     document.getElementById('page-content')?.scrollTo(0, 0)
+    if (isListenerPath(pathname)) window.dispatchEvent(new CustomEvent(listenerRouteEvent, { detail: pathname }))
   }, [pathname])
 
   for (const route of routes) {
