@@ -59,8 +59,9 @@ export async function calculateListeningAnalysis(userId, range = 'all', options 
 
   const aggregation = await historyRepo.findListeningAnalysis(userId, validRange, options);
 
-  // UC-070-006 requires five qualifying events before exposing ranking insights.
-  if (!aggregation || aggregation.totalPlays < 5) {
+  // The listening-analysis contract marks only an empty history as insufficient.
+  // Preserve real aggregates for accounts with even one qualifying play.
+  if (!aggregation || aggregation.totalPlays < 1) {
     return {
       userId,
       range: validRange,
