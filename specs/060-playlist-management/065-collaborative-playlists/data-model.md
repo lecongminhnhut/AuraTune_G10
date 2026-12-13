@@ -7,8 +7,8 @@
 | Field | Meaning / constraints |
 |---|---|
 | `playlist_id` | Existing playlist identity. |
-| `is_collaborative` | Boolean default false. Enabling collaboration sets the playlist public; disabling makes it private and removes collaborator memberships. |
-| `status` | `Public` or `Private`; collaboration transitions update status and flag together in the owner operation. |
+| `is_collaborative` | Boolean default false. Enabling collaboration sets the playlist public; disabling removes collaborator memberships without changing visibility. |
+| `status` | `Public` or `Private`; enabling collaboration sets it to `Public`. Disabling collaboration preserves its current value. |
 
 ## PlaylistSharedUser
 

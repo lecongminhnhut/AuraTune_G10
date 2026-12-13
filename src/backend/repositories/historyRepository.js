@@ -1,5 +1,9 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { demoSongs } from '../data/demoSongs.js';
+import { orderPlaybackRows } from './listeningHistoryRepository.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const demoSongsById = new Map(demoSongs.map(song => [song.song_id, song]));
 
 let forceSimulateDbError = false;
 
@@ -50,162 +54,158 @@ export function clearInMemoryHistory(userId) {
   inMemoryHistory.push(...remaining);
 }
 
-/**
- * Execute dynamic aggregation query for Feature 101.
- * Purely deterministic SQL/database statistical aggregation (FR-003, FR-009).
- * Parameterized with strictly bound userId = $1 (FR-005, FR-006).
- */
+/** Aggregate the selected summary range and the fixed local-calendar trend from the same plays. */
 export async function findListeningAnalysis(userId, range = 'all', options = {}) {
   if (forceSimulateDbError) {
     const error = new Error('Database connection timed out or query failed');
     error.code = 'DATABASE_ERROR';
     throw error;
   }
+  if (!userId) throw new Error('User ID is required for listening analysis query');
 
-  if (!userId) {
-    throw new Error('User ID is required for listening analysis query');
-  }
+  const nowMs = options.now == null ? Date.now() : new Date(options.now).getTime();
+  const summaryDays = range === '7' ? 7 : range === '30' ? 30 : 365;
+  const summaryStart = nowMs - summaryDays * DAY_MS;
+  // Include the entire oldest local day even when the week crosses a DST change.
+  const trendStart = nowMs - 8 * DAY_MS;
+  const database = options.client || (!useInMemoryOnly ? supabase : null);
+  let rows = inMemoryHistory;
 
-  // Calculate cutoff date based on range ('7', '30', or 'all')
-  let cutoffDate = null;
-  if (range === '7') {
-    cutoffDate = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-  } else if (range === '30') {
-    cutoffDate = new Date(Date.now() - 30 * 24 * 3600 * 1000);
-  }
-
-  // If Supabase client is connected and not forcing in-memory mode
-  if (supabase && !useInMemoryOnly && !options.useInMemory) {
+  if (database && !options.useInMemory) {
     try {
-      let query = supabase
+      const since = new Date(Math.min(summaryStart, trendStart)).toISOString();
+      const until = new Date(nowMs).toISOString();
+      const selectRows = () => database
         .from('listening_history')
         .select(`
-          history_id,
+          id:history_id::text,
           user_id,
-          song_id,
+          song_id:song_id::text,
           duration_listened,
           played_at,
           songs (
-            song_id,
+            song_id:song_id::text,
             genre,
-            title
+            title,
+            albums ( artists ( artist_id:artist_id::text, name ) )
           )
         `)
         .eq('user_id', userId)
-        .not('user_id', 'is', null)
         .not('song_id', 'is', null)
-        .gt('duration_listened', 0)
-        .gte('played_at', new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString());
-
-      if (cutoffDate) {
-        query = query.gte('played_at', cutoffDate.toISOString());
-      }
-
-      const { data, error } = await query;
-      if (!error && data) {
-        return processRawPlaybackRows(data, options);
-      }
-      if (error) {
-        const dbErr = new Error(`Database aggregation error: ${error.message}`);
-        dbErr.code = 'DATABASE_ERROR';
-        throw dbErr;
-      }
-    } catch (err) {
-      if (err.code === 'DATABASE_ERROR') throw err;
-      const dbErr = new Error(`Database aggregation error: ${err.message}`);
-      dbErr.code = 'DATABASE_ERROR';
-      throw dbErr;
+        .gte('duration_listened', 30)
+        .gte('played_at', since)
+        .lte('played_at', until);
+      rows = await fetchPlaybackRows(selectRows);
+    } catch (error) {
+      throw Object.assign(new Error(`Database aggregation error: ${error.message}`), { code: 'DATABASE_ERROR' });
     }
   }
 
-  // In-memory aggregation fallback (offline & testing)
-  return executeInMemoryAggregation(userId, cutoffDate, options);
+  return aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options);
 }
 
-function processRawPlaybackRows(rows, options = {}) {
+async function fetchPlaybackRows(selectRows) {
+  const rows = [];
+  let cursor = null;
+  while (true) {
+    const { data, error } = await orderPlaybackRows(selectRows(), cursor).limit(1000);
+    if (error) throw error;
+    // A project's row cap may be lower than the requested page size.
+    if (!data?.length) return rows;
+    rows.push(...data);
+    const last = data.at(-1);
+    cursor = { playedAt: last.played_at, id: last.id };
+  }
+}
+
+function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options) {
   const customSongs = options.customSongs || {};
-  const eligibleRows = rows.filter((row) => {
-    return (
-      row.user_id &&
-      row.song_id &&
-      typeof row.duration_listened === 'number' &&
-      row.duration_listened > 0
-    );
-  });
-
-  const totalPlays = eligibleRows.length;
-  const uniqueTracksCount = new Set(eligibleRows.map((r) => r.song_id)).size;
-  const totalDurationSeconds = eligibleRows.reduce((sum, r) => sum + r.duration_listened, 0);
-
   const genreMap = new Map();
-  eligibleRows.forEach((row) => {
-    const custom = customSongs[row.song_id];
-    const song = custom !== undefined ? custom : (row.songs || demoSongs.find((s) => s.song_id === row.song_id || s.id === row.song_id));
-    const genre = song?.genre;
-    if (!genre || typeof genre !== 'string' || !genre.trim()) return;
+  const artistMap = new Map();
+  const trackMap = new Map();
+  const trendRows = [];
+  let totalPlays = 0;
+  let totalDurationSeconds = 0;
 
-    const genreKey = genre.trim();
-    const curr = genreMap.get(genreKey) || {
-      genreName: genreKey,
-      accumulatedSeconds: 0,
-      playsCount: 0,
-    };
-    curr.accumulatedSeconds += row.duration_listened;
-    curr.playsCount += 1;
-    genreMap.set(genreKey, curr);
-  });
+  for (const row of rows) {
+    if (row.user_id !== userId || !row.song_id) continue;
+    const duration = row.duration_listened ?? row.listened_duration;
+    const playedAt = Date.parse(row.played_at);
+    if (!Number.isFinite(duration) || duration < 30 || !Number.isFinite(playedAt) || playedAt > nowMs) continue;
+
+    if (playedAt >= trendStart) trendRows.push(row);
+    if (playedAt < summaryStart) continue;
+
+    totalPlays += 1;
+    totalDurationSeconds += duration;
+    const custom = customSongs[row.song_id];
+    const song = custom !== undefined ? custom : (row.songs ?? demoSongsById.get(row.song_id));
+    addSongStats({ song, row, duration, genreMap, artistMap, trackMap });
+  }
 
   return {
     totalPlays,
-    uniqueTracksCount,
+    uniqueTracksCount: trackMap.size,
     totalDurationSeconds,
-    genreBreakdown: Array.from(genreMap.values()),
+    genreBreakdown: [...genreMap.values()],
+    artistBreakdown: [...artistMap.values()],
+    trackBreakdown: [...trackMap.values()],
+    dailyTrend: buildDailyTrend(trendRows, nowMs, options.timeZone),
   };
 }
 
-function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
-  const customSongs = options.customSongs || {};
-  const songMap = new Map(demoSongs.map((s) => [s.song_id, s]));
+function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
+  const genres = Array.isArray(song?.genres) ? song.genres : [song?.genre];
+  for (const genre of genres) {
+    if (typeof genre !== 'string' || !genre.trim()) continue;
+    const genreName = genre.trim();
+    const item = genreMap.get(genreName) || { genreName, accumulatedSeconds: 0, playsCount: 0 };
+    item.accumulatedSeconds += duration;
+    item.playsCount += 1;
+    genreMap.set(genreName, item);
+  }
+  const relations = Array.isArray(song?.artists) ? song.artists : song?.artists;
+  const album = Array.isArray(song?.albums) ? song.albums[0] : song?.albums;
+  const artist = relations?.[0] ?? relations ?? (Array.isArray(album?.artists) ? album.artists[0] : album?.artists);
+  const artistName = artist?.name ?? song?.artist;
+  const artistId = artist?.artist_id ?? song?.artist_id ?? artistName;
+  if (artistName) {
+    const key = String(artistId);
+    const item = artistMap.get(key) || { artistId: key, artistName, accumulatedSeconds: 0, playsCount: 0 };
+    item.accumulatedSeconds += duration;
+    item.playsCount += 1;
+    artistMap.set(key, item);
+  }
+  const trackId = String(row.song_id);
+  const item = trackMap.get(trackId) || { songId: trackId, title: song?.title ?? '', artistName: artistName ?? null, playsCount: 0 };
+  item.playsCount += 1;
+  trackMap.set(trackId, item);
+}
 
-  const eligibleRows = inMemoryHistory.filter((entry) => {
-    if (entry.user_id !== userId) return false;
-    if (!entry.song_id) return false;
-    const duration = entry.duration_listened ?? entry.listened_duration;
-    if (!duration || duration <= 0) return false;
-    const playedAt = new Date(entry.played_at).getTime();
-    if (!Number.isFinite(playedAt) || playedAt < Date.now() - 365 * 24 * 3600 * 1000) return false;
-    if (cutoffDate) {
-      if (playedAt < cutoffDate.getTime()) return false;
-    }
-    return true;
+function dateKey(date, formatter) {
+  const parts = formatter.formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function shiftDateKey(key, offset) {
+  const date = new Date(`${key}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function buildDailyTrend(rows, nowMs, timeZone = 'UTC') {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   });
-
-  const totalPlays = eligibleRows.length;
-  const uniqueTracksCount = new Set(eligibleRows.map((r) => r.song_id)).size;
-  const totalDurationSeconds = eligibleRows.reduce((sum, r) => sum + (r.duration_listened ?? r.listened_duration), 0);
-
-  const genreMap = new Map();
-  eligibleRows.forEach((row) => {
-    const custom = customSongs[row.song_id];
-    const song = custom !== undefined ? custom : songMap.get(row.song_id);
-    const genre = song?.genre;
-    if (!genre || typeof genre !== 'string' || !genre.trim()) return;
-
-    const genreKey = genre.trim();
-    const curr = genreMap.get(genreKey) || {
-      genreName: genreKey,
-      accumulatedSeconds: 0,
-      playsCount: 0,
-    };
-    curr.accumulatedSeconds += row.duration_listened ?? row.listened_duration;
-    curr.playsCount += 1;
-    genreMap.set(genreKey, curr);
-  });
-
-  return {
-    totalPlays,
-    uniqueTracksCount,
-    totalDurationSeconds,
-    genreBreakdown: Array.from(genreMap.values()),
-  };
+  const days = new Map();
+  const today = dateKey(new Date(nowMs), formatter);
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    days.set(shiftDateKey(today, -offset), 0);
+  }
+  for (const row of rows) {
+    const key = dateKey(new Date(row.played_at), formatter);
+    if (days.has(key)) days.set(key, days.get(key) + (row.duration_listened ?? row.listened_duration));
+  }
+  return [...days].map(([date, durationSeconds]) => ({ date, durationSeconds }));
 }

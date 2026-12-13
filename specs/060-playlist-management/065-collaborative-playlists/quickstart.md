@@ -17,7 +17,7 @@
 5. Verify non-member can view public collaborative playlist but cannot mutate tracks.
 6. Verify only owner can edit metadata, invite, revoke, or delete.
 7. Revoke collaborator; verify next mutation is denied within one second and existing tracks remain.
-8. Disable collaboration; verify collaborator access ends and tracks remain; test the approved visibility result.
+8. Disable collaboration; verify collaborator access ends, tracks remain, and playlist visibility is unchanged.
 9. Exercise concurrent edits under the policy coordinated with 062.
 
 The prototype dialog alone is not evidence of server-side authorization or synchronized state.

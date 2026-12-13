@@ -10,6 +10,7 @@ import { findSongsByIds } from './songRepository.js';
 
 const PLAYLIST_ID = /^\d{1,18}$/;
 const CATALOG_SONG_ID = /^\d{1,18}$/;
+const PLAYLIST_SELECT = '*, id:playlist_id::text';
 
 export const isPlaylistId = (value) => PLAYLIST_ID.test(String(value ?? ''));
 export const isCatalogSongId = (value) => CATALOG_SONG_ID.test(String(value ?? ''));
@@ -20,7 +21,7 @@ const missingDb = () => Object.assign(new Error('Playlist storage is not configu
 // without ON DELETE, so their rows are removed before the playlist itself.
 export const PLAYLIST_CHILD_TABLES = ['playlist_bookmarks', 'playlist_shared_users', 'playlist_songs'];
 
-export const fromPlaylistRow = (row) => (row ? { ...row, id: String(row.playlist_id), title: row.name ?? '' } : row);
+export const fromPlaylistRow = (row) => (row ? { ...row, id: String(row.id ?? row.playlist_id), title: row.name ?? '' } : row);
 
 const toColumns = (patch) => {
   const { title, ...rest } = patch;
@@ -43,21 +44,21 @@ export function createPlaylistRepository(client = supabase) {
     workflowAccess: (principal, id, action, expected = null, args = {}) =>
       scopedRpc('access', principal, { p_playlist: id, p_action: action, p_expected: expected, p_args: args }),
     async listOwned(userId) {
-      const { data, error } = await requireDb().from('playlists').select('*').eq('user_id_creator', userId).eq('is_official', false).order('updated_at', { ascending: false });
+      const { data, error } = await requireDb().from('playlists').select(PLAYLIST_SELECT).eq('user_id_creator', userId).eq('is_official', false).order('updated_at', { ascending: false });
       if (error) throw error;
       return (data || []).map(fromPlaylistRow);
     },
     async listPublic() {
-      const { data, error } = await requireDb().from('playlists').select('*').eq('status', 'Public').order('updated_at', { ascending: false });
+      const { data, error } = await requireDb().from('playlists').select(PLAYLIST_SELECT).eq('status', 'Public').order('updated_at', { ascending: false });
       if (error) throw error;
       return (data || []).map(fromPlaylistRow);
     },
     async listLibrary(userId) {
       const db = requireDb();
       const [owned, shared, saved] = await Promise.all([
-        db.from('playlists').select('*').eq('user_id_creator', userId).eq('is_official', false),
-        db.from('playlist_shared_users').select('playlist_id, playlists(*)').eq('shared_with_user_id', userId),
-        db.from('playlist_bookmarks').select('playlist_id, playlists(*)').eq('user_id', userId),
+        db.from('playlists').select(PLAYLIST_SELECT).eq('user_id_creator', userId).eq('is_official', false),
+        db.from('playlist_shared_users').select(`playlists(${PLAYLIST_SELECT})`).eq('shared_with_user_id', userId),
+        db.from('playlist_bookmarks').select(`playlists(${PLAYLIST_SELECT})`).eq('user_id', userId),
       ]);
       for (const result of [owned, shared, saved]) if (result.error) throw result.error;
       const rows = [
@@ -71,14 +72,14 @@ export function createPlaylistRepository(client = supabase) {
     },
     async findById(id) {
       if (!isPlaylistId(id)) return null;
-      const { data, error } = await requireDb().from('playlists').select('*').eq('playlist_id', id).maybeSingle();
+      const { data, error } = await requireDb().from('playlists').select(PLAYLIST_SELECT).eq('playlist_id', id).maybeSingle();
       if (error) throw error;
       return fromPlaylistRow(data);
     },
     // Members in playlist order, with catalog metadata (title, artist, album) and the contributor.
     async getSongs(id) {
       const db = requireDb();
-      const { data: links, error } = await db.from('playlist_songs').select('song_id, sort_order, added_by_user_id, added_at').eq('playlist_id', id).order('sort_order').order('added_at');
+      const { data: links, error } = await db.from('playlist_songs').select('song_id:song_id::text, sort_order, added_by_user_id, added_at').eq('playlist_id', id).order('sort_order').order('added_at');
       if (error) throw error;
       if (!links?.length) return [];
       const catalog = await findSongsByIds(links.map((link) => String(link.song_id)));
@@ -100,12 +101,12 @@ export function createPlaylistRepository(client = supabase) {
     },
     async create(userId, payload) {
       const row = { user_id_creator: userId, name: payload.title.trim(), description: payload.description?.trim() || '', cover_url: payload.coverUrl || null, cover_key: payload.cover || 'aurora', status: 'Private', is_official: false, is_collaborative: false };
-      const { data, error } = await requireDb().from('playlists').insert(row).select('*').single();
+      const { data, error } = await requireDb().from('playlists').insert(row).select(PLAYLIST_SELECT).single();
       if (error) throw error;
       return fromPlaylistRow(data);
     },
     async update(id, patch) {
-      const { data, error } = await requireDb().from('playlists').update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq('playlist_id', id).select('*').single();
+      const { data, error } = await requireDb().from('playlists').update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq('playlist_id', id).select(PLAYLIST_SELECT).single();
       if (error) throw error;
       return fromPlaylistRow(data);
     },
@@ -130,42 +131,41 @@ export function createPlaylistRepository(client = supabase) {
       if (error) throw error;
       return Boolean(data);
     },
+    async setCollaboration(id, enabled) {
+      const { error } = await requireDb().rpc('set_playlist_collaboration', {
+        p_playlist_id: String(id),
+        p_enabled: Boolean(enabled),
+      });
+      if (error) throw error;
+    },
     // Appends catalog songs that are not in the playlist yet. Ids outside the database catalog
     // (for example the demo ids `t1`…`t10`) are reported as `invalid` instead of being stored.
     async addSongs(id, userId, songIds) {
-      const db = requireDb();
-      const existing = await db.from('playlist_songs').select('song_id, sort_order').eq('playlist_id', id).order('sort_order');
-      if (existing.error) throw existing.error;
-      const current = existing.data || [];
-      const seen = new Set(current.map((row) => String(row.song_id)));
       const requested = [...new Set(songIds.map(String))];
-      const additions = requested.filter((songId) => !seen.has(songId));
-      if (!additions.length) return { added: 0, invalid: 0, songIds: [] };
-      const catalog = await findSongsByIds(additions.filter(isCatalogSongId));
-      const valid = additions.filter((songId) => isCatalogSongId(songId) && catalog.get(songId)?.source === 'database' && catalog.get(songId).is_active !== false);
-      const invalid = additions.length - valid.length;
+      const catalog = await findSongsByIds(requested.filter(isCatalogSongId));
+      const valid = requested.filter((songId) => isCatalogSongId(songId) && catalog.get(songId)?.source === 'database' && catalog.get(songId).is_active !== false);
+      const invalid = requested.length - valid.length;
       if (!valid.length) return { added: 0, invalid, songIds: [] };
-      const nextOrder = current.reduce((max, row) => Math.max(max, Number(row.sort_order) + 1), 0);
-      const rows = valid.map((songId, index) => ({ playlist_id: Number(id), song_id: Number(songId), sort_order: nextOrder + index, added_by_user_id: userId }));
-      const { error } = await db.from('playlist_songs').insert(rows);
+      const { data, error } = await requireDb().rpc('append_playlist_songs', {
+        p_playlist_id: String(id),
+        p_song_ids: valid.map(String),
+        p_user_id: userId,
+      });
       if (error) throw error;
-      await this.touch(id);
-      return { added: rows.length, invalid, songIds: valid };
+      const addedIds = (data || []).map(String);
+      return { added: addedIds.length, invalid, songIds: addedIds };
     },
     async removeSong(id, songId) {
       if (!isCatalogSongId(songId)) return;
-      const db = requireDb();
-      const { data: current, error: readError } = await db.from('playlist_songs').select('song_id, sort_order').eq('playlist_id', id).order('sort_order');
-      if (readError) throw readError;
-      const { error } = await db.from('playlist_songs').delete().eq('playlist_id', id).eq('song_id', songId);
+      const { error } = await requireDb().rpc('remove_playlist_song', {
+        p_playlist_id: String(id),
+        p_song_id: String(songId),
+      });
       if (error) throw error;
-      const remainingIds = (current || []).filter((row) => String(row.song_id) !== String(songId)).map((row) => String(row.song_id));
-      const { error: reorderError } = await db.rpc('reorder_playlist_songs', { p_playlist_id: Number(id), p_song_ids: remainingIds.map(Number) });
-      if (reorderError) throw reorderError;
     },
     async reorder(id, ids) {
       if (!ids.every(isCatalogSongId)) throw Object.assign(new Error('Invalid playlist order'), { code: '22023' });
-      const { error } = await requireDb().rpc('reorder_playlist_songs', { p_playlist_id: Number(id), p_song_ids: ids.map(Number) });
+      const { error } = await requireDb().rpc('reorder_playlist_songs', { p_playlist_id: String(id), p_song_ids: ids.map(String) });
       if (error) throw error;
     },
   };

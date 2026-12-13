@@ -17,7 +17,9 @@ export async function getListeningAnalysis(req, res) {
     const rawRange = req.query?.range;
     const range = ['7', '30', 'all'].includes(rawRange) ? rawRange : 'all';
 
-    const analysisData = await calculateListeningAnalysis(userId, range);
+    const timeZone = typeof req.query?.timeZone === 'string' ? req.query.timeZone : 'UTC';
+    try { new Intl.DateTimeFormat('en', { timeZone }); } catch { return res.status(400).json(formatErrorResponse('INVALID_TIME_ZONE', 'Múi giờ không hợp lệ')); }
+    const analysisData = await calculateListeningAnalysis(userId, range, { timeZone });
 
     const message = analysisData.hasSufficientData
       ? 'Listening analysis retrieved successfully'

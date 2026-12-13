@@ -65,7 +65,7 @@ export function createGetSong({ lookup = findSongById, managedMedia = null } = {
         duration: song.duration,
         is_active: song.is_active && (!song.managed || hasManagedMediaAdapter(managedMedia)),
         stream_url: `/api/v1/songs/${encodeURIComponent(song.song_id)}/stream`,
-        ...(req.query.view === 'workflow' ? await workflowSongEvidence(song) : {}),
+        ...(req.query?.view === 'workflow' ? await workflowSongEvidence(song) : {}),
       },
     });
   } catch (error) {

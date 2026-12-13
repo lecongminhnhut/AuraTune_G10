@@ -188,15 +188,21 @@ export const formatTotalDuration = (seconds) => {
         getAccessToken: () => stateRef.current.session?.token || null,
         getSessionIdentity: () => sessionIdentity(stateRef.current.session),
         refreshSession: async () => {
+          const previousSession = stateRef.current.session
+          const previousIdentity = sessionIdentity(previousSession)
           try {
             const response = await authApi.refresh()
             const accessToken = response.data?.access_token
             if (response.status !== 'success' || !accessToken) {
-              return { ok: false, message: response.message }
+              return { ok: false, code: response.code, message: response.message }
+            }
+
+            if (previousIdentity && sessionIdentity({ ...previousSession, token: accessToken }) !== previousIdentity) {
+              return { ok: false, message: 'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.' }
             }
 
             const expiresIn = response.data.expires_in || 900
-            setState((previous) => previous.session?.source === 'backend'
+            setState((previous) => previousSession?.source === 'backend' && previous.session === previousSession
               ? {
                   ...previous,
                   session: {
@@ -209,7 +215,7 @@ export const formatTotalDuration = (seconds) => {
 
             return { ok: true, accessToken }
           } catch (error) {
-            return { ok: false, message: error.message }
+            return { ok: false, code: error.code, message: error.message }
           }
         },
         onSessionRevoked: () => {
@@ -225,8 +231,9 @@ export const formatTotalDuration = (seconds) => {
     let cancelled = false
 
     const restoreSession = async () => {
+      const previousSession = stateRef.current.session
       try {
-        const response = await authApi.refresh()
+        const response = await authApi.restoreSession()
 
         if (cancelled) return
 
@@ -252,7 +259,7 @@ export const formatTotalDuration = (seconds) => {
           banned: false
         }
 
-        setState((previous) => ({
+        setState((previous) => previous.session === previousSession ? {
           ...previous,
           users: [
             ...previous.users.filter((u) => u.id !== user.id),
@@ -273,13 +280,11 @@ export const formatTotalDuration = (seconds) => {
               (response.data.expires_in || 900) * 1000
             ).toISOString()
           }
-        }))
+        } : previous)
       } catch {
-        // No valid backend session, or backend unavailable.
-        // Do not create a demo session as a fallback.
         if (!cancelled) {
           setState((previous) =>
-            previous.session?.source === 'backend'
+            previousSession?.source === 'backend' && previous.session === previousSession
               ? { ...previous, session: null }
               : previous
           )
