@@ -215,7 +215,7 @@ export default function HistoryPage() {
           /* Tab: Thống kê */
           loadingStats && !statsData ? (
             <div className="mt-12 text-center text-sm text-zinc-500">Đang tải thống kê nghe nhạc...</div>
-          ) : statsData && (!statsData.hasSufficientData || statsData.totalPlays < 5) ? (
+          ) : statsData && !statsData.hasSufficientData ? (
             <div className="mt-8">
               <EmptyState
                 icon={Clock3}
@@ -264,7 +264,7 @@ export default function HistoryPage() {
                 )}
               </section>
 
-              <section className="grid gap-4 lg:grid-cols-2">
+              {statsData.totalPlays >= 5 && <section className="grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl bg-white/[0.03] p-5">
                   <h2 className="text-base font-bold text-white">Xu hướng nghe · 7 ngày</h2>
                   <div className="mt-5 grid grid-cols-7 items-end gap-2" role="img" aria-label="Thời lượng nghe từng ngày trong 7 ngày gần nhất">
@@ -282,20 +282,20 @@ export default function HistoryPage() {
                   <h2 className="text-base font-bold text-white">Top nghệ sĩ</h2>
                   {(statsData.topArtists || []).length ? <ol className="mt-3 space-y-2">{statsData.topArtists.map((artist) => <li key={artist.artistId} className="flex justify-between gap-3 text-xs"><span className="truncate text-zinc-200">{artist.rank}. {artist.artistName}</span><span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span></li>)}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
                 </div>
-              </section>
+              </section>}
 
-              <section className="rounded-2xl bg-white/[0.03] p-5">
+              {statsData.totalPlays >= 5 && <section className="rounded-2xl bg-white/[0.03] p-5">
                 <h2 className="text-base font-bold text-white">Thể loại được nghe nhiều</h2>
                 <ol className="mt-3 flex flex-wrap gap-2">{(statsData.genreDistribution || []).map((genre) => <li key={genre.genreName} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-zinc-300">{genre.genreName} <span className="text-zinc-500">{genre.playsCount}</span></li>)}</ol>
-              </section>
+              </section>}
 
-              <section className="rounded-2xl bg-white/[0.03] p-5">
+              {statsData.totalPlays >= 5 && <section className="rounded-2xl bg-white/[0.03] p-5">
                 <h2 className="text-base font-bold text-white">Top bài hát</h2>
                 {(statsData.topTracks || []).length ? <ol className="mt-3 space-y-1">{statsData.topTracks.map((track) => {
                   const playable = store.findTrack?.(track.songId)
                   return <li key={track.songId}><button type="button" disabled={!playable} onClick={() => playable && player.playTrack(playable)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white/[0.05] disabled:opacity-60"><span className="w-5 text-xs text-zinc-500">{track.rank}</span><span className="min-w-0 flex-1 truncate text-xs text-zinc-200">{track.title || track.songId}<span className="ml-2 text-zinc-500">{track.artistName}</span></span><span className="text-xs text-zinc-500">{track.playsCount} lượt</span></button></li>
                 })}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có bài hát phù hợp.</p>}
-              </section>
+              </section>}
             </div>
           ) : statsError ? (
             <div className="mt-8 text-center text-rose-400">{statsError}</div>

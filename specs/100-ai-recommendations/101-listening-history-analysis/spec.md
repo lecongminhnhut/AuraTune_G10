@@ -82,7 +82,7 @@ As a listener, I want analysis requests to be scoped to my authenticated account
 - **FR-005**: The system MUST associate every analysis result with the account whose eligible history was analyzed.
 - **FR-006**: The system MUST enforce ownership checks for every request and MUST NOT disclose a different user's listening history or derived analysis to a listener.
 - **FR-007**: The system MUST communicate when analysis is not available because history is empty, insufficient, or unavailable, without presenting fabricated insights.
-- **FR-012**: The system MUST count only listening-history entries linked to the authenticated user and a valid song; at least one eligible entry is required to present analysis, and an individual insight without the metadata it requires MUST be reported as unavailable.
+- **FR-012**: The system MUST count only listening-history entries linked to the authenticated user and a valid song; at least one eligible entry is required to present total listening duration and top genres, and an individual insight without the metadata it requires MUST be reported as unavailable.
 - **FR-008**: The system MUST NOT generate personalized song recommendations, mood/context recommendations, playback behavior, music search behavior, or original-history management as part of this feature.
 - **FR-009**: The system MUST NOT assume a specific analysis algorithm, AI model, or statistical measure beyond the confirmed total listening duration and top genres.
 - **FR-010**: The system MUST NOT use likes, follows, profile data, or other account data to supplement listening-history analysis.

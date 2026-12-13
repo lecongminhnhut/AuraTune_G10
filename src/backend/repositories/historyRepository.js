@@ -82,14 +82,14 @@ export async function findListeningAnalysis(userId, range = 'all', options = {})
         .select(`
           history_id,
           user_id,
-          song_id,
+          song_id::text,
           duration_listened,
           played_at,
           songs (
-            song_id,
+            song_id::text,
             genre,
             title,
-            albums ( artists ( artist_id, name ) )
+            albums ( artists ( artist_id::text, name ) )
           )
         `)
         .eq('user_id', userId)
@@ -154,7 +154,7 @@ function processRawPlaybackRows(rows, options = {}) {
     genreBreakdown: Array.from(genreMap.values()),
     artistBreakdown: Array.from(artistMap.values()),
     trackBreakdown: Array.from(trackMap.values()),
-    dailyTrend: buildDailyTrend(eligibleRows),
+    dailyTrend: buildDailyTrend(eligibleRows, options.timeZone),
   };
 }
 
@@ -195,7 +195,7 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
     genreBreakdown: Array.from(genreMap.values()),
     artistBreakdown: Array.from(artistMap.values()),
     trackBreakdown: Array.from(trackMap.values()),
-    dailyTrend: buildDailyTrend(eligibleRows),
+    dailyTrend: buildDailyTrend(eligibleRows, options.timeZone),
   };
 }
 
@@ -227,17 +227,29 @@ function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
   trackMap.set(trackId, item);
 }
 
-function buildDailyTrend(rows) {
+function dateKey(date, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function shiftDateKey(key, offset) {
+  const date = new Date(`${key}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+function buildDailyTrend(rows, timeZone = 'UTC') {
   const now = new Date();
   const days = new Map();
+  const today = dateKey(now, timeZone);
   for (let offset = 6; offset >= 0; offset -= 1) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    days.set(key, 0);
+    days.set(shiftDateKey(today, -offset), 0);
   }
   for (const row of rows) {
-    const d = new Date(row.played_at);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const key = dateKey(new Date(row.played_at), timeZone);
     if (days.has(key)) days.set(key, days.get(key) + (row.duration_listened ?? row.listened_duration));
   }
   return [...days].map(([date, durationSeconds]) => ({ date, durationSeconds }));

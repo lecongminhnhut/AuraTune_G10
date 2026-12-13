@@ -345,7 +345,8 @@ export async function refreshSession(req, res) {
           isGraceUse = true;
           newRefreshToken = refreshToken;
         } else {
-          clearRefreshTokenCookie(res);
+          // A concurrent refresh may already have returned a replacement cookie.
+          // This losing response must not clear that newer cookie in the browser.
           return res.status(401).json({
             status: 'error',
             message: 'Session changed during refresh. Please sign in again.'

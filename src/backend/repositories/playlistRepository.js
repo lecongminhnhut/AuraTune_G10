@@ -139,8 +139,8 @@ export function createPlaylistRepository(client = supabase) {
       const invalid = requested.length - valid.length;
       if (!valid.length) return { added: 0, invalid, songIds: [] };
       const { data, error } = await requireDb().rpc('append_playlist_songs', {
-        p_playlist_id: Number(id),
-        p_song_ids: valid.map(Number),
+        p_playlist_id: String(id),
+        p_song_ids: valid.map(String),
         p_user_id: userId,
       });
       if (error) throw error;
@@ -150,14 +150,14 @@ export function createPlaylistRepository(client = supabase) {
     async removeSong(id, songId) {
       if (!isCatalogSongId(songId)) return;
       const { error } = await requireDb().rpc('remove_playlist_song', {
-        p_playlist_id: Number(id),
-        p_song_id: Number(songId),
+        p_playlist_id: String(id),
+        p_song_id: String(songId),
       });
       if (error) throw error;
     },
     async reorder(id, ids) {
       if (!ids.every(isCatalogSongId)) throw Object.assign(new Error('Invalid playlist order'), { code: '22023' });
-      const { error } = await requireDb().rpc('reorder_playlist_songs', { p_playlist_id: Number(id), p_song_ids: ids.map(Number) });
+      const { error } = await requireDb().rpc('reorder_playlist_songs', { p_playlist_id: String(id), p_song_ids: ids.map(String) });
       if (error) throw error;
     },
   };

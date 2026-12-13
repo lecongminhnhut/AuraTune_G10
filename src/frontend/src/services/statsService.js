@@ -10,7 +10,8 @@ import { apiFetch } from './sessionApiClient.js';
  * @returns {Promise<import('../../types').ListeningAnalysisApiResponse>}
  */
 export async function getListeningAnalysis(range = 'all', options = {}) {
-  const query = new URLSearchParams({ range }).toString();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const query = new URLSearchParams({ range, timeZone }).toString();
   const headers = options.token ? { Authorization: `Bearer ${options.token}` } : {};
   const res = await apiFetch(`/users/me/stats/listening-analysis?${query}`, { method: 'GET', headers });
   return res.json();

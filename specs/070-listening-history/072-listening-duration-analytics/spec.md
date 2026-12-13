@@ -90,7 +90,7 @@ As a listener, I want my stats to accurately reflect only the history I haven't 
 
 - **FR-001**: System MUST calculate cumulative listening duration for "7 ngày" (7 days), "30 ngày" (30 days), and "Toàn bộ" (All Time, max 365 days), only including playback sessions that meet the >= 30s threshold.
 - **FR-002**: System MUST generate a ranking of top 5 artists based on total duration listened, filtering out sessions shorter than 30 seconds.
-- **FR-003**: System MUST provide daily listening totals for the previous 7 days (sum of 30s+ sessions) for trend visualization.
+- **FR-003**: System MUST provide daily listening totals for the previous 7 days (sum of 30s+ sessions) for trend visualization, grouped by the listener's local time zone.
 - **FR-004**: System MUST exclude hidden or "soft-deleted" history items from all statistical calculations.
 - **FR-005**: Analytics MUST be private and only accessible to the authenticated owner of the history.
 - **FR-006**: The UI MUST integrate a "Stats Summary" or "Insights" view into the History page (`src/frontend/src/pages/History/HistoryPage.jsx`), refreshing data only on page load or manual refresh.
