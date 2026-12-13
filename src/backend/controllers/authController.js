@@ -250,6 +250,12 @@ export async function oauthUnlink(req, res) {
   }
 }
 
+const refreshConflict = (res) => res.status(401).json({
+  status: 'error',
+  code: 'SESSION_REFRESH_CONFLICT',
+  message: 'Phiên đã thay đổi trong lúc làm mới. Vui lòng đăng nhập lại.'
+});
+
 // POST /api/v1/auth/refresh (Spec 013)
 export async function refreshSession(req, res) {
   try {
@@ -286,7 +292,12 @@ export async function refreshSession(req, res) {
       }
     }
 
-    if (!session || session.is_revoked) {
+    if (!session) {
+      // The browser may already have a newer cookie after two concurrent rotations.
+      return refreshConflict(res);
+    }
+
+    if (session.is_revoked) {
       clearRefreshTokenCookie(res);
       return res.status(401).json({
         status: 'error',
@@ -345,13 +356,7 @@ export async function refreshSession(req, res) {
           isGraceUse = true;
           newRefreshToken = refreshToken;
         } else {
-          // A concurrent refresh may already have returned a replacement cookie.
-          // This losing response must not clear that newer cookie in the browser.
-          return res.status(401).json({
-            status: 'error',
-            code: 'SESSION_REFRESH_CONFLICT',
-            message: 'Session changed during refresh. Please sign in again.'
-          });
+          return refreshConflict(res);
         }
       } else {
         Object.assign(session, updatedSession);

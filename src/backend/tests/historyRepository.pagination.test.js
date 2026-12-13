@@ -2,77 +2,100 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findListeningAnalysis, setInMemoryHistory } from '../repositories/historyRepository.js';
 
-test('listening analysis filters short plays in the database query and paginates all qualifying rows', async () => {
-  const now = new Date().toISOString();
-  const rawRows = [
-    ...Array.from({ length: 1000 }, (_, index) => ({
-      history_id: `short-${index}`, user_id: 'listener', song_id: String(index + 1), duration_listened: 12,
-      played_at: now, songs: { genre: 'Pop', title: 'Short', albums: { artists: { artist_id: '7', name: 'Artist' } } },
-    })),
-    ...Array.from({ length: 1001 }, (_, index) => ({
-      history_id: `qualified-${index}`, user_id: 'listener', song_id: String(index + 2000), duration_listened: 30,
-      played_at: now, songs: { genre: 'Pop', title: 'Qualified', albums: { artists: { artist_id: '7', name: 'Artist' } } },
-    })),
-  ];
+function playback(id, playedAt, duration = 30) {
+  return {
+    id, user_id: 'listener', song_id: id, duration_listened: duration, played_at: playedAt,
+    songs: { genre: 'Pop', title: 'Track', albums: { artists: { artist_id: '7', name: 'Artist' } } },
+  };
+}
+
+function createPlaybackClient(rows, { rowCap = 1000, afterPage } = {}) {
   const calls = [];
   const client = {
     from(table) {
       assert.equal(table, 'listening_history');
       const filters = [];
-      const query = {
-        select() { return this; },
-        eq(column, value) { filters.push(['eq', column, value]); return this; },
-        not(column, operator, value) { filters.push(['not', column, operator, value]); return this; },
-        gte(column, value) { filters.push(['gte', column, value]); return this; },
-        async range(start, end) {
-          calls.push({ start, end, filters: [...filters] });
-          const filtered = rawRows.filter((row) => {
-            const durationLimit = filters.find(([op, col]) => op === 'gte' && col === 'duration_listened')?.[2];
-            const since = filters.filter(([op, col]) => op === 'gte' && col === 'played_at').map(([, , value]) => value).sort().at(-1);
-            return (!durationLimit || row.duration_listened >= Number(durationLimit)) && (!since || row.played_at >= since);
+      const ordering = [];
+      let cursor = null;
+      return {
+        select(columns) {
+          assert.match(columns, /id:history_id::text/);
+          return this;
+        },
+        eq(column, value) { filters.push(row => row[column] === value); return this; },
+        not(column) { filters.push(row => row[column] != null); return this; },
+        gte(column, value) { filters.push(row => row[column] >= value); return this; },
+        lte(column, value) { filters.push(row => row[column] <= value); return this; },
+        order(column, options) { ordering.push([column, options.ascending]); return this; },
+        or(predicate) {
+          const match = /^played_at\.lt\.(.+),and\(played_at\.eq\.\1,history_id\.lt\.(\d+)\)$/.exec(predicate);
+          assert.ok(match, 'cursor uses the same timestamp on both sides of the tie');
+          cursor = { playedAt: match[1], id: match[2] };
+          return this;
+        },
+        async limit(limit) {
+          assert.deepEqual(ordering, [['played_at', false], ['history_id', false]]);
+          calls.push(cursor);
+          const matching = rows.filter(row => {
+            if (!filters.every(matches => matches(row))) return false;
+            if (!cursor || row.played_at < cursor.playedAt) return true;
+            return row.played_at === cursor.playedAt && BigInt(row.id) < BigInt(cursor.id);
           });
-          return { data: filtered.slice(start, end + 1), error: null };
+          matching.sort((a, b) => b.played_at.localeCompare(a.played_at) || (BigInt(a.id) < BigInt(b.id) ? 1 : -1));
+          const page = matching.slice(0, Math.min(limit, rowCap));
+          afterPage?.(calls.length);
+          return { data: page, error: null };
         },
       };
-      return query;
     },
   };
+  return { client, calls };
+}
 
-  const result = await findListeningAnalysis('listener', 'all', { client, timeZone: 'UTC' });
+test('listening analysis filters short plays before pagination and follows exact cursors past a lower API cap', async () => {
+  const now = '2026-12-13T10:00:00.000Z';
+  const first = 9007199254740993n;
+  const rows = [
+    ...Array.from({ length: 1000 }, (_, i) => playback(String(i + 1), now, 12)),
+    ...Array.from({ length: 1001 }, (_, i) => playback(String(first + BigInt(i)), now)),
+  ];
+  const { client, calls } = createPlaybackClient(rows, { rowCap: 500 });
+  const result = await findListeningAnalysis('listener', 'all', { client, now, timeZone: 'UTC' });
   assert.equal(result.totalPlays, 1001);
   assert.equal(result.totalDurationSeconds, 30030);
   assert.equal(result.trackBreakdown.length, 1001);
-  assert.equal(calls.length, 4); // Two pages for summary and two for the fixed daily trend.
-  assert.ok(calls.every(({ filters }) => filters.some(([op, col, value]) => op === 'gte' && col === 'duration_listened' && Number(value) === 30)));
-  assert.deepEqual(calls.map(({ start }) => start), [0, 1000, 0, 1000]);
+  assert.equal(result.dailyTrend.at(-1).durationSeconds, 30030);
+  assert.deepEqual(calls.map(cursor => cursor?.id), [
+    undefined, String(first + 501n), String(first + 1n), String(first),
+  ]);
+});
+
+test('deleting a play from an earlier page does not skip the next page or split the summary and trend', async () => {
+  const now = '2026-12-13T10:00:00.000Z';
+  const rows = [playback('1', now, 60), playback('2', now, 90), playback('3', now, 120), playback('4', now, 150)];
+  const { client, calls } = createPlaybackClient(rows, {
+    rowCap: 2,
+    afterPage(index) {
+      if (index !== 1) return;
+      rows.pop();
+      rows.push(playback('5', '2026-12-13T10:00:01.000Z'));
+    },
+  });
+  const result = await findListeningAnalysis('listener', '7', { client, now, timeZone: 'UTC' });
+  assert.deepEqual(result.trackBreakdown.map(track => track.songId), ['4', '3', '2', '1']);
+  assert.equal(result.totalDurationSeconds, 420);
+  assert.equal(result.dailyTrend.at(-1).durationSeconds, 420);
+  assert.deepEqual(calls.map(cursor => cursor?.id), [undefined, '3', '1']);
 });
 
 test('the seven-day local trend is independent of the selected 168-hour summary range across DST', async () => {
-  const now = '2026-11-03T04:30:00.000Z'; // 23:30 on Nov 2 after New York leaves daylight time.
-  const rawRows = [{
-    history_id: 'dst-edge', user_id: 'listener', song_id: '9007199254740993', duration_listened: 60,
-    played_at: '2026-10-27T04:15:00.000Z',
-    songs: { genre: 'Pop', title: 'DST edge', albums: { artists: { artist_id: '9', name: 'Artist' } } },
-  }];
-  const client = {
-    from() {
-      const filters = [];
-      const query = {
-        select() { return this; },
-        eq() { return this; },
-        not() { return this; },
-        gte(column, value) { filters.push([column, value]); return this; },
-        async range() {
-          const start = filters.filter(([column]) => column === 'played_at').map(([, value]) => value).sort().at(-1);
-          return { data: rawRows.filter((row) => !start || row.played_at >= start), error: null };
-        },
-      };
-      return query;
-    },
-  };
+  const now = '2026-11-03T04:30:00.000Z';
+  const { client } = createPlaybackClient([
+    playback('9007199254740993', '2026-10-27T04:15:00.000Z', 60),
+  ]);
 
   const result = await findListeningAnalysis('listener', '7', { client, now, timeZone: 'America/New_York' });
-  assert.equal(result.totalPlays, 0); // Outside the summary's last 168 hours.
+  assert.equal(result.totalPlays, 0);
   assert.equal(result.dailyTrend.find((day) => day.date === '2026-10-27')?.durationSeconds, 60);
 });
 

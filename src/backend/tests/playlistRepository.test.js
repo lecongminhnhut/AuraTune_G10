@@ -193,6 +193,23 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
       server.closeAllConnections();
       await new Promise(resolve => server.close(resolve));
     }
+
+    const adjacentId = '9007199254741012';
+    const ownedPlaylistId = '9007199254741013';
+    await db.query("INSERT INTO playlists (playlist_id,user_id_creator,name,status) VALUES ($1,'b','Neighbor','Private'),($2,'a','Collaborative','Private')", [adjacentId, ownedPlaylistId]);
+    const collaborationRepo = createPlaylistRepository({
+      async rpc(name, { p_playlist_id, p_enabled }) {
+        assert.equal(name, 'set_playlist_collaboration');
+        await db.query('SELECT public.set_playlist_collaboration($1,$2)', [p_playlist_id, p_enabled]);
+        return { error: null };
+      },
+    });
+    await collaborationRepo.setCollaboration(ownedPlaylistId, true);
+    const visibility = await db.query('SELECT playlist_id::text AS id, status, is_collaborative FROM playlists WHERE playlist_id=ANY($1::bigint[]) ORDER BY playlist_id', [[adjacentId, ownedPlaylistId]]);
+    assert.deepEqual(visibility.rows, [
+      { id: adjacentId, status: 'Private', is_collaborative: false },
+      { id: ownedPlaylistId, status: 'Public', is_collaborative: true },
+    ]);
   } finally {
     await db.close();
   }
@@ -201,6 +218,11 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
 describe('playlist row mapping', () => {
   test('maps playlist_id and name to the service fields id and title', () => {
     assert.deepEqual(fromPlaylistRow({ playlist_id: 7, name: 'Lo-fi', status: 'Private' }), { playlist_id: 7, name: 'Lo-fi', status: 'Private', id: '7', title: 'Lo-fi' });
+  });
+
+  test('keeps the text ID when PostgREST also sends the bigint as a JSON number', () => {
+    const id = '9007199254740993';
+    assert.equal(fromPlaylistRow({ playlist_id: Number(id), id, name: 'Lo-fi' }).id, id);
   });
 
   test('accepts database song ids and rejects demo ids', () => {

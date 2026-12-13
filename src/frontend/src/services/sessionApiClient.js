@@ -38,16 +38,36 @@ export function configureAuthContext(authContext = {}) {
   sharedAuthContext = authContext;
 }
 
+function captureAuthOrigin(authContext) {
+  const generation = authGeneration;
+  const getOrigin = () => authContext.getSessionIdentity?.() ?? authContext.getAccessToken?.() ?? null;
+  const origin = getOrigin();
+  const assertOrigin = () => {
+    if (generation !== authGeneration || getOrigin() !== origin) {
+      throw new DOMException('Session changed', 'AbortError');
+    }
+  };
+  return { generation, origin, assertOrigin };
+}
+
+async function refreshWithConflictRetry(refresh, assertOrigin) {
+  assertOrigin();
+  let result = await refresh();
+  assertOrigin();
+  if (result?.code === 'SESSION_REFRESH_CONFLICT') {
+    result = await refresh();
+    assertOrigin();
+  }
+  return result;
+}
+
 export async function apiFetch(url, options = {}, authContext = sharedAuthContext) {
   const { retryUnauthorized = true, ...requestOptions } = options;
   const { getAccessToken, refreshSession, onSessionRevoked } = authContext;
-  const generation = authGeneration;
-  const origin = authContext.getSessionIdentity?.() ?? getAccessToken?.() ?? null;
-  const assertOrigin = () => {
-    const current = authContext.getSessionIdentity?.() ?? getAccessToken?.() ?? null;
-    if (generation !== authGeneration || current !== origin || options.signal?.aborted) {
-      throw new DOMException('Session changed', 'AbortError');
-    }
+  const { generation, origin, assertOrigin } = captureAuthOrigin(authContext);
+  const assertRequest = () => {
+    assertOrigin();
+    if (options.signal?.aborted) throw new DOMException('Request aborted', 'AbortError');
   };
 
   const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
@@ -70,7 +90,7 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
 
   try {
     let response = await fetch(fullUrl, fetchOptions);
-    assertOrigin();
+    assertRequest();
 
     const isCredentialRequest = /\/auth\/(?:login|register|forgot-password|reset-password|refresh|firebase\/exchange|oauth\/(?:login|callback))(?:$|\?)/.test(fullUrl);
     if (
@@ -82,22 +102,16 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
     ) {
       if (!refreshInFlight || refreshInFlight.origin !== origin || refreshInFlight.generation !== generation) {
         const active = { origin, generation };
-        active.promise = Promise.resolve().then(() => { assertOrigin(); return refreshSession(); })
+        active.promise = Promise.resolve().then(() => refreshWithConflictRetry(refreshSession, assertOrigin))
           .finally(() => { if (refreshInFlight === active) refreshInFlight = null; });
         refreshInFlight = active;
       }
-      let refreshResult = await refreshInFlight.promise;
-      assertOrigin();
-      if (refreshResult?.code === 'SESSION_REFRESH_CONFLICT') {
-        // A concurrent tab may have rotated the shared HttpOnly cookie after
-        // this request began. Retry refresh once using the browser's current cookie.
-        refreshResult = await refreshSession();
-        assertOrigin();
-      }
+      const refreshResult = await refreshInFlight.promise;
+      assertRequest();
       if (refreshResult && refreshResult.ok && refreshResult.accessToken) {
         headers.set('Authorization', `Bearer ${refreshResult.accessToken}`);
         response = await fetch(fullUrl, { ...fetchOptions, headers });
-        assertOrigin();
+        assertRequest();
       } else {
         if (onSessionRevoked) {
           onSessionRevoked(refreshResult?.message || 'Phiên làm việc hết hạn. Vui lòng đăng nhập lại.');
@@ -209,6 +223,11 @@ export const authApi = {
       method: 'POST',
     });
     return res.json();
+  },
+
+  async restoreSession() {
+    const { assertOrigin } = captureAuthOrigin(sharedAuthContext);
+    return refreshWithConflictRetry(authApi.refresh, assertOrigin);
   },
 
   async logout() {

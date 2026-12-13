@@ -7,6 +7,12 @@ import { supabase as defaultClient } from '../../database/supabaseClient.js';
 
 const COLUMNS = 'id:history_id, user_id, song_id, listened_duration:duration_listened, played_at';
 
+export function orderPlaybackRows(query, cursor) {
+  const ordered = query.order('played_at', { ascending: false }).order('history_id', { ascending: false });
+  if (!cursor) return ordered;
+  return ordered.or(`played_at.lt.${cursor.playedAt},and(played_at.eq.${cursor.playedAt},history_id.lt.${cursor.id})`);
+}
+
 export class HistoryStorageUnavailableError extends Error {
   constructor() {
     super('Listening history storage is not configured.');
@@ -47,16 +53,11 @@ export function createListeningHistoryRepository(client = defaultClient) {
     },
 
     async listRecent(userId, limit, cursor = null) {
-      let query = table()
+      const query = table()
         .select(COLUMNS)
         .eq('user_id', userId)
-        .gte('played_at', new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString())
-        .order('played_at', { ascending: false })
-        .order('history_id', { ascending: false });
-      if (cursor) {
-        query = query.or(`played_at.lt.${cursor.playedAt},and(played_at.eq.${cursor.playedAt},history_id.lt.${cursor.id})`);
-      }
-      const { data, error } = await query.limit(limit);
+        .gte('played_at', new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString());
+      const { data, error } = await orderPlaybackRows(query, cursor).limit(limit);
       if (error) throw error;
       return data ?? [];
     },

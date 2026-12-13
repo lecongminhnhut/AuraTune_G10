@@ -101,6 +101,8 @@ export default function HistoryPage() {
   }
 
   const maxGenreSeconds = statsData?.topGenres?.[0]?.accumulatedSeconds || 1
+  const dailyTrend = statsData?.dailyTrend || []
+  const hasTrendActivity = dailyTrend.some((day) => day.durationSeconds > 0)
 
   return (
     <div className="pb-12">
@@ -216,16 +218,23 @@ export default function HistoryPage() {
           loadingStats && !statsData ? (
             <div className="mt-12 text-center text-sm text-zinc-500">Đang tải thống kê nghe nhạc...</div>
           ) : statsData && !statsData.hasSufficientData ? (
-            <div className="mt-8">
-              <EmptyState
-                icon={Clock3}
-                title="Chưa có đủ dữ liệu để phân tích"
-                description="Hãy nghe vài bài hát, AuraTune sẽ ghi lại lịch sử và tổng hợp thống kê cho bạn. Chúng tôi không tạo số liệu khi chưa có dữ liệu thật."
-              >
-                <Link to="/" className="rounded-full border border-white/20 px-5 py-2 text-xs font-semibold text-white transition hover:border-white/50">
-                  Khám phá nhạc
-                </Link>
-              </EmptyState>
+            <div className="mt-8 space-y-6">
+              {hasTrendActivity ? (
+                <>
+                  <p className="text-sm text-zinc-400">Không có lượt nghe trong khoảng thời gian đã chọn.</p>
+                  <DailyTrendChart days={dailyTrend} />
+                </>
+              ) : (
+                <EmptyState
+                  icon={Clock3}
+                  title="Chưa có đủ dữ liệu để phân tích"
+                  description="Hãy nghe vài bài hát, AuraTune sẽ ghi lại lịch sử và tổng hợp thống kê cho bạn. Chúng tôi không tạo số liệu khi chưa có dữ liệu thật."
+                >
+                  <Link to="/" className="rounded-full border border-white/20 px-5 py-2 text-xs font-semibold text-white transition hover:border-white/50">
+                    Khám phá nhạc
+                  </Link>
+                </EmptyState>
+              )}
             </div>
           ) : statsData ? (
             <div className="mt-6 space-y-6">
@@ -265,19 +274,7 @@ export default function HistoryPage() {
               </section>
 
               <section className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl bg-white/[0.03] p-5">
-                  <h2 className="text-base font-bold text-white">Xu hướng nghe · 7 ngày</h2>
-                  <div className="mt-5 grid grid-cols-7 items-end gap-2" role="img" aria-label="Thời lượng nghe từng ngày trong 7 ngày gần nhất">
-                    {(statsData.dailyTrend || []).map((day) => {
-                      const max = Math.max(1, ...(statsData.dailyTrend || []).map((item) => item.durationSeconds))
-                      const height = day.durationSeconds ? Math.max(8, (day.durationSeconds / max) * 100) : 3
-                      return <div key={day.date} className="flex min-w-0 flex-col items-center gap-2" title={`${day.date}: ${formatTotalDuration(day.durationSeconds)}`}>
-                        <div className="flex h-28 w-full items-end rounded-md bg-white/[0.04]"><div className="w-full rounded-md bg-gradient-to-t from-violet-500 to-sky-300" style={{ height: `${height}%` }} /></div>
-                        <span className="text-[9px] text-zinc-500">{day.date.slice(5)}</span>
-                      </div>
-                    })}
-                  </div>
-                </div>
+                <DailyTrendChart days={dailyTrend} />
                 {statsData.totalPlays >= 5 ? <div className="rounded-2xl bg-white/[0.03] p-5">
                   <h2 className="text-base font-bold text-white">Top nghệ sĩ</h2>
                   {(statsData.topArtists || []).length ? <ol className="mt-3 space-y-2">{statsData.topArtists.map((artist) => <li key={artist.artistId} className="flex justify-between gap-3 text-xs"><span className="truncate text-zinc-200">{artist.rank}. {artist.artistName}</span><span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span></li>)}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
@@ -328,6 +325,28 @@ export default function HistoryPage() {
           </div>
         </Modal>
       )}
+    </div>
+  )
+}
+
+function DailyTrendChart({ days }) {
+  const max = Math.max(1, ...days.map((day) => day.durationSeconds))
+  return (
+    <div className="rounded-2xl bg-white/[0.03] p-5">
+      <h2 className="text-base font-bold text-white">Xu hướng nghe · 7 ngày</h2>
+      <div className="mt-5 grid grid-cols-7 items-end gap-2" role="img" aria-label="Thời lượng nghe từng ngày trong 7 ngày gần nhất">
+        {days.map((day) => {
+          const height = day.durationSeconds ? Math.max(8, (day.durationSeconds / max) * 100) : 3
+          return (
+            <div key={day.date} className="flex min-w-0 flex-col items-center gap-2" title={`${day.date}: ${formatTotalDuration(day.durationSeconds)}`}>
+              <div className="flex h-28 w-full items-end rounded-md bg-white/[0.04]">
+                <div className="w-full rounded-md bg-gradient-to-t from-violet-500 to-sky-300" style={{ height: `${height}%` }} />
+              </div>
+              <span className="text-[9px] text-zinc-500">{day.date.slice(5)}</span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -211,15 +211,14 @@ export async function listLiked(userId) {
 export async function bookmark(id, userId) {
   const playlist = await repo.findById(id);
   if (!playlist || playlist.status !== 'Public') throw fail(404, 'NOT_FOUND', 'Public playlist not found.');
-  const result = await supabase.from('playlist_bookmarks').upsert({ user_id: userId, playlist_id: Number(id) }, { onConflict: 'user_id,playlist_id', ignoreDuplicates: true });
+  const result = await supabase.from('playlist_bookmarks').upsert({ user_id: userId, playlist_id: String(id) }, { onConflict: 'user_id,playlist_id', ignoreDuplicates: true });
   if (result.error) throw result.error;
   return { saved: true };
 }
 
 export async function setCollaboration(id, userId, enabled) {
   await owned(id, userId);
-  const { error } = await supabase.rpc('set_playlist_collaboration', { p_playlist_id: Number(id), p_enabled: Boolean(enabled) });
-  if (error) throw error;
+  await repo.setCollaboration(id, enabled);
   const data = await repo.findById(id);
   return normalize(data, await repo.getSongs(id), await loadOwner(userId));
 }
@@ -235,7 +234,7 @@ export async function inviteCollaborator(id, userId, email) {
   if (lookupError) throw lookupError;
   if (!target) throw fail(404, 'NOT_FOUND', 'This email does not belong to a registered AuraTune user.');
   if (target.id === userId) throw fail(400, 'VALIDATION_ERROR', 'The owner is already a playlist member.');
-  const { error } = await supabase.from('playlist_shared_users').upsert({ playlist_id: Number(id), shared_with_user_id: target.id }, { onConflict: 'playlist_id,shared_with_user_id', ignoreDuplicates: true });
+  const { error } = await supabase.from('playlist_shared_users').upsert({ playlist_id: String(id), shared_with_user_id: target.id }, { onConflict: 'playlist_id,shared_with_user_id', ignoreDuplicates: true });
   if (error) throw error;
   return target;
 }
