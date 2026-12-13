@@ -264,7 +264,7 @@ export default function HistoryPage() {
                 )}
               </section>
 
-              {statsData.totalPlays >= 5 && <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl bg-white/[0.03] p-5">
                   <h2 className="text-base font-bold text-white">Xu hướng nghe · 7 ngày</h2>
                   <div className="mt-5 grid grid-cols-7 items-end gap-2" role="img" aria-label="Thời lượng nghe từng ngày trong 7 ngày gần nhất">
@@ -278,11 +278,11 @@ export default function HistoryPage() {
                     })}
                   </div>
                 </div>
-                <div className="rounded-2xl bg-white/[0.03] p-5">
+                {statsData.totalPlays >= 5 ? <div className="rounded-2xl bg-white/[0.03] p-5">
                   <h2 className="text-base font-bold text-white">Top nghệ sĩ</h2>
                   {(statsData.topArtists || []).length ? <ol className="mt-3 space-y-2">{statsData.topArtists.map((artist) => <li key={artist.artistId} className="flex justify-between gap-3 text-xs"><span className="truncate text-zinc-200">{artist.rank}. {artist.artistName}</span><span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span></li>)}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
-                </div>
-              </section>}
+                </div> : <p className="rounded-2xl bg-white/[0.03] p-5 text-xs text-zinc-500">Nghe ít nhất 5 lượt hợp lệ để xem xếp hạng nghệ sĩ.</p>}
+              </section>
 
               {statsData.totalPlays >= 5 && <section className="rounded-2xl bg-white/[0.03] p-5">
                 <h2 className="text-base font-bold text-white">Thể loại được nghe nhiều</h2>

@@ -66,50 +66,53 @@ export async function findListeningAnalysis(userId, range = 'all', options = {})
     throw new Error('User ID is required for listening analysis query');
   }
 
+  const nowMs = options.now ? new Date(options.now).getTime() : Date.now();
+
   // Calculate cutoff date based on range ('7', '30', or 'all')
   let cutoffDate = null;
   if (range === '7') {
-    cutoffDate = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+    cutoffDate = new Date(nowMs - 7 * 24 * 3600 * 1000);
   } else if (range === '30') {
-    cutoffDate = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+    cutoffDate = new Date(nowMs - 30 * 24 * 3600 * 1000);
   }
 
   // If Supabase client is connected and not forcing in-memory mode
-  if (supabase && !useInMemoryOnly && !options.useInMemory) {
+  const database = options.client || (!useInMemoryOnly ? supabase : null);
+  if (database && !options.useInMemory) {
     try {
-      let query = supabase
+      const selectPlaybackRows = () => database
         .from('listening_history')
         .select(`
           history_id,
           user_id,
-          song_id::text,
+          song_id:song_id::text,
           duration_listened,
           played_at,
           songs (
-            song_id::text,
+            song_id:song_id::text,
             genre,
             title,
-            albums ( artists ( artist_id::text, name ) )
+            albums ( artists ( artist_id:artist_id::text, name ) )
           )
         `)
         .eq('user_id', userId)
         .not('user_id', 'is', null)
         .not('song_id', 'is', null)
-        .gt('duration_listened', 0)
-        .gte('played_at', new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString());
+        .gte('duration_listened', 30)
+        .gte('played_at', new Date(nowMs - 365 * 24 * 3600 * 1000).toISOString());
 
+      let query = selectPlaybackRows();
       if (cutoffDate) {
         query = query.gte('played_at', cutoffDate.toISOString());
       }
 
-      const { data, error } = await query;
-      if (!error && data) {
-        return processRawPlaybackRows(data, options);
-      }
-      if (error) {
-        const dbErr = new Error(`Database aggregation error: ${error.message}`);
-        dbErr.code = 'DATABASE_ERROR';
-        throw dbErr;
+      const rows = await fetchAllRows(query);
+      // The trend is a fixed seven local-calendar-day window, independent of
+      // the selected summary range (including the 7-day range crossing DST).
+      const trendCutoff = new Date(nowMs - 8 * 24 * 3600 * 1000).toISOString();
+      const trendRows = await fetchAllRows(selectPlaybackRows().gte('played_at', trendCutoff));
+      if (rows) {
+        return processRawPlaybackRows(rows, { ...options, trendRows });
       }
     } catch (err) {
       if (err.code === 'DATABASE_ERROR') throw err;
@@ -154,13 +157,30 @@ function processRawPlaybackRows(rows, options = {}) {
     genreBreakdown: Array.from(genreMap.values()),
     artistBreakdown: Array.from(artistMap.values()),
     trackBreakdown: Array.from(trackMap.values()),
-    dailyTrend: buildDailyTrend(eligibleRows, options.timeZone),
+    dailyTrend: buildDailyTrend(options.trendRows || eligibleRows, options.timeZone, options.now),
   };
+}
+
+async function fetchAllRows(query) {
+  const allRows = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
+    if (error) {
+      const dbErr = new Error(`Database aggregation error: ${error.message}`);
+      dbErr.code = 'DATABASE_ERROR';
+      throw dbErr;
+    }
+    allRows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return allRows;
 }
 
 function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
   const customSongs = options.customSongs || {};
   const songMap = new Map(demoSongs.map((s) => [s.song_id, s]));
+  const nowMs = options.now ? new Date(options.now).getTime() : Date.now();
 
   const eligibleRows = inMemoryHistory.filter((entry) => {
     if (entry.user_id !== userId) return false;
@@ -168,7 +188,7 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
     const duration = entry.duration_listened ?? entry.listened_duration;
     if (!duration || duration < 30) return false;
     const playedAt = new Date(entry.played_at).getTime();
-    if (!Number.isFinite(playedAt) || playedAt < Date.now() - 365 * 24 * 3600 * 1000) return false;
+    if (!Number.isFinite(playedAt) || playedAt < nowMs - 365 * 24 * 3600 * 1000) return false;
     if (cutoffDate) {
       if (playedAt < cutoffDate.getTime()) return false;
     }
@@ -195,7 +215,12 @@ function executeInMemoryAggregation(userId, cutoffDate, options = {}) {
     genreBreakdown: Array.from(genreMap.values()),
     artistBreakdown: Array.from(artistMap.values()),
     trackBreakdown: Array.from(trackMap.values()),
-    dailyTrend: buildDailyTrend(eligibleRows, options.timeZone),
+    dailyTrend: buildDailyTrend(inMemoryHistory.filter((entry) => {
+      const duration = entry.duration_listened ?? entry.listened_duration;
+      const playedAt = Date.parse(entry.played_at);
+      return entry.user_id === userId && Boolean(entry.song_id) && duration >= 30 &&
+        Number.isFinite(playedAt) && playedAt >= nowMs - 8 * 24 * 3600 * 1000;
+    }), options.timeZone, options.now),
   };
 }
 
@@ -241,8 +266,8 @@ function shiftDateKey(key, offset) {
   return date.toISOString().slice(0, 10);
 }
 
-function buildDailyTrend(rows, timeZone = 'UTC') {
-  const now = new Date();
+function buildDailyTrend(rows, timeZone = 'UTC', nowValue = undefined) {
+  const now = nowValue ? new Date(nowValue) : new Date();
   const days = new Map();
   const today = dateKey(now, timeZone);
   for (let offset = 6; offset >= 0; offset -= 1) {

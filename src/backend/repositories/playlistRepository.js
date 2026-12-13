@@ -78,7 +78,7 @@ export function createPlaylistRepository(client = supabase) {
     // Members in playlist order, with catalog metadata (title, artist, album) and the contributor.
     async getSongs(id) {
       const db = requireDb();
-      const { data: links, error } = await db.from('playlist_songs').select('song_id, sort_order, added_by_user_id, added_at').eq('playlist_id', id).order('sort_order').order('added_at');
+      const { data: links, error } = await db.from('playlist_songs').select('song_id:song_id::text, sort_order, added_by_user_id, added_at').eq('playlist_id', id).order('sort_order').order('added_at');
       if (error) throw error;
       if (!links?.length) return [];
       const catalog = await findSongsByIds(links.map((link) => String(link.song_id)));

@@ -349,6 +349,7 @@ export async function refreshSession(req, res) {
           // This losing response must not clear that newer cookie in the browser.
           return res.status(401).json({
             status: 'error',
+            code: 'SESSION_REFRESH_CONFLICT',
             message: 'Session changed during refresh. Please sign in again.'
           });
         }

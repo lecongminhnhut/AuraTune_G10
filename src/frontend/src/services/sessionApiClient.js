@@ -86,8 +86,14 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
           .finally(() => { if (refreshInFlight === active) refreshInFlight = null; });
         refreshInFlight = active;
       }
-      const refreshResult = await refreshInFlight.promise;
+      let refreshResult = await refreshInFlight.promise;
       assertOrigin();
+      if (refreshResult?.code === 'SESSION_REFRESH_CONFLICT') {
+        // A concurrent tab may have rotated the shared HttpOnly cookie after
+        // this request began. Retry refresh once using the browser's current cookie.
+        refreshResult = await refreshSession();
+        assertOrigin();
+      }
       if (refreshResult && refreshResult.ok && refreshResult.accessToken) {
         headers.set('Authorization', `Bearer ${refreshResult.accessToken}`);
         response = await fetch(fullUrl, { ...fetchOptions, headers });

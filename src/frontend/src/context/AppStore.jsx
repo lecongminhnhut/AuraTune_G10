@@ -192,7 +192,7 @@ export const formatTotalDuration = (seconds) => {
             const response = await authApi.refresh()
             const accessToken = response.data?.access_token
             if (response.status !== 'success' || !accessToken) {
-              return { ok: false, message: response.message }
+              return { ok: false, code: response.code, message: response.message }
             }
 
             const expiresIn = response.data.expires_in || 900
@@ -209,7 +209,7 @@ export const formatTotalDuration = (seconds) => {
 
             return { ok: true, accessToken }
           } catch (error) {
-            return { ok: false, message: error.message }
+            return { ok: false, code: error.code, message: error.message }
           }
         },
         onSessionRevoked: () => {

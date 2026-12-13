@@ -86,7 +86,7 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
         ('sb','b','browser',now()+interval '1 hour',now()+interval '1 hour');
       INSERT INTO songs (song_id) VALUES (1),(2),(3),(4),(5),(6);
     `);
-    for (const name of ['008_playlist_schema_alignment.sql', '009_playlist_collaboration_preserve_visibility.sql', '012_playlist_workflows.sql']) {
+    for (const name of ['008_playlist_schema_alignment.sql', '009_playlist_collaboration_preserve_visibility.sql', '012_playlist_collaboration_reorder_serialization.sql', '012_playlist_workflows.sql', '016_playlist_rpc_text_ids.sql']) {
       const sql = await readFile(new URL('../../database/migrations/' + name, import.meta.url), 'utf8');
       await db.exec(sql);
     }
@@ -96,9 +96,15 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
       "SELECT playlist_workflow_receipt($1,$2,'browser','w:s1') AS result", [account, session]);
     const [first, repeated] = await Promise.all([create('Đi làm'), create(' Đi làm ')]);
     const id = first.rows[0].result.id;
+    await db.exec("INSERT INTO playlists (playlist_id,user_id_creator,name,status) VALUES (700,'a','big song ids','Private')");
+    await db.exec("INSERT INTO songs (song_id) VALUES (9007199254740992),(9007199254740993)");
+    const addedBigIds = await db.query(
+      'SELECT public.append_playlist_songs(700, ARRAY[9007199254740992,9007199254740993]::bigint[], $1) AS ids', ['a']);
+    assert.deepEqual(addedBigIds.rows[0].ids, ['9007199254740992', '9007199254740993']);
+    assert.deepEqual((await db.query('SELECT song_id::text FROM playlist_songs WHERE playlist_id=700 ORDER BY song_id')).rows.map(row => row.song_id), ['9007199254740992', '9007199254740993']);
     assert.equal(id, '9007199254740993');
     assert.equal(repeated.rows[0].result.id, id);
-    assert.equal((await db.query('SELECT count(*)::int AS count FROM playlists')).rows[0].count, 1);
+    assert.equal((await db.query("SELECT count(*)::int AS count FROM playlists WHERE name <> 'big song ids'")).rows[0].count, 1);
     await assert.rejects(create('Khác'), error => error.code === 'WT409');
     assert.deepEqual((await receipt()).rows[0].result, { status: 'created', id });
     assert.deepEqual((await receipt('b', 'sb')).rows[0].result, { status: 'unrecorded' });
@@ -106,7 +112,7 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
     const run = async (operation, revision = null, args = {}, account = 'a', session = 'sa') =>
       (await db.query("SELECT playlist_workflow_access($1,$2,'browser',$3,$4,$5,$6::jsonb) AS result",
         [account, session, id, operation, revision, JSON.stringify(args)])).rows[0].result;
-    const order = async () => (await db.query('SELECT song_id::text FROM playlist_songs ORDER BY sort_order')).rows.map(row => row.song_id);
+    const order = async () => (await db.query('SELECT song_id::text FROM playlist_songs WHERE playlist_id=$1 ORDER BY sort_order', [id])).rows.map(row => row.song_id);
     await assert.rejects(run('inspect', null, {}, 'b', 'sb'), error => error.code === 'WT404');
     const initial = await run('inspect');
     assert.equal(initial.canEdit, true);
@@ -182,7 +188,7 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
       assert.equal((await fetch(receiptUrl, { headers: headers('a', 'sa2') })).status, 404);
       assert.equal((await fetch(receiptUrl)).status, 401);
       assert.equal((await send('Khác')).status, 409);
-      assert.equal((await db.query('SELECT count(*)::int AS count FROM playlists')).rows[0].count, 1);
+      assert.equal((await db.query("SELECT count(*)::int AS count FROM playlists WHERE name <> 'big song ids'")).rows[0].count, 1);
     } finally {
       server.closeAllConnections();
       await new Promise(resolve => server.close(resolve));

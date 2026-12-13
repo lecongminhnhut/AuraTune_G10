@@ -30,3 +30,30 @@ test('one refresh for same origin may replay; 500 mutations are not replayed',as
     assert.equal((await apiFetch('/artists/2/follow',{method:'PUT'})).status,500);assert.equal(count,1);
   } finally {globalThis.fetch=oldFetch;configureAuthContext({});}
 });
+
+test('a refresh-token rotation conflict retries refresh once before revoking or dropping the request', async () => {
+  const oldFetch = globalThis.fetch;
+  try {
+    let fetches = 0;
+    let refreshes = 0;
+    let revoked = 0;
+    configureAuthContext({
+      getAccessToken: () => 'old',
+      getSessionIdentity: () => 'same-session',
+      refreshSession: async () => ++refreshes === 1
+        ? { ok: false, code: 'SESSION_REFRESH_CONFLICT' }
+        : { ok: true, accessToken: 'new' },
+      onSessionRevoked: () => { revoked += 1; },
+    });
+    globalThis.fetch = async () => new Response('{}', { status: ++fetches === 1 ? 401 : 200 });
+
+    const response = await apiFetch('/users/me/history', { method: 'GET' });
+    assert.equal(response.status, 200);
+    assert.equal(refreshes, 2);
+    assert.equal(fetches, 2);
+    assert.equal(revoked, 0);
+  } finally {
+    globalThis.fetch = oldFetch;
+    configureAuthContext({});
+  }
+});
