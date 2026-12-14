@@ -1,0 +1,62 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {Readable} from 'node:stream';
+import {createServer} from 'vite';import {chromium} from 'playwright';
+import express from '../../backend/node_modules/express/index.js';import cookieParser from '../../backend/node_modules/cookie-parser/index.js';import bcrypt from '../../backend/node_modules/bcryptjs/index.js';
+import {db as auth} from '../../backend/repositories/authRepository.js';import authRoutes from '../../backend/routes/authRoutes.js';
+import {group110Database,group110Rpc,installGroup110Auth} from '../../backend/tests/fixtures/group110Postgres.mjs';
+import {moderationCatalogClient} from '../../backend/tests/fixtures/adminSongDatabase.mjs';
+import {createAdminUserRepository} from '../../backend/repositories/adminUserRepository.js';import {createAdminUserRouter} from '../../backend/routes/adminUserRoutes.js';
+import {createAdminSongRepository} from '../../backend/repositories/adminSongRepository.js';import {createAdminSongRouter} from '../../backend/routes/adminSongRoutes.js';
+import {createAdminStatsRepository} from '../../backend/repositories/adminStatsRepository.js';import {createAdminStatsRouter} from '../../backend/routes/adminStatsRoutes.js';
+import {createArtistTrackRepository} from '../../backend/repositories/artistTrackRepository.js';import {createStudioRouter} from '../../backend/routes/studioRoutes.js';
+import {findSongById,listCatalogSongs} from '../../backend/repositories/songRepository.js';import {createSongRouter} from '../../backend/routes/songRoutes.js';
+import {createSearchRepository} from '../../backend/repositories/searchRepository.js';
+test('integrated AdminPage/password auth/PostgreSQL: users, moderation, statistics and logout',{skip:process.env.GROUP110_BROWSER!=='1',timeout:120000},async t=>{
+ const db=group110Database();let server,vite,browser,page;
+ try {
+  await db.query("WITH updated AS (UPDATE users SET password_hash=$1,has_local_password=true RETURNING *) SELECT count(*) FROM updated",[bcrypt.hashSync('FixturePass123!',4)]);
+  await db.exec("INSERT INTO users(id,user_id,email,display_name,role) SELECT 'page-internal-'||n,'page-'||lpad(n::text,2,'0'),'page-'||n||'@fixture.invalid','Page '||n,'user' FROM generate_series(1,25)n");
+  installGroup110Auth(t,auth,db);const rpc=group110Rpc(db),client=moderationCatalogClient(db),search=createSearchRepository(client);
+  const app=express();app.use(express.json());app.use(cookieParser());app.use('/api/v1/auth',authRoutes);
+  app.use('/api/v1/admin/users',createAdminUserRouter(createAdminUserRepository({getClient:async()=>rpc})));
+  app.use('/api/v1/admin/songs',createAdminSongRouter(createAdminSongRepository({getClient:async()=>rpc})));
+  app.use('/api/v1/admin/stats',createAdminStatsRouter(createAdminStatsRepository({getClient:async()=>rpc})));
+  app.use('/api/v1/studio',createStudioRouter(createArtistTrackRepository({getClient:async()=>rpc})));
+  app.use('/api/v1/songs',createSongRouter({lookup:id=>findSongById(id,{client}),listCatalog:options=>listCatalogSongs({...options,client}),managedMedia:{open:async()=>({size:4,contentType:'audio/mpeg',createReadStream:({start,end})=>Readable.from(Buffer.from('test').subarray(start,end+1))})}}));
+  app.get('/api/v1/search',async(req,res)=>{const result=await search.search({q:req.query.q,type:'tracks',limit:20,offset:0});res.json(result);});
+  server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const target=`http://127.0.0.1:${server.address().port}`;
+  vite=await createServer({logLevel:'silent',define:{'import.meta.env.VITE_API_BASE_URL':JSON.stringify('/api/v1')},server:{host:'127.0.0.1',port:0,proxy:{'/api':{target,changeOrigin:true}}}});await vite.listen();const origin=`http://127.0.0.1:${vite.httpServer.address().port}`;
+  browser=await chromium.launch({headless:true});const context=await browser.newContext();
+  // Network guard only: no mocked responses or credential injection.
+  await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+  page=await context.newPage();page.setDefaultTimeout(15000);
+  let adminToken;page.on('response',async response=>{if(response.url().endsWith('/auth/login')&&response.status()===200){const data=await response.json();if(data.data.user.role==='admin')adminToken=data.data.session.access_token;}});
+  await page.goto(origin+'/e2e/fixtures/group110.html');
+  const login=async(p,email)=>{await p.locator('input[type=email]').fill(email);await p.locator('input[type=password]').fill('FixturePass123!');await p.getByRole('button',{name:'Đăng nhập',exact:true}).click();};
+  await login(page,'admin@fixture.invalid');await page.getByRole('tab',{name:'Người dùng',exact:true}).waitFor();
+  await page.getByRole('tab',{name:'Người dùng',exact:true}).click();await page.getByLabel('Tìm tài khoản',{exact:true}).fill('page-');await page.getByRole('button',{name:'Trang sau',exact:true}).click();await page.getByText('Trang 2',{exact:true}).waitFor();
+  const localLogin=async(email)=>{const response=await fetch(target+'/api/v1/auth/login',{method:'POST',headers:{'content-type':'application/json','user-agent':'fixture-browser'},body:JSON.stringify({email,password:'FixturePass123!'})});return {status:response.status,body:await response.json()};};
+  const listener=await localLogin('listener@fixture.invalid');assert.equal(listener.status,200);const old=listener.body.data.session.access_token;
+  await page.getByLabel('Tìm tài khoản',{exact:true}).fill('listener@');const row=page.getByRole('row').filter({hasText:'listener@fixture.invalid'});await row.waitFor();await row.getByRole('button',{name:'Khóa',exact:true}).click();await page.getByLabel('Lý do khóa',{exact:true}).fill('Integrated fixture ban');await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await row.getByRole('button',{name:'Mở khóa',exact:true}).waitFor();
+  assert.equal((await localLogin('listener@fixture.invalid')).status,403);
+  assert.equal((await db.query("SELECT bool_and(is_revoked) revoked FROM user_sessions WHERE user_id='internal-listener'")).rows[0].revoked,true);
+  await row.getByRole('button',{name:'Mở khóa',exact:true}).click();await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await row.getByRole('button',{name:'Khóa',exact:true}).waitFor();const newListener=await localLogin('listener@fixture.invalid');assert.equal(newListener.status,200);
+  assert.equal((await fetch(target+'/api/v1/auth/me',{headers:{authorization:'Bearer '+old,'user-agent':'fixture-browser'}})).status,401);
+  await page.getByRole('tab',{name:'Kiểm duyệt',exact:true}).click();await page.getByLabel('Tìm bài hát',{exact:true}).fill('Owned active');const song=page.getByRole('listitem').filter({hasText:'Owned active'});await song.waitFor();await song.getByRole('button',{name:'Hạn chế',exact:true}).click();await page.getByLabel('Lý do hạn chế',{exact:true}).fill('Integrated moderation reason');await page.getByRole('button',{name:'Xác nhận hạn chế',exact:true}).click();await song.getByRole('button',{name:'Gỡ hạn chế',exact:true}).waitFor();
+  assert.equal((await db.query('SELECT moderation_reason FROM songs WHERE song_id=2')).rows[0].moderation_reason,'Integrated moderation reason');
+  const catalog=await (await fetch(target+'/api/v1/songs?limit=100')).json();assert.equal(catalog.data.some(s=>s.song_id==='2'),false);assert.doesNotMatch(JSON.stringify(catalog),/Integrated moderation reason|Fixture license|privateField/);
+  const searched=await (await fetch(target+'/api/v1/search?q=Owned%20active')).json();assert.equal(searched.data.length,0);
+  assert.equal((await fetch(target+'/api/v1/songs/2/stream')).status,410);
+  const ownerContext=await browser.newContext();await ownerContext.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());const ownerPage=await ownerContext.newPage();await ownerPage.goto(origin+'/e2e/fixtures/group110.html');await login(ownerPage,'owner@fixture.invalid');await ownerPage.getByText('Owned active — Lý do hạn chế: Integrated moderation reason',{exact:true}).waitFor();assert.doesNotMatch(await ownerPage.locator('body').innerText(),/Fixture license|privateField|admin@fixture/);
+  await db.exec("UPDATE songs SET artist_preference='hidden' WHERE song_id=2");await song.getByRole('button',{name:'Gỡ hạn chế',exact:true}).click();await song.getByRole('button',{name:'Hạn chế',exact:true}).waitFor();assert.equal((await fetch(target+'/api/v1/songs/2/stream')).status,410);
+  await db.exec("UPDATE songs SET artist_preference='active' WHERE song_id=2");assert.equal((await fetch(target+'/api/v1/songs/2/stream',{headers:{range:'bytes=0-1'}})).status,206);
+  const ownerLogin=await localLogin('owner@fixture.invalid');for(const token of [newListener.body.data.session.access_token,ownerLogin.body.data.session.access_token])for(const path of ['users','songs','stats'])assert.equal((await fetch(target+'/api/v1/admin/'+path,{headers:{authorization:'Bearer '+token,'user-agent':'fixture-browser'}})).status,403);
+  const adminHeaders={authorization:'Bearer '+adminToken,'user-agent':await page.evaluate(()=>navigator.userAgent),'content-type':'application/json'};
+  assert.equal((await fetch(target+'/api/v1/admin/songs/4',{method:'PUT',headers:adminHeaders,body:JSON.stringify({action:'restore'})})).status,404);
+  await page.getByRole('tab',{name:'Tổng quan',exact:true}).click();const users=page.getByRole('article').filter({hasText:'Tổng người dùng'}),plays=page.getByRole('article').filter({hasText:'Lượt nghe được lưu giữ'});await users.locator('time').waitFor();const count=(await db.query('SELECT count(*)::text n FROM users')).rows[0].n;assert.match(await users.innerText(),new RegExp(count));assert.match(await users.innerText(),/UTC\+7/);
+  const timestamp=await plays.locator('time').getAttribute('datetime');await db.exec("INSERT INTO listening_history(history_id,user_id,song_id) VALUES(2,'owner',2)");await page.getByRole('button',{name:'Làm mới thống kê'}).click();await plays.locator('time').waitFor();assert.notEqual(await plays.locator('time').getAttribute('datetime'),timestamp);assert.match(await plays.innerText(),/2/);
+  await db.exec('ALTER TABLE listening_history RENAME TO unavailable_history');await page.getByRole('button',{name:'Làm mới thống kê'}).click();await plays.getByText('Chưa khả dụng',{exact:true}).waitFor();await db.exec('ALTER TABLE unavailable_history RENAME TO listening_history');await page.getByRole('button',{name:'Làm mới thống kê'}).click();await plays.locator('time').waitFor();
+  await page.getByRole('button',{name:'Đăng xuất fixture'}).click();await page.locator('input[type=email]').waitFor();assert.equal(await page.getByRole('article').count(),0);assert.equal(await page.getByRole('tab').count(),0);
+  await login(page,'listener@fixture.invalid');await page.getByText('Chỉ tài khoản quản trị đã được xác thực mới truy cập được trang này.',{exact:true}).waitFor();assert.equal(await page.getByRole('article').count(),0);assert.equal(await page.getByRole('table').count(),0);
+ }catch(error){if(page)await page.screenshot({path:'/tmp/auratune-group110-integration-failure.png'});throw error;}
+ finally{await browser?.close();await vite?.close();if(server)await new Promise(r=>server.close(r));}
+});

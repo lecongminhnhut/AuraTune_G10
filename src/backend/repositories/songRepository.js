@@ -147,31 +147,32 @@ export async function findSongById(songId, { client = supabase } = {}) {
 
 export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false } = {}) {
   if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
-  const { data, error } = await selectSongs((query) => query
-    .order('total_plays', { ascending: false })
-    .order('song_id', { ascending: true })
-    .range(offset, offset + limit - 1), client);
-  if (error) throw new SongLookupError(error);
-  // Keep pagination based on source rows. Filtering inactive songs after the range
-  // can make a short page look like the end of the catalog to clients.
-  const rows = data || [];
-  return { songs: (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active && (!song.managed || managedMediaReady)), hasMore: rows.length === limit };
+  const eligible=[];
+  const batch=500;
+  for(let sourceOffset=0;;sourceOffset+=batch) {
+    const {data,error}=await selectSongs(query=>query.order('total_plays',{ascending:false}).order('song_id',{ascending:true}).range(sourceOffset,sourceOffset+batch-1),client);
+    if(error)throw new SongLookupError(error);
+    const rows=data||[];
+    eligible.push(...(await withManagerVisibility(rows,client)).map(normalizeSong).filter(song=>song.is_active&&(!song.managed||managedMediaReady)));
+    if(eligible.length>offset+limit||rows.length<batch)break;
+  }
+  return {songs:eligible.slice(offset,offset+limit),hasMore:eligible.length>offset+limit};
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;
 // lỗi database không chặn việc đọc lịch sử, chỉ làm thiếu metadata.
-export async function findSongsByIds(songIds) {
+export async function findSongsByIds(songIds, {client=supabase}={}) {
   const ids = [...new Set(songIds.map(String))];
   const found = new Map();
   const numericIds = ids.filter((id) => /^\d+$/.test(id));
-  if (supabase && !songsTableMissing && ids.length) {
-    let { data, error } = await selectSongs((query) => query.in('song_id', ids));
+  if (client && !songsTableMissing && ids.length) {
+    let { data, error } = await selectSongs((query) => query.in('song_id', ids),client);
     // Cột song_id kiểu số không nhận mã 't1': thử lại chỉ với các mã dạng số.
     if (error && INVALID_INPUT_CODES.has(error.code) && numericIds.length) {
-      ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds)));
+      ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds),client));
     }
     if (error) console.warn('Không đọc được metadata bài hát cho lịch sử nghe:', error.message);
-    for (const row of await withManagerVisibility(data ?? [])) found.set(String(row.song_id ?? row.id), normalizeSong(row));
+    for (const row of await withManagerVisibility(data ?? [],client)) found.set(String(row.song_id ?? row.id), normalizeSong(row));
   }
   for (const id of ids) {
     if (found.has(id)) continue;

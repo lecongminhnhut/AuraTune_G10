@@ -3,6 +3,7 @@ import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../
 import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
+import { verifyPlaybackStart } from '../services/playbackEligibility.js'
 
 // Trình phát nhạc dùng chung (Group 040) phát âm thanh thật qua phần tử <audio>.
 // Giữ nguyên giao diện của useMockPlayer cũ để mọi trang dùng PlayerContext không phải sửa,
@@ -56,7 +57,7 @@ const startTrack = (state, track, overrides = {}) => ({
   ...overrides,
 })
 
-function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration }) {
+export function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, verifyStart = verifyPlaybackStart }) {
   const { stateRef, optionsRef, durationRef, listenRef, loadedKeyRef, loadedTrackRef, pendingSeekRef, ignorePauseUntilRef } = refs
   const audio = typeof Audio === 'undefined' ? null : new Audio()
   if (audio) audio.preload = 'metadata'
@@ -91,7 +92,7 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     loadedTrackRef.current = state.track.id
   }
 
-  const commit = (next, { seekTo = null, forceMedia = false } = {}) => {
+  const commit = (next, { seekTo = null, forceMedia = false, unavailableIds = new Set(), eligibilityChecked = false } = {}) => {
     const previous = stateRef.current
     const keyChanged = sessionKey(previous) !== sessionKey(next)
     const changedPlayback = keyChanged || previous.isPlaying !== next.isPlaying || seekTo !== null
@@ -118,6 +119,22 @@ function createEngine({ refs, setState, setStatus, setError, setListen, setMedia
     if (!audio || !changedPlayback && !forceMedia) return
 
     if (next.isPlaying && next.track?.id) {
+      const newStart=!previous.isPlaying||keyChanged||forceMedia||loadedKeyRef.current!==sessionKey(next)
+      if(newStart&&!eligibilityChecked) {
+        if(!audio.paused){ignorePauseUntilRef.current=performance.now()+1000;audio.pause()}
+        const generation=next.generation
+        setStatus('loading')
+        return verifyStart(next.track).then(allowed=>{
+          if(stateRef.current.generation!==generation)return false
+          if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true})
+          unavailableIds.add(next.track.id)
+          const candidate=pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
+          if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(stateRef.current,candidate,{isPlaying:true}),{unavailableIds})
+          commit({...stateRef.current,isPlaying:false})
+          setError('Bài hát không khả dụng. Không thể bắt đầu phát.');setStatus('error')
+          return false
+        })
+      }
       loadSource(next)
       if (seekTo !== null) applySeek(seekTo)
       if (audio.paused) {

@@ -1,5 +1,6 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
 import { CATALOG_ALBUMS, CATALOG_SONGS } from './catalogRepository.js'
+import { isPublicSong } from './catalogRepository.js'
 
 const relation = (value) => Array.isArray(value) ? value[0] ?? null : value ?? null
 const asNumberOrNull = (value) => value == null || !Number.isFinite(Number(value)) ? null : Number(value)
@@ -32,11 +33,21 @@ export function createAlbumRepository(client = defaultSupabase) {
       if (client) {
         const { data, error } = await client
           .from('albums')
-          .select('album_id,title,artist_id,release_date,image_url,artists:artists(artist_id,name),songs:songs(song_id,title,duration,total_plays)')
+          .select('album_id:album_id::text,title,artist_id:artist_id::text,release_date,image_url,artists:artists(artist_id,name),songs:songs(*,song_id:song_id::text,management_artist_id:management_artist_id::text)')
           .eq('album_id', id)
           .maybeSingle()
         if (error && error.code !== '22P02') throw error
-        if (data) return mapAlbum(data)
+        if (data) {
+          const songs=data.songs||[]
+          let visible=new Set()
+          const managers=[...new Set(songs.filter(s=>s.management_artist_id!=null).map(s=>String(s.management_artist_id)))]
+          if(managers.length) {
+            const result=await client.from('artist_profile_public').select('id:id::text').in('id',managers)
+            if(result.error)throw result.error
+            visible=new Set((result.data||[]).map(a=>String(a.id)))
+          }
+          return mapAlbum({...data,songs:songs.filter(song=>isPublicSong(song,visible))})
+        }
       }
 
       const album = CATALOG_ALBUMS.find((item) => String(item.id) === String(id) && item.is_active !== false && !item.deleted_at)

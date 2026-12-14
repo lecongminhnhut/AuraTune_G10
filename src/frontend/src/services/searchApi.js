@@ -16,7 +16,7 @@ export async function searchMetadata(parameters, { signal } = {}) {
   for (const key of allowedParameters) if (parameters[key] !== undefined && parameters[key] !== '') query.set(key, parameters[key])
   let response
   try {
-    response = await fetch(`${API_BASE_URL}/search?${query.toString()}`, { signal, headers: { Accept: 'application/json' } })
+    response = await fetch(`${API_BASE_URL}/search?${query.toString()}`, { signal, cache:'no-store', headers: { Accept: 'application/json' } })
   } catch (error) {
     if (error.name === 'AbortError') throw error
     throw new SearchApiError('Search service is unavailable.', { code: 'NETWORK_ERROR' })

@@ -11,6 +11,20 @@ description: "Feature 112 Tasks with explicit source, interface, auth, media and
 
 **Status**: Review-ready Tasks document; **implementation HOLD**. **76 tasks: 12 runnable preparation, 64 gated**. All tasks are unchecked; no implementation, application tests, decision closure or approval is performed by creating this file.
 
+## Authorized implementation slice — 2026-12-13
+
+The later user instruction authorizes independent Feature 112 delivery after the completed audit and Feature 111 foundations. It supersedes preparation-only restrictions for this engineering slice; historical task gates below are not independent approval or full acceptance. PA4-D06/UC-110-005 supplies reversible delisting; terminal Admin deletion stays disabled.
+
+- [X] F112-I01 — Implement database-backed Admin directory, literal search/restriction filters, deterministic 20-row pages and safe private rights projection.
+- [X] F112-I02 — Implement transactional restriction/restoration, reason/default persistence, minimal private transition events, no-op semantics, current authority and concurrent Artist/Admin preservation.
+- [X] F112-I03 — Extend existing Artist Studio read/UI with actual-owner moderation reasons, excluding Admin identity, rights and provider internals.
+- [X] F112-I04 — Extend the Admin shell with API-backed moderation UI, confirmation/reason for restriction, direct restore, pending protection, reload, failure/uncertainty and session-switch clearing.
+- [X] F112-I05 — Close album/catalog pagination and freshness gaps; verify Home/search/profile/albums/playlists/recommendations/history; revalidate new player starts/repeats/resumes and bound unavailable queue skips.
+- [X] F112-I06 — Execute disposable SQL, independent PostgreSQL concurrency, full regression, production-build and Chromium checks; record [consolidated evidence](./implementation-results.md).
+- [ ] F112-I07 — Resolve terminal-delete/global hard-stop interpretations; independently review provider protection, legacy source timestamps/rights, production delivery gates and shared deployment. No full acceptance or shared migration approval is implied.
+
+The delivered wire contract and technical assumptions are in [the implemented slice](./contracts/content-moderation.md#implemented-slice--2026-12-13). Feature 111 role changes/Admin-target unban remain separate pending decisions. No U/M/P register is silently marked approved.
+
 **Organization**: Setup → shared foundations → seven original P1 stories, retaining **US4A** → integration/security/verification. The source US1 title uses “moderation queue”; this document means its specified non-deleted review list, **not** a new prior-approval/report-processing queue.
 
 **Tests**: User-requested planned verification. Write tests against accepted interfaces before new functionality, observe actual baseline/red failures where applicable and record actual runs later; never invent a failed or passed result. Existing auth smoke/build/timer-player cannot prove moderation, multi-worker, media or history acceptance.

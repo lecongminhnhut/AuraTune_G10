@@ -11,6 +11,20 @@ description: "Dependency-aware review Tasks for Feature 111; implementation rema
 
 **Status**: Review-ready Tasks document, **not implementation-ready**. **58 tasks: 10 runnable preparation, 48 gated**. All tasks are unchecked. No task was implemented or test executed by generating this file. U01–U11 and shared M/P decisions remain open. This task-generation request authorizes the document, not source-decision approval, code changes or external operations.
 
+## Authorized implementation slice — 2026-12-13
+
+The later user request explicitly authorizes Feature 111 implementation after the readiness audit, resolving technical details and isolating disputed business actions. It supersedes the earlier preparation-only execution restriction for this slice. The historical checklist below retains its original external-review gates; those checkboxes must not imply independent approval or full feature acceptance. Consolidated implementation evidence replaces the proposed per-task preparation files to avoid repeating the audit.
+
+- [X] F111-I01 — Implement the canonical directory projection, filters, deterministic fixed-page SQL, strict API validation and private response envelope (engineering scope of T012–T014/T019–T028).
+- [X] F111-I02 — Implement transactional desired-state ban/unban, required/default reason, safe duplicates, target guards, session revocation, delayed-session fence and legacy-ban handling (engineering scope of T030–T033/T039).
+- [X] F111-I03 — Fix local password ban enforcement and align Firebase/refresh ban errors; preserve canonical signed identity and Group 090 session ownership checks (engineering scope of T015/T043).
+- [X] F111-I04 — Extend existing Admin page with the backend Users panel, search/filters/paging, confirmation/reason, pending protection, safe failure/uncertainty and session-origin clearing (engineering scope of T022/T023/T028/T044/T050). Confirmation is explicitly requested by the latest user instruction, superseding T034's no-prompt wording.
+- [X] F111-I05 — Add focused API/login/projection/UI/session tests, disposable SQL fixtures and independent PostgreSQL concurrency/rollback/privilege tests. Record exact commands/results in the delivery evidence.
+- [X] F111-I06 — Complete final regression/build/browser evidence and consolidated [delivery report](./implementation-results.md). Backend 417 pass/20 skip, frontend 242 pass, independent PostgreSQL 4 pass, Chromium 1 pass and production build pass. No full-feature/deployment acceptance is claimed.
+- [ ] F111-I07 — Resolve role endpoint/target policies and Admin-target unban; independent scope/deployment review. Role mutation remains disabled, with no invented role policy or Artist provisioning side effects.
+
+The implemented API and remaining assumptions are recorded in [the contract](./contracts/user-management.md#implementation-slice--2026-12-13). No U/M/P decision is automatically marked approved; no shared migration or deployment is authorized by passing fixtures.
+
 **Tests**: Planned verification is explicitly requested. Test-writing/execution tasks depend on approved interfaces, persistent fixtures and runner. Record real baseline/red failures where functionality is absent before its implementation; never manufacture a failed or passed run. Build/auth smoke does not prove 111 acceptance.
 
 **Organization**: Setup → shared foundations → the five original stories in priority order → cross-cutting integration/validation. FR-022 roles and FR-023 direct actions are explicitly included in US3's account-management phase; no sixth source story is invented.

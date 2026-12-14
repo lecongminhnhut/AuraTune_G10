@@ -1,5 +1,20 @@
 # Interface Contract — Feature 113 Platform Statistics
 
+## Implemented increment — 2026-12-14
+
+The user's implementation instruction authorizes this independent read-only slice. PA4-D06 selects four cards. This section supersedes the historical wire-format questions below, without approving unresolved business predicates or System controls.
+
+`GET /api/v1/admin/stats` accepts no query parameters or body. Bearer HS256 credentials must identify a current, unbanned database Admin and an active owned session; token role is ignored. Responses are private/no-store. Success uses `{success:true,message:"OK",data:{metrics:{users,artists,tracks,plays}},error:null}`.
+
+Each result is either `{status:"available",value:"123",calculatedAt:"2026-12-14T00:00:00+00:00"}` or `{status:"unavailable",value:null,calculatedAt:null}`. Count values are decimal strings, never JSON numbers. Times originate in PostgreSQL after each aggregate statement. Each metric has its own statement snapshot; no cross-metric atomic snapshot is promised. Validation and count for plays share one statement snapshot. Unavailable metrics expose no database error. A partial result is HTTP 200; an all-unavailable result is HTTP 500 INTERNAL_ERROR with data null. Authorization errors withhold all results: 401 UNAUTHORIZED/TOKEN_EXPIRED; 403 FORBIDDEN/USER_BANNED. Invalid input is 400 VALIDATION_ERROR; unexpected failure is 500 INTERNAL_ERROR.
+
+* Users: all rows in users, whose unique user_id is the canonical identity; all roles and ban states included. No soft-account-deletion field exists in the current schema.
+* Artists: all rows in the existing Group 090 artist_profile_public view, using its established public-profile and linked-account policy. This is profiles, not Artist-role accounts.
+* Tracks: unavailable pending approved inventory and terminal-deletion membership rules.
+* Plays: distinct retained listening_history.history_id, without current user/song/catalog eligibility joins or time filters. FK-backed source references establish the existing producer boundary; null required identifiers/timestamps make the whole plays metric unavailable. No source-invalidity flag exists, no additional validity heuristic is invented. Physical clear, purge and existing FK cascades reduce retained totals; this is not lifetime playback.
+
+Locked, Artist-role, hidden/removed and demo hints remain explicitly unresolved and unavailable in the UI, not fabricated numeric fields. No System control or additional metric is implemented. See [execution evidence](../implementation-results.md) and [OpenAPI](./platform-statistics.openapi.yaml).
+
 **Date**: 2026-11-09 | **Performed by**: Codex | **Reviewed by**: Not assigned; pending | **Edited by**: Codex
 
 **Status**: Review contract with explicit unresolved wire details; not final OpenAPI or implementation authorization. [Spec](../spec.md), [research gates](../research.md#decision-register), [metric dictionary](../data-model.md#metric-dictionary), [validation](../quickstart.md).

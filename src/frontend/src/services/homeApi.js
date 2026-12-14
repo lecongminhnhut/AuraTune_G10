@@ -6,7 +6,7 @@ import { API_BASE_URL } from './sessionApiClient.js'
 async function getJson(path, { signal, fetchImpl = fetch } = {}) {
   let response
   try {
-    response = await fetchImpl(`${API_BASE_URL}${path}`, { signal, headers: { Accept: 'application/json' } })
+    response = await fetchImpl(`${API_BASE_URL}${path}`, { signal, cache:'no-store', headers: { Accept: 'application/json' } })
   } catch (error) {
     if (error?.name === 'AbortError') throw error
     throw new Error('Không kết nối được máy chủ.')

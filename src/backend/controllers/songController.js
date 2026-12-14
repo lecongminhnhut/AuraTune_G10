@@ -10,6 +10,7 @@ const SONG_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const hasManagedMediaAdapter = (managedMedia) => typeof managedMedia?.open === 'function';
 
 export function createListSongs({ managedMedia = null, listCatalog = listCatalogSongs } = {}) { return async function listSongs(req, res) {
+  res.set?.('Cache-Control','no-store');
   const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   try {
@@ -49,6 +50,7 @@ async function findRequestedSong(req, res, lookup=findSongById) {
 // GET /api/v1/songs/:id
 export function createGetSong({ lookup = findSongById, managedMedia = null } = {}) { return async function getSong(req, res) {
   try {
+    res.set?.('Cache-Control','private, no-store');
     const song = await findRequestedSong(req, res, lookup);
     if (!song) return undefined;
     return res.json({
@@ -126,7 +128,7 @@ export function createStreamSong({lookup=findSongById,managedMedia=null}={}) { r
       'Accept-Ranges': 'bytes',
       'Content-Type': source.contentType,
       'Content-Length': String(end - start + 1),
-      'Cache-Control': song.managed ? 'private, no-store' : 'private, max-age=3600',
+      'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     });
     if (range) res.set('Content-Range', `bytes ${start}-${end}/${source.size}`);

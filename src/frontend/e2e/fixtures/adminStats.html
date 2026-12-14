@@ -1,0 +1,7 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Disposable Statistics</title></head><body><main id="root"></main><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';
+import AdminStatsPanel from '/src/pages/Admin/AdminStatsPanel.jsx';
+import {configureAuthContext} from '/src/services/sessionApiClient.js';
+configureAuthContext({getAccessToken:()=>window.fixtureToken,getSessionIdentity:()=>window.fixtureIdentity});
+createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode,null,React.createElement(AdminStatsPanel)));
+</script></body></html>
