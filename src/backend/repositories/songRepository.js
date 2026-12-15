@@ -35,6 +35,9 @@ const relation = (value) => (Array.isArray(value) ? value[0] ?? null : value ?? 
 export function normalizeSong(row) {
   const album = relation(row.albums);
   const artist = relation(row.artists) ?? relation(album?.artists);
+  const managed = row.management_artist_id != null;
+  const rawAudioUrl = row.audio_url ?? row.file_url ?? null;
+  const isPublicAudioUrl = typeof rawAudioUrl === 'string' && /^(https?:\/\/|\/)/i.test(rawAudioUrl.trim());
   return {
     song_id: String(row.song_id ?? row.id),
     title: row.title ?? '',
@@ -46,7 +49,7 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: row.audio_url ?? row.file_url ?? null,
+    audio_url: managed && !isPublicAudioUrl ? null : rawAudioUrl,
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
     managed: row.management_artist_id != null,
     management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
