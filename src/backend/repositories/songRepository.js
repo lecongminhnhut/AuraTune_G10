@@ -46,7 +46,7 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: row.management_artist_id == null ? (row.audio_url ?? row.file_url ?? null) : null,
+    audio_url: row.audio_url ?? row.file_url ?? null,
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
     managed: row.management_artist_id != null,
     management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
