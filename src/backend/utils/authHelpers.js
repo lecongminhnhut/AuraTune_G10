@@ -114,8 +114,8 @@ export async function createNewSession(userId, req, rememberMe = false) {
 export async function formatUserResponse(user) {
   const linkedProviders = (await db.getOAuthLinksForUser(user.id || user.user_id)).map((l) => l.provider);
   return {
-    id: user.id || user.user_id,
-    user_id: user.id || user.user_id,
+    id: user.user_id || user.id,
+    user_id: user.user_id || user.id,
     email: user.email,
     display_name: user.display_name,
     avatar_url: user.avatar_url || null,

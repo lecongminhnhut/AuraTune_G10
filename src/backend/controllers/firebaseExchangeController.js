@@ -152,6 +152,8 @@ export async function firebaseExchange(req, res) {
       return res.status(403).json({
         success: false,
         code: 'ACCOUNT_DISABLED',
+        data: null,
+        error: {code:'USER_BANNED',details:[]},
         message: 'AuraTune account is disabled'
       });
     }
@@ -215,7 +217,10 @@ export async function firebaseExchange(req, res) {
       }
     });
   } catch (error) {
-    console.error('Firebase Exchange error:', { code: error.code, message: error.message });
+    if (error.code === 'P0403' || error.code === 'P0401') {
+      return res.status(error.code === 'P0403' ? 403 : 401).json({success:false,message:'Account or session is unavailable.',data:null,error:{code:error.code === 'P0403' ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
+    }
+    console.error('Firebase Exchange error:', { code: error.code });
 
     if (/already linked to another user|different identity linked for this provider/i.test(error.message || '')) {
       return res.status(409).json({

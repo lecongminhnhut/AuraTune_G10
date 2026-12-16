@@ -43,7 +43,7 @@ export async function authenticateWorkflowToken(req, res, next) {
   try {
     const [session, user] = await Promise.all([db.findSessionById(sessionId), db.findUserById(userId)]);
     const now = Date.now();
-    if (!user || user.is_banned || session?.user_id !== userId || session.is_revoked ||
+    if (!user || user.is_banned || session?.user_id !== user.id || session.is_revoked ||
         !(Date.parse(session.expires_at) > now && Date.parse(session.inactive_at) > now) ||
         (session.device_info && session.device_info !== req.headers['user-agent'])) {
       return reject(401, 'UNAUTHORIZED');
@@ -183,7 +183,7 @@ export async function authenticateToken(req, res, next) {
 
   if (sessionId && session) {
     if (
-      session.user_id !== userId ||
+      session.user_id !== (user?.id || userId) ||
       session.is_revoked ||
       (session.device_info && req.headers['user-agent'] && session.device_info !== req.headers['user-agent']) ||
       Date.now() >= Date.parse(session.expires_at) ||

@@ -10,7 +10,7 @@ export async function fetchCatalogSongs({ signal, fetchImpl = fetch } = {}) {
   const songs = []
   const limit = 200
   for (let offset = 0; ; offset += limit) {
-    const response = await fetchImpl(`${API_BASE_URL}/songs?limit=${limit}&offset=${offset}`, { signal, headers: { Accept: 'application/json' } })
+    const response = await fetchImpl(`${API_BASE_URL}/songs?limit=${limit}&offset=${offset}`, { signal, cache:'no-store', headers: { Accept: 'application/json' } })
     const payload = await response.json().catch(() => null)
     if (!response.ok || !payload?.success || !Array.isArray(payload.data)) {
       throw new Error(payload?.message || 'Không tải được kho nhạc.')
@@ -26,7 +26,7 @@ export async function fetchCatalogSongs({ signal, fetchImpl = fetch } = {}) {
 // Metadata of one catalog song (GET /api/v1/songs/:id); null when it cannot be loaded.
 export async function fetchSongMetadata(songId) {
   try {
-    const response = await fetch(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}`)
+    const response = await fetch(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}`,{cache:'no-store'})
     if (!response.ok) return null
     const payload = await response.json()
     return payload?.success ? payload.data : null

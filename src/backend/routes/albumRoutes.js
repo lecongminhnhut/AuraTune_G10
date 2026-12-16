@@ -18,7 +18,7 @@ export function createAlbumRouter(repository = albumRepository, savedAlbums = sa
     try {
       const album = await repository.findAlbumDetails(albumId);
       if (!album) return res.status(404).json(failure('Album not found.', 'NOT_FOUND'));
-      res.set('Cache-Control', 'public, max-age=300');
+      res.set('Cache-Control', 'private, no-store');
       return res.status(200).json(success('Album details retrieved successfully.', album));
     } catch (error) {
       console.error('Album details lookup failed:', error.message);

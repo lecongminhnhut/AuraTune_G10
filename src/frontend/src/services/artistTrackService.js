@@ -45,7 +45,7 @@ export function createArtistTrackApi({request=apiFetch}={}) {
           || !(row.totalPlays===null || count(row.totalPlays)) || !(row.durationSeconds===null || Number.isInteger(row.durationSeconds) && row.durationSeconds>=0)
           || !(row.genre===null || typeof row.genre==='string') || row.album!==null && (!validArtistId(row.album?.id) || typeof row.album.title!=='string'))throw Error('Invalid track');
         seen.add(row.id);
-        return {id:row.id,title:row.title,album:row.album===null?null:{id:row.album.id,title:row.album.title},genre:row.genre,durationSeconds:row.durationSeconds,totalPlays:row.totalPlays,artistPreference:row.artistPreference,adminRestricted:row.adminRestricted,coverUrl:null,fileName:null};
+        return {id:row.id,title:row.title,album:row.album===null?null:{id:row.album.id,title:row.album.title},genre:row.genre,durationSeconds:row.durationSeconds,totalPlays:row.totalPlays,artistPreference:row.artistPreference,adminRestricted:row.adminRestricted,moderationReason:row.adminRestricted&&typeof row.moderationReason==='string'?row.moderationReason:null,coverUrl:null,fileName:null};
       });
       return {artistId:data.artistId,complete:true,tracks,capabilities:{editMetadata:data.capabilities?.editMetadata===true}};
     } catch(error) {

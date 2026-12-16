@@ -1,0 +1,13 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Disposable moderation fixture</title></head><body class="bg-zinc-950 text-white"><main id="root" class="p-6"></main>
+<script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import AdminSongsPanel from '/src/pages/Admin/AdminSongsPanel.jsx';
+import {StudioReadView} from '/src/pages/Studio/StudioPage.jsx';
+import {artistTrackApi} from '/src/services/artistTrackService.js';
+import {configureAuthContext} from '/src/services/sessionApiClient.js';
+import '/src/styles/index.css';
+configureAuthContext({getAccessToken:()=>window.fixtureToken,getSessionIdentity:()=>window.fixtureIdentity});
+function OwnerStudio(){const [state,setState]=React.useState(null);React.useEffect(()=>{Promise.all(['identity','catalog','stats'].map(section=>artistTrackApi.read(section))).then(([identity,catalog,stats])=>setState({identity:{status:'ready',data:identity},catalog:{status:'ready',data:catalog},stats:{status:'ready',data:stats}}));},[]);return state?React.createElement(StudioReadView,{state,onRetry:()=>location.reload()}):React.createElement('p',null,'Loading fixture');}
+createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode,null,new URLSearchParams(location.search).get('view')==='studio'?React.createElement(OwnerStudio):React.createElement(AdminSongsPanel)));
+</script></body></html>

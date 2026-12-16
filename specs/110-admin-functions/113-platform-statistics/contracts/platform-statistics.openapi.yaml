@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info:
+  title: AuraTune Platform Statistics
+  version: 1.0.0
+paths:
+  /api/v1/admin/stats:
+    get:
+      summary: Current Admin read-only retained platform aggregates
+      description: No request parameters or body. Independent statement snapshots; private no-store. Tracks and unresolved hints await owner approval.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Available metrics and independent unavailable results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message, data, error]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  message: {type: string}
+                  error: {nullable: true, enum: [null]}
+                  data:
+                    type: object
+                    required: [metrics]
+                    properties:
+                      metrics:
+                        type: object
+                        additionalProperties: false
+                        required: [users, artists, tracks, plays]
+                        properties:
+                          users: {$ref: '#/components/schemas/Metric'}
+                          artists: {$ref: '#/components/schemas/Metric'}
+                          tracks: {$ref: '#/components/schemas/Metric'}
+                          plays: {$ref: '#/components/schemas/Metric'}
+        '400': {description: VALIDATION_ERROR; standard error envelope with data null}
+        '401': {description: UNAUTHORIZED or TOKEN_EXPIRED; no aggregates}
+        '403': {description: FORBIDDEN or USER_BANNED; no aggregates}
+        '500': {description: INTERNAL_ERROR; no fabricated aggregate values}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Metric:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [status, value, calculatedAt]
+          properties:
+            status: {type: string, enum: [available]}
+            value: {type: string, pattern: '^(0|[1-9][0-9]*)$'}
+            calculatedAt: {type: string, format: date-time}
+        - type: object
+          additionalProperties: false
+          required: [status, value, calculatedAt]
+          properties:
+            status: {type: string, enum: [unavailable]}
+            value: {nullable: true, enum: [null]}
+            calculatedAt: {nullable: true, enum: [null]}

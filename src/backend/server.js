@@ -5,6 +5,9 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import authRoutes from './routes/authRoutes.js';
+import adminUserRoutes, {adminUserTransportError} from './routes/adminUserRoutes.js';
+import adminSongRoutes, {adminSongTransportError} from './routes/adminSongRoutes.js';
+import adminStatsRoutes, {adminStatsTransportError} from './routes/adminStatsRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import songRoutes, {createSongRouter} from './routes/songRoutes.js';
 import historyRoutes from './routes/historyRoutes.js';
@@ -86,6 +89,9 @@ app.get('/api/health', (req, res) => {
 
 // Mount Feature 010 Auth Routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/admin/users', adminUserRoutes);
+app.use('/api/v1/admin/songs', adminSongRoutes);
+app.use('/api/v1/admin/stats', adminStatsRoutes);
 app.use('/api/v1/media', mediaRoutes);
 // Group 020 Home and Charts: popular songs, charts, new albums, featured artists.
 // Mounted before /songs, /albums/:id and /artists so their fixed paths are not read as ids.
@@ -135,6 +141,9 @@ app.use((req, res) => {
 
 // Error handlers run after every route has been registered.
 app.use(followTransportError);
+app.use(adminUserTransportError);
+app.use(adminSongTransportError);
+app.use(adminStatsTransportError);
 
 export { app };
 

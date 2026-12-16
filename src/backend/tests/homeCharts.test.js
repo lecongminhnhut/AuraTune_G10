@@ -186,7 +186,7 @@ describe('Home routes', () => {
   test('GET /charts/songs defaults to the week chart', async () => {
     const { status, body, cache } = await get('/charts/songs');
     assert.equal(status, 200);
-    assert.equal(cache, 'public, max-age=60');
+    assert.equal(cache, 'no-store');
     assert.equal(body.success, true);
     assert.equal(body.data.period, 'week');
     assert.equal(body.data.since, '2026-11-25T12:00:00.000Z');
@@ -227,7 +227,7 @@ describe('Home routes', () => {
   test('GET /albums/new passes the limit to the query and reads the tracks of the listed albums only', async () => {
     const albums = await get('/albums/new');
     assert.equal(albumLimits.at(-1), 5);
-    assert.equal(albums.cache, 'public, max-age=60');
+    assert.equal(albums.cache, 'no-store');
     assert.deepEqual(albums.body.data.items.map((album) => [album.id, album.track_ids]), [['2', ['3']], ['1', ['1', '2']]]);
     assert.deepEqual(albumSongReads.at(-1), ['2', '1']);
     const first = await get('/albums/new?limit=1');

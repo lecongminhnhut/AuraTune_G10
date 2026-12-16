@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: Feature 112 reversible content moderation
+  version: 1.0.0
+  description: Implemented fixture-verified slice; terminal deletion disabled and shared deployment pending independent review.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /admin/songs:
+    get:
+      operationId: listModerationSongs
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 200}}
+        - {name: restricted, in: query, schema: {type: boolean}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+      responses:
+        '200':
+          description: Non-deleted ordered page, including successful empty results
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Success'}
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [songs, page, page_size, has_more, capabilities]
+                        properties:
+                          songs: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Song'}}
+                          page: {type: integer, minimum: 1}
+                          page_size: {type: integer, enum: [20]}
+                          has_more: {type: boolean}
+                          capabilities:
+                            type: object
+                            properties:
+                              terminalDelete: {type: boolean, enum: [false]}
+        default: {$ref: '#/components/responses/Failure'}
+  /admin/songs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Positive PostgreSQL bigint song ID encoded without precision loss
+        schema: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+    put:
+      operationId: moderateSong
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [action]
+                  additionalProperties: false
+                  properties:
+                    action: {type: string, enum: [restrict]}
+                    reason: {type: string, minLength: 1, maxLength: 1000, description: Nonblank after trim; omission uses the copyright default.}
+                - type: object
+                  required: [action]
+                  additionalProperties: false
+                  properties:
+                    action: {type: string, enum: [restore]}
+      responses:
+        '200':
+          description: Persisted desired state or duplicate no-op; reason/event/state commit together
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Success'}
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [id, changed, adminRestricted, moderationReason, artistPreference]
+                        properties:
+                          id: {type: string}
+                          changed: {type: boolean}
+                          adminRestricted: {type: boolean}
+                          moderationReason: {type: string, nullable: true}
+                          artistPreference: {type: string, enum: [active, hidden]}
+        default: {$ref: '#/components/responses/Failure'}
+    delete:
+      operationId: terminalDeleteDisabled
+      description: Explicitly disabled pending policy review. Current Admin authorization still required. No deletion occurs.
+      responses:
+        '403': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Song:
+      type: object
+      additionalProperties: false
+      required: [id, title, artistId, artistName, managementArtistId, artistVisibility, artistPreference, adminRestricted, moderationReason, uploadedAt, rights]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        artistId: {type: string, nullable: true}
+        artistName: {type: string, nullable: true}
+        managementArtistId: {type: string, nullable: true}
+        artistVisibility: {type: string, nullable: true}
+        artistPreference: {type: string, enum: [active, hidden]}
+        adminRestricted: {type: boolean}
+        moderationReason: {type: string, nullable: true}
+        uploadedAt: {type: string, format: date-time, nullable: true}
+        rights:
+          type: object
+          nullable: true
+          additionalProperties: false
+          properties:
+            type: {type: string, nullable: true}
+            source: {type: string, nullable: true}
+            permission: {type: string, nullable: true}
+            attributionRequired: {type: boolean, nullable: true}
+            attribution: {type: string, nullable: true}
+    Success:
+      type: object
+      required: [success, message, data, error]
+      properties:
+        success: {type: boolean, enum: [true]}
+        message: {type: string}
+        error: {nullable: true, enum: [null]}
+    Failure:
+      type: object
+      required: [success, message, data, error]
+      properties:
+        success: {type: boolean, enum: [false]}
+        message: {type: string}
+        data: {nullable: true, enum: [null]}
+        error:
+          type: object
+          required: [code, details]
+          properties:
+            code: {type: string, enum: [VALIDATION_ERROR, UNAUTHORIZED, TOKEN_EXPIRED, FORBIDDEN, USER_BANNED, NOT_FOUND, INTERNAL_ERROR]}
+            details: {type: array, items: {type: object}}
+  responses:
+    Failure:
+      description: Safe 400/401/403/404/500 response; a failed mutation acknowledgement may be uncertain.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Failure'}
