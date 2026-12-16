@@ -68,13 +68,31 @@ export async function runArtistIdentityChecks(page) {
   await page.unroute('**/api/v1/artists/9007199254740993', slowRoute);
   check(await heading('Public Artist').count() === 0, 'late A cannot replace B');
   results.push('loading / A-to-B stale-request isolation');
-  const childRequests = [];
-  const children = async route => { childRequests.push(route.request().url()); await route.abort(); };
-  await page.route(/\/api\/v1\/artists\/[^/]+\/(songs|albums|playlists)/, children);
+  const sections = { songs: 'Bài hát nổi bật', albums: 'Album', playlists: 'Playlist liên quan' };
+  const recovered = new Set();
+  const childPath = /\/api\/v1\/artists\/[^/]+\/(songs|albums|playlists)$/;
+  const children = (route) => {
+    const section = new URL(route.request().url()).pathname.split('/').at(-1);
+    return recovered.has(section)
+      ? route.fulfill({ json: { success: true, data: [{ id: '1', title: `Fixture ${section}` }], error: null } })
+      : route.abort();
+  };
+  await page.route(childPath, children);
   await open('9007199254740993');
   await heading('Public Artist').waitFor();
-  check(childRequests.length === 0, 'identity depends on no catalog request');
-  await page.unroute(/\/api\/v1\/artists\/[^/]+\/(songs|albums|playlists)/, children);
-  results.push('identity independent of unavailable catalog (no content requests)');
+  await page.getByText('Public biography', { exact: true }).waitFor();
+  for (const title of Object.values(sections)) {
+    await page.getByRole('region', { name: title, exact: true }).getByRole('alert').waitFor();
+  }
+  for (const [section, title] of Object.entries(sections)) {
+    const region = page.getByRole('region', { name: title, exact: true });
+    recovered.add(section);
+    await region.getByRole('button', { name: 'Thử lại' }).click();
+    await region.getByText(`Fixture ${section}`, { exact: true }).waitFor();
+    check(await region.getByRole('alert').count() === 0, `${section} error cleared after retry`);
+    check(await heading('Public Artist').isVisible(), 'identity remains visible during section retry');
+  }
+  await page.unroute(childPath, children);
+  results.push('identity stays visible through three independent failures and retries');
   return results;
 }
