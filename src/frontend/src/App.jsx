@@ -12,7 +12,7 @@ import AppRouter from './routes/AppRouter.jsx'
 import useAudioPlayer from './hooks/useAudioPlayer.js'
 import { AppStoreProvider, useStore } from './context/AppStore.jsx'
 import { PlayerContext } from './context/PlayerContext.jsx'
-import { loginPath, navigate, useLocation } from './utils/navigation.jsx'
+import { isAuthPath, loginPath, navigate, useLocation } from './utils/navigation.jsx'
 import { shareLink, shareMessage, trackSharePath } from './utils/share.js'
 import { sessionIdentity } from './services/sessionApiClient.js'
 import { playThresholdSeconds } from './utils/playback.js'
@@ -52,11 +52,17 @@ function AppShell() {
   const playlistContext = activePlaylist && activePlaylist.trackIds?.includes(player.track.id) ? activePlaylist.title : (player.playlistId ? 'Danh sách chờ' : null)
   const [chatOpen, setChatOpen] = useState(false)
   const [fullScreenOpen, setFullScreenOpen] = useState(false)
+  const fullScreenOpener = useRef(null)
   const queueOpen = store.ui.queueOpen
   const closeChat = useCallback(() => setChatOpen(false), [])
   const closeFullScreen = useCallback(() => setFullScreenOpen(false), [])
   const closeQueue = useCallback(() => store.setQueueOpen(false), [store.setQueueOpen])
-  const openFullScreen = () => { setChatOpen(false); store.setQueueOpen(false); setFullScreenOpen(true) }
+  const openFullScreen = () => {
+    if (!fullScreenOpen) fullScreenOpener.current = document.activeElement
+    setChatOpen(false)
+    store.setQueueOpen(false)
+    setFullScreenOpen(true)
+  }
   const openChat = () => { store.setQueueOpen(false); setChatOpen(true) }
   const openQueue = () => { setChatOpen(false); setFullScreenOpen(false); store.setQueueOpen(true) }
 
@@ -64,8 +70,16 @@ function AppShell() {
   // Yêu cầu bị bỏ khi khách sang trang khác hoặc sau 10 phút. Trên đúng trang cũ, hiệu ứng chờ tới khi
   // phiên đăng nhập có hiệu lực, vì currentUser có thể cập nhật sau lần chuyển trang.
   const { pathname } = useLocation()
+  const authPage = isAuthPath(pathname)
   useEffect(() => {
-    if (/^\/(login|register)/.test(pathname)) return
+    if (!authPage) return
+    closeFullScreen()
+    closeChat()
+    closeQueue()
+  }, [authPage, closeFullScreen, closeChat, closeQueue])
+
+  useEffect(() => {
+    if (isAuthPath(pathname)) return
     const request = reopenQueueRequest.read()
     if (!request) return
     if (request.path !== pathname || !(Date.now() - request.at < REOPEN_QUEUE_TTL_MS)) { reopenQueueRequest.clear(); return }
@@ -122,6 +136,9 @@ function AppShell() {
   }, [player.isPlaying, scope, updateListened])
 
   const requireLogin = (message = 'Bạn cần đăng nhập để dùng tính năng này.') => {
+    closeFullScreen()
+    closeChat()
+    closeQueue()
     store.toast(message, 'error')
     navigate(loginPath())
   }
@@ -276,23 +293,23 @@ function AppShell() {
     requestAddToPlaylist, share, requireLogin, openQueue, downloadTrack,
   }
 
-  const modalOpen = fullScreenOpen
+  const modalOpen = !authPage && fullScreenOpen
 
   return (
     <PlayerContext.Provider value={playerValue}>
       <div className="h-dvh overflow-hidden bg-zinc-950 text-white">
         <div className="h-full" inert={modalOpen ? '' : undefined}>
-          <div className="flex h-[calc(100%-7.75rem)] gap-2 p-2 pb-0 md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]">
+          <div className={`flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
             <Sidebar />
             <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
-              <TopBar onOpenChat={openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
+              <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
               <div id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 <AppRouter />
               </div>
             </main>
           </div>
-          <MobileNav onOpenChat={openChat} chatOpen={chatOpen} />
-          <BottomPlayer
+          <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
+          {!authPage && <BottomPlayer
             player={player}
             playlistContext={playlistContext}
             liked={store.isLiked(player.track.id)}
@@ -305,13 +322,14 @@ function AppShell() {
             onTogglePlayback={toggleFromBottomPlayer}
             onOpenQueue={() => (queueOpen ? closeQueue() : openQueue())}
             queueOpen={queueOpen}
-          />
-          <AIHostChat isOpen={chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
-          <QueuePanel isOpen={queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
+          />}
+          <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
+          <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         </div>
         <FullScreenPlayer
-          isOpen={fullScreenOpen}
+          isOpen={modalOpen}
           onClose={closeFullScreen}
+          openerRef={fullScreenOpener}
           player={player}
           playlistContext={playlistContext}
           liked={store.isLiked(player.track.id)}
