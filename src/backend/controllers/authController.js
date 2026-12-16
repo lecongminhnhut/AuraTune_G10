@@ -104,6 +104,9 @@ export async function login(req, res) {
     }
 
     if (user.is_banned) {
+      if (!user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
+        return res.status(401).json({success:false,message:'Email hoặc mật khẩu không chính xác.'});
+      }
       return res.status(403).json({success:false,message:'Account is banned.',data:null,error:{code:'USER_BANNED',details:[]}});
     }
     if (user.lockout_until) {

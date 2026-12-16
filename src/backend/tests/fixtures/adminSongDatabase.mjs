@@ -41,7 +41,7 @@ export async function moderationSetupSql({complete=false}={}) {
 }
 export async function createAdminSongDatabase() {
   const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();
-  try{await db.exec(await moderationSetupSql());return db;}catch(error){await db.close();throw error;}
+  try{await db.exec(await moderationSetupSql());await db.exec(await readFile(new URL('../../../database/migrations/019_playable_catalog.sql',import.meta.url),'utf8'));return db;}catch(error){await db.close();throw error;}
 }
 export function adminSongSqlClient(db) {
   return {async rpc(name,args) {
@@ -57,15 +57,15 @@ export function adminSongSqlClient(db) {
 // PostgREST-shaped raw reads from real SQL. Eligibility stays in production code.
 export function moderationCatalogClient(db) {
   return {from(table) {
-    if(!['songs','artist_profile_public','albums','playlist_songs'].includes(table))throw Error('Unexpected table');
+    if(!['songs','playable_catalog_songs','artist_profile_public','albums','playlist_songs'].includes(table))throw Error('Unexpected table');
     let columns='',filters=[],orders=[],range=null,single=false;
     const query={select(value){columns=value;return query;},eq(key,value){filters.push([key,[value]]);return query;},in(key,values){filters.push([key,values]);return query;},order(key,options){orders.push([key,options]);return query;},range(start,end){range=[start,end];return execute();},maybeSingle(){single=true;return execute();},then(resolve,reject){return execute().then(resolve,reject);}};
     async function execute() {
       try {
         let rows;
-        if(table==='songs')rows=(await db.query(`SELECT to_jsonb(s)||jsonb_build_object('song_id',s.song_id::text,'management_artist_id',s.management_artist_id::text,
+        if(table==='songs'||table==='playable_catalog_songs')rows=(await db.query(`SELECT to_jsonb(s)||jsonb_build_object('song_id',s.song_id::text,'management_artist_id',s.management_artist_id::text,
           'albums',CASE WHEN a.album_id IS NULL THEN NULL ELSE to_jsonb(a)||jsonb_build_object('artists',to_jsonb(ar)) END) AS row
-          FROM songs s LEFT JOIN albums a USING(album_id) LEFT JOIN artists ar ON ar.artist_id=a.artist_id`)).rows.map(r=>r.row);
+          FROM ${table} s LEFT JOIN albums a USING(album_id) LEFT JOIN artists ar ON ar.artist_id=a.artist_id`)).rows.map(r=>r.row);
         else if(table==='albums')rows=(await db.query(`SELECT to_jsonb(a)||jsonb_build_object('artists',to_jsonb(ar),'songs',COALESCE((SELECT jsonb_agg(to_jsonb(s)||jsonb_build_object('song_id',s.song_id::text,'management_artist_id',s.management_artist_id::text)) FROM songs s WHERE s.album_id=a.album_id),'[]'::jsonb)) AS row FROM albums a JOIN artists ar USING(artist_id)`)).rows.map(r=>r.row);
         else if(table==='playlist_songs')rows=(await db.query('SELECT * FROM playlist_songs')).rows;
         else rows=(await db.query('SELECT * FROM artist_profile_public')).rows;
@@ -75,6 +75,7 @@ export function moderationCatalogClient(db) {
         return {data:single?rows[0]??null:rows,error:null};
       }catch(error){return {data:null,error:{code:error.code,message:error.message}};}
     }
+    query.is=(key,value)=>{filters.push([key,[value]]);return query;};
     return query;
   }};
 }

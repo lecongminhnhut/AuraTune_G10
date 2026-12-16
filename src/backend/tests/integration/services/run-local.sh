@@ -50,5 +50,5 @@ supabase status --workdir "$workspace" -o json > "$AURATUNE_LOCAL_SUPABASE_STATU
 
 export AURATUNE_LOCAL_TEST="$fixtures/local.integration.mjs"
 cd "$workspace"
-npx --yes firebase-tools@15.37.0 emulators:exec --only auth --project demo-auratune-ci \
+npm exec --yes --package=firebase-tools@15.37.0 -- firebase emulators:exec --only auth --project demo-auratune-ci \
   'node --test "$AURATUNE_LOCAL_TEST"'

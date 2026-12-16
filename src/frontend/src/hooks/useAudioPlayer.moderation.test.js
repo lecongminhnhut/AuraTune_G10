@@ -27,3 +27,10 @@ test('late eligibility responses cannot restart a paused or replaced playback in
   let release;const gate=new Promise(resolve=>release=resolve);const f=fixture(t,()=>gate);
   f.engine.actions.playTrack(f.tracks[0],{queue:f.tracks});f.engine.actions.togglePlayback();release(true);await settle();assert.equal(f.plays(),0);assert.equal(f.refs.stateRef.current.isPlaying,false);
 });
+test('successful verification loads media within the original command generation',async t=>{
+  let release;const gate=new Promise(resolve=>release=resolve);const f=fixture(t,()=>gate);
+  f.engine.actions.playTrack(f.tracks[0],{queue:f.tracks});
+  const generation=f.refs.stateRef.current.generation;
+  release(true);await settle();
+  assert.equal(f.plays(),1);assert.equal(f.refs.stateRef.current.generation,generation);
+});

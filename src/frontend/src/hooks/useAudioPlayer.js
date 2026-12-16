@@ -92,7 +92,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     loadedTrackRef.current = state.track.id
   }
 
-  const commit = (next, { seekTo = null, forceMedia = false, unavailableIds = new Set(), eligibilityChecked = false } = {}) => {
+  const commit = (next, { seekTo = null, forceMedia = false, unavailableIds = new Set(), eligibilityChecked = false, preserveGeneration = false, skipUnavailable = true } = {}) => {
     const previous = stateRef.current
     const keyChanged = sessionKey(previous) !== sessionKey(next)
     const changedPlayback = keyChanged || previous.isPlaying !== next.isPlaying || seekTo !== null
@@ -106,7 +106,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       currentOccurrenceId !== previous.currentOccurrenceId ||
       previous.pinnedNextIds.join('|') !== next.pinnedNextIds.join('|')
     next = { ...next, queue, currentOccurrenceId,
-      generation: previous.generation + Number(changedPlayback || forceMedia),
+      generation: previous.generation + Number(!preserveGeneration && (changedPlayback || forceMedia)),
       queueRevision: previous.queueRevision + Number(changedQueue),
     }
     stateRef.current = next
@@ -126,11 +126,11 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         setStatus('loading')
         return verifyStart(next.track).then(allowed=>{
           if(stateRef.current.generation!==generation)return false
-          if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true})
+          if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true,preserveGeneration:true})
           unavailableIds.add(next.track.id)
-          const candidate=pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
+          const candidate=skipUnavailable && pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
           if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(stateRef.current,candidate,{isPlaying:true}),{unavailableIds})
-          commit({...stateRef.current,isPlaying:false})
+          commit({...stateRef.current,isPlaying:false},{preserveGeneration:true})
           setError('Bài hát không khả dụng. Không thể bắt đầu phát.');setStatus('error')
           return false
         })
@@ -353,7 +353,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         ? { ...state, elapsed: 0, playKey: state.playKey + 1, isPlaying: true }
         : { ...state, isPlaying: playing }
       if (before.status === (playing ? 'playing' : 'paused')) return { before, after: before }
-      const pending = commit(next, { forceMedia: true })
+      const pending = commit(next, { forceMedia: true, skipUnavailable: false })
       const generation = stateRef.current.generation
       await waitForMedia(pending, generation, playing)
       const after = actions.readAgentPlayer()
@@ -376,7 +376,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       if (!target) return { before, after: before, empty: true }
       next = startTrack(state, target, { isPlaying: state.isPlaying })
     }
-    const pending = commit(next)
+    const pending = commit(next, { skipUnavailable: false })
     const applied = stateRef.current
     await waitForMedia(pending, applied.generation, next.isPlaying)
     assertSession?.()

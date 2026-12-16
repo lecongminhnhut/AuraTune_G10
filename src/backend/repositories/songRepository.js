@@ -67,14 +67,14 @@ async function withManagerVisibility(rows, client = supabase) {
 let embedUnavailable = false;
 
 // Lấy kèm album/nghệ sĩ; nếu Supabase chưa có quan hệ để nhúng thì đọc riêng bảng songs.
-async function selectSongs(applyFilter, client = supabase) {
+async function selectSongs(applyFilter, client = supabase, table = 'songs') {
   let withEmbed = !embedUnavailable;
   let withManagerId = true;
   while (true) {
     const select = withEmbed
       ? (withManagerId ? SONG_SELECT : SONG_SELECT.replace('management_artist_id:management_artist_id::text, ', ''))
       : `*, song_id:song_id::text${withManagerId ? ', management_artist_id:management_artist_id::text' : ''}`;
-    const result = await applyFilter(client.from('songs').select(select));
+    const result = await applyFilter(client.from(table).select(select));
     if (!result.error) return result;
     if (result.error.code === '42703' && withManagerId &&
         result.error.message?.includes('management_artist_id')) {
@@ -147,16 +147,13 @@ export async function findSongById(songId, { client = supabase } = {}) {
 
 export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false } = {}) {
   if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
-  const eligible=[];
-  const batch=500;
-  for(let sourceOffset=0;;sourceOffset+=batch) {
-    const {data,error}=await selectSongs(query=>query.order('total_plays',{ascending:false}).order('song_id',{ascending:true}).range(sourceOffset,sourceOffset+batch-1),client);
-    if(error)throw new SongLookupError(error);
-    const rows=data||[];
-    eligible.push(...(await withManagerVisibility(rows,client)).map(normalizeSong).filter(song=>song.is_active&&(!song.managed||managedMediaReady)));
-    if(eligible.length>offset+limit||rows.length<batch)break;
-  }
-  return {songs:eligible.slice(offset,offset+limit),hasMore:eligible.length>offset+limit};
+  const {data,error}=await selectSongs(query=>{
+    if(!managedMediaReady)query=query.is('management_artist_id',null);
+    return query.order('total_plays',{ascending:false}).order('song_id',{ascending:true}).range(offset,offset+limit);
+  },client,'playable_catalog_songs');
+  if(error)throw new SongLookupError(error);
+  const songs=(data||[]).map(row=>normalizeSong({...row,manager_public:true}));
+  return {songs:songs.slice(0,limit),hasMore:songs.length>limit};
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;
