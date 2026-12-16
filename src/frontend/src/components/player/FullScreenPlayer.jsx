@@ -5,7 +5,7 @@ import WaveformSeekBar from './WaveformSeekBar.jsx'
 import TrackComments from './TrackComments.jsx'
 import LyricsPanel from './LyricsPanel.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
-import { Link } from '../../utils/navigation.jsx'
+import ArtistCredits from '../song/ArtistCredits.jsx'
 import useTrackLyrics from '../../hooks/useTrackLyrics.js'
 
 const playerThemes = {
@@ -72,7 +72,7 @@ export default function FullScreenPlayer({ isOpen, onClose, player, playlistCont
       <div className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-between gap-4">
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
-          <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" />{track.artistId ? <Link to={`/artist/${track.artistId}`} onClick={onClose} className="truncate hover:text-white hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}</div>
+          <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" /><span className="truncate"><ArtistCredits track={track} onNavigate={onClose} /></span></div>
           <button type="button" onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài đang phát' : 'Thích bài đang phát'} aria-pressed={liked} className="player-icon-button -mr-2"><Heart size={25} strokeWidth={1.6} fill={liked ? 'currentColor' : 'none'} /></button>
         </header>
 

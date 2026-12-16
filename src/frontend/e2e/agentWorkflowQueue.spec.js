@@ -17,6 +17,35 @@ test('focus accepts keyboard selection and explicit constraints, verifies ranked
   assert.match(await app.lastRun().innerText(), /2\/5 bài/);
 });
 
+test('QA-16 queue accepts confirmed instrumental and Indie Việt results while rejecting false and missing evidence', async t => {
+  const app = await workflowApp(t, { setup(state) {
+    state.routes = async ({ path, request, reply }) => {
+      const url = new URL(request.url());
+      if (path === '/search' && url.searchParams.get('mode') === 'semantic') {
+        await reply(['A', 'I1', 'V', 'X'].map(title => ({ id: idFor(title), title, type: 'track' })));
+        return true;
+      }
+      if (url.searchParams.get('view') === 'workflow') {
+        const id = path.split('/').at(-1);
+        const title = ['A', 'I1', 'V', 'X'].find(value => idFor(value) === id);
+        if (title) {
+          const evidence = { A: { instrumental: true, indieViet: false }, I1: { instrumental: false, indieViet: true },
+            V: { instrumental: false, indieViet: false }, X: null };
+          await reply({ id, title, genre: 'Indie Việt', is_active: true, playable: true, catalogSource: 'database', filterEvidence: evidence[title] });
+          return true;
+        }
+      }
+      return false;
+    };
+  } });
+  await app.submit('$focus nhạc không lời, giữ bài đang phát');
+  await app.completed();
+  assert.deepEqual((await app.persistedQueue()).queueIds, ['C', 'Q', 'A'].map(idFor));
+  await app.submit('$focus nhạc indie Việt, giữ bài đang phát');
+  await app.completed();
+  assert.deepEqual((await app.persistedQueue()).queueIds, ['C', 'Q', 'A', 'I1'].map(idFor));
+});
+
 test('playlist-sourced focus checks authorized membership with playlist order', async t => {
   const songIds = ['B', 'V', 'A'].map(idFor);
   const playlist = {

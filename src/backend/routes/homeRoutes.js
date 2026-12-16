@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { homeRepository } from '../repositories/homeRepository.js';
+import { hasManagedMediaAdapter } from '../utils/songPlayback.js';
 import {
   countPlays,
   parseLimit,
@@ -23,8 +24,9 @@ const MAX_LIMIT = 50;
 const success = (message, data) => ({ success: true, message, data, error: null });
 const failure = (message, code) => ({ success: false, message, data: null, error: { code, details: [] } });
 
-export function createHomeRouter(repository = homeRepository, { now = () => new Date() } = {}) {
+export function createHomeRouter(repository = homeRepository, { now = () => new Date(), managedMedia = null } = {}) {
   const router = Router();
+  const managedMediaReady = hasManagedMediaAdapter(managedMedia);
 
   // Newly loaded surfaces must observe current moderation/Artist eligibility.
   const send = (res, message, data, { cache = 'no-store' } = {}) => {
@@ -40,7 +42,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
   async function chart(period, genre, limit) {
     const since = periodStart(period, now());
     const [songs, rows] = await Promise.all([repository.listSongs(), repository.listPlayRows(since)]);
-    const { items, total } = rankSongs(songs, countPlays(rows), { genre, limit });
+    const { items, total } = rankSongs(songs, countPlays(rows), { genre, limit, managedMediaReady });
     return { period, since: since.toISOString(), genre: genre || null, total, items };
   }
 
@@ -75,7 +77,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
       const { albums, total } = await repository.listAlbums({ limit });
       const { items } = sortNewAlbums(albums, { limit });
       const songs = items.length ? await repository.listSongsByAlbum(items.map((album) => album.id)) : [];
-      return send(res, 'New albums retrieved.', { total, items: withAlbumTracks(items, songs) });
+      return send(res, 'New albums retrieved.', { total, items: withAlbumTracks(items, songs, { managedMediaReady }) });
     } catch (error) {
       return unavailable(res, 'New albums', error);
     }
@@ -86,7 +88,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
       const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listPublicArtists()]);
-      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit }), { cache: 'no-store' });
+      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit, managedMediaReady }), { cache: 'no-store' });
     } catch (error) {
       return unavailable(res, 'Featured artists', error);
     }

@@ -59,9 +59,32 @@ test('profile content uses explicit credits, public albums and official playlist
  assert.deepEqual(read('songs').map(x=>x.id),['35','34','33','32','31']);
  assert.deepEqual(JSON.parse(sql("SELECT artist_profile_content(8,'songs');")),[{id:'20',title:'First'}]);
  assert.deepEqual(read('playlists'),[{id:'1',title:'Official'}]);
- const client={from(){return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:{id:'7',name:'Synthetic',image_url:null,biography:null},error:null};}};},async rpc(_name,args){return {data:read(args.p_section),error:null};}};
- const app=express();app.use('/api/v1/artists',createArtistRouter(createArtistRepository({getClient:async()=>client})));const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
- try {for(const section of ['songs','albums','playlists']){const response=await fetch(`http://127.0.0.1:${server.address().port}/api/v1/artists/7/${section}`);assert.equal(response.status,200);assert.deepEqual((await response.json()).data,read(section));}}finally{await new Promise(resolve=>server.close(resolve));}
+ for (const name of ['019_playable_catalog.sql', '020_public_song_credits.sql']) {
+  sql(await readFile(new URL('../../database/migrations/' + name, import.meta.url), 'utf8'));
+ }
+ sql("UPDATE songs SET album_id=9, audio_url='', total_plays=1000 WHERE song_id=21; UPDATE songs SET album_id=9 WHERE song_id=24;");
+ const creditRows = JSON.parse(sql("SELECT jsonb_agg(x) FROM catalog_song_artist_credits(ARRAY[20]::bigint[]) x;"));
+ assert.deepEqual(creditRows.map(credit => [credit.artist_id, credit.is_public]), [['7', true], ['8', true]]);
+ assert.equal(sql("SELECT has_function_privilege('anon', 'catalog_song_artist_credits(bigint[])', 'execute');"), 'f');
+ const client={from(){return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:{id:'7',name:'Synthetic',image_url:null,biography:null},error:null};}};},async rpc(name,args){
+  if (name === 'artist_profile_song_candidates') {
+   const candidates = JSON.parse(sql(`SELECT COALESCE(jsonb_agg(x),'[]'::jsonb) FROM artist_profile_song_candidates(7,${args.p_offset},${args.p_limit}) x;`));
+   return { data: candidates, error: null };
+  }
+  return {data:read(args.p_section),error:null};
+ }};
+ const app=express();app.use('/api/v1/artists',createArtistRouter(createArtistRepository({getClient:async()=>client, managedMediaReady:true})));const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+ try {
+  const base = `http://127.0.0.1:${server.address().port}/api/v1/artists/7`;
+  const songsResponse = await fetch(base + '/songs');
+  assert.equal(songsResponse.status, 200);
+  assert.deepEqual((await songsResponse.json()).data.map(song => song.id), ['21', '35', '34', '33', '32']);
+  for (const section of ['albums', 'playlists']) {
+   const response = await fetch(base + '/' + section);
+   assert.equal(response.status,200);
+   assert.deepEqual((await response.json()).data,read(section));
+  }
+ } finally { await new Promise(resolve=>server.close(resolve)); }
  sql("UPDATE artists SET artist_visibility='hidden' WHERE artist_id=7");
  const denied=spawnSync('docker',['exec','-i',container,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','fixture'],{input:"SELECT artist_profile_content(7,'songs');",encoding:'utf8'});assert.notEqual(denied.status,0);
 });

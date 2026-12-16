@@ -54,6 +54,7 @@ export const toCatalogTrack = (song) => {
     title: song.title ?? '',
     artist: song.artist ?? '',
     artistId: song.artistId ?? song.artist_id ?? null,
+    artistCredits: song.artistCredits ?? song.artist_credits ?? [],
     album: song.album ?? '',
     albumId: song.albumId ?? song.album_id ?? null,
     genre: song.genre ?? null,
