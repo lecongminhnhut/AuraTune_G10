@@ -164,16 +164,15 @@ function AppShell() {
     if (openPlayer) openFullScreen()
   }
 
-  const playAlbum = (collectionTracks) => {
-    const playable = collectionTracks.filter((track) => store.isPlayable(track.id)).slice(0, MAX_QUEUE_ITEMS)
-    if (!playable.length) {
-      store.toast('This album has no playable tracks.', 'error')
+  const playAlbum = (collectionTracks, albumTracks = collectionTracks) => {
+    const playable = collectionTracks.filter((track) => store.isPlayable(track.id))
+    const count = player.playAlbum(playable, albumTracks)
+    if (!count) {
+      store.toast('Album chưa có bài hát phát được.', 'error')
       return 0
     }
-    if (player.shuffle) player.toggleShuffle()
-    player.playCollection(playable, { shuffle: false })
     openFullScreen()
-    return playable.length
+    return count
   }
 
   const playSelectedTrack = (track, albumTracks = []) => {
@@ -185,7 +184,7 @@ function AppShell() {
     const selectedIndex = albumTracks.findIndex((item) => item.id === track.id)
     const laterPlayable = albumTracks
       .slice(selectedIndex + 1)
-      .filter((item) => store.isPlayable(item.id))
+      .filter((item) => item.isPlayable !== false && store.isPlayable(item.id))
       .slice(0, MAX_QUEUE_ITEMS - 1)
 
     player.playTrack(track)

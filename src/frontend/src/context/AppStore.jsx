@@ -58,6 +58,7 @@ export const toCatalogTrack = (song) => {
     album: song.album ?? '',
     albumId: song.albumId ?? song.album_id ?? null,
     genre: song.genre ?? null,
+    trackNumber: song.trackNumber ?? song.track_number ?? null,
     duration: typeof seconds === 'number' ? formatTime(seconds) : (seconds ?? '0:00'),
     cover: song.cover ?? fallbackCoverFor(id),
     coverUrl: song.coverUrl ?? song.cover_url ?? null,
@@ -608,9 +609,17 @@ export const formatTotalDuration = (seconds) => {
     } catch (error) {
       if (albumRequestIds.current.get(albumId) !== requestId) return { stale: true, error }
 
+      if (error.name === 'AbortError') {
+        setAlbumDetailsById((previous) => ({
+          ...previous,
+          [albumId]: { ...previous[albumId], status: 'idle', error: null },
+        }))
+        return { stale: true, error }
+      }
+
       setAlbumDetailsById((previous) => ({
         ...previous,
-        [albumId]: { ...previous[albumId], status: 'error', error },
+        [albumId]: { data: error.code === 'NOT_FOUND' ? null : previous[albumId]?.data, status: 'error', error },
       }))
       throw error
     }
