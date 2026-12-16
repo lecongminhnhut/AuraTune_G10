@@ -52,6 +52,18 @@ test('lyric searches recheck visibility after a cached candidate is hidden', asy
   assert.deepEqual((await repository.searchFallback({ query: 'rain falls tonight' })).data, [])
 })
 
+test('legacy Studio streams remain searchable when the managed adapter is disabled', async (t) => {
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  process.env.CLOUDINARY_CLOUD_NAME = 'fixture-media';
+  t.after(() => { if (cloud === undefined) delete process.env.CLOUDINARY_CLOUD_NAME; else process.env.CLOUDINARY_CLOUD_NAME = cloud; });
+  const repository = createLyricsSearchRepository(clientFor([
+    song('22', { management_artist_id: '7', artist_preference: 'active', audio_url: 'https://res.cloudinary.com/fixture-media/video/upload/fixture.mp3' }),
+    song('45', { management_artist_id: '7', artist_preference: 'active', audio_url: 'https://example.invalid/fixture.mp3' }),
+  ]));
+  assert.deepEqual(await repository.legacyManagedIds(), ['22']);
+  assert.deepEqual((await repository.searchFallback({ query: 'rain falls tonight' })).data.map(row => row.id), ['22']);
+});
+
 test('lyric search supports old song schema and absent public artist view', async () => {
   const client = clientFor([song('1'), song('2', { management_artist_id: '7', artist_preference: 'active' })], { oldSchema: true, missingView: true })
   const result = await createLyricsSearchRepository(client).searchFallback({ query: 'rain falls tonight' })

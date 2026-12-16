@@ -24,7 +24,15 @@ export function createSemanticSearchOrchestrator({ catalog = createSemanticCatal
       })
       if (!safe) throw new Error('Unsafe semantic response')
       const ranked = deduplicateSemanticResults(response.data, byId)
-      return { ...(await catalog.hydrate(ranked, limit, offset)), meta: { search_mode: 'semantic' }, message: 'Semantic search results retrieved' }
+      const { data } = await catalog.hydrate(ranked, limit, 0, rows)
+      const nextOffset = response.pagination?.next_offset
+      const hasMore = response.pagination?.has_more === true && Number.isSafeInteger(nextOffset) && nextOffset > offset
+      return {
+        data,
+        pagination: { limit, offset, next_offset: hasMore ? nextOffset : null, has_more: hasMore },
+        meta: { search_mode: 'semantic' },
+        message: 'Semantic search results retrieved',
+      }
     } catch {
       return { ...(await catalog.fallback({ q: validation.query, limit, offset })), meta: { search_mode: 'keyword_fallback' }, message: 'Search results retrieved via keyword fallback' }
     }

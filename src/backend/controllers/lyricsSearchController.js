@@ -1,5 +1,5 @@
 import { lyricsSearchRepository as defaultRepository } from '../repositories/lyricsSearchRepository.js'
-import { LyricsAiError, searchLyricsWithAi as defaultAiSearch } from '../services/lyricsAiClient.js'
+import { searchLyricsWithAi as defaultAiSearch } from '../services/lyricsAiClient.js'
 import { validateLyricQuery } from '../utils/lyricsSearch.js'
 
 const validation = (details) => ({ success: false, message: 'Lyric search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
@@ -16,12 +16,16 @@ export function createLyricsSearchController({ repository = defaultRepository, a
     if (!Number.isInteger(offset) || offset < 0) details.push({ field: 'offset', issue: 'Must be a non-negative integer' })
     if (details.length) return res.status(400).json(validation(details))
     const payload = { query, limit, offset, managed_media_ready: managedMediaReady }
+    res.set?.('Cache-Control', 'no-store')
+    let ai
     try {
-      const ai = await aiSearch(payload, { signal: req.signal })
-      const mapped = await repository.mapAiResults(ai.data, ai.pagination)
-      return res.status(200).json({ success: true, message: ai.message || 'Lyrics search results retrieved', data: mapped.data, pagination: mapped.pagination, meta: { search_mode: 'ai' }, error: null })
+      if (!managedMediaReady && repository.legacyManagedIds) {
+        const ids = await repository.legacyManagedIds().catch(() => [])
+        if (ids.length) payload.legacy_managed_ids = ids
+      }
+      ai = await aiSearch(payload, { signal: req.signal })
     } catch (error) {
-      const unavailable = error?.status === 503 || error?.code === 'AI_SERVICE_UNAVAILABLE'
+      const unavailable = error?.status >= 500 || error?.code === 'AI_SERVICE_UNAVAILABLE'
       if (unavailable) {
         try {
           const fallback = await repository.searchFallback(payload)
@@ -35,6 +39,13 @@ export function createLyricsSearchController({ repository = defaultRepository, a
       const code = status === 429 ? 'RATE_LIMITED' : status === 400 ? 'VALIDATION_ERROR' : 'INTERNAL_ERROR'
       const message = status === 429 ? 'Too many requests, please try again later' : status === 400 ? (error.message || 'Lyric search query is invalid') : 'An internal error occurred while searching lyrics'
       return res.status(status).json({ success: false, message, data: null, pagination: null, meta: null, error: { code, details: error.details || [] } })
+    }
+    try {
+      const mapped = await repository.mapAiResults(ai.data, ai.pagination)
+      return res.status(200).json({ success: true, message: ai.message || 'Lyrics search results retrieved', data: mapped.data, pagination: mapped.pagination, meta: { search_mode: 'ai' }, error: null })
+    } catch (error) {
+      console.error('Lyrics catalog lookup failed:', error.message)
+      return res.status(503).json({ success: false, message: 'Lyric search service is temporarily unavailable, please try again later', data: null, pagination: null, meta: null, error: { code: 'AI_SERVICE_UNAVAILABLE', details: [] } })
     }
   }
 }
