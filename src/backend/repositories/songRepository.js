@@ -32,13 +32,20 @@ export function parseDurationSeconds(value) {
 
 const relation = (value) => (Array.isArray(value) ? value[0] ?? null : value ?? null);
 
+const normalizeLegacySourceUrl = (row) => {
+  const raw = row.audio_url ?? row.file_url ?? null;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return /^(https?:\/\/|\/)/i.test(trimmed) ? trimmed : null;
+};
+
 export function normalizeSong(row) {
   const album = relation(row.albums);
   const artist = relation(row.artists) ?? relation(album?.artists);
   const managed = row.management_artist_id != null;
-  const rawAudioUrl = row.audio_url ?? row.file_url ?? null;
-  const isPublicAudioUrl = typeof rawAudioUrl === 'string' && /^(https?:\/\/|\/)/i.test(rawAudioUrl.trim());
-  return {
+  const legacySourceUrl = managed ? normalizeLegacySourceUrl(row) : null;
+
+  const song = {
     song_id: String(row.song_id ?? row.id),
     title: row.title ?? '',
     artist: artist?.name ?? row.artist ?? row.artist_name ?? null,
@@ -49,13 +56,20 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: managed && !isPublicAudioUrl ? null : rawAudioUrl,
+    audio_url: managed ? null : (row.audio_url ?? row.file_url ?? null),
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
-    managed: row.management_artist_id != null,
-    management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
-    is_active: !row.deleted_at && !row.admin_restricted && (row.management_artist_id == null || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
+    managed,
+    management_artist_id: managed ? String(row.management_artist_id) : null,
+    is_active: !row.deleted_at && !row.admin_restricted && (!managed || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
     source: 'database',
   };
+
+  Object.defineProperties(song, {
+    has_legacy_audio: { value: Boolean(legacySourceUrl), enumerable: false },
+    _legacyAudioUrl: { value: legacySourceUrl, enumerable: false },
+  });
+
+  return song;
 }
 
 async function withManagerVisibility(rows, client = supabase) {
@@ -158,7 +172,15 @@ export async function listCatalogSongs({ limit = 100, offset = 0, client = supab
   // Keep pagination based on source rows. Filtering inactive songs after the range
   // can make a short page look like the end of the catalog to clients.
   const rows = data || [];
-  return { songs: (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active && (!song.managed || managedMediaReady)), hasMore: rows.length === limit };
+  return { songs: (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active && (!song.managed || managedMediaReady || song.has_legacy_audio)), hasMore: rows.length === limit };
+}
+
+// Chỉ dùng nội bộ tại backend (/stream) để lấy URL nguồn cũ của bài managed chưa có bản ghi upload.
+export async function findLegacyAudioUrlBySongId(songId, { client = supabase } = {}) {
+  if (!client || songsTableMissing) return null;
+  const { data, error } = await selectSongs((query) => query.eq('song_id', songId).maybeSingle(), client);
+  if (error || !data) return null;
+  return normalizeLegacySourceUrl(data);
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;

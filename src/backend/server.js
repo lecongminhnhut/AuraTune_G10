@@ -40,7 +40,8 @@ const localRuntime = process.env.STUDIO_LOCAL_CONTAINER
 let managedRuntime=null;
 if(process.env.STUDIO_MANAGED_LOCAL_ENABLED==='true') {
   const host=(()=>{try{return new URL(process.env.SUPABASE_URL).hostname;}catch{return '';}})();
-  if(process.env.NODE_ENV==='production');// || !['localhost','127.0.0.1','::1'].includes(host))throw Error('Managed upload integration requires local Supabase');
+  if(process.env.NODE_ENV==='production') //|| !['localhost','127.0.0.1','::1'].includes(host))
+    throw Error('Managed upload integration requires local Supabase');
   const repository=createArtistUploadRepository();
   managedRuntime={uploadService:createStudioUploadService({repository,provider:createManagedCloudinaryUploader()}),managedMedia:createManagedMediaAdapter({resolveObject:id=>repository.resolveObject(id)})};
 }
