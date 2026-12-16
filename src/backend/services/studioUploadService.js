@@ -13,6 +13,7 @@ export function createStudioUploadService({repository,provider,validateAudio=val
     try {await validateAudio(audio,{signal});} catch(error) {
       if(error instanceof TypeError)throw error;
       if(['Unsupported audio format','MP3 audio stream missing','Audio decoding failed','Invalid audio stream inspection'].includes(error.message))throw Object.assign(new Error('Invalid audio'),{status:400,code:'VALIDATION_ERROR'});
+      if (error.message === 'Audio tool unavailable') throw Object.assign(new Error('Audio validation unavailable'), { status: 503, code: 'FEATURE_UNAVAILABLE' });
       throw error;
     }
     const digest=createHash('sha256').update(audio).digest('hex');
