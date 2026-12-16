@@ -5,7 +5,20 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(t,verifyStart,{repeatMode='off'}={}) {
   const originalAudio=globalThis.Audio,originalWindow=globalThis.window;
   let plays=0,status='',error=null;
-  globalThis.Audio=class {paused=true;error=null;readyState=2;currentTime=0;src='';play(){plays++;this.paused=false;return Promise.resolve();}pause(){this.paused=true;}};
+  globalThis.Audio = class extends EventTarget {
+    paused = true;
+    error = null;
+    readyState = 2;
+    currentTime = 0;
+    src = '';
+    get currentSrc() { return this.src; }
+    play() {
+      plays++;
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() { this.paused = true; }
+  };
   globalThis.window={location:{href:'http://fixture.invalid/'}};
   t.after(()=>{if(originalAudio===undefined)delete globalThis.Audio;else globalThis.Audio=originalAudio;if(originalWindow===undefined)delete globalThis.window;else globalThis.window=originalWindow;});
   const tracks=[{id:'2',title:'Restricted candidate'},{id:'100',title:'Next eligible'}];
@@ -33,4 +46,47 @@ test('successful verification loads media within the original command generation
   const generation=f.refs.stateRef.current.generation;
   release(true);await settle();
   assert.equal(f.plays(),1);assert.equal(f.refs.stateRef.current.generation,generation);
+});
+
+test('Agent playback restores only the previous track after the requested track is denied', async t => {
+  for (const canRestore of [true, false]) {
+    await t.test(canRestore ? 'previous track still playable' : 'previous track also denied', async t => {
+      const previous = { id: '1', title: 'Previous track' };
+      const other = { id: '2', title: 'Playable substitute' };
+      const requested = { id: '3', title: 'Requested track' };
+      const queue = [previous, other, requested];
+      const verified = [];
+      let previousAllowed = true;
+      const f = fixture(t, async track => {
+        verified.push(track.id);
+        return track.id === other.id || (track.id === previous.id && previousAllowed);
+      });
+
+      f.engine.actions.playTrack(previous, { queue });
+      await settle();
+      assert.equal(f.plays(), 1);
+      const before = f.engine.actions.readAgentPlayer();
+      const originalQueue = f.refs.stateRef.current.queue;
+      previousAllowed = canRestore;
+
+      const result = await f.engine.actions.controlAgentPlayback({
+        expectedGeneration: before.generation,
+        action: 'play',
+        occurrenceId: before.upcoming[1].occurrenceId,
+      });
+
+      assert.equal(result.failed, true);
+      assert.equal(result.targetId, requested.id);
+      assert.deepEqual(verified, [previous.id, requested.id, previous.id]);
+      assert.deepEqual(f.refs.stateRef.current.queue, originalQueue);
+      assert.equal(result.after.occurrenceId, before.occurrenceId);
+      assert.equal(f.plays(), canRestore ? 2 : 1);
+      assert.equal(f.engine.audio.paused, !canRestore);
+      assert.equal(f.refs.stateRef.current.isPlaying, canRestore);
+      if (!canRestore) {
+        assert.equal(f.status(), 'error');
+        assert.match(f.error(), /không khả dụng/);
+      }
+    });
+  }
 });

@@ -388,7 +388,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     const latest = stateRef.current
     const revertQueue = latest.queueRevision === applied.queueRevision
     const restored = commit({ ...state, ...(revertQueue ? {} : { queue: latest.queue, pinnedNextIds: latest.pinnedNextIds }),
-      elapsed: before.elapsed }, { forceMedia: true })
+      elapsed: before.elapsed }, { forceMedia: true, skipUnavailable: false })
     if (before.track && previousListen.key === sessionKey(state)) {
       listenRef.current = { ...previousListen, last: before.elapsed }
       setListen({ seconds: previousListen.reported, counted: previousListen.counted })
