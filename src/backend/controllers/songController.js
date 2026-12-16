@@ -174,8 +174,12 @@ export function createStreamSong({
       const stream = source.createReadStream({ start, end });
       stream.on('error', (error) => {
         if (song.managed) {
-          if (res.headersSent) res.destroy();
-          else sendError(res, 503, 'media_unavailable', 'Không thể phát bài hát lúc này.');
+          if (res.headersSent) return res.destroy();
+          res.removeHeader('Accept-Ranges');
+          res.removeHeader('Content-Range');
+          res.removeHeader('Content-Length');
+          res.removeHeader('Content-Type');
+          return sendError(res, 503, 'media_unavailable', 'Không thể phát bài hát lúc này.');
         } else {
           handleUnexpected(res, error);
         }

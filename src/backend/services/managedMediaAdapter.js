@@ -49,7 +49,7 @@ export function isPrivateOrReservedIp(address) {
 
 export function parseTrustedLegacyMediaUrl(
   sourceUrl,
-  { cloudinary = getCloudinary(), supabaseUrl = process.env.SUPABASE_URL } = {},
+  { cloudName = process.env.CLOUDINARY_CLOUD_NAME, supabaseUrl = process.env.SUPABASE_URL } = {},
 ) {
   if (typeof sourceUrl !== 'string' || !sourceUrl.trim()) return null;
   let url;
@@ -62,7 +62,6 @@ export function parseTrustedLegacyMediaUrl(
   if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
   if (isIP(url.hostname) !== 0 || url.pathname.split('/').some((part) => part === '.' || part === '..')) return null;
 
-  const cloudName = cloudinary?.config?.()?.cloud_name;
   if (/^[A-Za-z0-9_-]+$/.test(cloudName || '') && url.hostname === 'res.cloudinary.com' && url.pathname.startsWith(`/${cloudName}/`)) {
     return url;
   }
@@ -208,9 +207,9 @@ function pipeBoundedWebStream(responseBody, { start, end, isPartial, controller,
 
 export async function openLegacyManagedSource(
   sourceUrl,
-  { fetchImpl, cloudinary = getCloudinary(), lookupImpl = dnsLookup, supabaseUrl = process.env.SUPABASE_URL } = {},
+  { fetchImpl, lookupImpl = dnsLookup, cloudName, supabaseUrl } = {},
 ) {
-  const url = parseTrustedLegacyMediaUrl(sourceUrl, { cloudinary, supabaseUrl });
+  const url = parseTrustedLegacyMediaUrl(sourceUrl, { cloudName, supabaseUrl });
   if (!url) throw Error('Media unavailable');
 
   const pinned = await resolveVerifiedPublicAddress(url.hostname, lookupImpl);
@@ -281,9 +280,7 @@ export async function openLegacyManagedSource(
           }
           throw Error('Media unavailable');
         })
-        .catch((error) => {
-          if (error?.name !== 'AbortError') output.destroy(error);
-        });
+        .catch((error) => output.destroy(error));
 
       return output;
     },
