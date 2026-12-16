@@ -1,5 +1,6 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { demoSongs } from '../data/demoSongs.js';
+import { isSupportedLegacyManagedAudioUrl } from '../services/managedMediaAdapter.js';
 
 // Tra cứu bài hát cho trình phát (Group 040).
 // Thứ tự: bảng `songs` trên Supabase (khi đã cấu hình và đã có bảng) -> danh mục demo.
@@ -32,10 +33,20 @@ export function parseDurationSeconds(value) {
 
 const relation = (value) => (Array.isArray(value) ? value[0] ?? null : value ?? null);
 
+const normalizeLegacySourceUrl = (row) => {
+  const raw = row.audio_url ?? row.file_url ?? null;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return isSupportedLegacyManagedAudioUrl(trimmed) ? trimmed : null;
+};
+
 export function normalizeSong(row) {
   const album = relation(row.albums);
   const artist = relation(row.artists) ?? relation(album?.artists);
-  return {
+  const managed = row.management_artist_id != null;
+  const legacySourceUrl = managed ? normalizeLegacySourceUrl(row) : null;
+
+  const song = {
     song_id: String(row.song_id ?? row.id),
     title: row.title ?? '',
     artist: artist?.name ?? row.artist ?? row.artist_name ?? null,
@@ -46,13 +57,20 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
-    audio_url: row.management_artist_id == null ? (row.audio_url ?? row.file_url ?? null) : null,
+    audio_url: managed ? null : (row.audio_url ?? row.file_url ?? null),
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
-    managed: row.management_artist_id != null,
-    management_artist_id: row.management_artist_id == null ? null : String(row.management_artist_id),
-    is_active: !row.deleted_at && !row.admin_restricted && (row.management_artist_id == null || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
+    managed,
+    management_artist_id: managed ? String(row.management_artist_id) : null,
+    is_active: !row.deleted_at && !row.admin_restricted && (!managed || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
     source: 'database',
   };
+
+  Object.defineProperties(song, {
+    has_legacy_audio: { value: Boolean(legacySourceUrl), enumerable: false },
+    _legacyAudioUrl: { value: legacySourceUrl, enumerable: false },
+  });
+
+  return song;
 }
 
 async function withManagerVisibility(rows, client = supabase) {
@@ -147,29 +165,42 @@ export async function findSongById(songId, { client = supabase } = {}) {
 
 export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false } = {}) {
   if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
-  const {data,error}=await selectSongs(query=>{
-    if(!managedMediaReady)query=query.is('management_artist_id',null);
-    return query.order('total_plays',{ascending:false}).order('song_id',{ascending:true}).range(offset,offset+limit);
-  },client,'playable_catalog_songs');
-  if(error)throw new SongLookupError(error);
-  const songs=(data||[]).map(row=>normalizeSong({...row,manager_public:true}));
-  return {songs:songs.slice(0,limit),hasMore:songs.length>limit};
+  const { data, error } = await selectSongs((query) => query
+    .order('total_plays', { ascending: false })
+    .order('song_id', { ascending: true })
+    .range(offset, offset + limit), client, 'playable_catalog_songs');
+  if (error) throw new SongLookupError(error);
+
+  // Advance by view rows so source validation can leave a short page without skipping results.
+  const rows = data ?? [];
+  const songs = rows.slice(0, limit)
+    .map(row => normalizeSong({ ...row, manager_public: true }))
+    .filter(song => song.is_active && (!song.managed || managedMediaReady || song.has_legacy_audio));
+  return { songs, hasMore: rows.length > limit };
+}
+
+// Chỉ dùng nội bộ tại backend (/stream) để lấy URL nguồn cũ của bài managed chưa có bản ghi upload.
+export async function findLegacyAudioUrlBySongId(songId, { client = supabase } = {}) {
+  if (!client || songsTableMissing) return null;
+  const { data, error } = await selectSongs((query) => query.eq('song_id', songId).maybeSingle(), client);
+  if (error || !data) return null;
+  return normalizeLegacySourceUrl(data);
 }
 
 // Metadata cho nhiều bài (đọc lại lịch sử nghe). Mã không có trong database thì lấy từ danh mục demo;
 // lỗi database không chặn việc đọc lịch sử, chỉ làm thiếu metadata.
-export async function findSongsByIds(songIds, {client=supabase}={}) {
+export async function findSongsByIds(songIds, { client = supabase } = {}) {
   const ids = [...new Set(songIds.map(String))];
   const found = new Map();
   const numericIds = ids.filter((id) => /^\d+$/.test(id));
   if (client && !songsTableMissing && ids.length) {
-    let { data, error } = await selectSongs((query) => query.in('song_id', ids),client);
+    let { data, error } = await selectSongs((query) => query.in('song_id', ids), client);
     // Cột song_id kiểu số không nhận mã 't1': thử lại chỉ với các mã dạng số.
     if (error && INVALID_INPUT_CODES.has(error.code) && numericIds.length) {
-      ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds),client));
+      ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds), client));
     }
     if (error) console.warn('Không đọc được metadata bài hát cho lịch sử nghe:', error.message);
-    for (const row of await withManagerVisibility(data ?? [],client)) found.set(String(row.song_id ?? row.id), normalizeSong(row));
+    for (const row of await withManagerVisibility(data ?? [], client)) found.set(String(row.song_id ?? row.id), normalizeSong(row));
   }
   for (const id of ids) {
     if (found.has(id)) continue;
