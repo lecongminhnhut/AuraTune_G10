@@ -60,6 +60,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
 | 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
 | 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
+| 57  | 2026-12-16 | Sửa lỗi còn mở ở PR #95 và #96                                                                                                            | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent |
 
 ---
 
@@ -7463,3 +7464,63 @@ Thêm test hồi quy với hai bài trùng tên của hai nghệ sĩ khác nhau.
 - [x] Xác nhận cả hai lệnh theo tên và nghệ sĩ trả kế hoạch hợp lệ. Chromium phát bài `2` với đồng hồ tăng từ 0,289 đến 0,638 giây. Hàng chờ hiện đúng một mục Morning Coffee, ID `3`.
 - [x] Chạy lại hai ca nhận diện ý định, tạm dừng và phát tiếp, Hủy và Xác nhận xóa hàng chờ, cùng lệnh tìm nhạc không lời rồi thêm vào hàng chờ và phát bài đầu. Ca giới hạn Gemini ở 0,01 giây trả `local_fallback` với `reason: timeout`. Bài đang phát và hàng chờ giữ nguyên. [Kết quả từng ca FE120](../test/120_AI_Conversational_Agent_evidence.md#kết-quả-sau-khi-sửa--2026-12-08)
 - [x] Qua 34 ca Python, 294 ca backend, 166 ca frontend và 26 ca Chromium dùng fixture. Bộ backend bỏ qua 5 ca tích hợp PostgreSQL cần cấu hình riêng. Frontend build thành công.
+
+---
+
+## Mục 57: Sửa lỗi còn mở ở PR #95 và #96
+
+| Trường                   | Nội dung                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-16                                                                                   |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                            |
+| Nhóm tính năng liên quan | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent           |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                   |
+| Mục đích                 | Sửa các lỗi còn tái hiện trên hai nhánh PR, chạy lại kiểm thử và thử ghép để chuẩn bị duyệt. |
+
+### Prompt đã dùng
+
+```text
+Tôi là nhóm trưởng AuraTune. Hãy sửa các lỗi còn mở ở PR #95 và #96 trong repo lecongminhnhut/AuraTune_G10. Kiểm tra HEAD mới nhất của từng PR để xác định lỗi nào còn tái hiện, rồi sửa trên hai nhánh tương ứng.
+
+PR #95 của Nick16606, nhánh 110-admin-management-implementation
+- Đưa proxy /api của Vite về cổng mặc định 5000. Kiểm tra GET /api/v1/songs qua Vite khi backend chạy với cấu hình mặc định.
+- Sửa controlAgentPlayback. Nếu bài được yêu cầu bị từ chối, chỉ khôi phục bài trước khi bài đó còn phát được. Nếu cả hai đều bị từ chối, dừng phát, báo lỗi cho bài được yêu cầu và giữ thứ tự hàng chờ. Thêm test có bài thứ ba hợp lệ để bắt lỗi Agent tự chuyển sang phát bài đó.
+- Xác nhận catalog trả 200 và phân trang đúng trên DB thử nghiệm sau khi áp dụng 019_playable_catalog.sql. Ghi rõ migration này phải chạy trước khi triển khai backend mới.
+- Chạy npm test ở backend và frontend, rồi chạy riêng e2e/agentWorkflowPlayback.spec.js trên Chromium.
+
+Review PR #95 tại https://github.com/lecongminhnhut/AuraTune_G10/pull/95#pullrequestreview-6371275055
+
+PR #96 của 24120171, nhánh fix/030-search
+- Tách kiểm tra URL nguồn khỏi việc khởi tạo SDK Cloudinary. Catalog phải đọc được và nguồn Supabase hợp lệ phải phát được khi thiếu thông tin xác thực Cloudinary. Chạy lại song-catalog-merge.test.js trong cấu hình đó.
+- Xử lý AbortError khi GET nguồn hết thời gian chờ trước khi nhận header. /stream cần trả 503 nếu chưa gửi header cho client, hoặc đóng kết nối nếu đã bắt đầu gửi. Thêm test giả lập để xác nhận request kết thúc.
+- Kiểm tra nguồn ngoài danh sách tin cậy bị từ chối, Range hợp lệ nhận 206 và backend dừng đọc khi đã đủ byte nếu nguồn trả 200. Chạy npm test ở backend và kiểm tra job Backend trên CI.
+
+Review PR #96 tại https://github.com/lecongminhnhut/AuraTune_G10/pull/96#pullrequestreview-6371275645
+
+Thử ghép hai nhánh trên worktree tạm. Ở hai commit đã review, Git báo xung đột tại songController.js và songRepository.js. Kiểm tra trên bản ghép rằng catalog lọc đúng bài bị hạn chế và /stream vẫn phát được nguồn cũ hợp lệ.
+
+Khi test đạt, cập nhật từng nhánh PR và gửi tôi SHA, kết quả test, link CI và tình trạng xung đột để tôi duyệt trước khi merge.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Trên HEAD `466e127` của PR #95, Vite chuyển `/api` sang cổng `5001` còn backend nghe ở `5000`. Khi cả bài được yêu cầu và bài trước đều bị từ chối, Agent thử phát bài thứ ba. Codex sửa proxy và giới hạn lần khôi phục ở bài trước. Khi bài đó cũng bị từ chối, trình phát dừng, báo lỗi cho bài được yêu cầu và giữ thứ tự hàng chờ.
+- Trên HEAD `8127811` của PR #96, catalog gọi `getCloudinary()` trong lúc kiểm tra URL nguồn. `/stream` treo khi GET nguồn gặp `AbortError` trước lúc nhận header. Codex tách kiểm tra URL khỏi việc khởi tạo SDK và truyền lỗi hủy đến luồng trả về. Controller gửi JSON `503` nếu client chưa nhận header hoặc đóng kết nối nếu đã bắt đầu gửi.
+- Đẩy `e7f15df965e226f01a08f7c08e39f392804193b6` lên `110-admin-management-implementation` và `8dc2f78fa90664f9316719fbf58eafdd4ee3c2d6` lên `fix/030-search`. Hai PR còn mở để nhóm trưởng duyệt. [PR #95](https://github.com/lecongminhnhut/AuraTune_G10/pull/95) · [PR #96](https://github.com/lecongminhnhut/AuraTune_G10/pull/96)
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                             | Quyết định              | Lý do                                                                                                                                                                                                        |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Proxy Vite và triển khai catalog | Chỉnh sửa               | Dùng cổng mặc định `5000`. Ghi trong `README.md` rằng phải áp dụng `019_playable_catalog.sql` trước khi triển khai backend dùng view `playable_catalog_songs`.                                               |
+| Khôi phục phát nhạc qua Agent    | Chỉnh sửa               | Dùng `skipUnavailable: false` khi thử lại bài trước. Ca hồi quy có bài thứ ba phát được để phát hiện việc Agent tự chuyển bài.                                                                               |
+| Kiểm tra URL và kết thúc luồng   | Chỉnh sửa               | Dùng cấu hình nguồn để kiểm tra URL. Các thao tác cần chữ ký hoặc upload vẫn dùng SDK. Xóa header audio trước khi gửi JSON `503`.                                                                            |
+| Xung đột giữa hai nhánh          | Xử lý trên worktree tạm | Hai cặp commit trước và sau khi sửa đều xung đột ở `songController.js` và `songRepository.js`. Bản ghép `c6caa8207a1f55761006b7401eec72837f140ca1` giữ bộ lọc tại DB của #95 và đường phát nguồn cũ của #96. |
+
+### Cách kiểm chứng
+
+- [x] Gọi `GET /api/v1/songs` trên backend cổng `5000` với PostgreSQL và PostgREST cục bộ. API trả `503` trước migration 019. Sau migration và sửa proxy, gọi trực tiếp lẫn qua Vite đều trả `200`. Sáu trang trả đúng 1.002 bài, không lặp ID. Đã kiểm tra thêm trang cuối vừa đủ giới hạn và trang trống.
+- [x] Chạy `npm test` cho PR #95. Backend đạt 402 ca và bỏ qua 30 ca. Frontend đạt 262 ca. Chạy riêng `node --test --test-concurrency=1 e2e/agentWorkflowPlayback.spec.js` trên Chromium. Lần chạy lại đạt 5/5 sau một lần timeout tải trang.
+- [x] Chạy lại `song-catalog-merge.test.js` khi thiếu thông tin xác thực Cloudinary, đạt 2/2. Năm ca phát nguồn cũ kiểm tra Supabase `206`, từ chối nguồn ngoài danh sách, hủy đọc khi đủ byte dù nguồn trả `200`, trả `503` trước header và đóng kết nối sau header. `npm test` backend của PR #96 đạt 384 ca và bỏ qua 19 ca.
+- [x] Chạy 18 ca kiểm thử tập trung trên worktree ghép. Catalog trả `200` và loại bài bị hạn chế trên DB thử nghiệm. `/stream` trả `410` cho bài bị hạn chế và `206` với đúng đoạn byte của nguồn cũ hợp lệ. Nguồn HTTPS được giả lập.
+- [x] Đối chiếu đúng SHA trên GitHub Actions. Cả hai lượt CI đạt 4/4 job, gồm job Backend của PR #96 từng lỗi ở hai ca catalog. [CI #95](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803653828) · [CI #96](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803548935) · [Job Backend #96](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803548935/job/153441603908)
