@@ -1,4 +1,5 @@
-import { findSongById, findLegacyAudioUrlBySongId, listCatalogSongs, SongLookupError } from '../repositories/songRepository.js';import { resolveAudioSource } from '../utils/audioSource.js';
+import { findSongById, findLegacyAudioUrlBySongId, listCatalogSongs, SongLookupError } from '../repositories/songRepository.js';
+import { resolveAudioSource } from '../utils/audioSource.js';
 import { parseByteRange } from '../utils/httpRange.js';
 import { parseLyrics } from '../utils/lyrics.js';
 import { workflowSongEvidence } from '../services/catalogValidationService.js';
@@ -109,15 +110,21 @@ export async function getSongLyrics(req, res) {
 }
 
 // GET|HEAD /api/v1/songs/:id/stream — hỗ trợ Range để tua và tải dần (200 / 206 / 416).
-export function createStreamSong({ lookup = findSongById, lookupLegacyAudio = findLegacyAudioUrlBySongId, managedMedia = null, openLegacyManaged = openLegacyManagedSource } = {}) {
+export function createStreamSong({
+  lookup = findSongById,
+  lookupLegacyAudio = findLegacyAudioUrlBySongId,
+  managedMedia = null,
+  openLegacyManaged = openLegacyManagedSource,
+} = {}) {
   return async function streamSong(req, res) {
     try {
       const song = await findRequestedSong(req, res, lookup);
       if (!song) return undefined;
       if (!song.is_active) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
 
+      // Managed media must come from a trusted adapter, never directly from public audio_url.
+      // An already-open HTTP response may finish; every new request rechecks eligibility.
       let source = null;
-
       if (song.managed) {
         if (hasManagedMediaAdapter(managedMedia)) {
           try {
@@ -126,17 +133,11 @@ export function createStreamSong({ lookup = findSongById, lookupLegacyAudio = fi
             source = null;
           }
         }
-        // Fallback sang URL nguồn cũ nếu bài managed chưa có bản ghi media trong storage mới
         if (!source && song.has_legacy_audio) {
-          const legacyUrl = song.legacy_audio_url ?? (await lookupLegacyAudio(song.song_id));
+          const legacyUrl = song._legacyAudioUrl ?? (await lookupLegacyAudio(song.song_id));
           if (legacyUrl) {
             try {
-              if (legacyUrl.startsWith('/')) {
-                const candidate = await resolveAudioSource({ ...song, audio_url: legacyUrl.replace(/^\/+/, '') });
-                if (candidate?.type === 'file') source = candidate;
-              } else {
-                source = await openLegacyManaged(legacyUrl);
-              }
+              source = await openLegacyManaged(legacyUrl);
             } catch {
               source = null;
             }

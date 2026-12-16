@@ -1,5 +1,6 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { demoSongs } from '../data/demoSongs.js';
+import { isSupportedLegacyManagedAudioUrl } from '../services/managedMediaAdapter.js';
 
 // Tra cứu bài hát cho trình phát (Group 040).
 // Thứ tự: bảng `songs` trên Supabase (khi đã cấu hình và đã có bảng) -> danh mục demo.
@@ -36,7 +37,7 @@ const normalizeLegacySourceUrl = (row) => {
   const raw = row.audio_url ?? row.file_url ?? null;
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  return /^(https?:\/\/|\/)/i.test(trimmed) ? trimmed : null;
+  return isSupportedLegacyManagedAudioUrl(trimmed) ? trimmed : null;
 };
 
 export function normalizeSong(row) {
