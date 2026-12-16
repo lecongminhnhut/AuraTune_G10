@@ -1,5 +1,9 @@
-import { useMemo, useState } from 'react'
-import { BarChart3, Music2 } from 'lucide-react'
+import { useState } from 'react'
+import { BarChart3, Music2, Users } from 'lucide-react'
+import AdminUsersPanel from './AdminUsersPanel.jsx'
+import AdminSongsPanel from './AdminSongsPanel.jsx'
+import AdminStatsPanel from './AdminStatsPanel.jsx'
+import { currentAuthIdentity } from '../../services/sessionApiClient.js'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import { Forbidden, LoginRequired, PageHeader, chipClass } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -15,13 +19,14 @@ export default function AdminPage() {
   const needle = normalizeText(query.trim())
   const tracks = store.allTracks
 
-  const totalPlays = useMemo(() => tracks.reduce((sum, track) => sum + track.playCount, 0), [tracks])
 
   if (!store.currentUser) return <LoginRequired description="Đăng nhập bằng tài khoản quản trị để tiếp tục." />
   if (store.currentUser.role !== 'admin') return <Forbidden description="Chỉ tài khoản quản trị đã được xác thực mới truy cập được trang này." />
 
   const filteredTracks = tracks.filter((track) => !needle || normalizeText(`${track.title} ${track.artist}`).includes(needle))
   const tabs = [
+    { id: 'users', label: 'Người dùng', icon: Users },
+    { id: 'moderation', label: 'Kiểm duyệt', icon: Music2 },
     { id: 'overview', label: 'Tổng quan', icon: BarChart3 },
     { id: 'content', label: 'Catalog bài hát', icon: Music2 },
   ]
@@ -37,14 +42,9 @@ export default function AdminPage() {
           {tab === 'content' && <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm kiếm…" aria-label="Tìm kiếm" className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none focus:border-violet-300/50 sm:w-60" />}
         </div>
 
-        {tab === 'overview' && (
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <AdminStat label="Nghệ sĩ trong catalog" value={format(store.artists.length)} hint="Tổng hợp từ bài hát trong database" />
-            <AdminStat label="Album trong catalog" value={format(store.albums.length)} hint="Tổng hợp từ bài hát trong database" />
-            <AdminStat label="Bài hát" value={format(tracks.length)} hint="Catalog đã tải từ database" />
-            <AdminStat label="Tổng lượt nghe" value={format(totalPlays)} hint="Theo số liệu bài hát trong catalog" />
-          </div>
-        )}
+        {tab === 'users' && <AdminUsersPanel key={currentAuthIdentity() || store.currentUser.id} />}
+        {tab === 'moderation' && <AdminSongsPanel key={currentAuthIdentity() || store.currentUser.id} />}
+        {tab === 'overview' && <AdminStatsPanel key={currentAuthIdentity() || store.currentUser.id} />}
 
         {tab === 'content' && (
           <section className="mt-6 overflow-hidden rounded-2xl border border-white/[0.06]">
@@ -57,16 +57,6 @@ export default function AdminPage() {
 
 
       </div>
-    </div>
-  )
-}
-
-function AdminStat({ label, value, hint }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-violet-400/[0.08] to-sky-300/[0.04] p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-white">{value}</p>
-      <p className="mt-1 text-[11px] text-zinc-500">{hint}</p>
     </div>
   )
 }

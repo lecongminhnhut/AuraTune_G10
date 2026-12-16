@@ -10,6 +10,7 @@ const validation = (details) => ({ success: false, message: 'Search query is inv
 
 export function createSearchController(repository = defaultRepository, semanticSearch = createSemanticSearchOrchestrator()) {
   return async (req, res) => {
+    res.set?.('Cache-Control','no-store');
     if (req.query.mode === 'semantic') {
       const allowedSemantic = new Set(['q', 'mode', 'limit', 'offset'])
       const details = Object.keys(req.query).filter((key) => !allowedSemantic.has(key)).map((field) => ({ field, issue: 'Unknown query parameter' }))

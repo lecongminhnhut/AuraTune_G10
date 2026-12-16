@@ -103,6 +103,12 @@ export async function login(req, res) {
       });
     }
 
+    if (user.is_banned) {
+      if (!user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
+        return res.status(401).json({success:false,message:'Email hoặc mật khẩu không chính xác.'});
+      }
+      return res.status(403).json({success:false,message:'Account is banned.',data:null,error:{code:'USER_BANNED',details:[]}});
+    }
     if (user.lockout_until) {
       const lockoutTime = new Date(user.lockout_until).getTime();
       const nowTime = Date.now();
@@ -174,7 +180,11 @@ export async function login(req, res) {
       }
     });
   } catch (error) {
-    console.error('Login error:', error);
+    if (error.code === 'P0403' || error.code === 'P0401') {
+      clearRefreshTokenCookie(res);
+      return res.status(error.code === 'P0403' ? 403 : 401).json({success:false,message:'Account or session is unavailable.',data:null,error:{code:error.code === 'P0403' ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
+    }
+    console.error('Login error:', error.code || 'INTERNAL_ERROR');
     return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng nhập.' });
   }
 }
@@ -324,7 +334,7 @@ export async function refreshSession(req, res) {
     if (!user || user.is_banned) {
       await db.updateSession(session.session_id, { is_revoked: true });
       clearRefreshTokenCookie(res);
-      return res.status(401).json({ status: 'error', message: 'Tài khoản không tồn tại hoặc đã bị khóa.' });
+      return res.status(user?.is_banned ? 403 : 401).json({success:false,message:'Tài khoản không tồn tại hoặc đã bị khóa.',data:null,error:{code:user?.is_banned ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
     }
 
     let newRefreshToken = refreshToken;
@@ -375,7 +385,11 @@ export async function refreshSession(req, res) {
       }
     });
   } catch (error) {
-    console.error('Refresh error:', error);
+    if (error.code === 'P0403' || error.code === 'P0401') {
+      clearRefreshTokenCookie(res);
+      return res.status(error.code === 'P0403' ? 403 : 401).json({success:false,message:'Account or session is unavailable.',data:null,error:{code:error.code === 'P0403' ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
+    }
+    console.error('Refresh error:', error.code || 'INTERNAL_ERROR');
     return res.status(500).json({ status: 'error', message: 'Lỗi làm mới token.' });
   }
 }

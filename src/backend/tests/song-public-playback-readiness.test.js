@@ -5,6 +5,25 @@ import { findSongById, listCatalogSongs } from '../repositories/songRepository.j
 
 const BIG_ID = '9007199254740993'
 
+test('catalog pages read only their database range plus one lookahead', async () => {
+  let queries=0,read=0
+  const rows=Array.from({length:4001},(_,i)=>({song_id:String(i+1)}))
+  const client={from(table){
+    assert.equal(table,'playable_catalog_songs')
+    return {select(){return this},is(){return this},order(){return this},async range(start,end){
+      queries++;const data=rows.slice(start,end+1);read+=data.length;return {data,error:null}
+    }}
+  }}
+  const ids=[]
+  for(let offset=0;;offset+=200){
+    const page=await listCatalogSongs({client,limit:200,offset})
+    ids.push(...page.songs.map(song=>song.song_id))
+    if(!page.hasMore)break
+  }
+  assert.equal(queries,21);assert.equal(read,4021)
+  assert.deepEqual(ids,rows.map(row=>row.song_id))
+})
+
 test('metadata lookup requests song_id as text before PostgREST can round a bigint', async () => {
   const selections = []
   const client = { from(table) {
@@ -45,8 +64,9 @@ test('catalog and metadata require a configured managed media adapter', async ()
   ]
   const client = { from(table) {
     if (table === 'artist_profile_public') return { select() { return this }, async in() { return { data: [{ id: '7' }], error: null } } }
-    assert.equal(table, 'songs')
-    return { select() { return this }, order() { return this }, async range() { return { data: rows, error: null } } }
+    assert.equal(table, 'playable_catalog_songs')
+    let legacyOnly=false
+    return { is() { legacyOnly=true; return this }, select() { return this }, order() { return this }, async range() { return { data: legacyOnly ? rows.filter(row=>row.management_artist_id==null) : rows, error: null } } }
   } }
   assert.deepEqual((await listCatalogSongs({ client })).songs.map((song) => song.song_id), ['1'])
   assert.deepEqual((await listCatalogSongs({ client, managedMediaReady: true })).songs.map((song) => song.song_id), ['1', '2'])

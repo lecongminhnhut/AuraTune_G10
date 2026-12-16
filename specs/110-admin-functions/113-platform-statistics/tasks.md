@@ -4,6 +4,17 @@ description: "Feature 113 Tasks with unresolved scope, data, API, session, lifec
 
 # Tasks: Feature 113 — Platform Statistics
 
+## Authorized implementation increment — 2026-12-14
+
+Historical planning gates below remain as their original review record; the user explicitly authorized independent implementation. Business decisions are not self-approved by engineering tests.
+
+- [x] F113-I01 Add strict database-authorized aggregate RPC and GET route, exact string counts and independent availability.
+- [x] F113-I02 Replace loaded-catalog Overview counters with session-aware backend Statistics, manual refresh, UTC+7 and stale-result protection.
+- [x] F113-I03 Fixture-test source completeness, retention, failure, precision, grants and Admin boundaries.
+- [x] F113-I04 Execute disposable PostgreSQL and Chromium acceptance plus regression suites/build; record [results](./implementation-results.md).
+- [ ] F113-I05 Owner approval of track inventory/hidden-removed mapping, locked-account and Artist-role hints, demo attribution and System scope; then implement approved definitions.
+- [ ] F113-I06 Independent shared-database deployment review and production-source acceptance.
+
 **Branch**: 110-admin-functions-plan-tasks | **Date**: 2026-11-09  
 **Performed by**: Codex, requested Tasks draft | **Reviewed by**: Not assigned; pending | **Edited by**: Codex
 

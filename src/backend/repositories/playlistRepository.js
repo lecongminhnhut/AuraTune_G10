@@ -82,7 +82,7 @@ export function createPlaylistRepository(client = supabase) {
       const { data: links, error } = await db.from('playlist_songs').select('song_id:song_id::text, sort_order, added_by_user_id, added_at').eq('playlist_id', id).order('sort_order').order('added_at');
       if (error) throw error;
       if (!links?.length) return [];
-      const catalog = await findSongsByIds(links.map((link) => String(link.song_id)));
+      const catalog = await findSongsByIds(links.map((link) => String(link.song_id)),{client:db});
       const contributorIds = [...new Set(links.map((link) => link.added_by_user_id).filter(Boolean))];
       let contributors = new Map();
       if (contributorIds.length) {

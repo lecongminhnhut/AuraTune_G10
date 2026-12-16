@@ -26,9 +26,8 @@ const failure = (message, code) => ({ success: false, message, data: null, error
 export function createHomeRouter(repository = homeRepository, { now = () => new Date() } = {}) {
   const router = Router();
 
-  // Charts and albums may be cached for 60 seconds. Featured artists use no-store, so a profile
-  // that was just hidden is not shown again from the browser cache.
-  const send = (res, message, data, { cache = 'public, max-age=60' } = {}) => {
+  // Newly loaded surfaces must observe current moderation/Artist eligibility.
+  const send = (res, message, data, { cache = 'no-store' } = {}) => {
     res.set('Cache-Control', cache);
     return res.status(200).json(success(message, data));
   };

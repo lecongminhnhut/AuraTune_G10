@@ -33,6 +33,10 @@ auratune/
 └── README.md                         ← Project root index
 ```
 
+## Backend deployment
+
+Apply [migration 019](src/database/migrations/019_playable_catalog.sql) to the target database before deploying the updated backend. `GET /api/v1/songs` requires the `public.playable_catalog_songs` view created by this migration. Verify that the endpoint returns HTTP 200 after deployment.
+
 ## Quick Links
 
 - [Team Contract & Rules](docs/management/team-contract.md)
