@@ -17,6 +17,7 @@ import { shareLink, shareMessage, trackSharePath } from './utils/share.js'
 import { sessionIdentity } from './services/sessionApiClient.js'
 import { playThresholdSeconds } from './utils/playback.js'
 import { MAX_QUEUE_ITEMS } from './utils/queue.js'
+import { isListenerPath } from './utils/listenerRoutes.js'
 
 const UNAVAILABLE_MESSAGE = 'Bài hát này hiện không khả dụng.'
 const QUEUE_FULL_MESSAGE = `Danh sách chờ đã đủ ${MAX_QUEUE_ITEMS} bài. Hãy xóa bớt bài rồi thêm lại.`
@@ -42,12 +43,13 @@ export default function App() {
 
 function AppShell() {
   const store = useStore()
-  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady: store.catalogLoaded })
+  const catalogReady = store.catalogLoaded && !store.catalogError
+  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady })
   const [catalogReadyForPlayback, setCatalogReadyForPlayback] = useState(false)
   useEffect(() => {
     // The player applies the catalog in its own effect. Publish readiness on the next render.
-    setCatalogReadyForPlayback(store.catalogLoaded)
-  }, [store.catalogLoaded])
+    setCatalogReadyForPlayback(catalogReady)
+  }, [catalogReady])
   const activePlaylist = player.playlistId ? store.findPlaylistById(player.playlistId) : null
   const playlistContext = activePlaylist && activePlaylist.trackIds?.includes(player.track.id) ? activePlaylist.title : (player.playlistId ? 'Danh sách chờ' : null)
   const [chatOpen, setChatOpen] = useState(false)
@@ -71,6 +73,9 @@ function AppShell() {
   // phiên đăng nhập có hiệu lực, vì currentUser có thể cập nhật sau lần chuyển trang.
   const { pathname } = useLocation()
   const authPage = isAuthPath(pathname)
+  const needsCatalog = !authPage && (isListenerPath(pathname) || pathname === '/ai-playlist' || chatOpen || fullScreenOpen || queueOpen)
+  const { ensureCatalog } = store
+  useEffect(() => { if (needsCatalog) ensureCatalog() }, [ensureCatalog, needsCatalog])
   useEffect(() => {
     if (!authPage) return
     closeFullScreen()
@@ -288,7 +293,7 @@ function AppShell() {
 
   const playerValue = {
     ...player,
-    catalogReadyForPlayback: store.catalogLoaded && catalogReadyForPlayback,
+    catalogReadyForPlayback: catalogReady && catalogReadyForPlayback,
     playTrack, playCollection, playAlbum, playSelectedTrack, playPlaylist, addToQueue, playNext, addManyToQueue,
     requestAddToPlaylist, share, requireLogin, openQueue, downloadTrack,
   }

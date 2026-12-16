@@ -149,7 +149,8 @@ export const formatTotalDuration = (seconds) => {
     const [catalogLoaded, setCatalogLoaded] = useState(false)
     // Group 020: the catalog load can fail; Home shows the error with "Thử lại" (021-FR-006..FR-008).
     const [catalogError, setCatalogError] = useState(null)
-    const [catalogRequest, setCatalogRequest] = useState(0)
+    const [catalogRequest, setCatalogRequest] = useState(null)
+    const catalogGeneration = useRef(0)
     const [remoteHistoryOwnerId, setRemoteHistoryOwnerId] = useState(null)
     const [remoteHistoryCursor, setRemoteHistoryCursor] = useState(null)
     const [remoteHistoryLoadingMore, setRemoteHistoryLoadingMore] = useState(false)
@@ -410,13 +411,20 @@ export const formatTotalDuration = (seconds) => {
   }, [])
 
   useEffect(() => {
+    if (catalogRequest == null) return undefined
     const controller = new AbortController()
+    const generation = catalogGeneration.current
+    const isCurrent = () => !controller.signal.aborted && generation === catalogGeneration.current
     fetchCatalogSongs({ signal: controller.signal })
-      .then((songs) => { setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean)); setCatalogError(null); setCatalogLoaded(true) })
+      .then((songs) => {
+        if (!isCurrent()) return
+        setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean))
+        setCatalogError(null)
+        setCatalogLoaded(true)
+      })
       .catch((error) => {
-        if (error.name !== 'AbortError') {
+        if (isCurrent() && error.name !== 'AbortError') {
           console.error('Catalog could not be loaded:', error.message)
-          setCatalogTracks([])
           setCatalogError(error.message || 'Không tải được kho nhạc.')
           setCatalogLoaded(true)
         }
@@ -424,10 +432,29 @@ export const formatTotalDuration = (seconds) => {
     return () => controller.abort()
   }, [catalogRequest])
 
+  const ensureCatalog = useCallback(() => setCatalogRequest((request) => request ?? 0), [])
+
   const reloadCatalog = useCallback(() => {
+    catalogGeneration.current++
     setCatalogLoaded(false)
     setCatalogError(null)
-    setCatalogRequest((request) => request + 1)
+    setCatalogRequest((request) => (request ?? -1) + 1)
+  }, [])
+
+  const invalidateCatalog = useCallback((songId) => {
+    if (songId) {
+      setState((previous) => {
+        const knownTracks = { ...previous.knownTracks }
+        delete knownTracks[songId]
+        return { ...previous, knownTracks }
+      })
+    }
+    albumRequestIds.current.clear()
+    setAlbumDetailsById({})
+    catalogGeneration.current++
+    setCatalogLoaded(false)
+    setCatalogError(null)
+    setCatalogRequest((request) => request == null ? null : request + 1)
   }, [])
 
   // Bài trong danh mục Supabase mà giao diện chưa biết (vd. bài đã thích từ Tìm kiếm): tải metadata một lần.
@@ -1222,7 +1249,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, reloadCatalog, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider,
