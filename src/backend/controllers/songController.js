@@ -111,26 +111,25 @@ async function openSongAudio(song, {
 
 // GET /api/v1/songs/:id/lyrics — Feature 044 (T031): time-stamped lines from `songs.lyrics`,
 // or plain lyrics when there are no time stamps; both empty when the song has no lyrics.
-export async function getSongLyrics(req, res) {
-  try {
-    const song = await findRequestedSong(req, res);
-    if (!song) return undefined;
-    if (!song.is_active) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
-    const { synced, plain } = parseLyrics(song.lyrics);
-    res.set('Cache-Control', 'public, max-age=300');
-    return res.json({
-      success: true,
-      data: {
-        song_id: song.song_id,
-        has_lyrics: synced.length > 0 || plain !== null,
-        synced,
-        plain,
-      },
-    });
-  } catch (error) {
-    return handleUnexpected(res, error);
-  }
+export function createGetSongLyrics({ lookup = findSongById } = {}) {
+  return async (req, res) => {
+    try {
+      res.set('Cache-Control', 'private, no-cache');
+      const song = await findRequestedSong(req, res, lookup);
+      if (!song) return undefined;
+      if (!song.is_active) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
+      const { synced, plain } = parseLyrics(song.lyrics);
+      return res.json({
+        success: true,
+        data: { song_id: song.song_id, has_lyrics: synced.length > 0 || plain !== null, synced, plain },
+      });
+    } catch (error) {
+      return handleUnexpected(res, error);
+    }
+  };
 }
+
+export const getSongLyrics = createGetSongLyrics();
 
 // GET|HEAD /api/v1/songs/:id/stream — hỗ trợ Range để tua và tải dần (200 / 206 / 416).
 export function createStreamSong({

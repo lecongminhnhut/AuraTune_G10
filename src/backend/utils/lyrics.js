@@ -30,7 +30,7 @@ function readTimeTags(line) {
 }
 
 function fromJson(text) {
-  if (!text.startsWith('[{')) return null;
+  if (!/^\[\s*\{/.test(text)) return null;
   try {
     const value = JSON.parse(text);
     if (!Array.isArray(value)) return null;
