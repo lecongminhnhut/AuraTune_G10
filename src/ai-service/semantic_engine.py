@@ -21,11 +21,13 @@ HYBRID_METADATA_WEIGHTS = {"vector": 0.7, "lexical": 0.3}
 HYBRID_LYRICS_WEIGHTS = {"vector": 0.85, "lexical": 0.15}
 METADATA_COLLECTION = "songs_metadata"
 LYRICS_COLLECTION = "songs_lyrics"
+DEFAULT_CHROMA_BATCH_SIZE = 500
 AUDIO_FIELDS = ["tempo", "bpm", "key", "mode", "energy", "valence", "danceability", "acousticness", "instrumentalness", "speechiness", "loudness", "liveness", "time_signature", "duration"]
 _LRC_TIMESTAMP_RE = re.compile(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]")
 _PUNCTUATION_RE = re.compile(r"[^\w\s]|_", re.UNICODE)
 _DURATION_MAX_RE = re.compile(r"(?:duoi|under|less than|<)\s*(\d+(?:\.\d+)?)\s*(phut|min|minute|minutes|giay|s|sec|seconds)\b")
 _DURATION_MIN_RE = re.compile(r"(?:tren|over|more than|>)\s*(\d+(?:\.\d+)?)\s*(phut|min|minute|minutes|giay|s|sec|seconds)\b")
+_DECIMAL_COMMA_RE = re.compile(r"(?<=\d),(?=\d)")
 
 _AUDIO_INTENT_RULES: list[tuple[tuple[str, ...], dict[str, float]]] = [
     (("khong loi", "instrumental", "no vocals", "nhac nen", "beat"), {"instrumentalness": 0.9}),
@@ -61,21 +63,31 @@ def _to_seconds(value: str, unit: str) -> float:
     return amount * 60.0 if unit.startswith(("phut", "min")) else amount
 
 
+def _normalize_duration_text(value: Any) -> str:
+    """Strip diacritics and collapse whitespace while preserving decimal points and < / >."""
+    cleaned = _LRC_TIMESTAMP_RE.sub(" ", str(value or ""))
+    text = unicodedata.normalize("NFD", cleaned)
+    stripped = "".join(c for c in text if unicodedata.category(c) != "Mn").lower().replace("đ", "d")
+    normalized_decimals = _DECIMAL_COMMA_RE.sub(".", stripped)
+    return re.sub(r"\s+", " ", normalized_decimals).strip()
+
+
 def extract_audio_intent(query: str) -> dict[str, float] | None:
     """Extract target audio-characteristic intent from a natural-language query."""
+    duration_text = _normalize_duration_text(query)
     q_norm = normalize(query)
-    if not q_norm:
+    if not q_norm and not duration_text:
         return None
     padded = f" {q_norm} "
     accum: dict[str, list[float]] = {}
 
-    max_match = _DURATION_MAX_RE.search(q_norm)
+    max_match = _DURATION_MAX_RE.search(duration_text)
     if max_match:
         accum.setdefault("duration_max", []).append(_to_seconds(max_match.group(1), max_match.group(2)))
     elif " ngan " in padded or " short " in padded:
         accum.setdefault("duration_max", []).append(180.0)
 
-    min_match = _DURATION_MIN_RE.search(q_norm)
+    min_match = _DURATION_MIN_RE.search(duration_text)
     if min_match:
         accum.setdefault("duration_min", []).append(_to_seconds(min_match.group(1), min_match.group(2)))
     elif " dai " in padded or " long " in padded:
@@ -307,6 +319,23 @@ class SemanticEngine:
         self._synced_meta_hashes: dict[str, str] = {}
         self._synced_lyrics_hashes: dict[str, str] = {}
         self._hashes_loaded = False
+        self.last_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
+
+    def _batch_size(self) -> int:
+        if self.client is None:
+            return DEFAULT_CHROMA_BATCH_SIZE
+        raw = None
+        getter = getattr(self.client, "get_max_batch_size", None)
+        if callable(getter):
+            try:
+                raw = getter()
+            except Exception:
+                raw = None
+        if raw is None:
+            raw = getattr(self.client, "max_batch_size", None)
+        if isinstance(raw, int) and raw > 0:
+            return raw
+        return DEFAULT_CHROMA_BATCH_SIZE
 
     @property
     def vector_enabled(self) -> bool:
@@ -373,51 +402,73 @@ class SemanticEngine:
             elif song_id in self._synced_lyrics_hashes:
                 lyrics_to_delete.append(song_id)
 
+        batch_size = self._batch_size()
+
         stale_meta_ids = [sid for sid in self._synced_meta_hashes if sid not in current_ids]
-        if stale_meta_ids:
-            self.metadata_collection.delete(ids=stale_meta_ids)
-            for sid in stale_meta_ids:
+        for start in range(0, len(stale_meta_ids), batch_size):
+            batch_ids = stale_meta_ids[start:start + batch_size]
+            self.metadata_collection.delete(ids=batch_ids)
+            for sid in batch_ids:
                 self._synced_meta_hashes.pop(sid, None)
-            stats["deleted"] += len(stale_meta_ids)
+            stats["deleted"] += len(batch_ids)
 
         stale_lyrics_ids = [sid for sid in self._synced_lyrics_hashes if sid not in current_ids]
         for sid in set(stale_lyrics_ids + lyrics_to_delete):
             self.lyrics_collection.delete(where={"song_id": sid})
             self._synced_lyrics_hashes.pop(sid, None)
 
-        if meta_to_upsert:
-            embeddings = self._encode_texts([doc for _, doc, _ in meta_to_upsert])
+        for start in range(0, len(meta_to_upsert), batch_size):
+            batch = meta_to_upsert[start:start + batch_size]
+            embeddings = self._encode_texts([doc for _, doc, _ in batch])
             self.metadata_collection.upsert(
-                ids=[sid for sid, _, _ in meta_to_upsert],
-                documents=[doc for _, doc, _ in meta_to_upsert],
+                ids=[sid for sid, _, _ in batch],
+                documents=[doc for _, doc, _ in batch],
                 embeddings=embeddings,
-                metadatas=[{"song_id": sid, "content_hash": h} for sid, _, h in meta_to_upsert],
+                metadatas=[{"song_id": sid, "content_hash": h} for sid, _, h in batch],
             )
-            for sid, _, h in meta_to_upsert:
+            for sid, _, h in batch:
                 self._synced_meta_hashes[sid] = h
-            stats["indexed_metadata"] = len(meta_to_upsert)
+            stats["indexed_metadata"] += len(batch)
 
         if lyrics_to_upsert:
-            chunk_ids: list[str] = []
-            chunk_docs: list[str] = []
-            chunk_metas: list[dict[str, Any]] = []
+            pending_chunks: list[tuple[str, str, dict[str, Any]]] = []
+            pending_songs: list[tuple[str, str]] = []
+
+            def flush_lyrics_batch() -> None:
+                if not pending_chunks:
+                    return
+                chunk_embeddings = self._encode_texts([doc for _, doc, _ in pending_chunks])
+                self.lyrics_collection.upsert(
+                    ids=[cid for cid, _, _ in pending_chunks],
+                    documents=[doc for _, doc, _ in pending_chunks],
+                    embeddings=chunk_embeddings,
+                    metadatas=[meta for _, _, meta in pending_chunks],
+                )
+                stats["indexed_lyrics_chunks"] += len(pending_chunks)
+                pending_chunks.clear()
+
             for sid, lhash, chunks in lyrics_to_upsert:
                 if sid in self._synced_lyrics_hashes:
                     self.lyrics_collection.delete(where={"song_id": sid})
-                for idx, chunk in enumerate(chunks):
-                    chunk_ids.append(f"{sid}::chunk::{idx}")
-                    chunk_docs.append(chunk)
-                    chunk_metas.append({"song_id": sid, "content_hash": lhash, "chunk_index": idx})
-            chunk_embeddings = self._encode_texts(chunk_docs)
-            self.lyrics_collection.upsert(
-                ids=chunk_ids,
-                documents=chunk_docs,
-                embeddings=chunk_embeddings,
-                metadatas=chunk_metas,
-            )
-            for sid, lhash, _ in lyrics_to_upsert:
-                self._synced_lyrics_hashes[sid] = lhash
-            stats["indexed_lyrics_chunks"] = len(chunk_ids)
+                song_chunks = [
+                    (f"{sid}::chunk::{idx}", chunk, {"song_id": sid, "content_hash": lhash, "chunk_index": idx})
+                    for idx, chunk in enumerate(chunks)
+                ]
+                for idx_start in range(0, len(song_chunks), batch_size):
+                    slice_chunks = song_chunks[idx_start:idx_start + batch_size]
+                    if pending_chunks and len(pending_chunks) + len(slice_chunks) > batch_size:
+                        flush_lyrics_batch()
+                        for done_sid, done_hash in pending_songs:
+                            self._synced_lyrics_hashes[done_sid] = done_hash
+                        pending_songs.clear()
+                    pending_chunks.extend(slice_chunks)
+                pending_songs.append((sid, lhash))
+
+            if pending_chunks:
+                flush_lyrics_batch()
+                for done_sid, done_hash in pending_songs:
+                    self._synced_lyrics_hashes[done_sid] = done_hash
+                pending_songs.clear()
 
         return stats
 
@@ -476,6 +527,7 @@ class SemanticEngine:
                 meta_vec_scores, lyrics_vec_scores = self._query_vector_scores(query, len(catalog))
             except Exception:
                 use_vector = False
+        self.last_search_mode = "semantic" if use_vector else "keyword_fallback"
 
         audio_intent = extract_audio_intent(query)
         scored: list[tuple[tuple[Any, ...], dict[str, Any]]] = []

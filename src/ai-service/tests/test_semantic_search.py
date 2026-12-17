@@ -34,6 +34,8 @@ class FakeCollection:
         }
 
     def upsert(self, ids, documents, embeddings, metadatas):
+        if len(ids) > getattr(self, "max_batch_size", 10_000):
+            raise ValueError(f"Batch size {len(ids)} exceeds max_batch_size {self.max_batch_size}")
         for doc_id, doc, emb, meta in zip(ids, documents, embeddings, metadatas):
             self.records[doc_id] = {"document": doc, "embedding": emb, "metadata": meta}
 
@@ -63,12 +65,19 @@ class FakeCollection:
 
 
 class FakeChromaClient:
-    def __init__(self):
+    def __init__(self, max_batch_size=None):
         self.collections = {}
+        self.max_batch_size = max_batch_size
+
+    def get_max_batch_size(self):
+        return self.max_batch_size if self.max_batch_size is not None else 5461
 
     def get_or_create_collection(self, name, metadata=None):
         if name not in self.collections:
-            self.collections[name] = FakeCollection(name)
+            col = FakeCollection(name)
+            if self.max_batch_size is not None:
+                col.max_batch_size = self.max_batch_size
+            self.collections[name] = col
         return self.collections[name]
 
 
@@ -217,6 +226,11 @@ class AudioSignalTests(unittest.TestCase):
             audio_similarity(extract_audio_intent("nhạc nhẹ nhàng"), upbeat),
         )
 
+    def test_duration_decimal_and_comparison_operators_preserved(self):
+        self.assertEqual(extract_audio_intent("under 2.5 minutes"), {"duration_max": 150.0})
+        self.assertEqual(extract_audio_intent("< 150 seconds"), {"duration_max": 150.0})
+        self.assertEqual(extract_audio_intent("trên 3,5 phút"), {"duration_min": 210.0})
+
 
 class SemanticVectorHybridTests(unittest.TestCase):
     def test_chunk_lyrics_strips_lrc_and_respects_max_words(self):
@@ -276,6 +290,22 @@ class SemanticVectorHybridTests(unittest.TestCase):
         catalog = [{"song_id": "1", "title": "Lofi Chill", "genre": "lofi", "album": "", "artist": "", "lyrics": None, "total_plays": 10}]
         results = engine.search("lofi chill", catalog)
         self.assertEqual([item["id"] for item in results], ["1"])
+        self.assertEqual(engine.last_search_mode, "keyword_fallback")
+
+    def test_sync_catalog_splits_upserts_within_chroma_batch_limit(self):
+        model = FakeEmbeddingModel()
+        client = FakeChromaClient(max_batch_size=3)
+        engine = SemanticEngine(model=model, client=client)
+        long_lyrics = "\n".join(f"line {i} sad rain night mood words" for i in range(12))
+        catalog = [
+            {"song_id": "1", "title": "Song 1", "genre": "ballad", "album": "", "artist": "A", "lyrics": long_lyrics},
+            {"song_id": "2", "title": "Song 2", "genre": "lofi", "album": "", "artist": "B", "lyrics": long_lyrics},
+        ]
+        stats = engine.sync_catalog(catalog)
+        self.assertGreaterEqual(stats["indexed_lyrics_chunks"], 6)
+        results = engine.search("sad rain", catalog)
+        self.assertEqual(len(results), 2)
+        self.assertEqual(engine.last_search_mode, "semantic")
 
 
 class SemanticCatalogAndEndpointTests(unittest.TestCase):
@@ -359,6 +389,17 @@ class SemanticCatalogAndEndpointTests(unittest.TestCase):
             third = main.semantic_catalog(ttl_seconds=0.08)
             self.assertEqual(reads, 2)
             self.assertEqual(third[0]["song_id"], "2")
+
+    def test_recommend_reports_keyword_fallback_when_vector_fails(self):
+        req = main.RecommendRequest(purpose="semantic_search", query="rain", limit=10, offset=0)
+        http_req = SimpleNamespace(headers={"X-Internal-Api-Key": "internal"})
+        broken_engine = SemanticEngine(model=None, client=None)
+        with patch.object(main, "semantic_engine", broken_engine), \
+                patch.object(main, "semantic_catalog", return_value=[{"song_id": "1", "title": "Rain", "genre": "lofi", "album": "", "artist": "", "lyrics": None}]), \
+                patch.object(main.settings, "INTERNAL_API_KEY", "internal"):
+            res = asyncio.run(main.recommend(req, http_req))
+        self.assertTrue(res["success"])
+        self.assertEqual(res["meta"]["search_mode"], "keyword_fallback")
 
 
 if __name__ == "__main__":

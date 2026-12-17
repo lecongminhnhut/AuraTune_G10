@@ -326,7 +326,8 @@ async def recommend(req: RecommendRequest, request: Request):
             return JSONResponse(status_code=401, content={"success": False, "message": "Internal API key is invalid", "data": None, "error": {"code": "UNAUTHORIZED", "details": []}})
         try:
             data = semantic_engine.search(req.query or "", semantic_catalog())
-            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": len(data), "offset": 0, "next_offset": None, "has_more": False}, "meta": {"search_mode": "semantic"}, "error": None}
+            search_mode = getattr(semantic_engine, "last_search_mode", "semantic")
+            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": len(data), "offset": 0, "next_offset": None, "has_more": False}, "meta": {"search_mode": search_mode}, "error": None}
         except HTTPError as error:
             print("Supabase 400 detail:", error.read().decode("utf-8"))
             return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
