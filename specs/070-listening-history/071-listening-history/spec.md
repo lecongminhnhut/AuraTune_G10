@@ -83,7 +83,7 @@ As a listener, I want to clear my listening history so that I can maintain my pr
 - **FR-007**: Users MUST be able to click any track entry in the history list to immediately replay the song.
 - **FR-008**: Users MUST be able to clear their entire listening history in one action ("Clear All History") after confirming via a confirmation modal dialog.
 - **FR-013**: Cleared history records MUST be completely excluded from AI recommendation inputs and personal statistics.
-- **FR-014**: Users MUST be able to delete one history entry; the backend MUST scope deletion to the authenticated owner and remove the event from history, statistics, and recommendation inputs.
+- **FR-014**: Users MUST be able to delete one history entry; the backend MUST scope deletion to the authenticated owner and remove the event from personal history, statistics, and recommendation inputs. Public play statistics MUST remain unchanged.
 - **FR-015**: The client MUST send one stable event UUID per qualifying playback session and reuse it on request retries; a distinct playback session MUST have a distinct event UUID.
 - **FR-009**: History data MUST be paginated (e.g., 20-50 items per page) to ensure fast retrieval and UI responsiveness.
 - **FR-011**: If the user has no history, the History page MUST display a dedicated empty state illustration with a "Start Listening" button leading to the Home page.
@@ -99,6 +99,14 @@ As a listener, I want to clear my listening history so that I can maintain my pr
     - `played_at` (Timestamp, defaults to current time)
     - `duration_listened` (Actual listened seconds)
     - `event_id` (Unique client-generated UUID per user for retry idempotency)
+
+- **Public Play Events (`public_play_events`)**:
+    - `event_id` (Primary Key and idempotency identity)
+    - `song_id` (Foreign Key to `songs`)
+    - `played_at` (Timestamp)
+    - Contains no listener identity and is retained independently of personal history deletion or purge.
+
+Each qualified playback is captured in this ledger atomically when its personal history record is inserted. Public charts aggregate this ledger only.
 
 ## Success Criteria *(mandatory)*
 

@@ -102,3 +102,6 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 - [ ] Review the prototype coverage and source decisions with the group owner.
 
 Results are pending. This document is a specification draft, not a test execution report.
+
+## Public play count behavior
+Deleting a personal history record removes it from listening_history and personal analytics/recommendation inputs only. The corresponding public_play_events row is retained, so public play counts and charts do not decrease.

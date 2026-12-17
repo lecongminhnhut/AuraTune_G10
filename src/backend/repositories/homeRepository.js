@@ -2,8 +2,8 @@ import { supabase as defaultClient } from '../../database/supabaseClient.js';
 import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
 
 // Group 020 (Home and Charts): reads for the Home sections and the Charts page.
-// listening_history is readable only by the backend (service role, migration 007), so play
-// counts are aggregated here and only totals per track leave the server.
+// Public play events are separate from user-managed listening history, so deleting personal
+// history cannot change public charts. Only totals per track leave the server.
 
 const PAGE_SIZE = 1000;
 const MAX_PLAY_ROWS = 50000;
@@ -43,12 +43,12 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       return wrap(() => listSongsByAlbumIds(albumIds, { client: requireClient() }));
     },
 
-    // song_id of every play since `since` (all plays when `since` is null).
+    // song_id of every public play since `since` (all plays when `since` is null).
     async listPlayRows(since = null) {
       const db = requireClient();
       const rows = [];
       for (let from = 0; from < MAX_PLAY_ROWS; from += PAGE_SIZE) {
-        let query = db.from('listening_history').select('song_id').order('history_id', { ascending: true });
+        let query = db.from('public_play_events').select('song_id').order('event_id', { ascending: true });
         if (since) query = query.gte('played_at', since.toISOString());
         const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
         if (error) throw new HomeDataError(error);
