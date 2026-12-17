@@ -120,7 +120,7 @@ export default function HistoryPage() {
       </PageHeader>
 
       <div className="px-5 sm:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-start gap-3">
           <div className="flex gap-2" role="tablist" aria-label="Chế độ xem">
             <button
               type="button"
@@ -156,7 +156,16 @@ export default function HistoryPage() {
               </button>
             ))}
           </div>
-          {tab === 'stats' && <button type="button" onClick={() => setStatsRefresh((value) => value + 1)} className={`${secondaryButton} ml-auto`}><RefreshCw size={13} /> Làm mới</button>}
+          <button
+            type="button"
+            onClick={() => setStatsRefresh((value) => value + 1)}
+            disabled={tab !== 'stats'}
+            aria-hidden={tab !== 'stats'}
+            tabIndex={tab === 'stats' ? 0 : -1}
+            className={`${secondaryButton} ml-auto ${tab === 'stats' ? '' : 'invisible pointer-events-none'}`}
+          >
+            <RefreshCw size={13} /> Làm mới
+          </button>
         </div>
 
         {tab === 'history' ? (
@@ -191,9 +200,8 @@ export default function HistoryPage() {
                             <span className="block truncate text-[11px] text-zinc-500">{track.artist}</span>
                           </span>
                           <span className="shrink-0 text-right text-[11px] text-zinc-500">
-                            {new Date(entry.playedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                            <span className="block">{entry.listened ? `nghe ${formatTotalDuration(entry.listened)}` : 'vừa phát'}</span>
-                            {track.duration ? <span className="block">bài {formatTotalDuration(Number(track.duration))}</span> : null}
+                            nghe lúc {new Date(entry.playedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                            <span className="block">{track.duration || '--:--'}</span>
                           </span>
                         </button>
                         <button
