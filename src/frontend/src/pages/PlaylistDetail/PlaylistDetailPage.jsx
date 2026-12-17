@@ -245,8 +245,8 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
 
 function CollaboratorsDialog({ playlist, onClose, onChanged }) {
   const store = useStore()
-  const [email, setEmail] = useState('')
   const [error, setError] = useState('')
+  const [inviteLink, setInviteLink] = useState('')
   const [collaborationEnabled, setCollaborationEnabled] = useState(Boolean(playlist.isCollaborative))
   const [updatingCollaboration, setUpdatingCollaboration] = useState(false)
   const current = playlist
@@ -255,22 +255,13 @@ function CollaboratorsDialog({ playlist, onClose, onChanged }) {
     ? current.collaboratorDetails
     : (current.collaborators ?? []).map((id) => store.state.users.find((user) => user.id === id)).filter(Boolean)
 
-  const invite = async (event) => {
-    event.preventDefault()
-    const result = await store.addCollaborator(playlist.id, email)
-    if (!result.ok) { setError(result.error); return }
-    store.toast(`${result.user.displayName} có thể cùng chỉnh sửa playlist này.`)
-    setEmail('')
-    setError('')
-    await onChanged()
-  }
-
   return (
     <Modal title="Playlist cộng tác" description="Người được mời có thể thêm, xóa và sắp xếp bài hát cùng bạn." onClose={onClose} labelledBy="collab-title">
       <label className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-200">
         Cho phép cộng tác
         <input type="checkbox" checked={collaborationEnabled} disabled={updatingCollaboration} onChange={async (event) => {
           const enabled = event.target.checked
+          if (!enabled && !window.confirm('Tắt cộng tác sẽ gỡ quyền truy cập của tất cả cộng tác viên khỏi playlist này. Bạn có muốn tiếp tục không?')) return
           setCollaborationEnabled(enabled)
           setUpdatingCollaboration(true)
           try { await store.updatePlaylist(playlist.id, { isCollaborative: enabled }); await onChanged() }
@@ -278,15 +269,19 @@ function CollaboratorsDialog({ playlist, onClose, onChanged }) {
           finally { setUpdatingCollaboration(false) }
         }} className="h-4 w-4 accent-violet-300 disabled:opacity-60" />
       </label>
-      <form onSubmit={invite} className="mt-4">
-        <label className="block text-xs font-semibold text-zinc-200">Mời bằng email
-          <div className="flex gap-2">
-            <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError('') }} placeholder="minhanh@example.com" className={inputClass} />
-            <button type="submit" disabled={!email.trim()} className={`${primaryButton} mt-2 h-11`}>Mời</button>
-          </div>
-        </label>
+      <div className="mt-3">
+        <button type="button" className={secondaryButton} onClick={async () => {
+          try {
+            const { token } = await playlistApi.createInviteLink(playlist.id)
+            const link = `${window.location.origin}/playlist-invitations?token=${encodeURIComponent(token)}`
+            await navigator.clipboard.writeText(link)
+            setInviteLink(link)
+            store.toast('Đã sao chép link mời.')
+          } catch (linkError) { setError(linkError.message || 'Không tạo được link mời.') }
+        }}>Sao chép link mời</button>
+        {inviteLink && <p className="mt-2 break-all text-xs text-zinc-400">Link có hiệu lực 7 ngày: {inviteLink}</p>}
         {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
-      </form>
+      </div>
       <div className="mt-5 space-y-1.5">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Cộng tác viên</p>
         {collaborators.length ? collaborators.map((user) => (
@@ -295,7 +290,7 @@ function CollaboratorsDialog({ playlist, onClose, onChanged }) {
             <div className="min-w-0 flex-1"><p className="truncate text-[13px] text-white">{user.displayName || user.display_name}</p><p className="truncate text-[11px] text-zinc-500">{user.email}</p></div>
             <button type="button" onClick={async () => { const result = await store.removeCollaborator(playlist.id, user.id); if (result !== false) { store.toast(`Đã gỡ ${user.display_name || user.displayName} khỏi playlist.`); await onChanged() } }} aria-label={`Gỡ ${user.display_name || user.displayName}`} className="rounded p-1 text-zinc-500 hover:text-rose-300"><X size={15} /></button>
           </div>
-        )) : <p className="text-xs text-zinc-500">Chưa có ai. Thử mời minhanh@example.com hoặc linh@example.com.</p>}
+        )) : <p className="text-xs text-zinc-500">Chưa có cộng tác viên.</p>}
       </div>
     </Modal>
   )
