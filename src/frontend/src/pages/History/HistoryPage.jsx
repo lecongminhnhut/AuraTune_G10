@@ -38,6 +38,7 @@ export default function HistoryPage() {
   const [loadingStats, setLoadingStats] = useState(false)
   const [statsError, setStatsError] = useState(null)
   const [statsRefresh, setStatsRefresh] = useState(0)
+  const [deletingHistoryId, setDeletingHistoryId] = useState(null)
 
   const history = store.library?.history || []
 
@@ -178,11 +179,11 @@ export default function HistoryPage() {
                   <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{group.label}</h2>
                   <ol className="mt-2 space-y-1">
                     {group.items.map(({ entry, track }) => (
-                      <li key={entry.id}>
+                      <li key={entry.id} className="flex items-center gap-1 rounded-lg transition hover:bg-white/[0.05]">
                         <button
                           type="button"
                           onClick={() => player.playTrack(track)}
-                          className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition hover:bg-white/[0.05]"
+                          className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left"
                         >
                           <TrackCover track={track} className="h-11 w-11 shrink-0 rounded-md" />
                           <span className="min-w-0 flex-1">
@@ -192,7 +193,23 @@ export default function HistoryPage() {
                           <span className="shrink-0 text-right text-[11px] text-zinc-500">
                             {new Date(entry.playedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                             <span className="block">{entry.listened ? `nghe ${formatTotalDuration(entry.listened)}` : 'vừa phát'}</span>
+                            {track.duration ? <span className="block">bài {formatTotalDuration(Number(track.duration))}</span> : null}
                           </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Xóa lượt nghe ${track.title}`}
+                          title="Xóa lượt nghe"
+                          disabled={deletingHistoryId === entry.id}
+                          onClick={async () => {
+                            setDeletingHistoryId(entry.id)
+                            const deleted = await store.deleteHistoryEntry?.(entry.id)
+                            if (deleted) store.toast?.('Đã xóa lượt nghe.')
+                            setDeletingHistoryId(null)
+                          }}
+                          className="mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-500 transition hover:bg-rose-400/10 hover:text-rose-300 disabled:opacity-50"
+                        >
+                          <Trash2 size={15} />
                         </button>
                       </li>
                     ))}
@@ -275,24 +292,24 @@ export default function HistoryPage() {
 
               <section className="grid gap-4 lg:grid-cols-2">
                 <DailyTrendChart days={dailyTrend} />
-                {statsData.totalPlays >= 5 ? <div className="rounded-2xl bg-white/[0.03] p-5">
+                <div className="rounded-2xl bg-white/[0.03] p-5">
                   <h2 className="text-base font-bold text-white">Top nghệ sĩ</h2>
-                  {(statsData.topArtists || []).length ? <ol className="mt-3 space-y-2">{statsData.topArtists.map((artist) => <li key={artist.artistId} className="flex justify-between gap-3 text-xs"><span className="truncate text-zinc-200">{artist.rank}. {artist.artistName}</span><span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span></li>)}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
-                </div> : <p className="rounded-2xl bg-white/[0.03] p-5 text-xs text-zinc-500">Nghe ít nhất 5 lượt hợp lệ để xem xếp hạng nghệ sĩ.</p>}
+                  {(statsData.topArtists || []).length ? <ArtistRanking artists={statsData.topArtists} /> : <p className="mt-3 text-xs text-zinc-500">Chưa có nghệ sĩ gắn với các lượt nghe.</p>}
+                </div>
               </section>
 
-              {statsData.totalPlays >= 5 && <section className="rounded-2xl bg-white/[0.03] p-5">
+              <section className="rounded-2xl bg-white/[0.03] p-5">
                 <h2 className="text-base font-bold text-white">Thể loại được nghe nhiều</h2>
                 <ol className="mt-3 flex flex-wrap gap-2">{(statsData.genreDistribution || []).map((genre) => <li key={genre.genreName} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-zinc-300">{genre.genreName} <span className="text-zinc-500">{genre.playsCount}</span></li>)}</ol>
-              </section>}
+              </section>
 
-              {statsData.totalPlays >= 5 && <section className="rounded-2xl bg-white/[0.03] p-5">
+              <section className="rounded-2xl bg-white/[0.03] p-5">
                 <h2 className="text-base font-bold text-white">Top bài hát</h2>
                 {(statsData.topTracks || []).length ? <ol className="mt-3 space-y-1">{statsData.topTracks.map((track) => {
                   const playable = store.findTrack?.(track.songId)
                   return <li key={track.songId}><button type="button" disabled={!playable} onClick={() => playable && player.playTrack(playable)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white/[0.05] disabled:opacity-60"><span className="w-5 text-xs text-zinc-500">{track.rank}</span><span className="min-w-0 flex-1 truncate text-xs text-zinc-200">{track.title || track.songId}<span className="ml-2 text-zinc-500">{track.artistName}</span></span><span className="text-xs text-zinc-500">{track.playsCount} lượt</span></button></li>
                 })}</ol> : <p className="mt-3 text-xs text-zinc-500">Chưa có bài hát phù hợp.</p>}
-              </section>}
+              </section>
             </div>
           ) : statsError ? (
             <div className="mt-8 text-center text-rose-400">{statsError}</div>
@@ -326,6 +343,28 @@ export default function HistoryPage() {
         </Modal>
       )}
     </div>
+  )
+}
+
+function ArtistRanking({ artists }) {
+  const renderArtist = (artist) => (
+    <li key={artist.artistKey || artist.artistId || artist.artistName} className="flex justify-between gap-3 text-xs">
+      <span className="truncate text-zinc-200">
+        {artist.rank}. {artist.artistId ? <Link to={'/artist/' + encodeURIComponent(artist.artistId)} className="hover:text-white">{artist.artistName}</Link> : artist.artistName}
+      </span>
+      <span className="shrink-0 text-zinc-500">{artist.formattedDuration} · {artist.playsCount} lượt</span>
+    </li>
+  )
+  return (
+    <>
+      <ol className="mt-3 space-y-2">{artists.slice(0, 5).map(renderArtist)}</ol>
+      {artists.length > 5 && (
+        <details className="mt-3 text-xs text-zinc-400">
+          <summary className="cursor-pointer hover:text-white">Xem thêm {artists.length - 5} nghệ sĩ</summary>
+          <ol className="mt-2 space-y-2">{artists.slice(5).map(renderArtist)}</ol>
+        </details>
+      )}
+    </>
   )
 }
 
