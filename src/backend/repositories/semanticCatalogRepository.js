@@ -24,8 +24,25 @@ const mapTrack = (row, aiReason = null) => {
   }
 }
 
-export function createSemanticCatalogRepository(client = defaultSupabase) {
-  const load = () => readPublicSongRows(client, select)
+export function createSemanticCatalogRepository(client = defaultSupabase, { cacheTtlMs = client === defaultSupabase ? 45_000 : 0 } = {}) {
+  let cachedRows = null
+  let cacheExpiresAt = 0
+  let inflightLoad = null
+  const load = async () => {
+    if (cacheTtlMs > 0 && cachedRows && Date.now() < cacheExpiresAt) return cachedRows
+    if (cacheTtlMs > 0 && inflightLoad) return inflightLoad
+    const pending = readPublicSongRows(client, select).then((rows) => {
+      if (cacheTtlMs > 0) {
+        cachedRows = rows
+        cacheExpiresAt = Date.now() + cacheTtlMs
+      }
+      return rows
+    }).finally(() => {
+      if (inflightLoad === pending) inflightLoad = null
+    })
+    if (cacheTtlMs > 0) inflightLoad = pending
+    return pending
+  }
   const page = (items, limit, offset) => {
     const data = items.slice(offset, offset + limit)
     const hasMore = offset + data.length < items.length
@@ -40,8 +57,8 @@ export function createSemanticCatalogRepository(client = defaultSupabase) {
     async getRows() {
       return load()
     },
-    async hydrate(results, limit, offset) {
-      const rows = await load()
+    async hydrate(results, limit, offset, { rows: preloadedRows } = {}) {
+      const rows = Array.isArray(preloadedRows) ? preloadedRows : await load()
       const byId = new Map(rows.map((row) => [String(row.song_id), row]))
       const mapped = results
         .map((item) => {
@@ -51,8 +68,8 @@ export function createSemanticCatalogRepository(client = defaultSupabase) {
         .filter(Boolean)
       return page(mapped, limit, offset)
     },
-    async fallback({ q, limit, offset }) {
-      const rows = await load()
+    async fallback({ q, limit, offset, rows: preloadedRows }) {
+      const rows = Array.isArray(preloadedRows) ? preloadedRows : await load()
       const normalized = String(q).toLocaleLowerCase('vi-VN').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       const results = rows
         .filter((row) => {

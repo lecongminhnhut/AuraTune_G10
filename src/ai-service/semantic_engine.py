@@ -1,31 +1,261 @@
-"""Self-hosted semantic search engine with optional MiniLM and Chroma acceleration."""
+"""Self-hosted semantic search engine with MiniLM, ChromaDB vector search, and lexical fallback."""
 
+import hashlib
 import re
 import unicodedata
-import os
 from pathlib import Path
 from typing import Any
 
 try:
     from sentence_transformers import SentenceTransformer
-except ImportError:
+except Exception:
     SentenceTransformer = None
 
 try:
     import chromadb
-except ImportError:
+except Exception:
     chromadb = None
 
 WEIGHTS = {"metadata": 0.3, "lyrics": 0.4, "audio": 0.3}
+HYBRID_METADATA_WEIGHTS = {"vector": 0.7, "lexical": 0.3}
+HYBRID_LYRICS_WEIGHTS = {"vector": 0.85, "lexical": 0.15}
+METADATA_COLLECTION = "songs_metadata"
+LYRICS_COLLECTION = "songs_lyrics"
 AUDIO_FIELDS = ["tempo", "bpm", "key", "mode", "energy", "valence", "danceability", "acousticness", "instrumentalness", "speechiness", "loudness", "liveness", "time_signature", "duration"]
+_LRC_TIMESTAMP_RE = re.compile(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]")
+_PUNCTUATION_RE = re.compile(r"[^\w\s]|_", re.UNICODE)
+_DURATION_MAX_RE = re.compile(r"(?:duoi|under|less than|<)\s*(\d+(?:\.\d+)?)\s*(phut|min|minute|minutes|giay|s|sec|seconds)\b")
+_DURATION_MIN_RE = re.compile(r"(?:tren|over|more than|>)\s*(\d+(?:\.\d+)?)\s*(phut|min|minute|minutes|giay|s|sec|seconds)\b")
+
+_AUDIO_INTENT_RULES: list[tuple[tuple[str, ...], dict[str, float]]] = [
+    (("khong loi", "instrumental", "no vocals", "nhac nen", "beat"), {"instrumentalness": 0.9}),
+    (("soi dong", "nang luong", "energetic", "upbeat", "workout", "gym", "nhay", "dance", "fast", "nhanh"), {"energy": 0.85, "tempo": 128.0}),
+    (("nhe nhang", "em diu", "chill", "calm", "gentle", "relax", "thu gian", "ngu", "sleep", "slow", "cham", "tap trung", "focus", "study", "lofi", "acoustic"), {"energy": 0.3, "tempo": 80.0, "acousticness": 0.7}),
+    (("buon", "sad", "melancholy", "co don", "tam trang", "mua"), {"valence": 0.25}),
+    (("vui", "happy", "tuoi sang", "cheerful", "joy"), {"valence": 0.8}),
+]
+
+_GENRE_AUDIO_PROFILES: dict[str, dict[str, float]] = {
+    "lofi": {"energy": 0.3, "tempo": 78.0, "acousticness": 0.7, "valence": 0.4},
+    "chill": {"energy": 0.35, "tempo": 82.0, "acousticness": 0.65, "valence": 0.5},
+    "ambient": {"energy": 0.2, "tempo": 70.0, "acousticness": 0.8, "valence": 0.45},
+    "instrumental": {"energy": 0.35, "tempo": 85.0, "acousticness": 0.8, "instrumentalness": 0.9},
+    "classical": {"energy": 0.35, "tempo": 85.0, "acousticness": 0.85, "instrumentalness": 0.9},
+    "soundtrack": {"energy": 0.4, "tempo": 90.0, "acousticness": 0.75, "instrumentalness": 0.85},
+    "ballad": {"energy": 0.35, "tempo": 76.0, "acousticness": 0.65, "valence": 0.3},
+    "indie": {"energy": 0.45, "tempo": 95.0, "acousticness": 0.55, "valence": 0.4},
+    "rnb": {"energy": 0.5, "tempo": 92.0, "valence": 0.5},
+    "vpop": {"energy": 0.65, "tempo": 112.0, "valence": 0.65},
+    "pop": {"energy": 0.65, "tempo": 112.0, "valence": 0.65},
+    "edm": {"energy": 0.85, "tempo": 128.0, "valence": 0.7},
+    "dance": {"energy": 0.85, "tempo": 125.0, "valence": 0.75},
+    "rock": {"energy": 0.85, "tempo": 130.0, "valence": 0.55},
+    "workout": {"energy": 0.9, "tempo": 132.0, "valence": 0.7},
+    "hiphop": {"energy": 0.75, "tempo": 100.0, "valence": 0.55},
+}
+_INSTRUMENTAL_GENRES = {"lofi", "ambient", "instrumental", "classical", "soundtrack", "chill"}
+
+
+def _to_seconds(value: str, unit: str) -> float:
+    amount = float(value)
+    return amount * 60.0 if unit.startswith(("phut", "min")) else amount
+
+
+def extract_audio_intent(query: str) -> dict[str, float] | None:
+    """Extract target audio-characteristic intent from a natural-language query."""
+    q_norm = normalize(query)
+    if not q_norm:
+        return None
+    padded = f" {q_norm} "
+    accum: dict[str, list[float]] = {}
+
+    max_match = _DURATION_MAX_RE.search(q_norm)
+    if max_match:
+        accum.setdefault("duration_max", []).append(_to_seconds(max_match.group(1), max_match.group(2)))
+    elif " ngan " in padded or " short " in padded:
+        accum.setdefault("duration_max", []).append(180.0)
+
+    min_match = _DURATION_MIN_RE.search(q_norm)
+    if min_match:
+        accum.setdefault("duration_min", []).append(_to_seconds(min_match.group(1), min_match.group(2)))
+    elif " dai " in padded or " long " in padded:
+        accum.setdefault("duration_min", []).append(270.0)
+
+    for keywords, targets in _AUDIO_INTENT_RULES:
+        if any(f" {kw} " in padded for kw in keywords):
+            for key, val in targets.items():
+                accum.setdefault(key, []).append(val)
+
+    if not accum:
+        return None
+    return {key: sum(vals) / len(vals) for key, vals in accum.items()}
+
+
+def _to_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+        return num if num == num else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _extract_song_audio(row: dict[str, Any]) -> dict[str, float]:
+    """Read explicit audio fields from a catalog row, filling missing traits with genre/lyrics proxies."""
+    audio: dict[str, float] = {}
+    for field in AUDIO_FIELDS:
+        val = _to_float(row.get(field))
+        if val is not None:
+            audio[field] = val
+    if "tempo" not in audio and "bpm" in audio:
+        audio["tempo"] = audio["bpm"]
+
+    genre_key = re.sub(r"[^a-z0-9]", "", normalize(row.get("genre") or ""))
+    for key, val in _GENRE_AUDIO_PROFILES.get(genre_key, {}).items():
+        audio.setdefault(key, val)
+
+    if "instrumentalness" not in audio:
+        if str(row.get("lyrics") or "").strip():
+            audio["instrumentalness"] = 0.05
+        elif genre_key in _INSTRUMENTAL_GENRES:
+            audio["instrumentalness"] = 0.85
+
+    return audio
+
+
+def audio_similarity(audio_intent: dict[str, float] | None, row: dict[str, Any]) -> float | None:
+    """Compute similarity in [0.0, 1.0] between query audio intent and song audio attributes."""
+    if not audio_intent:
+        return None
+    song_audio = _extract_song_audio(row)
+    if not song_audio:
+        return None
+
+    scores: list[float] = []
+    for key, target in audio_intent.items():
+        if key == "duration_max" and "duration" in song_audio:
+            dur = song_audio["duration"]
+            scores.append(1.0 if dur <= target else max(0.0, 1.0 - (dur - target) / max(60.0, target * 0.5)))
+        elif key == "duration_min" and "duration" in song_audio:
+            dur = song_audio["duration"]
+            scores.append(1.0 if dur >= target else max(0.0, 1.0 - (target - dur) / max(60.0, target * 0.5)))
+        elif key == "tempo" and "tempo" in song_audio:
+            scores.append(max(0.0, 1.0 - abs(song_audio["tempo"] - target) / 60.0))
+        elif key in song_audio:
+            scores.append(max(0.0, min(1.0, 1.0 - abs(song_audio[key] - target))))
+
+    return sum(scores) / len(scores) if scores else None
+
+
+def _content_hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _strip_lrc(value: Any) -> str:
+    return _LRC_TIMESTAMP_RE.sub(" ", str(value or "")).strip()
+
+
+def _chunk_lyrics(lyrics: Any, max_words: int = 45, overlap_words: int = 10) -> list[str]:
+    """Split lyrics into stanza/line-aware chunks within MiniLM's token window."""
+    cleaned = _strip_lrc(lyrics)
+    if not cleaned:
+        return []
+    lines = [re.sub(r"\s+", " ", line).strip() for line in cleaned.splitlines()]
+    lines = [line for line in lines if line]
+    if not lines:
+        return []
+
+    chunks: list[str] = []
+    current_words: list[str] = []
+    step = max(1, max_words - overlap_words)
+
+    for line in lines:
+        words = line.split()
+        if len(words) > max_words:
+            if current_words:
+                chunks.append(" ".join(current_words))
+                current_words = []
+            for start in range(0, len(words), step):
+                window = words[start:start + max_words]
+                if window:
+                    chunks.append(" ".join(window))
+                if start + max_words >= len(words):
+                    break
+            continue
+
+        if current_words and len(current_words) + len(words) > max_words:
+            chunks.append(" ".join(current_words))
+            current_words = current_words[-overlap_words:] if overlap_words > 0 else []
+        current_words.extend(words)
+
+    if current_words:
+        chunks.append(" ".join(current_words))
+    return chunks
+
+
+def _format_metadata_document(row: dict[str, Any]) -> str:
+    parts = [str(row.get(key) or "").strip() for key in ("title", "artist", "album", "genre")]
+    return " | ".join(part for part in parts if part)
+
 
 def normalize(value: Any) -> str:
-    text = unicodedata.normalize("NFD", str(value or ""))
-    return re.sub(r"\s+", " ", "".join(c for c in text if unicodedata.category(c) != "Mn").lower()).strip()
+    """Strip LRC timestamps, diacritics, đ->d, punctuation, and extra whitespace."""
+    cleaned = _LRC_TIMESTAMP_RE.sub(" ", str(value or ""))
+    text = unicodedata.normalize("NFD", cleaned)
+    stripped = "".join(c for c in text if unicodedata.category(c) != "Mn").lower().replace("đ", "d")
+    no_punct = _PUNCTUATION_RE.sub(" ", stripped)
+    return re.sub(r"\s+", " ", no_punct).strip()
+
 
 def token_similarity(query: str, value: str) -> float:
-    left, right = set(normalize(query).split()), set(normalize(value).split())
-    return len(left & right) / len(left | right) if left and right else 0.0
+    """Score short metadata strings using query coverage blended with Jaccard overlap."""
+    q_norm, v_norm = normalize(query), normalize(value)
+    left, right = set(q_norm.split()), set(v_norm.split())
+    if not left or not right:
+        return 0.0
+    inter = len(left & right)
+    if inter == 0:
+        return 0.0
+    coverage = inter / len(left)
+    jaccard = inter / len(left | right)
+    return 0.7 * coverage + 0.3 * jaccard
+
+
+def lyrics_similarity(query: str, value: str) -> float:
+    """Score long lyrics by query-token coverage plus exact contiguous phrase bonus."""
+    q_norm, v_norm = normalize(query), normalize(value)
+    left, right = set(q_norm.split()), set(v_norm.split())
+    if not left or not right:
+        return 0.0
+    inter = len(left & right)
+    if inter == 0:
+        return 0.0
+    coverage = inter / len(left)
+    phrase_bonus = 1.0 if (len(left) == 1 or q_norm in v_norm) else 0.0
+    return 0.85 * coverage + 0.15 * phrase_bonus
+
+
+def _natural_id_key(value: Any) -> list[tuple[int, int | str]]:
+    """Produce a natural sort key matching JS localeCompare(..., { numeric: true })."""
+    return [
+        (0, int(part)) if part.isdigit() else (1, part)
+        for part in re.split(r"(\d+)", str(value))
+        if part
+    ]
+
+
+def _play_count_key(row: dict[str, Any]) -> tuple[bool, float]:
+    """Order by total_plays DESC with missing/invalid play counts placed last."""
+    raw = row.get("total_plays")
+    if raw is None or isinstance(raw, bool):
+        return (True, 0.0)
+    try:
+        plays = float(raw)
+    except (TypeError, ValueError):
+        return (True, 0.0)
+    return (False, -plays)
+
 
 def combine_dimensions(dimensions: dict[str, float | None]) -> float:
     available = [(key, value) for key, value in dimensions.items() if value is not None]
@@ -35,24 +265,249 @@ def combine_dimensions(dimensions: dict[str, float | None]) -> float:
     return sum(value * WEIGHTS[key] / total for key, value in available)
 
 class SemanticEngine:
-    def __init__(self) -> None:
-        try:
-            self.model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2") if SentenceTransformer else None
-        except Exception:
-            self.model = None
-        try:
-            self.client = chromadb.PersistentClient(path=str(Path(__file__).resolve().parent / ".chroma")) if chromadb else None
-        except Exception:
-            self.client = None
+    def __init__(
+        self,
+        chroma_path: str | Path | None = None,
+        model: Any = None,
+        client: Any = None,
+    ) -> None:
+        self.chroma_path = Path(chroma_path) if chroma_path else Path(__file__).resolve().parent / ".chroma"
+        if model is not None:
+            self.model = model
+        else:
+            try:
+                self.model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2") if SentenceTransformer else None
+            except Exception:
+                self.model = None
 
-    def search(self, query: str, catalog: list[dict[str, Any]], limit: int, offset: int) -> list[dict[str, Any]]:
-        results = []
+        if client is not None:
+            self.client = client
+        else:
+            try:
+                self.client = chromadb.PersistentClient(path=str(self.chroma_path)) if chromadb else None
+            except Exception:
+                self.client = None
+
+        self.metadata_collection = None
+        self.lyrics_collection = None
+        if self.client is not None:
+            try:
+                self.metadata_collection = self.client.get_or_create_collection(
+                    name=METADATA_COLLECTION,
+                    metadata={"hnsw:space": "cosine"},
+                )
+                self.lyrics_collection = self.client.get_or_create_collection(
+                    name=LYRICS_COLLECTION,
+                    metadata={"hnsw:space": "cosine"},
+                )
+            except Exception:
+                self.metadata_collection = None
+                self.lyrics_collection = None
+
+        self._synced_meta_hashes: dict[str, str] = {}
+        self._synced_lyrics_hashes: dict[str, str] = {}
+        self._hashes_loaded = False
+
+    @property
+    def vector_enabled(self) -> bool:
+        return (
+            self.model is not None
+            and self.metadata_collection is not None
+            and self.lyrics_collection is not None
+        )
+
+    def _ensure_hashes_loaded(self) -> None:
+        if self._hashes_loaded or not self.vector_enabled:
+            return
+        try:
+            meta_existing = self.metadata_collection.get(include=["metadatas"])
+            for doc_id, meta in zip(meta_existing.get("ids") or [], meta_existing.get("metadatas") or []):
+                if meta and meta.get("content_hash"):
+                    self._synced_meta_hashes[str(doc_id)] = str(meta["content_hash"])
+
+            lyrics_existing = self.lyrics_collection.get(include=["metadatas"])
+            for meta in lyrics_existing.get("metadatas") or []:
+                if meta and meta.get("song_id") and meta.get("content_hash"):
+                    self._synced_lyrics_hashes[str(meta["song_id"])] = str(meta["content_hash"])
+            self._hashes_loaded = True
+        except Exception:
+            self._synced_meta_hashes.clear()
+            self._synced_lyrics_hashes.clear()
+
+    def _encode_texts(self, texts: list[str]) -> list[list[float]]:
+        if not texts or self.model is None:
+            return []
+        embeddings = self.model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
+        return [emb.tolist() if hasattr(emb, "tolist") else list(emb) for emb in embeddings]
+
+    def sync_catalog(self, catalog: list[dict[str, Any]]) -> dict[str, int]:
+        """Incrementally sync catalog metadata and chunked lyrics into ChromaDB."""
+        stats = {"indexed_metadata": 0, "indexed_lyrics_chunks": 0, "deleted": 0}
+        if not self.vector_enabled:
+            return stats
+
+        self._ensure_hashes_loaded()
+        current_ids: set[str] = set()
+        meta_to_upsert: list[tuple[str, str, str]] = []
+        lyrics_to_upsert: list[tuple[str, str, list[str]]] = []
+        lyrics_to_delete: list[str] = []
+
         for row in catalog:
+            song_id = str(row["song_id"])
+            current_ids.add(song_id)
+
+            meta_doc = _format_metadata_document(row)
+            meta_hash = _content_hash(meta_doc)
+            if self._synced_meta_hashes.get(song_id) != meta_hash:
+                meta_to_upsert.append((song_id, meta_doc or song_id, meta_hash))
+
+            raw_lyrics = str(row.get("lyrics") or "").strip()
+            if raw_lyrics:
+                lyrics_hash = _content_hash(raw_lyrics)
+                if self._synced_lyrics_hashes.get(song_id) != lyrics_hash:
+                    chunks = _chunk_lyrics(raw_lyrics)
+                    if chunks:
+                        lyrics_to_upsert.append((song_id, lyrics_hash, chunks))
+                    elif song_id in self._synced_lyrics_hashes:
+                        lyrics_to_delete.append(song_id)
+            elif song_id in self._synced_lyrics_hashes:
+                lyrics_to_delete.append(song_id)
+
+        stale_meta_ids = [sid for sid in self._synced_meta_hashes if sid not in current_ids]
+        if stale_meta_ids:
+            self.metadata_collection.delete(ids=stale_meta_ids)
+            for sid in stale_meta_ids:
+                self._synced_meta_hashes.pop(sid, None)
+            stats["deleted"] += len(stale_meta_ids)
+
+        stale_lyrics_ids = [sid for sid in self._synced_lyrics_hashes if sid not in current_ids]
+        for sid in set(stale_lyrics_ids + lyrics_to_delete):
+            self.lyrics_collection.delete(where={"song_id": sid})
+            self._synced_lyrics_hashes.pop(sid, None)
+
+        if meta_to_upsert:
+            embeddings = self._encode_texts([doc for _, doc, _ in meta_to_upsert])
+            self.metadata_collection.upsert(
+                ids=[sid for sid, _, _ in meta_to_upsert],
+                documents=[doc for _, doc, _ in meta_to_upsert],
+                embeddings=embeddings,
+                metadatas=[{"song_id": sid, "content_hash": h} for sid, _, h in meta_to_upsert],
+            )
+            for sid, _, h in meta_to_upsert:
+                self._synced_meta_hashes[sid] = h
+            stats["indexed_metadata"] = len(meta_to_upsert)
+
+        if lyrics_to_upsert:
+            chunk_ids: list[str] = []
+            chunk_docs: list[str] = []
+            chunk_metas: list[dict[str, Any]] = []
+            for sid, lhash, chunks in lyrics_to_upsert:
+                if sid in self._synced_lyrics_hashes:
+                    self.lyrics_collection.delete(where={"song_id": sid})
+                for idx, chunk in enumerate(chunks):
+                    chunk_ids.append(f"{sid}::chunk::{idx}")
+                    chunk_docs.append(chunk)
+                    chunk_metas.append({"song_id": sid, "content_hash": lhash, "chunk_index": idx})
+            chunk_embeddings = self._encode_texts(chunk_docs)
+            self.lyrics_collection.upsert(
+                ids=chunk_ids,
+                documents=chunk_docs,
+                embeddings=chunk_embeddings,
+                metadatas=chunk_metas,
+            )
+            for sid, lhash, _ in lyrics_to_upsert:
+                self._synced_lyrics_hashes[sid] = lhash
+            stats["indexed_lyrics_chunks"] = len(chunk_ids)
+
+        return stats
+
+    def _query_vector_scores(self, query: str, catalog_size: int) -> tuple[dict[str, float], dict[str, float]]:
+        query_embedding = self._encode_texts([query])[0]
+        meta_scores: dict[str, float] = {}
+        lyrics_scores: dict[str, float] = {}
+
+        meta_count = self.metadata_collection.count()
+        if meta_count > 0:
+            meta_res = self.metadata_collection.query(
+                query_embeddings=[query_embedding],
+                n_results=min(meta_count, max(50, catalog_size)),
+                include=["distances", "metadatas"],
+            )
+            for meta, dist in zip((meta_res.get("metadatas") or [[]])[0], (meta_res.get("distances") or [[]])[0]):
+                if meta and meta.get("song_id") is not None and dist is not None:
+                    sim = max(0.0, min(1.0, 1.0 - float(dist)))
+                    sid = str(meta["song_id"])
+                    if sim > meta_scores.get(sid, 0.0):
+                        meta_scores[sid] = sim
+
+        lyrics_count = self.lyrics_collection.count()
+        if lyrics_count > 0:
+            lyrics_res = self.lyrics_collection.query(
+                query_embeddings=[query_embedding],
+                n_results=min(lyrics_count, max(100, catalog_size * 4)),
+                include=["distances", "metadatas"],
+            )
+            for meta, dist in zip((lyrics_res.get("metadatas") or [[]])[0], (lyrics_res.get("distances") or [[]])[0]):
+                if meta and meta.get("song_id") is not None and dist is not None:
+                    sim = max(0.0, min(1.0, 1.0 - float(dist)))
+                    sid = str(meta["song_id"])
+                    if sim > lyrics_scores.get(sid, 0.0):
+                        lyrics_scores[sid] = sim
+
+        return meta_scores, lyrics_scores
+
+    def search(
+        self,
+        query: str,
+        catalog: list[dict[str, Any]],
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Score and rank catalog tracks via ChromaDB hybrid search or lexical fallback."""
+        if not normalize(query) or not catalog:
+            return []
+
+        meta_vec_scores: dict[str, float] = {}
+        lyrics_vec_scores: dict[str, float] = {}
+        use_vector = self.vector_enabled
+        if use_vector:
+            try:
+                self.sync_catalog(catalog)
+                meta_vec_scores, lyrics_vec_scores = self._query_vector_scores(query, len(catalog))
+            except Exception:
+                use_vector = False
+
+        audio_intent = extract_audio_intent(query)
+        scored: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+        for row in catalog:
+            song_id = str(row["song_id"])
             metadata = " ".join(str(row.get(key) or "") for key in ("title", "genre", "album", "artist"))
             lyrics = row.get("lyrics")
-            dimensions = {"metadata": token_similarity(query, metadata), "lyrics": token_similarity(query, lyrics) if lyrics else None, "audio": None}
-            score = combine_dimensions(dimensions)
+            has_lyrics = bool(str(lyrics or "").strip())
+
+            meta_lex = token_similarity(query, metadata)
+            if use_vector:
+                meta_score = (
+                    HYBRID_METADATA_WEIGHTS["vector"] * meta_vec_scores.get(song_id, 0.0)
+                    + HYBRID_METADATA_WEIGHTS["lexical"] * meta_lex
+                )
+                lyrics_score = (
+                    HYBRID_LYRICS_WEIGHTS["vector"] * lyrics_vec_scores.get(song_id, 0.0)
+                    + HYBRID_LYRICS_WEIGHTS["lexical"] * lyrics_similarity(query, lyrics)
+                ) if has_lyrics else None
+            else:
+                meta_score = meta_lex
+                lyrics_score = lyrics_similarity(query, lyrics) if has_lyrics else None
+
+            audio_score = audio_similarity(audio_intent, row)
+            score = combine_dimensions({"metadata": meta_score, "lyrics": lyrics_score, "audio": audio_score})
             if score > 0:
-                results.append({"id": str(row["song_id"]), "score": score, "ai_reason": None})
-        results.sort(key=lambda item: (-item["score"], item["id"]))
-        return results[offset:offset + limit]
+                sort_key = (-score, *_play_count_key(row), _natural_id_key(song_id))
+                scored.append((sort_key, {"id": song_id, "score": score, "ai_reason": None}))
+
+        scored.sort(key=lambda entry: entry[0])
+        results = [item for _, item in scored]
+        start = max(0, offset)
+        if limit is None:
+            return results[start:]
+        return results[start:start + limit]

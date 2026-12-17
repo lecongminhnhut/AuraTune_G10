@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
 import json
 import re
+import threading
+import time
 import unicodedata
 from urllib.parse import quote
 from urllib.request import Request as UrlRequest, urlopen
@@ -19,7 +21,7 @@ from config import settings
 from agent import stream_agent, stream_workflow, get_gemini_client
 from playlist_generator import PlaylistGenerationUnavailable, gemini_caller, generate_playlist as generate_ai_playlist, load_supabase_catalog
 from tools import CATALOG_TRACKS, CATALOG_PLAYLISTS
-from semantic_engine import SemanticEngine
+from semantic_engine import AUDIO_FIELDS, SemanticEngine
 from recommendations import (MoodMatch, PreferenceSignals, RecommendationCatalog, rank_mood, rank_personalized)
 
 app = FastAPI(
@@ -54,31 +56,156 @@ class RecommendRequest(BaseModel):
 
 semantic_engine = SemanticEngine()
 
-def semantic_catalog() -> list[dict[str, Any]]:
-    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
-        return []
+
+@app.on_event("startup")
+async def preindex_semantic_catalog() -> None:
+    try:
+        catalog = semantic_catalog()
+        if catalog:
+            semantic_engine.sync_catalog(catalog)
+    except Exception as error:
+        print(f"Semantic pre-index skipped on startup: {error!r}")
+
+def _supabase_rest_context() -> tuple[str, dict[str, str]]:
     base = settings.SUPABASE_URL.rstrip("/")
     endpoint = base if base.endswith("/rest/v1") else f"{base}/rest/v1"
-    select = "song_id,title,genre,lyrics,albums(title,artists(name))"
-    request = UrlRequest(f"{endpoint}/songs?select={quote(select)}", headers={"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"})
-    with urlopen(request, timeout=3.0) as response:
-        rows = json.loads(response.read().decode("utf-8"))
-    def relation(value: Any) -> dict[str, Any]:
-        if isinstance(value, list):
-            return value[0] if value and isinstance(value[0], dict) else {}
-        return value if isinstance(value, dict) else {}
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+    }
+    return endpoint, headers
 
-    return [
-        {
-            "song_id": row.get("song_id"),
-            "title": row.get("title"),
-            "genre": row.get("genre"),
-            "lyrics": row.get("lyrics"),
-            "album": relation(row.get("albums")).get("title", ""),
-            "artist": relation(relation(row.get("albums")).get("artists")).get("name", ""),
+
+def _read_supabase_pages(
+    endpoint: str,
+    headers: dict[str, str],
+    table: str,
+    select: str,
+    extra: str = "",
+    timeout: float = 2.5,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    offset = 0
+    order_col = "song_id" if table == "songs" else "id"
+    while True:
+        url = f"{endpoint}/{table}?select={quote(select)}&order={order_col}.asc&limit=500&offset={offset}{extra}"
+        request = UrlRequest(url, headers=headers)
+        with urlopen(request, timeout=timeout) as response:
+            page = json.loads(response.read().decode("utf-8"))
+        rows.extend(page)
+        if len(page) < 500:
+            return rows
+        offset += 500
+
+
+def _read_public_artist_ids(
+    endpoint: str,
+    headers: dict[str, str],
+    songs: list[dict[str, Any]],
+    timeout: float = 2.5,
+) -> set[str]:
+    if not any((row.get("manager_ref") or row.get("management_artist_id")) is not None for row in songs):
+        return set()
+    try:
+        return {
+            str(row["id"])
+            for row in _read_supabase_pages(endpoint, headers, "artist_profile_public", "id", timeout=timeout)
         }
-        for row in rows
-    ]
+    except HTTPError as error:
+        try:
+            code = json.loads(error.read().decode("utf-8")).get("code")
+        except (ValueError, UnicodeDecodeError):
+            code = None
+        if code not in {"PGRST205", "42P01"}:
+            raise
+        return set()
+
+
+def _is_available_song(row: dict[str, Any]) -> bool:
+    return (
+        row.get("is_active") is not False
+        and not row.get("deleted_at")
+        and not row.get("admin_restricted")
+        and str(row.get("status") or "").lower() not in {"hidden", "inactive", "deleted"}
+    )
+
+
+SEMANTIC_CATALOG_TTL_SECONDS = 45.0
+_semantic_catalog_lock = threading.Lock()
+_semantic_catalog_cache: dict[str, Any] = {"rows": None, "expires_at": 0.0}
+
+
+def invalidate_semantic_catalog_cache() -> None:
+    with _semantic_catalog_lock:
+        _semantic_catalog_cache["rows"] = None
+        _semantic_catalog_cache["expires_at"] = 0.0
+
+
+def semantic_catalog(ttl_seconds: float = SEMANTIC_CATALOG_TTL_SECONDS) -> list[dict[str, Any]]:
+    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
+        return []
+    now = time.monotonic()
+    with _semantic_catalog_lock:
+        if ttl_seconds > 0 and _semantic_catalog_cache["rows"] is not None and now < _semantic_catalog_cache["expires_at"]:
+            return _semantic_catalog_cache["rows"]
+
+        endpoint, headers = _supabase_rest_context()
+
+        rows: list[dict[str, Any]] = []
+        last_http_error: HTTPError | None = None
+        # Probe embedded relations from richest to minimal so missing lyrics/artists relations never 400.
+        for select in ("*,albums(title,artists(name))", "*,albums(title)", "*"):
+            try:
+                rows = _read_supabase_pages(endpoint, headers, "songs", select, timeout=3.0)
+                last_http_error = None
+                break
+            except HTTPError as error:
+                if error.code != 400:
+                    raise
+                last_http_error = error
+        if last_http_error is not None:
+            raise last_http_error
+
+        public_artist_ids = _read_public_artist_ids(endpoint, headers, rows, timeout=3.0)
+
+        def relation(value: Any) -> dict[str, Any]:
+            if isinstance(value, list):
+                return value[0] if value and isinstance(value[0], dict) else {}
+            return value if isinstance(value, dict) else {}
+
+        def is_public_semantic_song(row: dict[str, Any]) -> bool:
+            if not _is_available_song(row):
+                return False
+            manager_id = row.get("manager_ref") or row.get("management_artist_id")
+            return manager_id is None or (
+                row.get("artist_preference") == "active" and str(manager_id) in public_artist_ids
+            )
+
+        catalog: list[dict[str, Any]] = []
+        for row in rows:
+            if not is_public_semantic_song(row):
+                continue
+            album = relation(row.get("albums"))
+            artist = relation(row.get("artists")) or relation(album.get("artists"))
+            artist_name = artist.get("name") or row.get("artist") or row.get("artist_name") or ""
+            entry = {
+                "song_id": row.get("song_id"),
+                "title": row.get("title"),
+                "genre": row.get("genre"),
+                "lyrics": row.get("lyrics"),
+                "album": album.get("title") or row.get("album") or "",
+                "artist": artist_name,
+                "total_plays": row.get("total_plays"),
+            }
+            for field in AUDIO_FIELDS:
+                if row.get(field) is not None:
+                    entry[field] = row.get(field)
+            catalog.append(entry)
+
+        if ttl_seconds > 0:
+            _semantic_catalog_cache["rows"] = catalog
+            _semantic_catalog_cache["expires_at"] = time.monotonic() + ttl_seconds
+        return catalog
 
 class LyricsSearchRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=200)
@@ -96,46 +223,14 @@ def _normalize_lyrics(value: str) -> str:
 def _lyrics_catalog(managed_media_ready: bool = False) -> list[dict[str, Any]]:
     if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
         raise RuntimeError("Lyrics catalog service is unavailable")
-    base = settings.SUPABASE_URL.rstrip("/")
-    if base.endswith("/rest/v1"):
-        endpoint = base
-    else:
-        endpoint = f"{base}/rest/v1"
-    headers = {"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"}
-
-    def read_pages(table: str, select: str, extra: str = "") -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-        offset = 0
-        while True:
-            url = f"{endpoint}/{table}?select={quote(select)}&order={'song_id' if table == 'songs' else 'id'}.asc&limit=500&offset={offset}{extra}"
-            request = UrlRequest(url, headers=headers)
-            with urlopen(request, timeout=2.5) as response:
-                page = json.loads(response.read().decode("utf-8"))
-            rows.extend(page)
-            if len(page) < 500:
-                return rows
-            offset += 500
-
-    songs = read_pages("songs", "*", "&lyrics=not.is.null")
-    public_artist_ids: set[str] = set()
-    if any((row.get("manager_ref") or row.get("management_artist_id")) is not None for row in songs):
-        try:
-            public_artist_ids = {str(row["id"]) for row in read_pages("artist_profile_public", "id")}
-        except HTTPError as error:
-            try:
-                code = json.loads(error.read().decode("utf-8")).get("code")
-            except (ValueError, UnicodeDecodeError):
-                code = None
-            if code not in {"PGRST205", "42P01"}:
-                raise
+    endpoint, headers = _supabase_rest_context()
+    songs = _read_supabase_pages(endpoint, headers, "songs", "*", extra="&lyrics=not.is.null")
+    public_artist_ids = _read_public_artist_ids(endpoint, headers, songs)
 
     def is_public(row: dict[str, Any]) -> bool:
         manager_id = row.get("manager_ref") or row.get("management_artist_id")
         return (bool(str(row.get("lyrics") or "").strip())
-                and row.get("is_active") is not False
-                and not row.get("deleted_at")
-                and not row.get("admin_restricted")
-                and str(row.get("status") or "").lower() not in {"hidden", "inactive", "deleted"}
+                and _is_available_song(row)
                 and (manager_id is None or
                      (managed_media_ready and row.get("artist_preference") == "active"
                       and str(manager_id) in public_artist_ids)))
@@ -230,8 +325,8 @@ async def recommend(req: RecommendRequest, request: Request):
         if not settings.INTERNAL_API_KEY or request.headers.get("X-Internal-Api-Key") != settings.INTERNAL_API_KEY:
             return JSONResponse(status_code=401, content={"success": False, "message": "Internal API key is invalid", "data": None, "error": {"code": "UNAUTHORIZED", "details": []}})
         try:
-            data = semantic_engine.search(req.query or "", semantic_catalog(), req.limit, req.offset)
-            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": req.offset + len(data) if len(data) == req.limit else None, "has_more": len(data) == req.limit}, "meta": {"search_mode": "semantic"}, "error": None}
+            data = semantic_engine.search(req.query or "", semantic_catalog())
+            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": len(data), "offset": 0, "next_offset": None, "has_more": False}, "meta": {"search_mode": "semantic"}, "error": None}
         except HTTPError as error:
             print("Supabase 400 detail:", error.read().decode("utf-8"))
             return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})

@@ -12,10 +12,13 @@ export function createSemanticSearchOrchestrator({ catalog = createSemanticCatal
     let privacy
     try { privacy = await privacyGuard.inspect(validation.query, profile) } catch { privacy = { safe: false, sanitizedQuery: null } }
     if (!privacy.safe) return { ...(await catalog.fallback({ q: validation.query, limit, offset })), meta: { search_mode: 'keyword_fallback' }, message: 'Search results retrieved via keyword fallback' }
+    let loadedRows
     try {
       const response = await aiSearch({ purpose: 'semantic_search', query: privacy.sanitizedQuery, limit, offset }, { signal })
       if (!response?.success || !Array.isArray(response.data)) throw new Error('Invalid semantic response')
-      const rows = await catalog.getRows(); const byId = new Map(rows.map((row) => [String(row.song_id), row])); const piiPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
+      loadedRows = await catalog.getRows()
+      const byId = new Map(loadedRows.map((row) => [String(row.song_id), row]))
+      const piiPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
       const sensitiveProfileValues = [profile?.name, profile?.display_name, profile?.email].filter((value) => typeof value === 'string' && value.trim()).map((value) => value.trim().toLocaleLowerCase())
       const safe = response.data.every((item) => {
         const reason = typeof item?.ai_reason === 'string' ? item.ai_reason : ''
@@ -24,9 +27,9 @@ export function createSemanticSearchOrchestrator({ catalog = createSemanticCatal
       })
       if (!safe) throw new Error('Unsafe semantic response')
       const ranked = deduplicateSemanticResults(response.data, byId)
-      return { ...(await catalog.hydrate(ranked, limit, offset)), meta: { search_mode: 'semantic' }, message: 'Semantic search results retrieved' }
+      return { ...(await catalog.hydrate(ranked, limit, offset, { rows: loadedRows })), meta: { search_mode: 'semantic' }, message: 'Semantic search results retrieved' }
     } catch {
-      return { ...(await catalog.fallback({ q: validation.query, limit, offset })), meta: { search_mode: 'keyword_fallback' }, message: 'Search results retrieved via keyword fallback' }
+      return { ...(await catalog.fallback({ q: validation.query, limit, offset, rows: loadedRows })), meta: { search_mode: 'keyword_fallback' }, message: 'Search results retrieved via keyword fallback' }
     }
   }
 }
