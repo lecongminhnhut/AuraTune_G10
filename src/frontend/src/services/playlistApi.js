@@ -45,6 +45,10 @@ export const playlistApi = {
   bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),
   setCollaboration: (id, enabled) => request(`/playlists/${encodeURIComponent(id)}/collaboration`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
   invite: (id, email) => request(`/playlists/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: JSON.stringify({ email }) }),
+  createInviteLink: (id) => request(`/playlists/${encodeURIComponent(id)}/invite-links`, { method: 'POST' }),
+  invitations: () => request('/users/me/playlist-invitations', { cache: 'no-store' }),
+  invitationPreview: (token) => request(`/playlist-invitations/${encodeURIComponent(token)}`, { cache: 'no-store' }),
+  respondInvitation: (token, accept) => request(`/playlist-invitations/${encodeURIComponent(token)}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
   removeCollaborator: (id, userId) => request(`/playlists/${encodeURIComponent(id)}/collaborators/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   generate: (prompt) => request('/playlists/ai-generate', { method: 'POST', body: JSON.stringify({ prompt }) }),
 };
