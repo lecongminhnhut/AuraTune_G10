@@ -139,8 +139,14 @@
 | ------ | ----------------------------- | ----- | -------------------------------------------------------------- |
 | POST   | `/users/me/history`           | User  | Ghi lại một lượt nghe (`song_id`, `duration_listened_seconds`) |
 | GET    | `/users/me/history`           | User  | Bài hát đã nghe gần đây                                        |
+| DELETE | `/users/me/history/:entryId`  | User  | Xóa một lượt nghe thuộc về người dùng hiện tại                 |
+| DELETE | `/users/me/history`           | User  | Xóa toàn bộ lịch sử nghe của người dùng hiện tại                |
 | GET    | `/users/me/stats/top-songs`   | User  | Top N bài nghe nhiều + số lượt nghe. Query: `range`, `limit`   |
 | GET    | `/users/me/stats/top-artists` | User  | Top N nghệ sĩ + tổng thời lượng nghe. Query: `range`, `limit`  |
+
+History record requests include a client-generated `eventId` UUID that remains unchanged across retries. The server derives the owner from the authenticated session. Entry deletion returns 404 when the row is absent or belongs to another user.
+
+History record requests include a client-generated `eventId` UUID that remains unchanged across retries. The server derives the owner from the authenticated session. Entry deletion returns 404 when the row is absent or belongs to another user.
 
 ### 2.6. Playlist & Bài hát yêu thích
 

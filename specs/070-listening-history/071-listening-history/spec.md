@@ -60,6 +60,7 @@ As a listener, I want to clear my listening history so that I can maintain my pr
 
 1. **Given** a user has history records, **When** they click "Xóa lịch sử", **Then** the system displays a confirmation dialog warning that history, statistics, and personalized recommendations will be reset.
 2. **Given** a user has history records, **When** they select "Clear All History", **Then** all their `listening_history` records are removed after a confirmation dialog.
+3. **Given** a user has history records, **When** they request removal of one entry, **Then** only that entry is deleted and the remaining history is preserved.
 
 ---
 
@@ -82,6 +83,8 @@ As a listener, I want to clear my listening history so that I can maintain my pr
 - **FR-007**: Users MUST be able to click any track entry in the history list to immediately replay the song.
 - **FR-008**: Users MUST be able to clear their entire listening history in one action ("Clear All History") after confirming via a confirmation modal dialog.
 - **FR-013**: Cleared history records MUST be completely excluded from AI recommendation inputs and personal statistics.
+- **FR-014**: Users MUST be able to delete one history entry; the backend MUST scope deletion to the authenticated owner and remove the event from history, statistics, and recommendation inputs.
+- **FR-015**: The client MUST send one stable event UUID per qualifying playback session and reuse it on request retries; a distinct playback session MUST have a distinct event UUID.
 - **FR-009**: History data MUST be paginated (e.g., 20-50 items per page) to ensure fast retrieval and UI responsiveness.
 - **FR-011**: If the user has no history, the History page MUST display a dedicated empty state illustration with a "Start Listening" button leading to the Home page.
 - **FR-012**: System MUST retain listening history for the last 365 days. Records older than 365 days MUST be automatically purged.
@@ -94,7 +97,8 @@ As a listener, I want to clear my listening history so that I can maintain my pr
     - `user_id` (Foreign Key to `users`)
     - `song_id` (Foreign Key to `songs`)
     - `played_at` (Timestamp, defaults to current time)
-    - `is_hidden` (Boolean, defaults to false, used for soft-delete)
+    - `duration_listened` (Actual listened seconds)
+    - `event_id` (Unique client-generated UUID per user for retry idempotency)
 
 ## Success Criteria *(mandatory)*
 
