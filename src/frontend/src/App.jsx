@@ -62,11 +62,11 @@ function AppShell() {
   const openFullScreen = () => {
     if (!fullScreenOpen) fullScreenOpener.current = document.activeElement
     setChatOpen(false)
-    store.setQueueOpen(false)
     setFullScreenOpen(true)
   }
-  const openChat = () => { store.setQueueOpen(false); setChatOpen(true) }
-  const openQueue = () => { setChatOpen(false); setFullScreenOpen(false); store.setQueueOpen(true) }
+  const openChat = () => setChatOpen(true)
+  const openQueue = () => store.setQueueOpen(true)
+  const toggleQueue = () => store.setQueueOpen(!queueOpen)
 
   // Sau khi khách đăng nhập để lưu hàng chờ, mở lại bảng hàng chờ ở trang cũ.
   // Yêu cầu bị bỏ khi khách sang trang khác hoặc sau 10 phút. Trên đúng trang cũ, hiệu ứng chờ tới khi
@@ -80,8 +80,7 @@ function AppShell() {
     if (!authPage) return
     closeFullScreen()
     closeChat()
-    closeQueue()
-  }, [authPage, closeFullScreen, closeChat, closeQueue])
+  }, [authPage, closeFullScreen, closeChat])
 
   useEffect(() => {
     if (isAuthPath(pathname)) return
@@ -143,7 +142,6 @@ function AppShell() {
   const requireLogin = (message = 'Bạn cần đăng nhập để dùng tính năng này.') => {
     closeFullScreen()
     closeChat()
-    closeQueue()
     store.toast(message, 'error')
     navigate(loginPath())
   }
@@ -256,7 +254,6 @@ function AppShell() {
   const saveQueueAsPlaylist = () => {
     if (!store.currentUser) {
       reopenQueueRequest.set(window.location.pathname)
-      closeQueue()
       requireLogin('Đăng nhập để lưu danh sách chờ thành playlist.')
       return
     }
@@ -267,7 +264,6 @@ function AppShell() {
 
   const requestAddToPlaylist = (track) => {
     if (!store.currentUser) { requireLogin('Đăng nhập để thêm bài hát vào playlist.'); return }
-    setFullScreenOpen(false)
     store.openAddToPlaylist(track)
   }
 
@@ -301,9 +297,9 @@ function AppShell() {
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <div className="h-dvh overflow-hidden bg-zinc-950 text-white">
+      <div className="h-dvh overflow-hidden bg-zinc-950 text-white" data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}>
         <div className="h-full" inert={modalOpen ? '' : undefined}>
-          <div className={`flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
+          <div className={`page-shell flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
             <Sidebar />
             <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
               <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
@@ -324,12 +320,12 @@ function AppShell() {
             onExpand={openFullScreen}
             fullScreenOpen={fullScreenOpen}
             onTogglePlayback={toggleFromBottomPlayer}
-            onOpenQueue={() => (queueOpen ? closeQueue() : openQueue())}
+            onOpenQueue={toggleQueue}
             queueOpen={queueOpen}
           />}
           <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
-          <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         </div>
+        <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         <FullScreenPlayer
           isOpen={modalOpen}
           onClose={closeFullScreen}
@@ -338,7 +334,8 @@ function AppShell() {
           playlistContext={playlistContext}
           liked={store.isLiked(player.track.id)}
           onToggleLike={toggleCurrentLike}
-          onOpenQueue={openQueue}
+          onOpenQueue={toggleQueue}
+          queueOpen={queueOpen}
           onAddToPlaylist={requestAddToPlaylist}
           onAddToQueue={addToQueue}
           onShare={(track) => share(trackSharePath(track), `${track.title} · ${track.artist}`)}

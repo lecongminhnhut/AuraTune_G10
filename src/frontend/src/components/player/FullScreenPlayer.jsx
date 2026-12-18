@@ -21,7 +21,7 @@ const playerThemes = {
 
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
-export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, onAddToPlaylist, onAddToQueue, onShare }) {
+export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
   const [panel, setPanel] = useState('lyrics')
   const panelRef = useRef(null)
   const closeRef = useRef(null)
@@ -41,11 +41,12 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       if (!panelRef.current?.contains(document.activeElement)) closeRef.current?.focus({ preventScroll: true })
     })
     const onKeyDown = (event) => {
+      if (event.target.closest('#playback-queue, [aria-modal="true"]:not(#full-screen-player)')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         closeActionRef.current()
       }
-      if (event.key !== 'Tab') return
+      if (event.key !== 'Tab' || document.getElementById('playback-queue')) return
       const panel = panelRef.current
       const focusable = [...(panel?.querySelectorAll('button, input, textarea, a[href], [tabindex]') ?? [])]
         .filter((element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
@@ -75,7 +76,7 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       ref={panelRef}
       id="full-screen-player"
       role="dialog"
-      aria-modal={isOpen ? true : undefined}
+      aria-modal={isOpen && !queueOpen ? true : undefined}
       aria-hidden={!isOpen}
       inert={!isOpen ? '' : undefined}
       aria-labelledby="now-playing-title"
@@ -128,7 +129,7 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => onAddToPlaylist(track)} aria-label="Thêm vào playlist" title="Thêm vào playlist" className="player-icon-button h-9 w-9"><ListPlus size={18} /></button>
                   <button type="button" onClick={() => onAddToQueue(track)} aria-label="Thêm vào danh sách chờ" title="Thêm vào danh sách chờ" className="player-icon-button h-9 w-9"><ListEnd size={18} /></button>
-                  <button type="button" onClick={onOpenQueue} aria-label="Xem danh sách chờ" title="Danh sách chờ" className="player-icon-button h-9 w-9"><ListMusic size={18} /></button>
+                  <button type="button" onClick={onOpenQueue} aria-expanded={queueOpen} aria-controls="playback-queue" aria-label="Xem danh sách chờ" title="Danh sách chờ" className="player-icon-button h-9 w-9 aria-expanded:bg-white/20"><ListMusic size={18} /></button>
                   <button type="button" onClick={() => onShare(track)} aria-label="Chia sẻ bài hát" title="Chia sẻ" className="player-icon-button h-9 w-9"><Share2 size={17} /></button>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
