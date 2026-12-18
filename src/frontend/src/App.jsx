@@ -147,12 +147,13 @@ function AppShell() {
     navigate(loginPath())
   }
 
-  const playTrack = (track, queue = null, playlistId = null) => {
+  // openPlayer: false keeps the listener on the current page (play buttons on song cards).
+  const playTrack = (track, queue = null, playlistId = null, { openPlayer = true } = {}) => {
     if (!store.isPlayable(track.id)) { store.toast(UNAVAILABLE_MESSAGE, 'error'); return }
     const playable = queue?.filter((item) => store.isPlayable(item.id))
     player.playTrack(track, { queue: playable, playlistId })
     if (playable && playable.length > MAX_QUEUE_ITEMS) store.toast(QUEUE_TRIMMED_MESSAGE)
-    openFullScreen()
+    if (openPlayer) openFullScreen()
   }
 
   const playCollection = (collectionTracks, { playlistId = null, shuffle = false, openPlayer = true } = {}) => {
@@ -174,7 +175,7 @@ function AppShell() {
     return count
   }
 
-  const playSelectedTrack = (track, albumTracks = []) => {
+  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
     if (!track || !store.isPlayable(track.id)) {
       store.toast('This track is currently unavailable.', 'error')
       return false
@@ -188,7 +189,7 @@ function AppShell() {
 
     player.playTrack(track)
     for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
-    openFullScreen()
+    if (openPlayer) openFullScreen()
     return true
   }
 

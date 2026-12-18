@@ -97,7 +97,7 @@ export default function AIPlaylistPage() {
               </div>
             </div>
             {proposal.tracks.length ? (
-              <SongTable songs={proposal.tracks} onPlayTrack={(track) => player.playTrack(track, proposal.tracks)} onRemove={(track) => setProposal((current) => ({ ...current, tracks: current.tracks.filter((item) => item.id !== track.id) }))} removeLabel="Bỏ khỏi đề xuất" onMove={move} />
+              <SongTable songs={proposal.tracks} onPlayTrack={(track, options) => player.playTrack(track, proposal.tracks, null, options)} onRemove={(track) => setProposal((current) => ({ ...current, tracks: current.tracks.filter((item) => item.id !== track.id) }))} removeLabel="Bỏ khỏi đề xuất" onMove={move} />
             ) : <p className="mt-6 text-sm text-zinc-500">Bạn đã bỏ hết bài hát. Hãy bấm “Đề xuất khác” để thử lại.</p>}
           </section>
         )}
