@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BottomPlayer from './components/player/BottomPlayer.jsx'
-import FullScreenPlayer from './components/player/FullScreenPlayer.jsx'
+import FullScreenPlayer, { playerThemeStyle } from './components/player/FullScreenPlayer.jsx'
 import QueuePanel from './components/player/QueuePanel.jsx'
 import AIHostChat from './components/chat/AIHostChat.jsx'
 import Sidebar from './components/common/Sidebar.jsx'
@@ -298,32 +298,34 @@ function AppShell() {
   return (
     <PlayerContext.Provider value={playerValue}>
       <div className="h-dvh overflow-hidden bg-zinc-950 text-white" data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}>
-        <div className="h-full" inert={modalOpen ? '' : undefined}>
+        <div className="h-full" data-playing-view={modalOpen || undefined} style={modalOpen ? playerThemeStyle(player.track) : undefined}>
           <div className={`page-shell flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
-            <Sidebar />
-            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
+            <Sidebar onNavigate={modalOpen ? closeFullScreen : undefined} />
+            <main inert={modalOpen ? '' : undefined} className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
               <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
               <div id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 <AppRouter />
               </div>
             </main>
           </div>
-          <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
-          {!authPage && <BottomPlayer
-            player={player}
-            playlistContext={playlistContext}
-            liked={store.isLiked(player.track.id)}
-            onToggleLike={toggleCurrentLike}
-            onDownloadTrack={downloadTrack}
-            onOpenChat={openChat}
-            chatOpen={chatOpen}
-            onExpand={openFullScreen}
-            fullScreenOpen={fullScreenOpen}
-            onTogglePlayback={toggleFromBottomPlayer}
-            onOpenQueue={toggleQueue}
-            queueOpen={queueOpen}
-          />}
-          <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
+          <div inert={modalOpen ? '' : undefined}>
+            <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
+            {!authPage && <BottomPlayer
+              player={player}
+              playlistContext={playlistContext}
+              liked={store.isLiked(player.track.id)}
+              onToggleLike={toggleCurrentLike}
+              onDownloadTrack={downloadTrack}
+              onOpenChat={openChat}
+              chatOpen={chatOpen}
+              onExpand={openFullScreen}
+              fullScreenOpen={fullScreenOpen}
+              onTogglePlayback={toggleFromBottomPlayer}
+              onOpenQueue={toggleQueue}
+              queueOpen={queueOpen}
+            />}
+            <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
+          </div>
         </div>
         <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         <FullScreenPlayer

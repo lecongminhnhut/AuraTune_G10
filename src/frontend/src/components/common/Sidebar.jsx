@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Heart, History, LayoutDashboard, Mic2, Sparkles } from 'lucide-react'
 import Icon from './Icon.jsx'
-import Logo from './Logo.jsx'
 import CoverArt from '../playlist/CoverArt.jsx'
 import { ArtistAvatar } from '../playlist/MediaCards.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -16,7 +15,7 @@ export const primaryLinks = [
   { label: 'Bảng xếp hạng', icon: 'chart', href: '/charts' },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ onNavigate }) {
   const store = useStore()
   const player = usePlayer()
   const { pathname } = useLocation()
@@ -27,6 +26,10 @@ export default function Sidebar() {
   const user = store.currentUser
   const needle = normalizeText(query.trim())
   const matches = (text) => !needle || normalizeText(text).includes(needle)
+
+  const handleNavigation = (event) => {
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) onNavigate?.()
+  }
 
   const createPlaylist = () => (user ? store.openCreatePlaylist() : player.requireLogin('Đăng nhập để tạo playlist.'))
   const items = !user ? [] : filter === 'playlists'
@@ -43,21 +46,14 @@ export default function Sidebar() {
   ].filter(Boolean)
 
   return (
-    <aside className="hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
-      <div className="shrink-0 rounded-lg bg-[#111113] px-5 py-5">
-        <Link to="/" className="flex justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
-          <Logo />
-        </Link>
-        <p className="mt-3 text-center text-[10px] tracking-[0.18em] text-sky-200/60">ÂM NHẠC HIỂU BẠN</p>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">
+    <aside className="app-sidebar hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
+      <div className="sidebar-sections flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">
         <div className="shrink-0 rounded-lg bg-[#111113] px-4 py-3">
         <nav aria-label="Điều hướng chính" className="space-y-1">
           {primaryLinks.map((item) => {
             const active = pathname === item.href
             return (
-              <Link key={item.label} to={item.href} aria-current={active ? 'page' : undefined} className={`flex items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${active ? 'text-white' : 'text-zinc-400 hover:text-white'}`}>
+              <Link onClick={handleNavigation} key={item.label} to={item.href} aria-current={active ? 'page' : undefined} className={`flex items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${active ? 'text-white' : 'text-zinc-400 hover:text-white'}`}>
                 <Icon name={item.icon} size={21} className={active ? 'text-violet-300' : ''} />
                 {item.label}
               </Link>
@@ -95,7 +91,7 @@ export default function Sidebar() {
               {filter === 'playlists' && store.playlistsStatus === 'loading' && <p role="status" className="px-2 py-2 text-xs text-zinc-500">Đang tải playlist…</p>}
               {filter === 'playlists' && store.playlistsStatus === 'error' && <p role="status" className="px-2 py-2 text-xs leading-5 text-zinc-400">Không tải được playlist. <button type="button" onClick={store.refreshRemoteLibrary} className="text-violet-300 underline underline-offset-2 hover:text-violet-200">Thử lại</button></p>}
               {items.map((item) => (
-                <Link key={item.id} to={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={`group flex min-w-0 items-center gap-3 rounded-md px-2 py-2 transition hover:bg-white/[0.06] ${pathname === item.href ? 'bg-white/[0.06]' : ''}`}>
+                <Link onClick={handleNavigation} key={item.id} to={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={`group flex min-w-0 items-center gap-3 rounded-md px-2 py-2 transition hover:bg-white/[0.06] ${pathname === item.href ? 'bg-white/[0.06]' : ''}`}>
                   {item.liked ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-violet-500 to-fuchsia-800"><Heart size={16} className="fill-current" /></span>
                     : item.artist ? <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><ArtistAvatar artist={item.artist} /></span>
                       : <CoverArt variant={item.cover} className="h-10 w-10 shrink-0 rounded-md [&_span]:text-xl" />}
@@ -112,13 +108,13 @@ export default function Sidebar() {
           <div className="mt-5 rounded-xl bg-white/[0.04] p-4">
             <p className="text-[13px] font-semibold text-white">Tạo thư viện của riêng bạn</p>
             <p className="mt-1.5 text-[11px] leading-5 text-zinc-400">Đăng nhập để lưu bài hát, tạo playlist và theo dõi nghệ sĩ.</p>
-            <Link to="/login" className="mt-3 inline-flex rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-zinc-900">Đăng nhập</Link>
+            <Link onClick={handleNavigation} to="/login" className="mt-3 inline-flex rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-zinc-900">Đăng nhập</Link>
           </div>
         ))}
 
         <div className="mt-2 shrink-0 space-y-0.5 border-t border-white/[0.07] pt-2 text-[11px] text-zinc-500">
           {accountLinks.map(({ label, icon: IconComponent, href }) => (
-            <Link key={href} to={href} aria-current={pathname === href ? 'page' : undefined} className={`flex items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:text-white ${pathname === href ? 'text-white' : 'text-zinc-400'}`}><IconComponent size={20} /> {label}</Link>
+            <Link onClick={handleNavigation} key={href} to={href} aria-current={pathname === href ? 'page' : undefined} className={`flex items-center gap-4 rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:text-white ${pathname === href ? 'text-white' : 'text-zinc-400'}`}><IconComponent size={20} /> {label}</Link>
           ))}
           {!accountLinks.length && <p className="flex items-center gap-2 px-1 py-1"><Icon name="headphones" size={15} /> AuraTune dành cho nghệ sĩ</p>}
           <p className="px-1 pt-1">© 2026 AuraTune</p>

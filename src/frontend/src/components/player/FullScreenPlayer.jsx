@@ -19,6 +19,11 @@ const playerThemes = {
   aurora: { top: '#656aa9', middle: '#645a93', bottom: '#35324f' },
 }
 
+export function playerThemeStyle(track) {
+  const theme = track.playerTheme ?? playerThemes[track.cover] ?? playerThemes.ocean
+  return { '--player-top': theme.top, '--player-middle': theme.middle, '--player-bottom': theme.bottom }
+}
+
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
 export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
@@ -28,7 +33,6 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
   const closeActionRef = useRef(onClose)
   closeActionRef.current = onClose
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
-  const theme = track.playerTheme ?? playerThemes[track.cover] ?? playerThemes.ocean
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat
   // Catalog songs load lyrics only while the lyrics tab of the open player is shown (T031).
   const lyrics = useTrackLyrics(track, { enabled: isOpen && panel === 'lyrics' })
@@ -41,12 +45,12 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       if (!panelRef.current?.contains(document.activeElement)) closeRef.current?.focus({ preventScroll: true })
     })
     const onKeyDown = (event) => {
-      if (event.target.closest('#playback-queue, [aria-modal="true"]:not(#full-screen-player)')) return
+      if (event.target.closest('.app-sidebar, #playback-queue, [aria-modal="true"]:not(#full-screen-player)')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         closeActionRef.current()
       }
-      if (event.key !== 'Tab' || document.getElementById('playback-queue')) return
+      if (event.key !== 'Tab' || window.matchMedia('(min-width: 1024px)').matches || document.getElementById('playback-queue')) return
       const panel = panelRef.current
       const focusable = [...(panel?.querySelectorAll('button, input, textarea, a[href], [tabindex]') ?? [])]
         .filter((element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
@@ -76,12 +80,11 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       ref={panelRef}
       id="full-screen-player"
       role="dialog"
-      aria-modal={isOpen && !queueOpen ? true : undefined}
       aria-hidden={!isOpen}
       inert={!isOpen ? '' : undefined}
       aria-labelledby="now-playing-title"
       className={`fullscreen-player fixed inset-0 z-[60] overflow-y-auto overscroll-contain text-white transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'}`}
-      style={{ '--player-top': theme.top, '--player-middle': theme.middle, '--player-bottom': theme.bottom }}
+      style={playerThemeStyle(track)}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {track.artwork && <img src={track.artwork} alt="" className="absolute left-1/2 top-[22%] w-[115%] max-w-none -translate-x-1/2 scale-125 opacity-[0.08] blur-[100px]" />}
