@@ -345,6 +345,8 @@ function AppShell() {
           isOpen={modalOpen}
           onClose={closeFullScreen}
           openerRef={fullScreenOpener}
+          tracks={store.publicTracks}
+          onSelectTrack={playTrack}
           player={player}
           playlistContext={playlistContext}
           liked={store.isLiked(player.track.id)}

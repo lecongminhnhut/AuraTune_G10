@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, ChevronDown, Heart, ListEnd, ListMusic, ListPlus, Loader2, MessageCircle, Pause, Play, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import RecordDeck from './RecordDeck.jsx'
+import AlbumSongs from './AlbumSongs.jsx'
 import WaveformSeekBar from './WaveformSeekBar.jsx'
 import TrackComments from './TrackComments.jsx'
 import LyricsPanel from './LyricsPanel.jsx'
@@ -26,7 +27,7 @@ export function playerThemeStyle(track) {
 
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
-export default function FullScreenPlayer({ sidebarToggle, isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
+export default function FullScreenPlayer({ sidebarToggle, isOpen, tracks = [], onSelectTrack, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
   const [panel, setPanel] = useState('lyrics')
   const panelRef = useRef(null)
   const closeRef = useRef(null)
@@ -34,6 +35,9 @@ export default function FullScreenPlayer({ sidebarToggle, isOpen, onClose, opene
   closeActionRef.current = onClose
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat
+  useLayoutEffect(() => {
+    if (isOpen) panelRef.current.scrollTop = 0
+  }, [isOpen, track.id])
   // Catalog songs load lyrics only while the lyrics tab of the open player is shown (T031).
   const lyrics = useTrackLyrics(track, { enabled: isOpen && panel === 'lyrics' })
 
@@ -157,6 +161,7 @@ export default function FullScreenPlayer({ sidebarToggle, isOpen, onClose, opene
             <p className="mt-4 hidden text-center text-[10px] tracking-wide text-white/30 lg:block">AuraTune · Phát trực tuyến</p>
           </div>
         </div>
+        {isOpen && <AlbumSongs track={track} tracks={tracks} onSelect={onSelectTrack} />}
       </div>
     </section>
   )

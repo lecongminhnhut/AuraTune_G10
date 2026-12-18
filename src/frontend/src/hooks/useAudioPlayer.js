@@ -120,7 +120,12 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     if (!audio || !changedPlayback && !forceMedia) return
 
     if (next.isPlaying && next.track?.id) {
-      const newStart=!previous.isPlaying||keyChanged||forceMedia||loadedKeyRef.current!==sessionKey(next)
+      // A paused, already verified media session can resume synchronously.
+      const canResume = !previous.isPlaying && !keyChanged && !forceMedia &&
+        loadedKeyRef.current === sessionKey(next) && !audio.error && !audio.ended &&
+        audio.readyState >= 2 && optionsRef.current.isPlayable(next.track.id)
+      const newStart = (!previous.isPlaying && !canResume) || keyChanged || forceMedia ||
+        loadedKeyRef.current !== sessionKey(next)
       if(newStart&&!eligibilityChecked) {
         if(!audio.paused){ignorePauseUntilRef.current=performance.now()+1000;audio.pause()}
         const generation=next.generation

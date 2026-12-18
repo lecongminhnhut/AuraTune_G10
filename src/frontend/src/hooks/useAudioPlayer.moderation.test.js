@@ -63,6 +63,23 @@ test('real queue engine bounds unavailable skips and stops without playing denie
   let checks=0;const f=fixture(t,async()=>{checks++;return false;},{repeatMode:'all'});
   f.engine.actions.playTrack(f.tracks[0],{queue:f.tracks});await settle();assert.equal(f.plays(),0);assert.equal(checks,2);assert.equal(f.refs.stateRef.current.isPlaying,false);assert.equal(f.status(),'error');assert.match(f.error(),/không khả dụng/);
 });
+test('resume uses buffered audio immediately and retry checks eligibility again', async t => {
+  let checks = 0
+  const {engine, tracks, plays} = fixture(t, async () => { checks++; return true })
+  engine.actions.playTrack(tracks[0], {queue: tracks})
+  await settle()
+  engine.audio.currentTime = 12.75
+  engine.actions.togglePlayback()
+  assert.equal(engine.audio.paused, true)
+  engine.actions.togglePlayback()
+  assert.equal(plays(), 2)
+  assert.equal(engine.audio.currentTime, 12.75)
+  assert.equal(checks, 1)
+  engine.actions.retry()
+  await settle()
+  assert.equal(checks, 2)
+})
+
 test('late eligibility responses cannot restart a paused or replaced playback intent',async t=>{
   let release;const gate=new Promise(resolve=>release=resolve);const f=fixture(t,()=>gate);
   f.engine.actions.playTrack(f.tracks[0],{queue:f.tracks});f.engine.actions.togglePlayback();release(true);await settle();assert.equal(f.plays(),0);assert.equal(f.refs.stateRef.current.isPlaying,false);
