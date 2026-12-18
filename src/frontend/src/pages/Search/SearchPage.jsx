@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, SearchX } from 'lucide-react'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard } from '../../components/playlist/MediaCards.jsx'
@@ -19,7 +19,10 @@ const grid = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-
 export default function SearchPage() {
   const store = useStore(); const player = usePlayer(); const { search } = useLocation()
   const query = getQueryParam(search, 'q'); const tab = getQueryParam(search, 'type') || 'all'; const semanticMode = getQueryParam(search, 'mode') === 'semantic'
-  const [draft, setDraft] = useState(query); const [history, setHistory] = useState(() => getSearchHistory()); const [focused, setFocused] = useState(false)
+  const [draft, setDraft] = useState(query)
+  const [history, setHistory] = useState(getSearchHistory)
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const queryField = useRef(null)
   const [constraints, setConstraints] = useState({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' })
   useEffect(() => setDraft(query), [query])
   useEffect(() => setConstraints({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' }), [search])
@@ -28,14 +31,37 @@ export default function SearchPage() {
   const lyricsState = useLyricsSearch(!semanticMode && tab === 'lyrics' ? query : '')
   const semanticState = useSemanticSearch(query, semanticMode)
   const setParam = (next) => { const params = new URLSearchParams(search); if (Object.prototype.hasOwnProperty.call(next, 'type') && !Object.prototype.hasOwnProperty.call(next, 'mode')) params.delete('mode'); Object.entries(next).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key)); navigate(`/search?${params.toString()}`, { replace: true }) }
-  const submit = (event) => { event.preventDefault(); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) { setHistory(addSearchHistory(value)); setParam({ q: value, mode: semanticMode ? 'semantic' : '' }) } }
+  const runSearch = (value) => {
+    setSuggestionsOpen(false)
+    setDraft(value)
+    setHistory(addSearchHistory(value))
+    setParam({ q: value, mode: semanticMode ? 'semantic' : '' })
+  }
+  const submit = (event) => { event.preventDefault(); setSuggestionsOpen(false); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) runSearch(value) }
   const playAlbum = (album) => player.playCollection(store.publicTracks.filter((track) => track.albumId === album.id))
   const show = (id) => tab === 'all' || tab === id
   const total = Object.values(metadataState.results).reduce((sum, items) => sum + items.length, 0)
   const tracks = useMemo(() => metadataState.results.tracks.map((item) => ({ ...item, duration: item.duration_seconds, playCount: item.play_count, artistId: item.artist_id, albumId: item.album_id, coverArt: item.cover_url })), [metadataState.results.tracks])
   const visibleFilters = tab === 'all' || tab === 'tracks' || tab === 'albums'
   return <div className="pb-12"><PageHeader eyebrow="Search" title={query ? `Results for “${query}”` : 'Search'} description={semanticMode ? 'Discover songs by mood, emotion, or context.' : tab === 'lyrics' ? 'Find songs from remembered lyric fragments.' : 'Search public tracks, artists, albums, and playlists.'} /><div className="px-5 sm:px-8">
-    <form onSubmit={submit} className="relative flex gap-2"><input type="search" value={draft} onChange={(event) => setDraft(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" /><button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>{focused && history.length > 0 && <div className="absolute top-12 z-20 w-full rounded-xl border border-white/10 bg-zinc-900 p-2 shadow-xl">{history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-white" onMouseDown={() => { setDraft(item); setHistory(addSearchHistory(item)); setParam({ q: item, mode: semanticMode ? 'semantic' : '' }) }}>{item}</button><button type="button" className="text-xs text-zinc-400" onMouseDown={() => setHistory(removeSearchHistory(item))}>Remove</button></div>)}<button type="button" className="mt-1 w-full border-t border-white/10 pt-2 text-xs text-zinc-400" onMouseDown={() => setHistory(clearSearchHistory())}>Clear all</button></div>}</form>
+    <form onSubmit={submit} className="flex flex-wrap gap-2"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false) }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !suggestionsOpen) return
+        event.preventDefault()
+        queryField.current?.focus()
+        setSuggestionsOpen(false)
+      }}>
+      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
+      <button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>
+      {suggestionsOpen && history.length > 0 && <div role="group" aria-label="Search history" className="basis-full rounded-xl border border-white/10 bg-zinc-900 p-2">
+        {history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1">
+          <button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-white" onClick={() => { queryField.current?.focus(); runSearch(item) }}>{item}</button>
+          <button type="button" className="text-xs text-zinc-400" aria-label={`Remove ${item} from history`} onClick={() => { queryField.current?.focus(); setHistory(removeSearchHistory(item)) }}>Remove</button>
+        </div>)}
+        <button type="button" className="mt-1 w-full border-t border-white/10 pt-2 text-xs text-zinc-400" onClick={() => { queryField.current?.focus(); setHistory(clearSearchHistory()) }}>Clear all</button>
+      </div>}
+    </form>
     {!query ? <div className="mt-8"><EmptyState icon={SearchX} title={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Enter at least 3 words' : 'Enter at least 2 characters'} description={semanticMode ? 'Try a natural-language description such as music for a rainy night.' : tab === 'lyrics' ? 'Search the catalog by a remembered lyric fragment.' : 'Search the public catalog by metadata.'} /></div> : <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2 overflow-x-auto pb-1" role="tablist">{tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setParam({ type: item.id === 'all' ? '' : item.id })} className={chipClass(tab === item.id)}>{item.label}</button>)}</div>{visibleFilters && <div className="flex flex-wrap gap-2"><input aria-label="Genre filter" value={constraints.genre} onChange={(event) => setParam({ genre: event.target.value })} placeholder="Genre" className="w-24 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white" /><input aria-label="Release year filter" value={constraints.release_year} onChange={(event) => setParam({ release_year: event.target.value })} placeholder="Year" className="w-20 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white" /><select aria-label="Sort results" value={constraints.sort} onChange={(event) => setParam({ sort: event.target.value })} className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white"><option value="relevance">Relevance</option><option value="plays">Most played</option><option value="newest">Newest</option><option value="title">Title</option></select></div>}</div>
       {semanticMode ? <SemanticResults state={semanticState} onPlay={(track) => player.playTrack(track, semanticState.results)} /> : tab === 'lyrics' ? <LyricsResults state={lyricsState} onPlay={(track) => player.playTrack(track, lyricsState.results)} /> : metadataState.loading && total === 0 ? <p role="status" className="mt-8 text-sm text-zinc-400">Loading results…</p> : metadataState.error ? <ErrorState error={metadataState.error} retry={metadataState.retry} /> : total === 0 ? <div className="mt-8"><EmptyState icon={SearchX} title={`No results for “${query}”`} description="Try another title, artist, album, or playlist." /></div> : <>

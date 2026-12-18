@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, unquote, urlparse
 
 import main
+import semantic_engine as semantic_engine_mod
 from semantic_engine import (
     SemanticEngine,
     _chunk_lyrics,
@@ -122,7 +123,9 @@ class FakeResponse:
 
 class SemanticEngineTests(unittest.TestCase):
     def setUp(self):
-        self.engine = SemanticEngine()
+        with patch.object(semantic_engine_mod, "SentenceTransformer", None), \
+                patch.object(semantic_engine_mod, "chromadb", None):
+            self.engine = SemanticEngine()
 
     def test_normalize_strips_lrc_timestamps_and_punctuation(self):
         text = "[01:23.45] Mưa rơi, nhẹ nhàng! (Remix)"
@@ -334,6 +337,9 @@ class SemanticCatalogAndEndpointTests(unittest.TestCase):
         with patch.object(main.settings, "SUPABASE_URL", "http://localhost:3000"), \
                 patch.object(main.settings, "SUPABASE_SERVICE_ROLE_KEY", "test-key"), \
                 patch.object(main.settings, "INTERNAL_API_KEY", "internal"), \
+                patch.object(semantic_engine_mod, "SentenceTransformer", None), \
+                patch.object(semantic_engine_mod, "chromadb", None), \
+                patch.object(main, "semantic_engine", SemanticEngine()), \
                 patch.object(main, "urlopen", side_effect=urlopen):
             res = asyncio.run(main.recommend(req, http_req))
         return res, requests
@@ -393,7 +399,9 @@ class SemanticCatalogAndEndpointTests(unittest.TestCase):
     def test_recommend_reports_keyword_fallback_when_vector_fails(self):
         req = main.RecommendRequest(purpose="semantic_search", query="rain", limit=10, offset=0)
         http_req = SimpleNamespace(headers={"X-Internal-Api-Key": "internal"})
-        broken_engine = SemanticEngine(model=None, client=None)
+        with patch.object(semantic_engine_mod, "SentenceTransformer", None), \
+                patch.object(semantic_engine_mod, "chromadb", None):
+            broken_engine = SemanticEngine()
         with patch.object(main, "semantic_engine", broken_engine), \
                 patch.object(main, "semantic_catalog", return_value=[{"song_id": "1", "title": "Rain", "genre": "lofi", "album": "", "artist": "", "lyrics": None}]), \
                 patch.object(main.settings, "INTERNAL_API_KEY", "internal"):

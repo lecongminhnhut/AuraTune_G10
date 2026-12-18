@@ -4,12 +4,11 @@ import { parseByteRange } from '../utils/httpRange.js';
 import { parseLyrics } from '../utils/lyrics.js';
 import { workflowSongEvidence } from '../services/catalogValidationService.js';
 import { openLegacyManagedSource } from '../services/managedMediaAdapter.js';
+import { hasManagedMediaAdapter, isCatalogPlaybackEligible } from '../utils/songPlayback.js';
 
 // Endpoint bài hát cho trình phát (Group 040: 041 điều khiển phát, 042 tiến trình/tua).
 
 const SONG_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const hasManagedMediaAdapter = (managedMedia) => typeof managedMedia?.open === 'function';
-const isPlayableManagedSong = (song, managedMedia) => !song.managed || hasManagedMediaAdapter(managedMedia) || Boolean(song.has_legacy_audio);
 
 export function createListSongs({ managedMedia = null, listCatalog = listCatalogSongs } = {}) {
   return async function listSongs(req, res) {
@@ -57,11 +56,11 @@ async function findRequestedSong(req, res, lookup=findSongById) {
 }
 
 // GET /api/v1/songs/:id
-export function createGetSong({ lookup = findSongById, managedMedia = null } = {}) {
+export function createGetSong({ lookup = findSongById, managedMedia = null, workflowCatalog, lookupLegacyAudio, openLegacyManaged } = {}) {
   return async function getSong(req, res) {
     try {
       res.set?.('Cache-Control', 'private, no-store');
-      const song = await findRequestedSong(req, res, lookup);
+      const song = await findRequestedSong(req, res, (id) => lookup(id, { includeCredits: true }));
       if (!song) return undefined;
       return res.json({
         success: true,
@@ -70,14 +69,18 @@ export function createGetSong({ lookup = findSongById, managedMedia = null } = {
           title: song.title,
           artist: song.artist,
           artist_id: song.artist_id ?? null,
+          artist_credits: song.artist_credits ?? [],
           album: song.album,
           album_id: song.album_id ?? null,
           genre: song.genre ?? null,
           cover_url: song.cover_url ?? null,
           duration: song.duration,
-          is_active: song.is_active && isPlayableManagedSong(song, managedMedia),
+          is_active: isCatalogPlaybackEligible(song, hasManagedMediaAdapter(managedMedia)),
           stream_url: `/api/v1/songs/${encodeURIComponent(song.song_id)}/stream`,
-          ...(req.query?.view === 'workflow' ? await workflowSongEvidence(song) : {}),
+          ...(req.query?.view === 'workflow' ? await workflowSongEvidence(song, {
+            catalog: workflowCatalog,
+            openAudio: (item) => openSongAudio(item, { managedMedia, lookupLegacyAudio, openLegacyManaged }),
+          }) : {}),
         },
       });
     } catch (error) {
@@ -88,28 +91,45 @@ export function createGetSong({ lookup = findSongById, managedMedia = null } = {
 
 export const getSong = createGetSong();
 
+async function openSongAudio(song, {
+  managedMedia, lookupLegacyAudio = findLegacyAudioUrlBySongId, openLegacyManaged = openLegacyManagedSource,
+} = {}) {
+  if (!song.managed) return resolveAudioSource(song);
+  let source = null;
+  if (hasManagedMediaAdapter(managedMedia)) {
+    try { source = await managedMedia.open(song.song_id); } catch { /* try the legacy source */ }
+  }
+  if (!source && song.has_legacy_audio) {
+    try {
+      const url = song._legacyAudioUrl ?? (await lookupLegacyAudio(song.song_id));
+      if (url) source = await openLegacyManaged(url);
+    } catch { /* managed audio is temporarily unavailable */ }
+  }
+  return source && source.type !== 'redirect' && Number.isSafeInteger(source.size) && source.size > 0 &&
+    typeof source.createReadStream === 'function' ? source : null;
+}
+
 // GET /api/v1/songs/:id/lyrics — Feature 044 (T031): time-stamped lines from `songs.lyrics`,
 // or plain lyrics when there are no time stamps; both empty when the song has no lyrics.
-export async function getSongLyrics(req, res) {
-  try {
-    const song = await findRequestedSong(req, res);
-    if (!song) return undefined;
-    if (!song.is_active) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
-    const { synced, plain } = parseLyrics(song.lyrics);
-    res.set('Cache-Control', 'public, max-age=300');
-    return res.json({
-      success: true,
-      data: {
-        song_id: song.song_id,
-        has_lyrics: synced.length > 0 || plain !== null,
-        synced,
-        plain,
-      },
-    });
-  } catch (error) {
-    return handleUnexpected(res, error);
-  }
+export function createGetSongLyrics({ lookup = findSongById } = {}) {
+  return async (req, res) => {
+    try {
+      res.set('Cache-Control', 'private, no-cache');
+      const song = await findRequestedSong(req, res, lookup);
+      if (!song) return undefined;
+      if (!song.is_active) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
+      const { synced, plain } = parseLyrics(song.lyrics);
+      return res.json({
+        success: true,
+        data: { song_id: song.song_id, has_lyrics: synced.length > 0 || plain !== null, synced, plain },
+      });
+    } catch (error) {
+      return handleUnexpected(res, error);
+    }
+  };
 }
+
+export const getSongLyrics = createGetSongLyrics();
 
 // GET|HEAD /api/v1/songs/:id/stream — hỗ trợ Range để tua và tải dần (200 / 206 / 416).
 export function createStreamSong({
@@ -126,34 +146,9 @@ export function createStreamSong({
 
       // Managed media must come from a trusted adapter, never directly from public audio_url.
       // An already-open HTTP response may finish; every new request rechecks eligibility.
-      let source = null;
-      if (song.managed) {
-        if (hasManagedMediaAdapter(managedMedia)) {
-          try {
-            source = await managedMedia.open(song.song_id);
-          } catch {
-            source = null;
-          }
-        }
-        if (!source && song.has_legacy_audio) {
-          const legacyUrl = song._legacyAudioUrl ?? (await lookupLegacyAudio(song.song_id));
-          if (legacyUrl) {
-            try {
-              source = await openLegacyManaged(legacyUrl);
-            } catch {
-              source = null;
-            }
-          }
-        }
-        if (!source) return sendError(res, 503, 'media_unavailable', 'Không thể phát bài hát lúc này.');
-      } else {
-        source = await resolveAudioSource(song);
-      }
-
+      const source = await openSongAudio(song, { managedMedia, lookupLegacyAudio, openLegacyManaged });
+      if (!source && song.managed) return sendError(res, 503, 'media_unavailable', 'Không thể phát bài hát lúc này.');
       if (!source) return sendError(res, 404, 'audio_not_found', 'Bài hát chưa có tệp âm thanh.');
-      if (song.managed && (source.type === 'redirect' || !Number.isSafeInteger(source.size) || source.size < 1 || typeof source.createReadStream !== 'function')) {
-        return sendError(res, 503, 'media_unavailable', 'Không thể phát bài hát lúc này.');
-      }
       if (source.type === 'redirect') return res.redirect(302, source.url);
 
       const range = parseByteRange(req.headers.range, source.size);

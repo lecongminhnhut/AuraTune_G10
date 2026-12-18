@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLyricsSearchController } from '../controllers/lyricsSearchController.js'
 import { normalizeLyricText, rankLyricRows } from '../utils/lyricsSearch.js'
+import { searchLyricsWithAi } from '../services/lyricsAiClient.js'
 
 function response() {
   return { statusCode: 200, body: null, status(code) { this.statusCode = code; return this }, json(body) { this.body = body; return this } }
@@ -34,6 +35,28 @@ test('429 does not activate fallback', async () => {
   const controller = createLyricsSearchController({ aiSearch: async () => { const error = new Error('limited'); error.status = 429; error.code = 'RATE_LIMITED'; throw error }, repository: { searchFallback: async () => { throw new Error('must not run') } } })
   const result = response(); await controller({ query: { q: 'three lyric words' } }, result)
   assert.equal(result.statusCode, 429); assert.equal(result.body.error.code, 'RATE_LIMITED')
+})
+
+test('invalid query never reaches AI and AI auth errors, HTTP 500 and timeouts use keyword fallback', async () => {
+  const fallback = async () => ({ data: [{ id: '22' }], pagination: null })
+  for (const fetchImpl of [
+    async () => new Response('{}', { status: 401 }),
+    async () => new Response('{}', { status: 500 }),
+    (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+  ]) {
+    let attempts = 0
+    const controller = createLyricsSearchController({
+      repository: { searchFallback: fallback },
+      aiSearch: (payload) => { attempts++; return searchLyricsWithAi(payload, { fetchImpl, timeoutMs: 10 }) },
+    })
+    const invalid = response(); await controller({ query: { q: ['one two three', 'four five six'] } }, invalid)
+    assert.equal(invalid.statusCode, 400)
+    assert.equal(attempts, 0)
+    const result = response(); await controller({ query: { q: 'mùa mưa trong ca khúc thử' } }, result)
+    assert.equal(result.statusCode, 200)
+    assert.equal(result.body.meta.search_mode, 'keyword_fallback')
+    assert.equal(result.body.data[0].id, '22')
+  }
 })
 
 test('fallback normalization and ranking use lyric text only', () => {

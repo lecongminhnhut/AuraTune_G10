@@ -19,8 +19,10 @@ const conditionalAuth = (req, res, next) => {
   req.playlistConditional = Object.hasOwn(req.headers, 'if-match') || Object.hasOwn(req.body ?? {}, 'placements');
   return (req.playlistConditional ? authenticateWorkflowToken : auth)(req, res, next);
 };
-const readAuth = (req, res, next) =>
-  (req.query.view === 'workflow' ? authenticateWorkflowToken : optionalAuth)(req, res, next);
+const readAuth = (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  return (req.query.view === 'workflow' ? authenticateWorkflowToken : optionalAuth)(req, res, next);
+};
 
 router.get('/users/me/playlists', auth, run(operations.list));
 router.get('/playlists', run(operations.publicList));

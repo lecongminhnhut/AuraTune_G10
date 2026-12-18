@@ -16,7 +16,7 @@ export default function MobileNav({ onOpenChat, chatOpen }) {
   const { pathname } = useLocation()
   const { aiAvailable } = useStore()
   return (
-    <nav aria-label="Điều hướng chính" className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-4 border-t border-white/[0.06] bg-[#0c0c0f]/95 backdrop-blur-xl lg:hidden">
+    <nav aria-label="Điều hướng chính" className={`fixed inset-x-0 bottom-0 z-30 grid h-14 border-t border-white/[0.06] bg-[#0c0c0f]/95 backdrop-blur-xl lg:hidden ${onOpenChat ? 'grid-cols-4' : 'grid-cols-3'}`}>
       {items.map((item) => {
         const active = !chatOpen && (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href))
         return (
@@ -26,13 +26,13 @@ export default function MobileNav({ onOpenChat, chatOpen }) {
           </Link>
         )
       })}
-      <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" className={itemClass(chatOpen)}>
+      {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" className={itemClass(chatOpen)}>
         <span className="relative">
           <Sparkles size={20} aria-hidden="true" className={chatOpen ? 'text-sky-300' : 'text-sky-300/80'} />
           <span className={`absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full ${aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
         </span>
         AI Host
-      </button>
+      </button>}
     </nav>
   )
 }

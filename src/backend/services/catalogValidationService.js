@@ -22,8 +22,8 @@ async function readWorkflowFilterEvidence(catalog, songId) {
   }
 }
 
-export async function workflowSongEvidence(song, { catalog = supabase } = {}) {
-  const source = song.is_active === true ? await resolveAudioSource(song) : null;
+export async function workflowSongEvidence(song, { catalog = supabase, openAudio = resolveAudioSource } = {}) {
+  const source = song.is_active === true && await openAudio(song);
   const isCatalogSong = song.source === 'database';
   return {
     playable: Boolean(source),

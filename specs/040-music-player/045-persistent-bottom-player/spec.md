@@ -12,7 +12,7 @@
 
 ### Session 2026-10-31
 
-- Q: Does the player stay during page navigation? → A: Yes. It stays on every route, and playback does not restart.
+- Q: Does the player stay during page navigation? → A: The mini player stays visible outside authentication routes, and playback continues across navigation.
 - Q: How does a listener open and close the full player? → A: From the mini player's track area or expand control, and closing returns to the same page.
 - Q: What is shown on phones? → A: A compact mini player with track information and play or pause, above the mobile navigation.
 
@@ -33,7 +33,8 @@ As a listener, I want music to continue while I change pages so that browsing ne
 **Acceptance Scenarios**:
 
 1. **Given** a track is playing, **When** I change pages, **Then** playback continues from the same position.
-2. **Given** I am on any page, **When** I look at the bottom of the screen, **Then** I see the mini player.
+2. **Given** I am on a page outside the authentication flow, **When** I look at the bottom of the screen, **Then** I see the mini player.
+3. **Given** I open an authentication route, **When** the form or callback appears, **Then** the mini player and its reserved space are hidden. Returning to a listening page shows the mini player with the current playback state.
 
 ---
 
@@ -79,7 +80,7 @@ As a phone user, I want a compact player so that it does not block content.
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST show the mini player on every route.
+- **FR-001**: The system MUST show the mini player on listening routes and other application pages. The authentication routes `/login`, `/register`, `/forgot-password`, `/reset-password`, and `/auth/callback` MUST hide the mini player and reclaim its layout space. Playback state MUST carry over when the listener returns.
 - **FR-002**: The system MUST keep playback running without restart when the route changes.
 - **FR-003**: The system MUST keep track, queue, and position unchanged when the route changes.
 - **FR-004**: The system MUST allow opening the full player from the mini player.
@@ -94,7 +95,7 @@ As a phone user, I want a compact player so that it does not block content.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Mini Player**: The compact player shown on all routes.
+- **Mini Player**: The compact player shown outside authentication routes.
 - **Full Player**: The expanded view with artwork, lyrics, comments, and all controls.
 
 ## Success Criteria *(mandatory)*

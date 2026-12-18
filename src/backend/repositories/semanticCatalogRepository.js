@@ -57,7 +57,8 @@ export function createSemanticCatalogRepository(client = defaultSupabase, { cach
     async getRows() {
       return load()
     },
-    async hydrate(results, limit, offset, { rows: preloadedRows } = {}) {
+    async hydrate(results, limit, offset, options = {}) {
+      const preloadedRows = Array.isArray(options) ? options : options?.rows
       const rows = Array.isArray(preloadedRows) ? preloadedRows : await load()
       const byId = new Map(rows.map((row) => [String(row.song_id), row]))
       const mapped = results

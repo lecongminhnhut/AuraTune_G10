@@ -22,10 +22,12 @@ import moodRecommendationRoutes from './routes/moodRecommendationRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
 import {createLyricsSearchRouter} from './routes/lyricsSearchRoutes.js';
 import playlistRoutes from './routes/playlistRoutes.js';
-import artistRoutes from './routes/artistRoutes.js';
+import { createArtistRouter } from './routes/artistRoutes.js';
+import { createArtistRepository } from './repositories/artistRepository.js';
+import { hasManagedMediaAdapter } from './utils/songPlayback.js';
 import userRoutes from './routes/userRoutes.js';
 import studioRoutes, {createStudioRouter} from './routes/studioRoutes.js';
-import homeRoutes from './routes/homeRoutes.js';
+import { createHomeRouter } from './routes/homeRoutes.js';
 import { followTransportError } from './controllers/followArtistController.js';
 import {createArtistUploadRepository} from './repositories/artistUploadRepository.js';
 import {createStudioUploadService} from './services/studioUploadService.js';
@@ -96,7 +98,7 @@ app.use('/api/v1/admin/stats', adminStatsRoutes);
 app.use('/api/v1/media', mediaRoutes);
 // Group 020 Home and Charts: popular songs, charts, new albums, featured artists.
 // Mounted before /songs, /albums/:id and /artists so their fixed paths are not read as ids.
-app.use('/api/v1', homeRoutes);
+app.use('/api/v1', createHomeRouter(undefined, localRuntime || managedRuntime || {}));
 // Group 040 Music Player: song metadata & audio stream
 app.use('/api/v1/songs', localRuntime || managedRuntime ? createSongRouter(localRuntime || managedRuntime) : songRoutes);
 // Group 040 Music Player: song comments (Feature 046)
@@ -120,7 +122,9 @@ app.use('/api/v1', playlistRoutes);
 // Group 040 Music Player: persisted play events (041-FR-014)
 app.use('/api/v1/users/me/history', historyRoutes);
 // Group 090 Artist Profile & Studio: Features 091-093
-app.use('/api/v1/artists', artistRoutes);
+app.use('/api/v1/artists', createArtistRouter(createArtistRepository({
+  managedMediaReady: hasManagedMediaAdapter((localRuntime || managedRuntime)?.managedMedia),
+})));
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/studio', localRuntime || managedRuntime ? createStudioRouter(undefined,{uploadService:(localRuntime || managedRuntime).uploadService}) : studioRoutes);
 // Firebase Authentication -> AuraTune Session

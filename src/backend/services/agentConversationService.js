@@ -3,6 +3,7 @@ import { sanitizePrompt, sanitizeWorkflowProviderRequest } from './piiSanitizerS
 import { admitWorkflowPlan, validateWorkflow } from './agentWorkflowPlan.js';
 import { readWorkflowStream } from '../../shared/agentWorkflowSSE.js';
 import { foldMusicText, resolveMusicIntent } from '../../shared/agentMusicIntent.js';
+import { workflowPlan } from '../../shared/agentWorkflowContract.js';
 
 /**
  * Validates prompt text.
@@ -241,20 +242,29 @@ export async function streamWorkflowConversation(request, emitter, signal) {
     emitter.sendDone({ outcome, source, totalDurationMs: Date.now() - startedAt, ...(planId ? { planId } : {}) });
   const clarify = 'Mình cần bạn nói rõ thao tác và mục muốn áp dụng trước khi thực hiện.';
   const intent = resolveMusicIntent(request.prompt);
+  const directNavigation = intent?.steps.length === 1 && intent.steps[0].op === 'navigation.open' && !intent.steps[0].args.entityId;
+  const navigationFallback = () => {
+    if (!directNavigation || signal?.aborted || emitter.isClosed()) return false;
+    const plan = workflowPlan(request.workflowId, intent);
+    emitter.sendPlan(plan);
+    finish('ready', { provider: 'backend_fallback', reason: 'upstream_unavailable' }, plan.planId);
+    return true;
+  };
   const information = /^(?:(?:xin )?chao|hello|hi|ai la|ke ve|thong tin ve|giai thich|what is|who is)(?:\b|$)/u.test(foldMusicText(request.prompt));
   let substantive = false;
   if (agentConfig.aiAgentServiceUrl) {
     try {
       const url = agentConfig.aiAgentServiceUrl.replace(/\/+$/, '') + '/ai/agent/stream';
+      const plannerSignal = directNavigation ? AbortSignal.any([AbortSignal.timeout(1500), ...(signal ? [signal] : [])]) : signal;
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify(sanitizeWorkflowProviderRequest(request)),
-        signal,
+        signal: plannerSignal,
       });
       if (!response.ok) throw new Error('AI service unavailable');
       const { plan, terminal } = await readWorkflowStream(response.body, {
-        workflowId: request.workflowId, validate: validateWorkflow, signal,
+        workflowId: request.workflowId, validate: validateWorkflow, signal: plannerSignal,
         onFrame(frame) {
           if (!/^\s*(?:event: thinking|:)/u.test(frame)) substantive = true;
         },
@@ -265,6 +275,7 @@ export async function streamWorkflowConversation(request, emitter, signal) {
         },
       });
       const admitted = plan && admitWorkflowPlan(plan, request);
+      if (!admitted && navigationFallback()) return;
       if (plan && !admitted) {
         emitter.sendText(clarify);
         finish('needs_clarification', terminal.source);
@@ -278,6 +289,7 @@ export async function streamWorkflowConversation(request, emitter, signal) {
       return;
     } catch {
       if (signal?.aborted || emitter.isClosed()) return;
+      if (navigationFallback()) return;
       if (substantive) {
         emitter.sendError('Kết nối AI Host bị gián đoạn. Chưa có thao tác nào được chạy.', 'AI_SERVICE_ERROR');
         emitter.end();
@@ -285,6 +297,7 @@ export async function streamWorkflowConversation(request, emitter, signal) {
       }
     }
   }
+  if (navigationFallback()) return;
   emitter.sendText('AI Host chưa kết nối được dịch vụ lập kế hoạch.');
   finish('unavailable', { provider: 'backend_fallback', reason: 'upstream_unavailable' });
 }

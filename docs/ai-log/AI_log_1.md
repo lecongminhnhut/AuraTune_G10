@@ -61,6 +61,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
 | 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
 | 57  | 2026-12-16 | Sửa lỗi còn mở ở PR #95 và #96                                                                                                            | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent |
+| 58  | 2026-12-16 | Sửa 26 mục QA và chạy lại hai ca kiểm thử tích hợp                                                                                        | 01–06, 08–09, 12                                  |
 
 ---
 
@@ -7524,3 +7525,232 @@ Khi test đạt, cập nhật từng nhánh PR và gửi tôi SHA, kết quả t
 - [x] Chạy lại `song-catalog-merge.test.js` khi thiếu thông tin xác thực Cloudinary, đạt 2/2. Năm ca phát nguồn cũ kiểm tra Supabase `206`, từ chối nguồn ngoài danh sách, hủy đọc khi đủ byte dù nguồn trả `200`, trả `503` trước header và đóng kết nối sau header. `npm test` backend của PR #96 đạt 384 ca và bỏ qua 19 ca.
 - [x] Chạy 18 ca kiểm thử tập trung trên worktree ghép. Catalog trả `200` và loại bài bị hạn chế trên DB thử nghiệm. `/stream` trả `410` cho bài bị hạn chế và `206` với đúng đoạn byte của nguồn cũ hợp lệ. Nguồn HTTPS được giả lập.
 - [x] Đối chiếu đúng SHA trên GitHub Actions. Cả hai lượt CI đạt 4/4 job, gồm job Backend của PR #96 từng lỗi ở hai ca catalog. [CI #95](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803653828) · [CI #96](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803548935) · [Job Backend #96](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/49803548935/job/153441603908)
+
+---
+
+## Mục 58: Sửa 26 mục QA và chạy lại hai ca kiểm thử tích hợp
+
+| Trường                   | Nội dung                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-16                                                                                                                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                                                                   |
+| Nhóm tính năng liên quan | 01–06, 08–09, 12 (Authentication, Home Dashboard, Search, Music Player, Queue Management, Playlist Management, Album Interaction, Artist Profile & Studio, AI Conversational Agent) |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                                                                                          |
+| Mục đích                 | Sửa các lỗi ghi nhận ở lượt QA ngày 16/12 và kiểm tra lại những luồng dùng chung trên Windows.                                                                                      |
+
+### Prompt đã dùng
+
+```text
+Sửa trực tiếp 26 mục QA và hai ca kiểm thử tích hợp dưới đây trong repo AuraTune. Frontend dùng React, backend dùng Express, dịch vụ AI dùng Python và dữ liệu lưu ở Supabase/PostgreSQL.
+
+Kiểm tra git status để giữ phần việc đang có trong workspace. Tái hiện các lỗi trên phiên bản hiện tại, sửa P1 trước rồi đến P2 và P3. Nếu nhiều lỗi dùng chung một đường xử lý, sửa tại chỗ dùng chung và kiểm tra lại từng mã. Ưu tiên tận dụng API, bộ kiểm thử và cấu trúc hiện có.
+
+Dùng tài khoản và dữ liệu thử riêng cho các thao tác ghi, kiểm duyệt, upload, thay đổi quyền và chạy migration. Với mục cần metadata hoặc lời bài hát đã được duyệt, hoàn thành phần mã nguồn và xác nhận bằng dữ liệu thử trước. Nếu còn thiếu dữ liệu để áp dụng lên danh mục thật, ghi rõ ID, trường cần bổ sung và kết quả đã xác minh.
+
+## P1
+
+### QA-01. Mở trực tiếp link album báo lỗi dù API trả 200
+
+Dán `/album/13` hoặc `/album/12` vào một tab mới. Trang có thể hiện `Album details unavailable` dù API chi tiết trả HTTP 200. Bấm Thử lại thì album mở được.
+
+Kiểm tra `AlbumPage`, `AppStore` và `sessionApiClient`, nhất là thời điểm khôi phục phiên và cách xử lý request bị hủy trong lần render đầu. Sau khi sửa, link dán vào tab mới, reload và điều hướng từ Trang chủ đều mở đúng album ngay khi API trả dữ liệu hợp lệ. Thử bằng khách và tài khoản đã đăng nhập. Giữ trạng thái riêng cho album 404 và lỗi dịch vụ có thể thử lại.
+
+### QA-02. Nút Phát trên thẻ album ở Trang chủ báo album rỗng
+
+Ở mục Album mới phát hành, bấm phát **AuraTune Original**. API album mới trả `track_ids: []` cho album `13`, trong khi API chi tiết trả bài `45` và bài này phát qua stream HTTP 206.
+
+Đối chiếu `homeChartService` với điều kiện đủ khả năng phát đang dùng ở API bài hát. Các bài Studio có stream hợp lệ cần được tính ngay cả khi `audio_url` trống. Thẻ Trang chủ phải phát cùng các bài đủ điều kiện, theo đúng thứ tự của album. Giữ các quy tắc về bài ẩn và bài bị hạn chế. Kiểm tra chung với QA-07.
+
+### QA-03. Khám phá giữ dữ liệu cũ sau khi sửa hoặc ẩn bài trong Studio
+
+Đổi tên và thể loại một bài đang công khai trong Studio, lưu rồi sang Khám phá trong cùng tab. API đã trả dữ liệu mới nhưng Khám phá vẫn hiện tên cũ. Khi ẩn bài, API lời trả HTTP 410 mà dòng bài vẫn còn trong danh sách.
+
+Cập nhật hoặc đánh dấu cache danh mục cần tải lại sau khi thao tác Studio thành công. Kiểm tra trường hợp phản hồi cũ về sau phản hồi mới. Sau khi sửa, tên và thể loại mới xuất hiện khi chuyển màn, bài ẩn biến mất và bài khôi phục xuất hiện trở lại. Tái hiện cả ba thao tác trong cùng phiên, cùng tab.
+
+### QA-04. Trình phát toàn màn hình che form đăng nhập
+
+Ở chế độ khách, phát **Glad To Be Stuck Inside**, mở trình phát toàn màn hình và bấm Thích bài đang phát. URL chuyển sang `/login`, nhưng trình phát vẫn phủ lên form và form nằm trong vùng `inert`. Người dùng phải bấm Esc mới nhập được email.
+
+Khi thao tác yêu cầu đăng nhập, thu gọn hoặc đóng giao diện đang che form và đặt focus vào màn xác thực. Giữ điểm quay lại, bài đang nghe và vị trí phát. Nghiệm thu bằng cách bấm Thích khi là khách rồi nhập email ngay, không cần thao tác đóng trình phát.
+
+### QA-05. AI Lyrics trả HTTP 500 với đoạn lời có trong danh mục
+
+Lấy sáu từ liền nhau trong lời **Mưa Cuối Hạ** (ID `22`) rồi tìm bằng tab AI Lyrics. API lời bài hát trả 200, nhưng `GET /api/v1/search/lyrics` trả 500 với `INTERNAL_ERROR`.
+
+Theo dõi request qua `lyricsSearchController`, dịch vụ AI và bước tra cứu catalog để tìm nguồn lỗi. Đoạn lời hợp lệ phải trả về bài tương ứng khi dịch vụ hoạt động. Khi AI tạm thời gián đoạn, chạy tìm theo từ khóa theo hợp đồng hiện có và báo rõ chế độ đang dùng. Kiểm tra riêng trường hợp đầu vào hợp lệ, truy vấn sai định dạng và AI không phản hồi.
+
+### QA-06. Lời bài hát chưa chạy theo nhạc do thiếu mốc thời gian
+
+Lượt kiểm thử với 42 bài công khai có 25 bài có lời thường, 17 bài chưa có lời và 0 bài có lời đồng bộ. Trình phát đã tua và làm nổi đúng dòng khi nhận dữ liệu thử có mốc thời gian.
+
+Kiểm tra đường nhập, lưu và đọc lời LRC hoặc JSON có timestamp theo định dạng parser đang hỗ trợ. Với bài có dữ liệu lời đồng bộ đã duyệt, kiểm tra lời chuyển dòng khi phát, khi tua và khi bấm vào một dòng. Dùng mốc thời gian khớp bản âm thanh. Bài chỉ có lời thường hoặc chưa có lời vẫn cần trạng thái tương ứng. Nếu bài `22` hoặc `45` chưa có bản lời đồng bộ được duyệt, ghi rõ điều đó trong kết quả và xác minh toàn bộ luồng bằng fixture.
+
+### QA-26. Mời cộng tác viên thành công nhưng họ không sửa được playlist
+
+Tài khoản A bật cộng tác và mời B. API trả 201 và database có thành viên. A vẫn thấy `Chưa có ai` kể cả sau reload. B mở playlist từ thư viện nhưng không có nút Thêm bài hát.
+
+Kiểm tra `playlistService` và `PlaylistDetailPage`. Trang chi tiết đang ưu tiên đối tượng từ thư viện, nơi thiếu thông tin thành viên. Dùng dữ liệu vai trò có thẩm quyền để giao diện nhận đúng quyền. Nghiệm thu bằng hai phiên A và B. A thấy B và có thể gỡ. B có thể thêm, xóa và sắp xếp bài theo quyền cộng tác. Sau khi A gỡ quyền, B mất quyền sửa. Giữ giới hạn hiển thị thông tin thành viên theo vai trò hiện có.
+
+## P2
+
+### QA-07. Bảng xếp hạng bỏ qua bài do Studio quản lý
+
+**Mưa Cuối Hạ** có thể phát từ Khám phá nhưng Bảng xếp hạng Ballad báo trống. Lượt đo trước có 42 bài công khai trong catalog và 17 bài vào tập xếp hạng. Điều kiện lọc theo `audio_url` trực tiếp là điểm cần đối chiếu.
+
+Dùng cùng quy tắc xác định khả năng phát với QA-02. Xác nhận bài có stream hợp lệ được đưa vào tập xếp hạng khi đủ điều kiện. Kiểm tra bộ lọc thể loại và các kỳ ngày, tuần, tháng. Giữ cách tính lượt nghe, thứ tự và giới hạn số kết quả.
+
+### QA-08. Bộ lọc thể loại ở Khám phá lệch danh mục
+
+**Mưa Cuối Hạ** hiện ở Tất cả nhưng biến mất khi chọn Ballad vì dữ liệu là `Ballad`, còn URL dùng `genre=ballad`. Mẫu có tám bài chưa có thể loại và có dữ liệu thuộc Soundtrack, Jazz, Rap & Hip-hop ngoài sáu nút cố định.
+
+Chuẩn hóa khóa dùng để lọc và duy trì nhãn hiển thị phù hợp với dữ liệu cũ. Người dùng cần duyệt được các thể loại có bài thực tế và nhận ra nhóm chưa phân loại. Kiểm tra chọn chip, mở trực tiếp URL bộ lọc, reload và quay lại Tất cả. Giá trị chưa được duyệt tiếp tục ở trạng thái chưa phân loại.
+
+### QA-09. Tên nghệ sĩ có link dẫn đến 404
+
+Ở Khám phá, bấm tên **HoliznaCC0**, **John Bartmann** hoặc **Soft and Furious**. Các link `/artist/2`, `/artist/3`, `/artist/4` dẫn đến hồ sơ có API trả 404.
+
+Đối chiếu trạng thái công khai của hồ sơ trước khi hiển thị link. Nghệ sĩ có hồ sơ truy cập được vẫn có link. Credit hợp lệ của nghệ sĩ chưa có hồ sơ công khai vẫn hiện dưới dạng tên theo quy tắc của ứng dụng.
+
+### QA-10. Thiếu credit nghệ sĩ khách mời
+
+Tạo fixture có một bài trong album của A và hai bản ghi `artist_song_credits` cho A và B. B thấy bài ở mục nổi bật trên hồ sơ của mình, nhưng API bài hát, Khám phá và dòng bài trong album chỉ hiện A.
+
+Dùng credit cấp bài hát để trả về và hiển thị các nghệ sĩ đã được ghi nhận. Kiểm tra API bài hát, Khám phá và dòng bài ở trang album. Mỗi nghệ sĩ có hồ sơ công khai cần link đúng của mình. Thông tin nghệ sĩ phát hành album tiếp tục hiển thị riêng tại phần đầu album.
+
+### QA-11. Trang chi tiết báo 0 bài khi API kho nhạc lỗi
+
+Trong test, cho `GET /api/v1/songs?limit=200&offset=0` thất bại và để API chi tiết của một album trả 200 với đủ ba bài. Trang hiện `0 tracks`, mất thời lượng và báo không có bài.
+
+Lấy tên bài, thứ tự, số lượng và thời lượng từ phản hồi chi tiết khi phản hồi đó hợp lệ. Nếu chưa xác minh được khả năng phát, thể hiện đúng trạng thái và cho người dùng thử tải lại phần cần thiết. Kiểm tra cả album thực sự rỗng để hai tình huống có phản hồi rõ ràng.
+
+### QA-12. Nút Load More biến mất khi hàng chờ đầy
+
+Dùng album 55 bài. Phát album để hàng chờ có 50 bài rồi bấm Load More. Năm bài cuối hiện trong tracklist nhưng chưa vào hàng chờ. Sau thông báo hàng chờ đầy, nút biến mất.
+
+Theo dõi riêng phần đã hiện và phần đã thêm vào hàng chờ. Khi có chỗ, người dùng phải có cách đưa tiếp các bài còn thiếu vào đúng thứ tự. Kiểm tra hàng chờ giữ giới hạn 50 bài và thao tác lặp lại xử lý đúng các bài đã thêm.
+
+### QA-13. Phát lại album làm mất bài chờ nằm ngoài album
+
+Phát album, dùng Phát tiếp theo với một bài ngoài album rồi bấm Play album lần nữa. Bài thêm riêng biến mất.
+
+Theo FR-012 của tính năng 082, phát lại từ bài đầu có thể phát và dựng lại phần hàng chờ thuộc album. Giữ các mục ngoài album theo đúng thứ tự tương đối. Kiểm tra phát lại nhiều lần để phần album không nhân đôi và thao tác phát playlist vẫn hoạt động như trước.
+
+### QA-14. AI Host có lượt không mở được bảng xếp hạng
+
+Đăng nhập, mở AI Host từ Khám phá rồi gửi `Mở bảng xếp hạng`. Lượt lỗi trả SSE HTTP 200, sau khoảng tám giây kết thúc ở `local_fallback / timeout / unavailable` và người dùng vẫn ở `/explore`.
+
+Kiểm tra việc nhận diện lệnh điều hướng, timeout của Gemini và cách thực hiện hành động dự phòng. Khi yêu cầu được nhận diện rõ, kiểm tra hành động đã đưa người dùng đến `/charts` rồi mới báo thành công. Nếu chưa thực hiện được, hiển thị lỗi đúng và cho thử lại yêu cầu vừa nhập. Test cả lượt bình thường và lượt mô phỏng timeout.
+
+### QA-15. Tìm theo ngữ nghĩa rơi về từ khóa và trả rỗng
+
+Tìm theo ngữ nghĩa với `nhạc nhẹ nhàng để học vào đêm mưa`. API trả `search_mode: keyword_fallback` với 0 kết quả.
+
+Kiểm tra từ cấu hình hồ sơ embedding đến truy vấn vector và bước đọc bài từ catalog. Dùng catalog thử có kết quả biết trước để chứng minh luồng ngữ nghĩa thực sự chạy. Khi dịch vụ ngữ nghĩa gián đoạn, kiểm tra trạng thái dự phòng và thông báo tương ứng trên giao diện.
+
+### QA-16. AI thiếu dữ liệu lọc nhạc không lời và Indie Việt
+
+Mười bài mẫu phát được, gồm `1`, `2`, `3`, `14`, `17`, `18`, `22`, `29`, `31`, `45`, đều trả `filterEvidence: null` qua `GET /api/v1/songs/:id?view=workflow`.
+
+Kiểm tra đường đọc `song_workflow_filter_evidence` và dữ liệu mà workflow sử dụng. Với mỗi bộ lọc, xác minh ba trường hợp đã duyệt và đạt, đã duyệt và không đạt, chưa có dữ liệu duyệt. Dùng dữ liệu đã xác nhận để điền danh mục. Kiểm tra cả bước tìm và xếp vào hàng chờ để AI chỉ đưa bài đã xác nhận đạt điều kiện sang bước phát.
+
+### QA-17. Mini player chiếm chỗ ở màn xác thực
+
+Ở màn hình 320 × 568, mini player chiếm 56 px trên các trang đăng nhập, đăng ký, quên mật khẩu và đặt lại mật khẩu, kể cả khi khách chưa phát bài.
+
+Ẩn mini player và phần chừa chỗ ở `/login`, `/register`, `/forgot-password` và `/reset-password`. Áp dụng cùng quy tắc cho callback nếu `/auth/callback` dùng khung màn xác thực. Quay lại màn nghe nhạc phải khôi phục được thanh phát và trạng thái bài đang nghe. Cập nhật FR-001 của tính năng 045 để phản ánh ngoại lệ xác thực. Kiểm tra cả điện thoại và desktop.
+
+### QA-18. Gợi ý lịch sử che các tab Tìm kiếm
+
+Nhập `Mua Cuoi Ha`, bấm Enter rồi bấm Tracks hoặc AI Lyrics khi focus còn trong ô tìm kiếm. Popup lịch sử nằm trên tab và nhận cú bấm.
+
+Sau khi gửi truy vấn, người dùng phải bấm được tab ngay. Kiểm tra thêm việc mở lại gợi ý khi chỉnh truy vấn, dùng Tab để điều hướng và đóng bằng Esc.
+
+### QA-19. Khám phá thiếu cách thử tải lại khi mất mạng
+
+Cho request danh mục thất bại ở Khám phá. Khi mạng trở lại, đổi bộ lọc vẫn chỉ hiện `Chưa tải được catalog` và người dùng phải reload toàn trang.
+
+Thêm đường thử lại từ trạng thái lỗi ngay trên Khám phá. Khi thử lại thành công, hiện danh sách theo bộ lọc đang chọn. Kiểm tra riêng trạng thái đang tải, lỗi mạng và bộ lọc có kết quả rỗng hợp lệ.
+
+### QA-20. Cache lời giữ bản cũ đến khi tải lại trang
+
+Mở lời bản 1, đưa API sang bản 2, chuyển qua Bình luận rồi quay lại Lời và mở lại trình phát. Phiên tab vẫn dùng bản 1 từ cache.
+
+Kiểm tra cache ở `useTrackLyrics` cùng với chiến lược cache của API lời. Dùng thời hạn hoặc phiên bản nội dung để tải lại khi cần. Tạo ca thử cho cùng một bài đổi lời, một bài từ chưa có lời sang có lời và trường hợp chuyển bài nhanh khi request cũ chưa xong.
+
+### QA-25. Mục Bài hát nổi bật trống trên hồ sơ có album phát được
+
+Ở `/artist/7`, hồ sơ Thái Hoàng và ba album tải được, trong đó **AuraTune Original** có bài phát được. API `/artists/7/songs` vẫn trả danh sách rỗng.
+
+Đối chiếu credit đã duyệt và điều kiện đủ khả năng phát trong truy vấn bài nổi bật, nhất là các bài quản lý qua Studio. Bài có credit hợp lệ và đủ điều kiện công khai phải hiện tại đây. Kiểm tra thêm bài bị ẩn và bài thuộc album của nghệ sĩ nhưng thiếu credit cấp bài hát. Xử lý cùng QA-10 khi hai lỗi dùng chung truy vấn hoặc metadata.
+
+## P3
+
+### QA-21. Màn đăng nhập tải toàn bộ kho nhạc mỗi lần reload
+
+Ở `/login`, tab Network hiển thị request `GET /api/v1/songs?limit=200&offset=0` dù người dùng chỉ mở form. Hai lượt đo trước truyền khoảng 85 KB mỗi lượt cho phản hồi này.
+
+Chuyển việc tải danh mục sang các luồng cần nó. Tái hiện reload ở màn xác thực rồi chuyển sang Trang chủ, Khám phá hoặc trình phát để xác nhận dữ liệu tải đúng lúc. Khi dùng lại danh mục, vẫn cập nhật được trạng thái mới sau sửa hoặc ẩn bài như QA-03.
+
+### QA-22. Chia sẻ album báo lỗi dù cửa sổ chia sẻ đã mở
+
+Cho phép popup ở Chromium, mở một album và chọn Facebook. Trình duyệt mở cửa sổ chia sẻ nhưng AuraTune báo `Could not open the share window`.
+
+Điều chỉnh cách mở và cách báo kết quả dựa trên điều giao diện xác nhận được. Cho người dùng sao chép link khi trình duyệt chặn popup hoặc ứng dụng không thể xác nhận kết quả. Giữ cơ chế cách ly cửa sổ chia sẻ và kiểm tra bằng đích thử.
+
+### QA-23. Focus ban đầu nằm ngoài trình phát toàn màn hình
+
+Tại Khám phá, dùng bàn phím focus một bài rồi bấm Enter để mở trình phát. Sau hiệu ứng mở, `activeElement` vẫn là `BODY`.
+
+Đặt focus vào nút Thu nhỏ hoặc điều khiển đầu tiên có thể thao tác. Kiểm tra Tab và Shift+Tab ở đầu và cuối hộp thoại. Esc phải đóng trình phát và trả focus về phần tử đã mở nó.
+
+### QA-24. Album một bài còn nhãn tiếng Anh
+
+**AuraTune Original** hiện `Single` và `1 tracks`. Dùng `Đĩa đơn` và `1 bài hát`. Rà các nhãn lưu và chia sẻ trong cùng trang để chúng nhất quán với giao diện tiếng Việt. Kiểm tra dữ liệu một bài và nhiều bài.
+
+## Kiểm thử tích hợp cần xử lý
+
+### KT-01. Upload Studio trả sai mã cho album không tồn tại
+
+Trong `src/backend/tests/studio-upload-integration.test.js`, sau khi có FFmpeg, ca multipart với album không tồn tại nhận HTTP 500, kỳ vọng 404. Tái hiện bằng database và media thử. Kiểm tra việc ánh xạ lỗi giữa fixture, database và handler upload. Chạy lại cả ca album hợp lệ để xác nhận upload và phát vẫn hoạt động.
+
+### KT-02. Ca hồ sơ nghệ sĩ còn dùng điều kiện của giao diện cũ
+
+Trong `src/frontend/tests/e2e/artist-profile-identity.spec.js`, ca chặn request bài hát, album và playlist vẫn hiện tên nghệ sĩ, nhưng fail vì assertion đòi số request phụ bằng 0. Cập nhật ca kiểm thử để xác nhận thông tin hồ sơ vẫn tải độc lập khi ba nguồn nội dung lỗi. Kiểm tra mỗi mục có trạng thái lỗi phù hợp và có thể thử lại theo hành vi hiện tại.
+
+## Nghiệm thu
+
+Chạy `npm --prefix src/frontend test`, `npm --prefix src/frontend run build`, `npm --prefix src/backend test` và `py -3.13 -m pytest src/ai-service/tests -ra` trên Windows, hoặc lệnh pytest tương đương trên hệ điều hành đang dùng. Chạy thêm các ca Playwright và PostgreSQL có liên quan. Bổ sung test hồi quy ở những chỗ bộ test hiện tại chưa bắt được lỗi vừa sửa.
+
+Chạy lại các luồng dễ bị ảnh hưởng bởi phần sửa dùng chung, đặc biệt là mở link album từ tab mới, đăng nhập khi đang phát, hàng chờ sau khi phát lại album, sửa và ẩn bài trong Studio, cùng việc mời và gỡ cộng tác viên trên hai tài khoản. Với thay đổi bố cục và focus, thử ở 320 × 568 và desktop. Chạy lại ca mở album trực tiếp trên Chromium, Firefox và WebKit nếu các trình duyệt đó có sẵn.
+
+Khi bàn giao, trả một bảng đủ các mã QA-01 đến QA-26, KT-01 và KT-02. Ghi cho từng mã trạng thái, thay đổi chính và ca đã chạy. Phân biệt mục đã tái kiểm thành công, mục đã đạt ngay trên phiên bản hiện tại và mục còn cần dữ liệu hoặc cấu hình ngoài môi trường thử. Với mục còn vướng, ghi điều kiện cần để xác minh và kết quả phần đã làm được. Kiểm tra diff lần cuối trước khi kết thúc.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex làm việc trên nhánh `fix-user-bugs`. Các thao tác ghi, kiểm duyệt, upload, đổi quyền và chạy migration dùng tài khoản và dữ liệu thử.
+- API chi tiết album tải độc lập với phiên đăng nhập và giữ tên bài, thứ tự, thời lượng khi API kho nhạc lỗi. Kiểm tra chỉ đọc trên danh mục thật xác nhận album `13` có bài `45`, stream của bài `45` trả HTTP 206 và bài `22` có trong bảng Ballad.
+- Studio làm mới cache sau khi sửa, ẩn hoặc khôi phục bài. Khám phá lọc theo khóa thể loại chuẩn hóa, có nhóm chưa phân loại và nút thử lại khi lỗi mạng. Credit cấp bài hiện ở API và dòng bài hát. Tên nghệ sĩ chỉ có link khi hồ sơ công khai.
+- Màn xác thực ẩn mini player và nhận focus khi khách được chuyển sang đăng nhập. Trình phát toàn màn hình hỗ trợ Tab, Shift+Tab và Esc. API lời dùng ETag để tải lại khi nội dung đổi. Gợi ý lịch sử đóng sau khi gửi truy vấn. Trang album có nhãn tiếng Việt và nút sao chép link.
+- AI Lyrics trả kết quả cho đoạn sáu từ trong fixture. Trên danh mục thật, chế độ từ khóa tìm được bài `22`. Tìm ngữ nghĩa trả kết quả từ MiniLM trên catalog thử. Hai luồng AI cần cùng `INTERNAL_API_KEY` ở backend và FastAPI, backend trỏ đúng `AI_SERVICE_URL` và máy chạy AI có model embedding.
+- Trang playlist đọc vai trò từ API chi tiết. A xem được lời mời sau reload. B thêm, xóa và sắp xếp bài trước khi A gỡ quyền. Sau khi gỡ, backend trả HTTP 403 cho thao tác ghi của B.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                                   | Quyết định        | Lý do                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Danh mục và khả năng phát              | Chỉnh sửa         | Dùng chung điều kiện phát cho bài Studio trên Trang chủ, Bảng xếp hạng và mục nổi bật. Trạng thái ẩn và hạn chế vẫn được xét trước khi đưa bài vào danh sách.                                                                                                                                                                                         |
+| Chi tiết album, trình phát và hàng chờ | Chỉnh sửa         | Lấy danh sách và thời lượng từ API chi tiết. Giữ riêng số bài đã hiện và số bài chờ thêm. Khi phát lại, giữ thứ tự tương đối của các mục ngoài album.                                                                                                                                                                                                 |
+| Quyền playlist                         | Dùng API chi tiết | Lấy vai trò và danh sách thành viên từ nơi kiểm tra quyền. Email cộng tác viên chỉ hiện với chủ playlist.                                                                                                                                                                                                                                             |
+| Tìm kiếm và AI Host                    | Chỉnh sửa         | Dùng embedding MiniLM cho tìm ngữ nghĩa và báo rõ khi chuyển sang từ khóa. AI Host xác nhận trang đích trước khi báo đã mở.                                                                                                                                                                                                                           |
+| Credit, lời đồng bộ và nhãn bộ lọc     | Dùng dữ liệu thử  | Migration 020 đã qua trên PostgreSQL thử. Bài `22` và `45` hiện có lời thường, cần bản LRC hoặc JSON đã duyệt trong `songs.lyrics`. Migration 013 cần chạy trên môi trường đích. Các ID `1`, `2`, `3`, `14`, `17`, `18`, `22`, `29`, `31`, `45` cần giá trị đã duyệt cho `songs.is_instrumental` và `song_catalog_tags.matches` với tag `indie-viet`. |
+| KT-01 và KT-02                         | Chỉnh sửa         | Kiểm tra sự hiện diện của FFmpeg và FFprobe trước ca upload. Ca hồ sơ nghệ sĩ kiểm tra lỗi và thử lại từng mục nội dung trong khi tên và tiểu sử vẫn hiển thị.                                                                                                                                                                                        |
+
+### Cách kiểm chứng
+
+- [x] Chạy `npm --prefix src/frontend test`, đạt 262 ca. `npm --prefix src/frontend run build` thành công và Vite báo cảnh báo chunk lớn. Backend đạt 417 ca, bỏ qua 25 ca opt-in trong lượt tổng. `py -3.13 -m pytest src/ai-service/tests -ra` đạt 39 ca.
+- [x] Playwright QA đạt 12/12. Đã mở album trực tiếp trên Chromium, Firefox và WebKit. Kiểm tra form đăng nhập và focus ở 320 × 568 và desktop. Thử lại sửa, ẩn và khôi phục trong cùng tab, giữ hàng chờ tối đa 50 bài và giữ thứ tự hai bài ngoài album qua hai lượt phát lại.
+- [x] Bộ ca AI Host và tìm kiếm liên quan đạt 20/20. Mô phỏng Gemini trả kế hoạch và bị timeout. Giao diện chỉ báo đã mở bảng xếp hạng sau khi đến `/charts`. Ca điều hướng thất bại cho phép thử lại. Lượt tích hợp Express, FastAPI và PostgREST thử đạt 5/5, có kiểm tra tìm vector thực và chế độ từ khóa khi ngắt dịch vụ.
+- [x] Hai phiên Playwright dùng PostgreSQL thử để mời, xem danh sách sau reload, thêm, xóa, sắp xếp và gỡ quyền cộng tác. Fixture lời đồng bộ đã thử lưu LRC và JSON, chuyển dòng khi phát, tua và bấm dòng. Đã kiểm tra bộ lọc AI với ba trạng thái đã duyệt đạt, đã duyệt không đạt và chưa có dữ liệu duyệt.
+- [x] KT-01 tái hiện HTTP 500 khi thiếu FFprobe. Khi đủ hai công cụ, bản gốc đã trả 404 cho album vắng. Lượt chạy lại xác nhận 404, upload hợp lệ ghi một bản và stream trả 206. KT-02 tái hiện assertion cũ rồi kiểm tra hồ sơ vẫn hiện khi cả ba nguồn nội dung lỗi và từng mục tải lại thành công.
+- [x] Kiểm tra `git diff --check`. Migration 013 cho dữ liệu lọc và migration 020 cho credit chỉ được chạy trong cơ sở dữ liệu thử. Danh mục thật đã có credit của nghệ sĩ `7` cho các bài `22`, `23` và `45`. [Migration lọc](../../src/database/migrations/013_catalog_workflow_filters.sql) · [Migration credit](../../src/database/migrations/020_public_song_credits.sql)

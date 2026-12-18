@@ -82,7 +82,7 @@ describe('GET /api/v1/songs/:id/lyrics', () => {
   test('a song without lyrics answers 200 with has_lyrics false', async () => {
     const response = await fetch(`${baseUrl}/t8/lyrics`);
     assert.equal(response.status, 200);
-    assert.match(response.headers.get('cache-control'), /max-age=300/);
+    assert.match(response.headers.get('cache-control'), /no-cache/);
     assert.deepEqual((await response.json()).data, { song_id: 't8', has_lyrics: false, synced: [], plain: null });
   });
 
