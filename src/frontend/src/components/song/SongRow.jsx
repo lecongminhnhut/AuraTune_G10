@@ -3,6 +3,7 @@ import { GripVertical } from 'lucide-react'
 import Icon from '../common/Icon.jsx'
 import TrackCover from './TrackCover.jsx'
 import TrackMenu from './TrackMenu.jsx'
+import ArtistCredits from './ArtistCredits.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
@@ -62,7 +63,7 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
         <div className="min-w-0">
           <button disabled={disabled} onClick={() => onPlay(track)} className={`block max-w-full truncate text-left font-medium transition hover:underline disabled:cursor-not-allowed disabled:no-underline ${isCurrent ? 'text-violet-200' : 'text-white'}`}>{track.title}</button>
           <p className="mt-0.5 truncate text-xs text-zinc-400">
-            {track.artistId ? <Link to={`/artist/${track.artistId}`} className="hover:text-white hover:underline">{track.artist}</Link> : track.artist}
+            <ArtistCredits track={track} />
           </p>
           {/* Group 020 (024-FR-006): narrow screens hide the plays column, so show the count here. */}
           {showPlays && !compact && <p className="mt-0.5 truncate text-[11px] text-zinc-500 md:hidden">{formatPlays(track.playCount)} lượt nghe</p>}

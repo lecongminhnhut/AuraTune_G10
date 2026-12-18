@@ -90,7 +90,7 @@ export default function HomePage() {
   const playAlbum = (album) => {
     const tracks = selectAlbumTracks(album, { findTrack, isPlayable })
     if (!tracks.length) { store.toast(`Album “${album.title}” chưa có bài nào phát được.`, 'error'); return }
-    player.playCollection(tracks)
+    player.playAlbum(tracks)
   }
   const playPlaylist = (playlist) => {
     const tracks = selectAlbumTracks(playlist, { findTrack, isPlayable })

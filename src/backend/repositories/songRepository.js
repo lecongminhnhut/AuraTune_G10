@@ -1,6 +1,8 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { demoSongs } from '../data/demoSongs.js';
 import { isSupportedLegacyManagedAudioUrl } from '../services/managedMediaAdapter.js';
+import { isCatalogItemAvailable, isCatalogPlaybackEligible } from '../utils/songPlayback.js';
+import { addSongCredits } from './songCredits.js';
 
 // Tra cứu bài hát cho trình phát (Group 040).
 // Thứ tự: bảng `songs` trên Supabase (khi đã cấu hình và đã có bảng) -> danh mục demo.
@@ -10,7 +12,7 @@ import { isSupportedLegacyManagedAudioUrl } from '../services/managedMediaAdapte
 const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205']);
 const INVALID_INPUT_CODES = new Set(['22P02']); // ví dụ: song_id là bigint nhưng mã truyền vào là 't1'
 const MISSING_RELATION_CODES = new Set(['42703', 'PGRST200']); // thiếu cột hoặc quan hệ để nhúng album/nghệ sĩ
-const SONG_SELECT = '*, song_id:song_id::text, management_artist_id:management_artist_id::text, albums(album_id, title, image_url, release_date, artists(artist_id, name))';
+const SONG_SELECT = '*, song_id:song_id::text, management_artist_id:management_artist_id::text, albums(album_id, title, image_url, release_date, artists(artist_id:artist_id::text, name))';
 
 let songsTableMissing = false;
 
@@ -57,11 +59,13 @@ export function normalizeSong(row) {
     duration: parseDurationSeconds(row.duration ?? row.duration_seconds),
     cover_url: row.image_url ?? album?.image_url ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : '',
+    track_number: row.track_number ?? null,
     audio_url: managed ? null : (row.audio_url ?? row.file_url ?? null),
     lyrics: typeof row.lyrics === 'string' ? row.lyrics : null,
     managed,
     management_artist_id: managed ? String(row.management_artist_id) : null,
-    is_active: !row.deleted_at && !row.admin_restricted && (!managed || (row.artist_preference === 'active' && row.manager_public === true)) && (row.is_active ?? (row.status ? row.status === 'active' : true)),
+    is_active: isCatalogItemAvailable(row) && (!managed || (row.artist_preference === 'active' && row.manager_public === true)) &&
+      (row.is_active ?? (row.status ? row.status === 'active' : true)),
     source: 'database',
   };
 
@@ -154,9 +158,9 @@ async function findInDatabase(songId, client = supabase) {
   return { song: null, error };
 }
 
-export async function findSongById(songId, { client = supabase } = {}) {
+export async function findSongById(songId, { client = supabase, includeCredits = false } = {}) {
   const { song, error } = await findInDatabase(songId, client);
-  if (song) return song;
+  if (song) return includeCredits ? (await addSongCredits(client, [song]))[0] : song;
   const demo = demoSongs.find((item) => item.song_id === songId);
   if (demo) return { ...demo };
   if (error) throw new SongLookupError(error);
@@ -175,8 +179,8 @@ export async function listCatalogSongs({ limit = 100, offset = 0, client = supab
   const rows = data ?? [];
   const songs = rows.slice(0, limit)
     .map(row => normalizeSong({ ...row, manager_public: true }))
-    .filter(song => song.is_active && (!song.managed || managedMediaReady || song.has_legacy_audio));
-  return { songs, hasMore: rows.length > limit };
+    .filter(song => isCatalogPlaybackEligible(song, managedMediaReady));
+  return { songs: await addSongCredits(client, songs), hasMore: rows.length > limit };
 }
 
 // Chỉ dùng nội bộ tại backend (/stream) để lấy URL nguồn cũ của bài managed chưa có bản ghi upload.

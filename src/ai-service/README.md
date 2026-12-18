@@ -32,6 +32,8 @@ Service "Bộ não AI" cho nền tảng âm nhạc thông minh **AuraTune**, đ�
 - Python 3.10+ (Đã xác thực hoạt động ổn định trên Python 3.13 standard build `py -3.13`).
 - Đã cấu hình `GEMINI_API_KEY` trong `src/ai-service/.env`, `src/.env` (dùng chung với backend) hoặc `.env` ở root project. Service đọc cả ba file nếu có; file đứng trước được ưu tiên.
 - AI Host và tạo playlist bằng AI đọc kho nhạc qua `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY`.
+- AI Lyrics và tìm theo ngữ nghĩa dùng `INTERNAL_API_KEY` với cùng giá trị trong môi trường backend và AI. Backend gọi AI qua `AI_SERVICE_URL` (mặc định `http://localhost:8000`).
+- Tìm theo ngữ nghĩa dùng model cục bộ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. Đặt `SEMANTIC_EMBEDDING_MODEL` nếu chạy từ thư mục model đã tải sẵn. Chuẩn bị model trên máy chạy AI trước khi triển khai để lượt tìm đầu tiên có thể dùng embedding trong thời hạn `SEMANTIC_AI_TIMEOUT_MS` của backend.
 
 ### Cài đặt thư viện
 ```bash

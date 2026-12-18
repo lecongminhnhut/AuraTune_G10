@@ -1,17 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
 import CoverArt from '../../components/playlist/CoverArt.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
-import { EmptyState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
-import { LIKED_PLAYLIST_ID, formatAddedAt, formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
+import { EmptyState, ErrorState, LoadingState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
+import { LIKED_PLAYLIST_ID, formatTotalDuration, fromApiPlaylist, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { normalizeText } from '../../utils/textNormalization.js'
 import { navigate, useLocation } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { searchMetadata } from '../../services/searchApi.js'
-import { formatTime } from '../../utils/playback.js'
 import { getDurationSeconds } from '../../utils/playback.js'
 
 export default function PlaylistDetailPage({ playlistId }) {
@@ -33,22 +32,44 @@ export default function PlaylistDetailPage({ playlistId }) {
   const [addOpen, setAddOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
-  const [remotePlaylist, setRemotePlaylist] = useState(null)
-  const [loadingPlaylist, setLoadingPlaylist] = useState(false)
-  const playlist = store.findPlaylistById(playlistId) ?? generatedPlaylist ?? remotePlaylist
+  const [remote, setRemote] = useState(null)
+  const request = useRef(null)
+  const backend = store.state.session?.source === 'backend'
+  const viewer = store.currentUser?.id ?? null
+  const libraryPlaylist = store.findPlaylistById(playlistId)
+  const localPlaylist = playlistId === LIKED_PLAYLIST_ID || !backend ? libraryPlaylist : null
+  const useRemote = playlistId !== LIKED_PLAYLIST_ID && playlistId !== 'recommended' && (!localPlaylist || backend)
+  const detail = remote?.viewer === viewer ? remote : null
+  const playlist = localPlaylist ?? generatedPlaylist ?? detail?.playlist
+
+  const loadDetail = useCallback(async () => {
+    if (!useRemote || store.sessionRestoring) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    try {
+      const row = await playlistApi.get(playlistId, { signal: controller.signal, cache: 'no-store' })
+      if (!controller.signal.aborted) setRemote({ viewer, playlist: fromApiPlaylist(row) })
+    } catch (error) {
+      if (!controller.signal.aborted && error.name !== 'AbortError') setRemote({ viewer, error })
+    }
+  }, [playlistId, viewer, useRemote, store.sessionRestoring])
+
   useEffect(() => {
-    if (store.findPlaylistById(playlistId) || playlistId === LIKED_PLAYLIST_ID || playlistId === 'recommended') { setRemotePlaylist(null); return }
-    let active = true
-    setLoadingPlaylist(true)
-    const load = (initial = false) => playlistApi.get(playlistId).then((row) => {
-      if (!active) return
-      const songs = (row.songs || []).map((song) => ({ ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '', cover: song.cover || 'aurora', duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), added: formatAddedAt(song.added_at), addedByName: song.added_by?.display_name || 'Thành viên trước đây' }))
-      setRemotePlaylist({ ...row, id: String(row.id), title: row.title, trackIds: songs.map((song) => song.id), songs, collaborators: (row.collaborators || []).map((user) => user.id), collaboratorDetails: row.collaborators || [], saved: Boolean(row.isBookmarked), duration: formatTotalDuration(row.duration || 0) })
-    }).catch(() => { if (initial) setRemotePlaylist(null) }).finally(() => active && setLoadingPlaylist(false))
-    load(true)
-    const timer = window.setInterval(() => load(false), 10000)
-    return () => { active = false; window.clearInterval(timer) }
-  }, [playlistId, store.findPlaylistById])
+    if (!useRemote || store.sessionRestoring) return undefined
+    loadDetail()
+    const timer = window.setInterval(loadDetail, 10000)
+    window.addEventListener('focus', loadDetail)
+    return () => {
+      request.current?.abort()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', loadDetail)
+    }
+  }, [loadDetail, useRemote, store.sessionRestoring])
+
+  // Library mutations such as editing the title refresh the detail view as well.
+  const libraryUpdate = libraryPlaylist?.updatedAt
+  useEffect(() => { if (libraryUpdate) loadDetail() }, [libraryUpdate, loadDetail])
   // Catalog metadata from findTrack, membership details (date added, contributor) from the playlist row.
   const tracks = useMemo(() => playlist?.songs?.length ? playlist.songs.map((track) => {
     const known = store.findTrack(track.id)
@@ -57,20 +78,31 @@ export default function PlaylistDetailPage({ playlistId }) {
 
   if (!playlist) {
     if (playlistId === LIKED_PLAYLIST_ID && !store.currentUser) return <LoginRequired description="Đăng nhập để xem những bài hát bạn đã thích." />
-    if (loadingPlaylist) return <div className="px-8 py-12 text-sm text-zinc-400">Đang tải playlist…</div>
+    if (useRemote && !detail) return <LoadingState />
+    if (detail?.error && ![401, 403, 404].includes(detail.error.status)) {
+      return <ErrorState title="Không tải được playlist" onRetry={loadDetail} />
+    }
     return <NotFound title="Không tìm thấy playlist" description="Playlist có thể đã bị xóa hoặc bạn không có quyền xem." />
   }
 
   const isLiked = playlist.id === LIKED_PLAYLIST_ID
   const isGenerated = playlist.id === 'recommended'
-  const isOwner = Boolean(playlist.ownerId) && playlist.ownerId === store.currentUser?.id
-  const canEdit = isLiked || isOwner || Boolean(playlist.collaborators?.includes(store.currentUser?.id))
+  const isOwner = useRemote ? playlist.isOwner === true : Boolean(viewer && playlist.ownerId === viewer)
+  const canEdit = isLiked || (useRemote ? playlist.canEdit === true : isOwner || playlist.collaborators?.includes(viewer))
   const removeTrack = async (track) => {
     const removed = await store.removeTrackFromPlaylist(playlist.id, track.id)
     if (removed !== false) {
-      setRemotePlaylist((current) => current ? { ...current, trackIds: current.trackIds.filter((id) => id !== track.id), songs: (current.songs || []).filter((song) => song.id !== track.id), count: Math.max(0, (current.count || current.trackIds.length) - 1) } : current)
       store.toast(`Đã xóa “${track.title}” khỏi ${playlist.title}.`)
     }
+    await loadDetail()
+  }
+
+  const moveTrack = async (from, to) => {
+    const fromIndex = playlist.trackIds.indexOf(tracks[from]?.id)
+    const toIndex = playlist.trackIds.indexOf(tracks[to]?.id)
+    if (fromIndex < 0 || toIndex < 0) return
+    await store.moveTrackInPlaylist(playlist.id, fromIndex, toIndex, playlist)
+    await loadDetail()
   }
 
   const deletePlaylist = async () => {
@@ -124,7 +156,7 @@ export default function PlaylistDetailPage({ playlistId }) {
             onDownloadTrack={player.downloadTrack}
             onRemove={canEdit ? removeTrack : undefined}
             removeLabel={isLiked ? 'Bỏ thích' : 'Xóa khỏi playlist'}
-            onMove={canEdit && !isLiked ? (from, to) => store.moveTrackInPlaylist(playlist.id, from, to) : undefined}
+            onMove={canEdit && !isLiked ? moveTrack : undefined}
           />
         ) : (
           <EmptyState title={isLiked ? 'Bạn chưa thích bài hát nào' : 'Playlist chưa có bài hát'} description={isLiked ? 'Thả tim một bài hát để lưu vào đây.' : 'Thêm bài hát từ tìm kiếm, album hoặc nút “Thêm bài hát”.'}>
@@ -135,14 +167,9 @@ export default function PlaylistDetailPage({ playlistId }) {
         {playlist.official && <p className="mt-7 text-xs text-zinc-500">Cập nhật gần đây · {tracks.length} bài hát trong bản xem trước</p>}
       </section>
 
-      {addOpen && <AddSongsDialog playlist={playlist} onClose={() => setAddOpen(false)} onTrackAdded={(track) => setRemotePlaylist((current) => {
-        const base = current || playlist
-        if (base.trackIds?.includes(track.id)) return base
-        const songs = [...(base.songs || []), track]
-        return { ...base, songs, trackIds: [...(base.trackIds || []), track.id], count: songs.length }
-      })} />}
-      {collabOpen && <CollaboratorsDialog playlist={playlist} onClose={() => setCollabOpen(false)} />}
-      {confirmDelete && (
+      {canEdit && addOpen && <AddSongsDialog playlist={playlist} onClose={() => setAddOpen(false)} onChanged={loadDetail} />}
+      {isOwner && collabOpen && <CollaboratorsDialog playlist={playlist} onClose={() => setCollabOpen(false)} onChanged={loadDetail} />}
+      {isOwner && confirmDelete && (
         <Modal title="Xóa playlist?" description={`“${playlist.title}” sẽ bị xóa khỏi thư viện của bạn. Không thể hoàn tác.`} onClose={() => setConfirmDelete(false)} labelledBy="delete-playlist-title">
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setConfirmDelete(false)} className={secondaryButton}>Hủy</button>
@@ -174,12 +201,11 @@ function useCatalogTrackSearch(query, enabled) {
   return { ...result, retry: () => setAttempt((count) => count + 1) }
 }
 
-function AddSongsDialog({ playlist, onClose, onTrackAdded }) {
+function AddSongsDialog({ playlist, onClose, onChanged }) {
   const store = useStore()
   const [query, setQuery] = useState('')
   const backend = store.state.session?.source === 'backend'
   const catalog = useCatalogTrackSearch(query, backend)
-  const current = store.findPlaylistById(playlist.id) ?? playlist
   const needle = normalizeText(query.trim())
   const recentCatalog = Object.values(store.state.knownTracks || {}).filter((track) => /^\d+$/.test(track.id)).slice(0, 30)
   const results = backend
@@ -188,10 +214,8 @@ function AddSongsDialog({ playlist, onClose, onTrackAdded }) {
   const add = async (track) => {
     if (backend) store.rememberTracks([track])
     const success = await store.addTrackToPlaylist(playlist.id, track.id)
-    if (success) {
-      onTrackAdded?.(track)
-      store.toast(`Đã thêm “${track.title}” vào playlist.`)
-    }
+    if (success) store.toast(`Đã thêm “${track.title}” vào playlist.`)
+    await onChanged()
   }
 
   return (
@@ -202,7 +226,7 @@ function AddSongsDialog({ playlist, onClose, onTrackAdded }) {
       </label>
       <div className="mt-3 max-h-[50dvh] space-y-1 overflow-y-auto scrollbar-thin">
         {results.map((track) => {
-          const added = current.trackIds.includes(track.id)
+          const added = playlist.trackIds.includes(track.id)
           return (
             <div key={track.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-white/[0.05]">
               <TrackCover track={track} className="h-10 w-10 shrink-0 rounded-md" />
@@ -219,13 +243,13 @@ function AddSongsDialog({ playlist, onClose, onTrackAdded }) {
   )
 }
 
-function CollaboratorsDialog({ playlist, onClose }) {
+function CollaboratorsDialog({ playlist, onClose, onChanged }) {
   const store = useStore()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [collaborationEnabled, setCollaborationEnabled] = useState(Boolean(playlist.isCollaborative))
   const [updatingCollaboration, setUpdatingCollaboration] = useState(false)
-  const current = store.findPlaylistById(playlist.id) ?? playlist
+  const current = playlist
   useEffect(() => setCollaborationEnabled(Boolean(current.isCollaborative)), [current.isCollaborative])
   const collaborators = current.collaboratorDetails?.length
     ? current.collaboratorDetails
@@ -238,6 +262,7 @@ function CollaboratorsDialog({ playlist, onClose }) {
     store.toast(`${result.user.displayName} có thể cùng chỉnh sửa playlist này.`)
     setEmail('')
     setError('')
+    await onChanged()
   }
 
   return (
@@ -248,7 +273,7 @@ function CollaboratorsDialog({ playlist, onClose }) {
           const enabled = event.target.checked
           setCollaborationEnabled(enabled)
           setUpdatingCollaboration(true)
-          try { await store.updatePlaylist(playlist.id, { isCollaborative: enabled }) }
+          try { await store.updatePlaylist(playlist.id, { isCollaborative: enabled }); await onChanged() }
           catch (toggleError) { setCollaborationEnabled(!enabled); store.toast(toggleError.message, 'error') }
           finally { setUpdatingCollaboration(false) }
         }} className="h-4 w-4 accent-violet-300 disabled:opacity-60" />
@@ -268,7 +293,7 @@ function CollaboratorsDialog({ playlist, onClose }) {
           <div key={user.id} className="flex items-center gap-3 rounded-lg bg-white/[0.03] px-3 py-2">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-violet-300/20 text-xs font-bold text-violet-100">{(user.displayName || user.display_name || 'U').slice(0, 1)}</span>
             <div className="min-w-0 flex-1"><p className="truncate text-[13px] text-white">{user.displayName || user.display_name}</p><p className="truncate text-[11px] text-zinc-500">{user.email}</p></div>
-            <button type="button" onClick={async () => { const result = await store.removeCollaborator(playlist.id, user.id); if (result !== false) store.toast(`Đã gỡ ${user.display_name || user.displayName} khỏi playlist.`) }} aria-label={`Gỡ ${user.display_name || user.displayName}`} className="rounded p-1 text-zinc-500 hover:text-rose-300"><X size={15} /></button>
+            <button type="button" onClick={async () => { const result = await store.removeCollaborator(playlist.id, user.id); if (result !== false) { store.toast(`Đã gỡ ${user.display_name || user.displayName} khỏi playlist.`); await onChanged() } }} aria-label={`Gỡ ${user.display_name || user.displayName}`} className="rounded p-1 text-zinc-500 hover:text-rose-300"><X size={15} /></button>
           </div>
         )) : <p className="text-xs text-zinc-500">Chưa có ai. Thử mời minhanh@example.com hoặc linh@example.com.</p>}
       </div>

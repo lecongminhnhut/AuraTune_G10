@@ -14,6 +14,7 @@ export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi 
   const menuRef = useRef(null)
   const store = useStore()
   const player = usePlayer()
+  const artist = (track.artistCredits ?? track.artist_credits)?.find((credit) => credit.is_public === true && credit.id)
 
   useLayoutEffect(() => {
     if (!open || !buttonRef.current) return
@@ -50,7 +51,7 @@ export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi 
     { label: 'Thêm vào danh sách chờ', icon: ListEnd, action: () => player.addToQueue(track) },
     { label: 'Thêm vào playlist', icon: ListPlus, action: () => player.requestAddToPlaylist(track) },
     track.albumId && { label: 'Đi tới album', icon: Disc3, action: () => navigate(`/album/${track.albumId}`) },
-    track.artistId && { label: 'Đi tới nghệ sĩ', icon: UserRound, action: () => navigate(`/artist/${track.artistId}`) },
+    artist && { label: 'Đi tới nghệ sĩ', icon: UserRound, action: () => navigate(`/artist/${encodeURIComponent(artist.id)}`) },
     { label: 'Chia sẻ', icon: Share2, action: () => player.share(trackSharePath(track), `${track.title} · ${track.artist}`) },
     ...extraItems,
     onRemove && { label: removeLabel, icon: Trash2, action: onRemove, danger: true },

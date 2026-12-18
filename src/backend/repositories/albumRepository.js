@@ -1,13 +1,15 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
 import { CATALOG_ALBUMS, CATALOG_SONGS } from './catalogRepository.js'
 import { isPublicSong } from './catalogRepository.js'
+import { compareAlbumTracks } from '../services/homeChartService.js'
+import { addSongCredits, readPublicArtistIds } from './songCredits.js'
 
 const relation = (value) => Array.isArray(value) ? value[0] ?? null : value ?? null
 const asNumberOrNull = (value) => value == null || !Number.isFinite(Number(value)) ? null : Number(value)
 
 const mapAlbum = (row) => {
   const artist = relation(row.artists)
-  const tracks = Array.isArray(row.songs) ? row.songs : []
+  const tracks = Array.isArray(row.songs) ? [...row.songs].sort(compareAlbumTracks) : []
   return {
     id: String(row.album_id ?? row.id),
     title: row.title ?? '',
@@ -16,6 +18,7 @@ const mapAlbum = (row) => {
     artist: {
       id: String(row.artist_id ?? artist?.artist_id ?? artist?.id ?? ''),
       name: artist?.name ?? row.subtitle ?? '',
+      is_public: row.artistIsPublic === true,
     },
     tracks: tracks.map((track) => ({
       id: String(track.song_id ?? track.id),
@@ -23,6 +26,7 @@ const mapAlbum = (row) => {
       duration: asNumberOrNull(track.duration ?? track.duration_seconds),
       playCount: asNumberOrNull(track.total_plays ?? track.play_count) ?? 0,
       trackNumber: asNumberOrNull(track.track_number),
+      artist_credits: track.artist_credits ?? [],
     })),
   }
 }
@@ -46,7 +50,14 @@ export function createAlbumRepository(client = defaultSupabase) {
             if(result.error)throw result.error
             visible=new Set((result.data||[]).map(a=>String(a.id)))
           }
-          return mapAlbum({...data,songs:songs.filter(song=>isPublicSong(song,visible))})
+          const artist = relation(data.artists)
+          const eligible = songs.filter(song => isPublicSong(song, visible)).map((song) => ({
+            ...song, artist: artist?.name ?? null, artist_id: data.artist_id ?? null, is_active: true,
+          }))
+          const [tracks, publicAlbumsArtists] = await Promise.all([
+            addSongCredits(client, eligible), readPublicArtistIds(client, [data.artist_id]),
+          ])
+          return mapAlbum({ ...data, songs: tracks, artistIsPublic: publicAlbumsArtists.has(data.artist_id) })
         }
       }
 

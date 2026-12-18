@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { resolveMusicIntent } from '../../shared/agentMusicIntent.js';
+import { workflowPlan } from '../../shared/agentWorkflowContract.js';
+import agentConfig from '../../backend/config/agentConfig.js';
+import { streamWorkflowConversation } from '../../backend/services/agentConversationService.js';
 import { idFor, workflowApp } from './fixtures/agentWorkflowBrowser.js';
 
 async function checkContinues(app, before) {
@@ -85,6 +88,67 @@ test('chat, catalog and Gemini failures retain audio and do not retransmit a pla
     app.state.faults.delete(fault);
   }
   assert.equal(app.state.requests.filter(req => req.path === '/agent/chat').length, 6);
+});
+
+test('QA-14 opening charts verifies navigation for Gemini and timeout fallback and retries a failed effect', async t => {
+  let providerTimedOut = false;
+  const sourceUrl = agentConfig.aiAgentServiceUrl;
+  const server = createServer(async (request, response) => {
+    let input = '';
+    for await (const chunk of request) input += chunk;
+    const body = JSON.parse(input);
+    const { workflowId, prompt } = body;
+    let sequence = 0;
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    const emit = (type, fields) => response.write('event: ' + type + '\ndata: ' + JSON.stringify({
+      workflowId, protocolVersion: 2, sequence: ++sequence, type, ...fields,
+    }) + '\n\n');
+    if (request.url === '/ai/agent/stream') {
+      if (providerTimedOut) emit('done', { outcome: 'unavailable', totalDurationMs: 8000, source: { provider: 'local_fallback', reason: 'timeout' } });
+      else {
+        const plan = workflowPlan(workflowId, resolveMusicIntent(prompt));
+        emit('plan', { plan });
+        emit('done', { outcome: 'ready', planId: plan.planId, totalDurationMs: 1, source: { provider: 'gemini', model: 'fixture' } });
+      }
+      response.end();
+    } else await streamWorkflowConversation(body, {
+      sendThinking: text => emit('thinking', { text }), sendText: delta => emit('text', { delta }),
+      sendPlan: plan => emit('plan', { plan }), sendDone: fields => { emit('done', fields); response.end(); },
+      sendError: (message, code) => emit('error', { message, code }), end: () => response.end(), isClosed: () => response.destroyed,
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  agentConfig.aiAgentServiceUrl = 'http://127.0.0.1:' + server.address().port;
+  t.after(() => { agentConfig.aiAgentServiceUrl = sourceUrl; server.closeAllConnections(); server.close(); });
+  const app = await workflowApp(t, { setup(state) {
+    state.routes = async ({ path, route }) => {
+      if (path !== '/agent/chat') return false;
+      await route.continue({ url: 'http://127.0.0.1:' + server.address().port + '/chat' });
+      return true;
+    };
+  } });
+  const explore = () => app.page.evaluate(() => { history.pushState({}, '', '/explore'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await explore();
+  await app.submit('Mở bảng xếp hạng');
+  await app.completed();
+  assert.equal(new URL(app.page.url()).pathname, '/charts');
+  assert.equal(await app.lastRun().locator('[data-provider="gemini"]').count(), 1);
+
+  providerTimedOut = true;
+  await explore();
+  await app.page.evaluate(() => {
+    window.qaPushState = history.pushState;
+    history.pushState = function (...args) { if (args[2] !== '/charts') window.qaPushState.apply(this, args); };
+  });
+  await app.submit('Mở bảng xếp hạng');
+  await app.lastRun().getByText(/Chưa xác minh được trang đích/).waitFor();
+  assert.equal(new URL(app.page.url()).pathname, '/explore');
+  assert.equal(await app.lastRun().getByText(/Đã mở \/charts/).count(), 0);
+  await app.page.evaluate(() => { history.pushState = window.qaPushState; });
+  await app.lastRun().getByRole('button', { name: 'Thử lại bước này' }).click();
+  await app.completed();
+  assert.equal(new URL(app.page.url()).pathname, '/charts');
+  assert.equal(await app.lastRun().locator('[data-provider="backend_fallback"]').count(), 1);
 });
 
 test('duplicate plan effects execute once and incomplete frames execute zero effects', async t => {

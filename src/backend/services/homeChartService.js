@@ -4,6 +4,8 @@
 // Play counts come from listening_history (one row per recorded play, Group 040/070). The
 // songs.total_plays column is not updated by any write path, so it is not used here.
 
+import { isCatalogPlaybackEligible } from '../utils/songPlayback.js';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const CHART_PERIODS = Object.freeze({ day: 1, week: 7, month: 30 });
@@ -50,15 +52,20 @@ export function countPlays(rows) {
   return plays;
 }
 
-// A track can be ranked or played when it is active and has audio.
-export const isAvailableSong = (song) => Boolean(song?.song_id && song.is_active !== false && song.audio_url);
+export const isAvailableSong = (song, managedMediaReady = false) => Boolean(song?.song_id &&
+  isCatalogPlaybackEligible(song, managedMediaReady) && (song.managed || song.audio_url));
+
+export function compareAlbumTracks(a, b) {
+  const position = (song) => song.track_number == null ? Infinity : Number(song.track_number);
+  return position(a) - position(b) || compareIds(a.song_id ?? a.id, b.song_id ?? b.id);
+}
 
 // Tracks ranked by plays in the period, highest first; ties keep song id order (024-FR-003, FR-004).
 // Every available track is ranked, so a chart shorter than `limit` means the catalog is shorter.
-export function rankSongs(songs, plays, { genre = '', limit = 20 } = {}) {
+export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaReady = false } = {}) {
   const wanted = genreKey(genre);
   const ranked = (songs ?? [])
-    .filter(isAvailableSong)
+    .filter((song) => isAvailableSong(song, managedMediaReady))
     .filter((song) => !wanted || genreKey(song.genre) === wanted)
     .map((song) => ({ ...song, play_count: plays.get(String(song.song_id)) ?? 0 }))
     .sort((a, b) => b.play_count - a.play_count || compareIds(a.song_id, b.song_id));
@@ -68,10 +75,10 @@ export function rankSongs(songs, plays, { genre = '', limit = 20 } = {}) {
 // Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
 // (the artist_profile_public view, Group 091) are ranked, so a hidden profile never reaches a
 // guest. They also need an available track, so every card leads to something to play.
-export function rankArtists(songs, plays, publicArtists = [], { limit = 5 } = {}) {
+export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false } = {}) {
   const profiles = new Map((publicArtists ?? []).map((artist) => [String(artist.id ?? artist.artist_id), artist]));
   const totals = new Map();
-  for (const song of (songs ?? []).filter(isAvailableSong)) {
+  for (const song of (songs ?? []).filter((song) => isAvailableSong(song, managedMediaReady))) {
     const id = song.artist_id == null ? null : String(song.artist_id);
     const profile = id && profiles.get(id);
     if (!profile) continue;
@@ -113,14 +120,15 @@ export function sortNewAlbums(albums, { limit = 5 } = {}) {
   return { total: sorted.length, items: sorted.slice(0, limit) };
 }
 
-// Each album gets its available tracks in album order (by song id: the schema has no track
-// number). Songs of other albums are ignored.
-export function withAlbumTracks(albums, songs) {
+export function withAlbumTracks(albums, songs, { managedMediaReady = false } = {}) {
   const tracksByAlbum = new Map();
-  for (const song of (songs ?? []).filter(isAvailableSong)) {
+  for (const song of (songs ?? []).filter((song) => isAvailableSong(song, managedMediaReady))) {
     if (song.album_id == null) continue;
     const id = String(song.album_id);
-    tracksByAlbum.set(id, [...(tracksByAlbum.get(id) ?? []), String(song.song_id)]);
+    if (!tracksByAlbum.has(id)) tracksByAlbum.set(id, []);
+    tracksByAlbum.get(id).push(song);
   }
-  return (albums ?? []).map((album) => ({ ...album, track_ids: (tracksByAlbum.get(album.id) ?? []).sort(compareIds) }));
+  return (albums ?? []).map((album) => ({
+    ...album, track_ids: (tracksByAlbum.get(album.id) ?? []).sort(compareAlbumTracks).map((song) => String(song.song_id)),
+  }));
 }
