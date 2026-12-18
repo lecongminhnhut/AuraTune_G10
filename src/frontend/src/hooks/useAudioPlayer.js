@@ -224,14 +224,33 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       commit(startTrack(state, first, { isPlaying: true, playlistId, queue, shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
     },
 
+    playAlbum(collectionTracks, albumTracks) {
+      const album = uniqueTracks(collectionTracks)
+      if (!album.length) return 0
+      const state = stateRef.current
+      const albumIds = new Set(albumTracks.map((track) => track.id))
+      const inAlbum = (track) => albumIds.has(track.id) || (album[0].albumId != null && track.albumId === album[0].albumId)
+      const upcoming = upcomingOf(state)
+      const previouslyQueued = (state.playKey > 0 || state.queueRevision > 1 || state.pinnedNextIds.some((id) => albumIds.has(id))) &&
+        (inAlbum(state.track) || upcoming.some(inAlbum))
+      const otherTracks = previouslyQueued ? upcoming.filter((track) => !inAlbum(track)) : []
+      const firstAlbumIndex = upcoming.findIndex(inAlbum)
+      const insertAt = firstAlbumIndex >= 0 ? firstAlbumIndex : 0
+      const albumSegment = album.slice(0, MAX_QUEUE_ITEMS - otherTracks.length)
+      const queue = [albumSegment[0], ...otherTracks.slice(0, insertAt), ...albumSegment.slice(1), ...otherTracks.slice(insertAt)]
+      const pinnedNextIds = state.pinnedNextIds.filter((id) => otherTracks.some((track) => track.id === id))
+      commit(startTrack(state, queue[0], { isPlaying: true, playlistId: null, queue, shuffle: false, pinnedNextIds }))
+      return albumSegment.length
+    },
+
     setCatalog(catalogTracks) {
       const state = stateRef.current
-      const valid = new Set(catalogTracks.map((track) => track.id))
+      const valid = new Map(catalogTracks.map((track) => [track.id, track]))
       const restored = loadPlayerSnapshot(browserStorage(), optionsRef.current)
       const currentIsValid = state.track?.id && valid.has(state.track.id)
-      const track = currentIsValid ? state.track : (restored?.track || catalogTracks[0] || idleTrack)
+      const track = currentIsValid ? { ...state.track, ...valid.get(state.track.id) } : (restored?.track || catalogTracks[0] || idleTrack)
       const queue = currentIsValid
-        ? state.queue.filter((item) => valid.has(item.id))
+        ? state.queue.filter((item) => valid.has(item.id)).map((item) => ({ ...item, ...valid.get(item.id) }))
         : (restored?.queue?.length ? restored.queue : catalogTracks)
       const nextQueue = track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue
       commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,

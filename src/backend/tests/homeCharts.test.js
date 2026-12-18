@@ -138,6 +138,18 @@ describe('homeChartService', () => {
     assert.deepEqual(items.map((album) => [album.id, album.track_ids]), [['4', []], ['1', ['3', '12']]]);
     assert.equal(items[1].title, 'Old');
   });
+
+  test('Studio streams qualify for new albums and Ballad charts with the catalog playback rules', () => {
+    const songs = [song(45, { managed: true, audio_url: null, genre: 'Ballad', track_number: 1 }),
+      song(12, { genre: 'ballad', track_number: 2 }),
+      song(46, { managed: true, audio_url: null, genre: 'Ballad', is_active: false }),
+      song(47, { managed: true, audio_url: null, genre: 'Ballad', admin_restricted: true }),
+      song(48, { managed: true, audio_url: null, genre: 'Ballad', status: 'hidden' })];
+    const options = { managedMediaReady: true };
+    assert.deepEqual(withAlbumTracks([{ id: '1' }], songs, options)[0].track_ids, ['45', '12']);
+    assert.deepEqual(withAlbumTracks([{ id: '1' }], songs)[0].track_ids, ['12']);
+    assert.deepEqual(rankSongs(songs, countPlays([{ song_id: 45 }]), { ...options, genre: 'ballad', limit: 1 }).items.map(row => row.song_id), ['45']);
+  });
 });
 
 describe('Home routes', () => {

@@ -1,3 +1,6 @@
+import { normalizeSong } from './songRepository.js';
+import { isAvailableSong } from '../services/homeChartService.js';
+
 const ID_PATTERN = /^(?:0|-?[1-9]\d{0,18})$/;
 const MIN_ID = -9223372036854775808n;
 const MAX_ID = 9223372036854775807n;
@@ -16,12 +19,30 @@ function imageUrl(value) {
   } catch { return null; }
 }
 
-export function createArtistRepository({ getClient = async () => (await import('../../database/supabaseClient.js')).supabase } = {}) {
+async function readFeaturedSongs(client, id, managedMediaReady) {
+  const songs = [];
+  const pageSize = 100;
+  for (let offset = 0; songs.length < 5; offset += pageSize) {
+    const { data, error } = await client.rpc('artist_profile_song_candidates', { p_artist_id: id, p_offset: offset, p_limit: pageSize });
+    if (error?.code === 'PGRST202' || error?.code === '42883') return null;
+    if (error || !Array.isArray(data)) throw new Error('Artist content unavailable');
+    for (const row of data) {
+      const song = normalizeSong({ ...row, manager_public: true });
+      if (isAvailableSong(song, managedMediaReady)) songs.push({ id: song.song_id, title: song.title });
+      if (songs.length === 5) break;
+    }
+    if (data.length < pageSize) break;
+  }
+  return songs;
+}
+
+export function createArtistRepository({ getClient = async () => (await import('../../database/supabaseClient.js')).supabase, managedMediaReady = false } = {}) {
   return {
     async readContent(id,section) {
       if(!isArtistId(id) || !['songs','albums','playlists'].includes(section))throw new TypeError('Invalid request');
       const client=await getClient();if(!client)throw new Error('Artist storage unavailable');
-      const {data,error}=await client.rpc('artist_profile_content',{p_artist_id:id,p_section:section});
+      const featured = section === 'songs' ? await readFeaturedSongs(client, id, managedMediaReady) : null;
+      const {data,error} = featured ? { data: featured } : await client.rpc('artist_profile_content',{p_artist_id:id,p_section:section});
       if(error){const failure=new Error('Artist content unavailable');if(error.code==='P0404')failure.notFound=true;throw failure;}
       if(!Array.isArray(data) || section==='songs' && data.length>5 || section==='playlists' && data.length>6)throw new Error('Invalid content');
       const seen=new Set();return data.map(item=>{

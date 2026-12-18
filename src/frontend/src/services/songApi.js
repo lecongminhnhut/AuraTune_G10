@@ -45,7 +45,7 @@ export const isCatalogSongId = (id) => {
 // Feature 044 (T031): lyrics of one catalog song (GET /api/v1/songs/:id/lyrics).
 // Resolves to { synced: [{ time, text }], plain: string | null }; throws when the request fails.
 export async function fetchSongLyrics(songId, { signal, fetchImpl = fetch } = {}) {
-  const response = await fetchImpl(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}/lyrics`, { signal })
+  const response = await fetchImpl(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}/lyrics`, { signal, cache: 'no-cache' })
   const payload = await response.json().catch(() => null)
   if (!response.ok || !payload?.success) {
     const error = new Error(payload?.message || 'Không tải được lời bài hát.')

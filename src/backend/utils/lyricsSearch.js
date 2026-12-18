@@ -1,8 +1,10 @@
-const lrcTimestampPattern = /\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g
+import { parseLyrics } from './lyrics.js'
+
 const punctuationPattern = /[^\p{L}\p{N}\s]/gu
 
 export function stripLrcTimestamps(value) {
-  return String(value ?? '').replace(lrcTimestampPattern, '').replace(/\r\n/g, '\n').trim()
+  const { synced, plain } = parseLyrics(value)
+  return plain ?? synced.map((line) => line.text).join('\n')
 }
 
 export function normalizeLyricText(value) {
@@ -20,11 +22,11 @@ export function normalizeLyricQuery(value) {
 }
 
 export function validateLyricQuery(value) {
-  const query = normalizeLyricQuery(value)
+  const query = typeof value === 'string' ? normalizeLyricQuery(value) : ''
   const details = []
   if (!query) details.push({ field: 'q', issue: 'Must contain at least 3 words and at most 200 characters after trimming' })
   else if (query.length > 200) details.push({ field: 'q', issue: 'Must contain at least 3 words and at most 200 characters after trimming' })
-  else if (query.split(' ').filter(Boolean).length < 3) details.push({ field: 'q', issue: 'Must contain at least 3 words and at most 200 characters after trimming' })
+  else if (normalizeLyricText(query).split(' ').filter(Boolean).length < 3) details.push({ field: 'q', issue: 'Must contain at least 3 words and at most 200 characters after trimming' })
   return { query, details }
 }
 
@@ -34,9 +36,10 @@ export function rankLyricRows(rows, query) {
   return rows
     .map((row) => {
       const lyric = stripLrcTimestamps(row.lyrics)
-      const normalizedLyric = normalizeLyricText(lyric)
-      const matchedWords = queryWords.filter((word) => normalizedLyric.split(' ').includes(word)).length
-      return { row, lyric, normalizedLyric, exactPhrase: normalizedLyric.includes(normalizedQuery), matchedWords }
+      const normalizedLyric = normalizeLyricText(row.lyrics)
+      const lyricWords = new Set(normalizedLyric.split(' '))
+      const matchedWords = queryWords.filter((word) => lyricWords.has(word)).length
+      return { row, lyric, normalizedLyric, exactPhrase: matchedWords > 0 && normalizedLyric.includes(normalizedQuery), matchedWords }
     })
     .filter((candidate) => candidate.normalizedLyric && (candidate.exactPhrase || candidate.matchedWords > 0))
     .sort((a, b) => Number(b.exactPhrase) - Number(a.exactPhrase) || b.matchedWords - a.matchedWords || (Number(b.row.total_plays ?? -Infinity) - Number(a.row.total_plays ?? -Infinity)) || String(a.row.song_id).localeCompare(String(b.row.song_id), undefined, { numeric: true }))

@@ -54,9 +54,11 @@ export const toCatalogTrack = (song) => {
     title: song.title ?? '',
     artist: song.artist ?? '',
     artistId: song.artistId ?? song.artist_id ?? null,
+    artistCredits: song.artistCredits ?? song.artist_credits ?? [],
     album: song.album ?? '',
     albumId: song.albumId ?? song.album_id ?? null,
     genre: song.genre ?? null,
+    trackNumber: song.trackNumber ?? song.track_number ?? null,
     duration: typeof seconds === 'number' ? formatTime(seconds) : (seconds ?? '0:00'),
     cover: song.cover ?? fallbackCoverFor(id),
     coverUrl: song.coverUrl ?? song.cover_url ?? null,
@@ -98,7 +100,7 @@ const loadState = () => {
 }
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-const fromApiPlaylist = (playlist) => ({
+export const fromApiPlaylist = (playlist) => ({
   ...playlist,
   id: String(playlist.id),
   title: playlist.title || playlist.name || '',
@@ -148,7 +150,8 @@ export const formatTotalDuration = (seconds) => {
     const [catalogLoaded, setCatalogLoaded] = useState(false)
     // Group 020: the catalog load can fail; Home shows the error with "Thử lại" (021-FR-006..FR-008).
     const [catalogError, setCatalogError] = useState(null)
-    const [catalogRequest, setCatalogRequest] = useState(0)
+    const [catalogRequest, setCatalogRequest] = useState(null)
+    const catalogGeneration = useRef(0)
     const [remoteHistoryOwnerId, setRemoteHistoryOwnerId] = useState(null)
     const [remoteHistoryCursor, setRemoteHistoryCursor] = useState(null)
     const [remoteHistoryLoadingMore, setRemoteHistoryLoadingMore] = useState(false)
@@ -409,13 +412,20 @@ export const formatTotalDuration = (seconds) => {
   }, [])
 
   useEffect(() => {
+    if (catalogRequest == null) return undefined
     const controller = new AbortController()
+    const generation = catalogGeneration.current
+    const isCurrent = () => !controller.signal.aborted && generation === catalogGeneration.current
     fetchCatalogSongs({ signal: controller.signal })
-      .then((songs) => { setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean)); setCatalogError(null); setCatalogLoaded(true) })
+      .then((songs) => {
+        if (!isCurrent()) return
+        setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean))
+        setCatalogError(null)
+        setCatalogLoaded(true)
+      })
       .catch((error) => {
-        if (error.name !== 'AbortError') {
+        if (isCurrent() && error.name !== 'AbortError') {
           console.error('Catalog could not be loaded:', error.message)
-          setCatalogTracks([])
           setCatalogError(error.message || 'Không tải được kho nhạc.')
           setCatalogLoaded(true)
         }
@@ -423,10 +433,29 @@ export const formatTotalDuration = (seconds) => {
     return () => controller.abort()
   }, [catalogRequest])
 
+  const ensureCatalog = useCallback(() => setCatalogRequest((request) => request ?? 0), [])
+
   const reloadCatalog = useCallback(() => {
+    catalogGeneration.current++
     setCatalogLoaded(false)
     setCatalogError(null)
-    setCatalogRequest((request) => request + 1)
+    setCatalogRequest((request) => (request ?? -1) + 1)
+  }, [])
+
+  const invalidateCatalog = useCallback((songId) => {
+    if (songId) {
+      setState((previous) => {
+        const knownTracks = { ...previous.knownTracks }
+        delete knownTracks[songId]
+        return { ...previous, knownTracks }
+      })
+    }
+    albumRequestIds.current.clear()
+    setAlbumDetailsById({})
+    catalogGeneration.current++
+    setCatalogLoaded(false)
+    setCatalogError(null)
+    setCatalogRequest((request) => request == null ? null : request + 1)
   }, [])
 
   // Bài trong danh mục Supabase mà giao diện chưa biết (vd. bài đã thích từ Tìm kiếm): tải metadata một lần.
@@ -580,9 +609,17 @@ export const formatTotalDuration = (seconds) => {
     } catch (error) {
       if (albumRequestIds.current.get(albumId) !== requestId) return { stale: true, error }
 
+      if (error.name === 'AbortError') {
+        setAlbumDetailsById((previous) => ({
+          ...previous,
+          [albumId]: { ...previous[albumId], status: 'idle', error: null },
+        }))
+        return { stale: true, error }
+      }
+
       setAlbumDetailsById((previous) => ({
         ...previous,
-        [albumId]: { ...previous[albumId], status: 'error', error },
+        [albumId]: { data: error.code === 'NOT_FOUND' ? null : previous[albumId]?.data, status: 'error', error },
       }))
       throw error
     }
@@ -938,8 +975,9 @@ export const formatTotalDuration = (seconds) => {
   const updatePlaylist = useCallback(async (playlistId, patch) => {
     if (stateRef.current.session?.source === 'backend') {
       if (typeof patch.isCollaborative === 'boolean') await playlistApi.setCollaboration(playlistId, patch.isCollaborative)
-      const metadata = { title: patch.title, description: patch.description, cover: patch.cover, coverUrl: patch.coverUrl || null, status: patch.status }
-      if (Object.values(metadata).some((value) => value !== undefined)) await playlistApi.update(playlistId, metadata)
+      const metadata = Object.fromEntries(['title', 'description', 'cover', 'coverUrl', 'status']
+        .filter((field) => patch[field] !== undefined).map((field) => [field, patch[field]]))
+      if (Object.keys(metadata).length) await playlistApi.update(playlistId, metadata)
       await refreshRemoteLibrary()
       return true
     }
@@ -1001,15 +1039,15 @@ export const formatTotalDuration = (seconds) => {
     return true
   }, [updateOwnedPlaylist, toggleLike, refreshRemoteLibrary, toast])
 
-  const moveTrackInPlaylist = useCallback((playlistId, from, to) => {
+  const moveTrackInPlaylist = useCallback((playlistId, from, to, detail) => {
     if (stateRef.current.session?.source === 'backend') {
-      const playlist = remotePlaylists?.find((item) => item.id === playlistId)
+      const playlist = detail ?? remotePlaylists?.find((item) => item.id === playlistId)
       if (!playlist) return false
       const trackIds = [...playlist.trackIds]
       const [moved] = trackIds.splice(from, 1)
       trackIds.splice(to, 0, moved)
       // The detail page renders `songs`, so reorder them together with `trackIds` for an immediate update.
-      setRemotePlaylists((items) => items.map((item) => item.id === playlistId ? { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs } : item))
+      setRemotePlaylists((items) => items?.map((item) => item.id === playlistId ? { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs } : item))
       return playlistApi.reorder(playlistId, trackIds).then(refreshRemoteLibrary).catch(async (error) => { toast(error.message, 'error'); await refreshRemoteLibrary(); return false })
     }
     return updateOwnedPlaylist(playlistId, (playlist) => {
@@ -1022,8 +1060,6 @@ export const formatTotalDuration = (seconds) => {
 
   const addCollaborator = useCallback((playlistId, email) => {
     if (stateRef.current.session?.source === 'backend') return (async () => {
-      const playlist = remotePlaylists?.find((item) => item.id === playlistId)
-      if (!playlist?.isCollaborative) await playlistApi.setCollaboration(playlistId, true)
       const user = await playlistApi.invite(playlistId, email)
       await refreshRemoteLibrary()
       return { ok: true, user: { ...user, displayName: user.display_name } }
@@ -1033,10 +1069,13 @@ export const formatTotalDuration = (seconds) => {
     if (user.id === stateRef.current.session?.userId) return { ok: false, error: 'Bạn đã là chủ sở hữu playlist này.' }
     updateOwnedPlaylist(playlistId, (playlist) => ({ ...playlist, isCollaborative: true, collaborators: [...new Set([...(playlist.collaborators ?? []), user.id])] }))
     return { ok: true, user }
-  }, [updateOwnedPlaylist, remotePlaylists, refreshRemoteLibrary])
+  }, [updateOwnedPlaylist, refreshRemoteLibrary])
 
   const removeCollaborator = useCallback((playlistId, userId) => {
-    if (stateRef.current.session?.source === 'backend') return playlistApi.removeCollaborator(playlistId, userId).then(refreshRemoteLibrary).catch((error) => { toast(error.message, 'error'); return false })
+    if (stateRef.current.session?.source === 'backend') return playlistApi.removeCollaborator(playlistId, userId).then(async () => {
+      await refreshRemoteLibrary()
+      return true
+    }).catch((error) => { toast(error.message, 'error'); return false })
     updateOwnedPlaylist(playlistId, (playlist) => ({ ...playlist, collaborators: (playlist.collaborators ?? []).filter((id) => id !== userId) }))
     return true
   }, [updateOwnedPlaylist, refreshRemoteLibrary, toast])
@@ -1221,7 +1260,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, reloadCatalog, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider,

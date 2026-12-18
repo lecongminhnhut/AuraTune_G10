@@ -81,8 +81,12 @@ export default function AuthPage({ mode }) {
   const [oauthLoading, setOauthLoading] = useState(null)
   const [firebaseAuthReady, setFirebaseAuthReady] = useState(false)
   const oauthInFlight = useRef(false)
+  const emailInput = useRef(null)
 
   useEffect(() => { setErrors({}); setFormError(''); setNotice(''); setShowNotFoundModal(false) }, [mode])
+  useEffect(() => {
+    if (mode === 'login') emailInput.current?.focus()
+  }, [mode, store.currentUser?.id])
 
   useEffect(() => {
     let active = true
@@ -367,7 +371,7 @@ export default function AuthPage({ mode }) {
           )}
           <label className="block text-xs font-semibold text-zinc-200">
             Email
-            <input type="email" value={form.email} onChange={update('email')} autoComplete="email" placeholder="ten@email.com" aria-invalid={Boolean(errors.email)} aria-describedby="email-error" className={inputClass(errors.email)} />
+            <input ref={emailInput} type="email" value={form.email} onChange={update('email')} autoComplete="email" placeholder="ten@email.com" aria-invalid={Boolean(errors.email)} aria-describedby="email-error" className={inputClass(errors.email)} />
             {errors.email && <span id="email-error" className="mt-1.5 block text-[11px] font-normal text-rose-300">{errors.email}</span>}
           </label>
           <label className="block text-xs font-semibold text-zinc-200">

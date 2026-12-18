@@ -1,6 +1,7 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { normalizeSong } from './songRepository.js';
 import { fromPlaylistRow } from './playlistRepository.js';
+import { isCatalogItemAvailable as isAvailable } from '../utils/songPlayback.js';
 
 // Master catalog fixtures aligned with src/frontend/src/utils/mockData.js
 export const CATALOG_SONGS = [
@@ -61,10 +62,7 @@ const FIXTURES = {
   playlist: CATALOG_PLAYLISTS,
 };
 
-export function isAvailable(entity) {
-  return entity && entity.is_active !== false && !entity.deleted_at && !entity.admin_restricted
-    && !['hidden', 'inactive', 'deleted'].includes(entity.status?.toLowerCase());
-}
+export { isAvailable };
 
 export function isPublicSong(row, publicArtistIds) {
   const managerId = row.manager_ref ?? row.management_artist_id;

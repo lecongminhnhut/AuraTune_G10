@@ -3,10 +3,25 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { workflowSongEvidence } from '../services/catalogValidationService.js';
+import { createGetSong } from '../controllers/songController.js';
 
 const song = {
   source: 'database', is_active: true, audio_url: 'https://example.invalid/fixture.mp3',
 };
+
+test('workflow evidence on managed songs requires a usable controlled stream', async () => {
+  const catalog = { rpc: async () => ({ data: { instrumental: true, indieViet: false } }) };
+  const lookup = async () => ({ ...song, song_id: '45', managed: true, audio_url: null });
+  const stream = { size: 100, createReadStream() {} };
+  const req = { params: { id: '45' }, query: { view: 'workflow' } };
+  const res = { json(payload) { this.data = payload.data; } };
+  await createGetSong({ lookup, workflowCatalog: catalog, managedMedia: { open: async () => stream } })(req, res);
+  assert.equal(res.data.playable, true);
+  assert.deepEqual(res.data.filterEvidence, { instrumental: true, indieViet: false });
+  await createGetSong({ lookup, workflowCatalog: catalog, managedMedia: { open: async () => null } })(req, res);
+  assert.equal(res.data.playable, false);
+  assert.equal(res.data.filterEvidence, null);
+});
 
 test('workflow metadata uses only the catalog-owner fields for the requested song', async () => {
   const db = new PGlite();

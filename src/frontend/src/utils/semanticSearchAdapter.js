@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000'
+import { API_BASE_URL } from '../services/sessionApiClient.js'
 
 export class SemanticSearchError extends Error {
   constructor(message, { status = 0, code = 'NETWORK_ERROR', details = [] } = {}) { super(message); this.name = 'SemanticSearchError'; this.status = status; this.code = code; this.details = details }

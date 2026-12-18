@@ -351,7 +351,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
           updateEntry(id, entry => ({ ...entry, status: 'finished', summary: {
             unavailable: 'Lập kế hoạch tạm thời không khả dụng.',
             needs_clarification: 'Hãy bổ sung mục hoặc thao tác bạn muốn thực hiện.',
-          }[turn.terminal.outcome] }))
+          }[turn.terminal.outcome], planningRetry: turn.terminal.outcome === 'unavailable' ? prompt : null }))
           return
         }
       }

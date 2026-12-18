@@ -113,7 +113,7 @@ export async function getPlaylist(id, userId = null) {
   const row = await repo.findById(id);
   if (!row || (row.is_official && row.status !== 'Public')) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
   const owner = Boolean(userId) && !row.is_official && row.user_id_creator === userId;
-  const collab = userId ? await repo.isCollaborator(id, userId) : false;
+  const collab = Boolean(userId && !owner && !row.is_official && row.is_collaborative && await repo.isCollaborator(id, userId));
   if (row.status !== 'Public' && !owner && !collab) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
   const [songs, members, saved] = await Promise.all([
     repo.getSongs(id),
@@ -123,7 +123,11 @@ export async function getPlaylist(id, userId = null) {
   if (members.error) throw members.error;
   if (saved.error) throw saved.error;
   const collaborators = (members.data || []).map((member) => ({ ...member.users, id: member.shared_with_user_id }));
-  return normalize({ ...row, collaborators, isBookmarked: Boolean(saved.data) }, songs, await loadOwner(row.user_id_creator));
+  return {
+    ...normalize({ ...row, collaborators, isBookmarked: Boolean(saved.data) }, songs, await loadOwner(row.user_id_creator)),
+    isOwner: owner,
+    canEdit: owner || collab,
+  };
 }
 
 export async function createPlaylist(userId, input) {
@@ -163,7 +167,7 @@ export async function deletePlaylist(id, userId) { await owned(id, userId); awai
 export async function authorizeTrackEdit(id, userId) {
   const row = await repo.findById(id);
   if (!row || row.is_official) throw fail(404, 'NOT_FOUND', 'Playlist not found.');
-  if (row.user_id_creator === userId || await repo.isCollaborator(id, userId)) return row;
+  if (row.user_id_creator === userId || (row.is_collaborative && await repo.isCollaborator(id, userId))) return row;
   throw fail(403, 'FORBIDDEN', 'You cannot edit this playlist.');
 }
 

@@ -14,6 +14,7 @@ import re
 import unicodedata
 from urllib.parse import quote
 from urllib.request import Request as UrlRequest, urlopen
+from starlette.concurrency import run_in_threadpool
 
 from config import settings
 from agent import stream_agent, stream_workflow, get_gemini_client
@@ -52,17 +53,12 @@ class RecommendRequest(BaseModel):
     requested_types: List[str] = Field(default=["song", "album", "artist", "playlist"])
     limit: int = Field(default=30, ge=1, le=50)
 
-semantic_engine = SemanticEngine()
+semantic_engine = SemanticEngine(settings.SEMANTIC_EMBEDDING_MODEL)
 
 def semantic_catalog() -> list[dict[str, Any]]:
-    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
-        return []
-    base = settings.SUPABASE_URL.rstrip("/")
-    endpoint = base if base.endswith("/rest/v1") else f"{base}/rest/v1"
-    select = "song_id,title,genre,lyrics,albums(title,artists(name))"
-    request = UrlRequest(f"{endpoint}/songs?select={quote(select)}", headers={"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"})
-    with urlopen(request, timeout=3.0) as response:
-        rows = json.loads(response.read().decode("utf-8"))
+    songs = _catalog_pages("songs", "*,song_id:song_id::text,albums(title,artists(name))", order="song_id")
+    profiles = _public_catalog_artists(songs)
+
     def relation(value: Any) -> dict[str, Any]:
         if isinstance(value, list):
             return value[0] if value and isinstance(value[0], dict) else {}
@@ -70,14 +66,12 @@ def semantic_catalog() -> list[dict[str, Any]]:
 
     return [
         {
-            "song_id": row.get("song_id"),
-            "title": row.get("title"),
-            "genre": row.get("genre"),
-            "lyrics": row.get("lyrics"),
+            **row,
+            "lyrics": _lyrics_text(row.get("lyrics") or ""),
             "album": relation(row.get("albums")).get("title", ""),
             "artist": relation(relation(row.get("albums")).get("artists")).get("name", ""),
         }
-        for row in rows
+        for row in songs if _is_public_catalog_song(row, profiles)
     ]
 
 class LyricsSearchRequest(BaseModel):
@@ -85,17 +79,28 @@ class LyricsSearchRequest(BaseModel):
     limit: int = Field(default=20, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
     managed_media_ready: bool = False
+    legacy_managed_ids: list[str] = Field(default_factory=list, max_length=50000)
+
+def _lyrics_text(value: str) -> str:
+    if re.match(r"^\s*\[\s*\{", value):
+        try:
+            lines = json.loads(value)
+            return "\n".join(line["text"].strip() for line in lines
+                             if isinstance(line, dict) and isinstance(line.get("text"), str))
+        except ValueError:
+            pass
+    value = re.sub(r"(?mi)^\s*\[(ar|ti|al|au|by|length|offset|re|ve|#)\s*:[^\]\n]*\]\s*$", "", value)
+    return re.sub(r"\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]|<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>", "", value).strip()
 
 def _normalize_lyrics(value: str) -> str:
-    value = re.sub(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]", "", value or "")
     value = unicodedata.normalize("NFD", value)
     value = "".join(char for char in value if unicodedata.category(char) != "Mn")
     value = re.sub(r"[^\w\s]", " ", value.lower(), flags=re.UNICODE)
     return re.sub(r"\s+", " ", value).strip()
 
-def _lyrics_catalog(managed_media_ready: bool = False) -> list[dict[str, Any]]:
+def _catalog_pages(table: str, select: str, *, order: str, extra: str = "") -> list[dict[str, Any]]:
     if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
-        raise RuntimeError("Lyrics catalog service is unavailable")
+        raise RuntimeError("Catalog service is unavailable")
     base = settings.SUPABASE_URL.rstrip("/")
     if base.endswith("/rest/v1"):
         endpoint = base
@@ -103,44 +108,45 @@ def _lyrics_catalog(managed_media_ready: bool = False) -> list[dict[str, Any]]:
         endpoint = f"{base}/rest/v1"
     headers = {"apikey": settings.SUPABASE_SERVICE_ROLE_KEY, "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}"}
 
-    def read_pages(table: str, select: str, extra: str = "") -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-        offset = 0
-        while True:
-            url = f"{endpoint}/{table}?select={quote(select)}&order={'song_id' if table == 'songs' else 'id'}.asc&limit=500&offset={offset}{extra}"
-            request = UrlRequest(url, headers=headers)
-            with urlopen(request, timeout=2.5) as response:
-                page = json.loads(response.read().decode("utf-8"))
-            rows.extend(page)
-            if len(page) < 500:
-                return rows
-            offset += 500
+    rows: list[dict[str, Any]] = []
+    while True:
+        url = f"{endpoint}/{table}?select={quote(select)}&order={order}.asc&limit=500&offset={len(rows)}{extra}"
+        request = UrlRequest(url, headers=headers)
+        with urlopen(request, timeout=2.5) as response:
+            page = json.loads(response.read().decode("utf-8"))
+        rows.extend(page)
+        if len(page) < 500:
+            return rows
 
-    songs = read_pages("songs", "*", "&lyrics=not.is.null")
-    public_artist_ids: set[str] = set()
-    if any((row.get("manager_ref") or row.get("management_artist_id")) is not None for row in songs):
+def _public_catalog_artists(songs: list[dict[str, Any]]) -> set[str]:
+    if not any(row.get("management_artist_id") is not None for row in songs):
+        return set()
+    try:
+        return {str(row["id"]) for row in _catalog_pages("artist_profile_public", "id", order="id")}
+    except HTTPError as error:
         try:
-            public_artist_ids = {str(row["id"]) for row in read_pages("artist_profile_public", "id")}
-        except HTTPError as error:
-            try:
-                code = json.loads(error.read().decode("utf-8")).get("code")
-            except (ValueError, UnicodeDecodeError):
-                code = None
-            if code not in {"PGRST205", "42P01"}:
-                raise
+            code = json.loads(error.read().decode("utf-8")).get("code")
+        except ValueError:
+            code = None
+        if code not in {"PGRST205", "42P01"}:
+            raise
+        return set()
 
-    def is_public(row: dict[str, Any]) -> bool:
-        manager_id = row.get("manager_ref") or row.get("management_artist_id")
-        return (bool(str(row.get("lyrics") or "").strip())
-                and row.get("is_active") is not False
-                and not row.get("deleted_at")
-                and not row.get("admin_restricted")
-                and str(row.get("status") or "").lower() not in {"hidden", "inactive", "deleted"}
-                and (manager_id is None or
-                     (managed_media_ready and row.get("artist_preference") == "active"
-                      and str(manager_id) in public_artist_ids)))
+def _is_public_catalog_song(row: dict[str, Any], public_artist_ids: set[str]) -> bool:
+    manager_id = row.get("management_artist_id")
+    return (row.get("is_active") is not False
+            and not row.get("deleted_at")
+            and not row.get("admin_restricted")
+            and str(row.get("status") or "").lower() not in {"hidden", "inactive", "deleted"}
+            and (manager_id is None or (row.get("artist_preference") == "active" and str(manager_id) in public_artist_ids)))
 
-    return [row for row in songs if is_public(row)]
+def _lyrics_catalog(managed_media_ready: bool = False, legacy_managed_ids: set[str] | None = None) -> list[dict[str, Any]]:
+    songs = _catalog_pages("songs", "*,song_id:song_id::text", order="song_id", extra="&lyrics=not.is.null")
+    legacy_managed_ids = legacy_managed_ids or set()
+    profiles = _public_catalog_artists(songs) if managed_media_ready or legacy_managed_ids else set()
+    return [row for row in songs if str(row.get("lyrics") or "").strip()
+            and _is_public_catalog_song(row, profiles)
+            and (row.get("management_artist_id") is None or managed_media_ready or str(row["song_id"]) in legacy_managed_ids)]
 
 @app.post("/ai/search/lyrics")
 async def search_lyrics(req: LyricsSearchRequest, request: Request):
@@ -152,14 +158,15 @@ async def search_lyrics(req: LyricsSearchRequest, request: Request):
         query = _normalize_lyrics(req.query)
         words = set(query.split())
         candidates = []
-        for row in _lyrics_catalog(req.managed_media_ready):
-            lyric = _normalize_lyrics(row.get("lyrics", ""))
+        for row in await run_in_threadpool(_lyrics_catalog, req.managed_media_ready, set(req.legacy_managed_ids)):
+            text = _lyrics_text(row.get("lyrics") or "")
+            lyric = _normalize_lyrics(text)
             matched = len(words.intersection(lyric.split()))
             if matched:
-                candidates.append((int(query in lyric), matched, row))
-        candidates.sort(key=lambda item: (-item[0], -item[1], -(item[2].get("total_plays") or -1), str(item[2].get("song_id"))))
+                candidates.append((int(query in lyric), matched, row, text))
+        candidates.sort(key=lambda item: (-item[0], -item[1], -int(item[2].get("total_plays") or 0), int(item[2]["song_id"])))
         page = candidates[req.offset:req.offset + req.limit]
-        data = [{"id": str(row["song_id"]), "matched_lyric": re.sub(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]", "", row.get("lyrics", "")).strip()} for _, _, row in page]
+        data = [{"id": str(row["song_id"]), "matched_lyric": text} for _, _, row, text in page]
         next_offset = req.offset + len(data) if req.offset + len(data) < len(candidates) else None
         return {"success": True, "message": "Lyrics search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": next_offset, "has_more": next_offset is not None}, "meta": {"search_mode": "ai"}, "error": None}
     except Exception as error:
@@ -230,13 +237,12 @@ async def recommend(req: RecommendRequest, request: Request):
         if not settings.INTERNAL_API_KEY or request.headers.get("X-Internal-Api-Key") != settings.INTERNAL_API_KEY:
             return JSONResponse(status_code=401, content={"success": False, "message": "Internal API key is invalid", "data": None, "error": {"code": "UNAUTHORIZED", "details": []}})
         try:
-            data = semantic_engine.search(req.query or "", semantic_catalog(), req.limit, req.offset)
-            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": req.offset + len(data) if len(data) == req.limit else None, "has_more": len(data) == req.limit}, "meta": {"search_mode": "semantic"}, "error": None}
-        except HTTPError as error:
-            print("Supabase 400 detail:", error.read().decode("utf-8"))
-            return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
+            ranked = await run_in_threadpool(lambda: semantic_engine.search(req.query or "", semantic_catalog(), req.limit + 1, req.offset))
+            data = ranked[:req.limit]
+            has_more = len(ranked) > req.limit
+            return {"success": True, "message": "Semantic search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": req.offset + req.limit if has_more else None, "has_more": has_more}, "meta": {"search_mode": "semantic"}, "error": None}
         except Exception as error:
-            print(f"Semantic provider unavailable: {error!r}")
+            print(f"Semantic provider unavailable: {type(error).__name__}")
             return JSONResponse(status_code=503, content={"success": False, "message": "Semantic service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})
     if request.headers.get("X-Internal-Secret") != settings.AI_INTERNAL_SECRET:
         raise HTTPException(status_code=401, detail="Unauthorized")

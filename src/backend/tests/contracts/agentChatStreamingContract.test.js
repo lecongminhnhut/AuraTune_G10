@@ -63,13 +63,16 @@ test('v2 validates auth and original effects, filters provider context, and reje
   upstream.post('/ai/agent/stream', (req, res) => {
     providerInput = req.body;
     const workflowId = req.body.workflowId;
-    const intent = resolveMusicIntent(providerCase === 'expanded' ? 'Tìm và thêm nhạc không lời vào hàng chờ' : 'Tạm dừng');
+    const intent = resolveMusicIntent(providerCase === 'expanded' ? 'Tìm và thêm nhạc không lời vào hàng chờ' : req.body.prompt) ?? resolveMusicIntent('Tạm dừng');
     const plan = workflowPlan(workflowId, intent);
     const frame = (sequence, type, fields) => {
       const event = { sequence, type, protocolVersion: 2, workflowId, ...fields };
       return 'event: ' + type + '\ndata: ' + JSON.stringify(event) + '\n\n';
     };
     res.set('Content-Type', 'text/event-stream');
+    if (providerCase === 'timeout') return res.end(frame(1, 'done', {
+      outcome: 'unavailable', totalDurationMs: 8000, source: { provider: 'local_fallback', reason: 'timeout' },
+    }));
     res.write(frame(1, 'plan', { plan }));
     if (providerCase !== 'incomplete') res.write(frame(2, 'done', {
       outcome: 'ready', planId: plan.planId, totalDurationMs: 10,
@@ -111,6 +114,17 @@ test('v2 validates auth and original effects, filters provider context, and reje
   const incomplete = await (await send({ prompt: 'Tạm dừng' })).text();
   assert.match(incomplete, /event: error/);
   assert.doesNotMatch(incomplete, /event: (?:plan|done)/);
+
+  for (const provider of ['ready', 'timeout']) {
+    providerCase = provider;
+    const response = await send({ prompt: 'Mở bảng xếp hạng' });
+    assert.equal(response.status, 200);
+    const reply = await response.text();
+    assert.match(reply, /"op":"navigation.open"/);
+    assert.match(reply, /"destination":"charts"/);
+    assert.match(reply, /"outcome":"ready"/);
+    assert.match(reply, provider === 'ready' ? /"provider":"gemini"/ : /"provider":"backend_fallback"/);
+  }
 });
 
 after(() => {

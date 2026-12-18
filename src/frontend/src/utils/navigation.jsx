@@ -24,6 +24,8 @@ export const getQueryParam = (search, key) => new URLSearchParams(search).get(ke
 
 export const loginPath = (next = window.location.pathname + window.location.search) => `/login?next=${encodeURIComponent(next)}`
 
+export const isAuthPath = (path) => ['/login', '/register', '/forgot-password', '/reset-password', '/auth/callback'].includes(path)
+
 // Thẻ <a> dùng điều hướng nội bộ; vẫn cho phép Ctrl/Cmd + click để mở tab mới.
 export function Link({ to, onClick, children, ...props }) {
   return (

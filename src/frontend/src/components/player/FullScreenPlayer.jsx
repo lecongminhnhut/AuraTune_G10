@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, ChevronDown, Heart, ListEnd, ListMusic, ListPlus, Loader2, MessageCircle, Pause, Play, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import RecordDeck from './RecordDeck.jsx'
 import WaveformSeekBar from './WaveformSeekBar.jsx'
 import TrackComments from './TrackComments.jsx'
 import LyricsPanel from './LyricsPanel.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
-import { Link } from '../../utils/navigation.jsx'
+import ArtistCredits from '../song/ArtistCredits.jsx'
+import { isAuthPath } from '../../utils/navigation.jsx'
 import useTrackLyrics from '../../hooks/useTrackLyrics.js'
 
 const playerThemes = {
@@ -20,7 +21,7 @@ const playerThemes = {
 
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
-export default function FullScreenPlayer({ isOpen, onClose, player, playlistContext, liked, onToggleLike, onOpenQueue, onAddToPlaylist, onAddToQueue, onShare }) {
+export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, onAddToPlaylist, onAddToQueue, onShare }) {
   const [panel, setPanel] = useState('lyrics')
   const panelRef = useRef(null)
   const closeRef = useRef(null)
@@ -32,26 +33,42 @@ export default function FullScreenPlayer({ isOpen, onClose, player, playlistCont
   // Catalog songs load lyrics only while the lyrics tab of the open player is shown (T031).
   const lyrics = useTrackLyrics(track, { enabled: isOpen && panel === 'lyrics' })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return undefined
-    const previousFocus = document.activeElement
+    const previousFocus = openerRef?.current ?? document.activeElement
     closeRef.current?.focus({ preventScroll: true })
+    const initialFocus = requestAnimationFrame(() => {
+      if (!panelRef.current?.contains(document.activeElement)) closeRef.current?.focus({ preventScroll: true })
+    })
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') closeActionRef.current()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeActionRef.current()
+      }
       if (event.key !== 'Tab') return
-      const focusable = panelRef.current?.querySelectorAll('button, input, textarea, a[href]')
-      if (!focusable?.length) return
+      const panel = panelRef.current
+      const focusable = [...(panel?.querySelectorAll('button, input, textarea, a[href], [tabindex]') ?? [])]
+        .filter((element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
+      if (!focusable.length) return
       const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+      const last = focusable.at(-1)
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || !panel.contains(active))) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && (active === last || !panel.contains(active))) { event.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
+      cancelAnimationFrame(initialFocus)
       document.removeEventListener('keydown', onKeyDown)
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+      requestAnimationFrame(() => {
+        const active = document.activeElement
+        if ((active === document.body || panelRef.current?.contains(active)) && previousFocus?.isConnected &&
+            !previousFocus.closest('[inert]') && !isAuthPath(window.location.pathname)) {
+          previousFocus.focus({ preventScroll: true })
+        }
+      })
     }
-  }, [isOpen])
+  }, [isOpen, openerRef])
 
   return (
     <section
@@ -62,7 +79,7 @@ export default function FullScreenPlayer({ isOpen, onClose, player, playlistCont
       aria-hidden={!isOpen}
       inert={!isOpen ? '' : undefined}
       aria-labelledby="now-playing-title"
-      className={`fullscreen-player fixed inset-0 z-[60] overflow-y-auto overscroll-contain text-white transition-[transform,opacity,visibility] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'visible translate-y-0 opacity-100' : 'invisible translate-y-full opacity-0 pointer-events-none'}`}
+      className={`fullscreen-player fixed inset-0 z-[60] overflow-y-auto overscroll-contain text-white transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'}`}
       style={{ '--player-top': theme.top, '--player-middle': theme.middle, '--player-bottom': theme.bottom }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -72,7 +89,7 @@ export default function FullScreenPlayer({ isOpen, onClose, player, playlistCont
       <div className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-between gap-4">
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
-          <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" />{track.artistId ? <Link to={`/artist/${track.artistId}`} onClick={onClose} className="truncate hover:text-white hover:underline">{track.artist}</Link> : <span className="truncate">{track.artist}</span>}</div>
+          <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" /><span className="truncate"><ArtistCredits track={track} onNavigate={onClose} /></span></div>
           <button type="button" onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài đang phát' : 'Thích bài đang phát'} aria-pressed={liked} className="player-icon-button -mr-2"><Heart size={25} strokeWidth={1.6} fill={liked ? 'currentColor' : 'none'} /></button>
         </header>
 
