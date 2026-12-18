@@ -47,6 +47,15 @@ export function pickAdjacentTrack(state, direction, { isPlayable = () => true, r
 }
 
 // 044-FR-002: dòng đang hát là dòng cuối cùng có mốc thời gian không vượt quá vị trí phát; -1 khi chưa tới dòng đầu.
-export const findActiveLyricIndex = (lines, elapsed) => (
-  Array.isArray(lines) ? lines.findLastIndex((line) => elapsed >= line.time) : -1
-)
+// Các dòng đã sắp theo thời gian nên tìm nhị phân: hàm được gọi mỗi khung hình khi lời đồng bộ đang chạy.
+export const findActiveLyricIndex = (lines, elapsed) => {
+  if (!Array.isArray(lines) || !lines.length || !(elapsed >= lines[0].time)) return -1
+  let low = 0
+  let high = lines.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (lines[middle].time <= elapsed) low = middle
+    else high = middle - 1
+  }
+  return low
+}

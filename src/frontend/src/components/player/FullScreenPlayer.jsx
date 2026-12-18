@@ -116,7 +116,17 @@ export default function FullScreenPlayer({ sidebarToggle, isOpen, onClose, opene
               <button type="button" role="tab" aria-selected={panel === 'comments'} onClick={() => setPanel('comments')} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${panel === 'comments' ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}><MessageCircle size={12} aria-hidden="true" /> Bình luận</button>
             </div>
             {panel === 'lyrics' ? (
-              <LyricsPanel track={{ ...track, lyrics: lyrics.synced, plainLyrics: lyrics.plain }} status={lyrics.status} onRetry={lyrics.retry} elapsed={elapsed} onSeekLine={player.playFrom} />
+              <LyricsPanel
+                track={{ ...track, lyrics: lyrics.synced, plainLyrics: lyrics.plain }}
+                status={lyrics.status}
+                onRetry={lyrics.retry}
+                elapsed={elapsed}
+                onSeekLine={player.playFrom}
+                active={isOpen}
+                isPlaying={isPlaying}
+                readPosition={player.readPosition}
+                subscribePosition={player.subscribePosition}
+              />
             ) : (
               <TrackComments track={track} active={isOpen} onNavigateAway={onClose} />
             )}

@@ -215,6 +215,52 @@ button {
 .now-playing-lyrics { margin: 34px 0 32px; }
 .now-playing-controls { width: 100%; margin-top: auto; }
 
+/* Feature 044 — lời đồng bộ: cả bài trong một khung cuộn, dòng đang hát luôn ở giữa khung. */
+.synced-lyrics {
+  --lyrics-height: min(40vh, 340px);
+  height: var(--lyrics-height);
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+.synced-lyrics::-webkit-scrollbar { display: none; }
+/* Khoảng đệm đầu/cuối để dòng đầu tiên và dòng cuối cùng cũng đưa được về giữa khung. */
+.synced-lyrics-spacer { height: calc(var(--lyrics-height) / 2 - 1.25rem); }
+.synced-lyrics-line {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  color: rgb(255 255 255 / 0.55);
+  transition: color 0.3s ease, opacity 0.3s ease, background-color 0.2s ease;
+}
+.synced-lyrics-line[data-state='past'] { color: rgb(255 255 255 / 0.38); }
+.synced-lyrics-line[data-state='current'] {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 0 18px rgb(255 255 255 / 0.18);
+}
+.synced-lyrics-line:hover { color: rgb(255 255 255 / 0.85); background-color: rgb(255 255 255 / 0.06); }
+.synced-lyrics-line[data-state='current']:hover { color: #fff; }
+.synced-lyrics-line:focus-visible { outline: 2px solid rgb(255 255 255 / 0.6); outline-offset: -2px; }
+
+@media (min-width: 640px) {
+  .synced-lyrics-line { font-size: 19px; }
+  .synced-lyrics-line[data-state='current'] { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .synced-lyrics-line { transition: none; }
+}
+
 .player-icon-button {
   display: grid;
   width: 40px;
@@ -340,6 +386,9 @@ button {
   .record-stage { max-width: 480px; }
   .now-playing-metadata { margin-top: 34px; }
   .now-playing-lyrics { margin: 0 0 54px; }
+  .synced-lyrics { --lyrics-height: min(46vh, 460px); }
+  .synced-lyrics-line { font-size: 21px; }
+  .synced-lyrics-line[data-state='current'] { font-size: 28px; }
 }
 
 @media (max-width: 1023px) and (max-height: 700px) {
@@ -348,4 +397,5 @@ button {
   .record-stage { max-width: 270px; }
   .now-playing-metadata { margin-top: 14px; }
   .now-playing-lyrics { margin: 20px 0; }
+  .synced-lyrics { --lyrics-height: 28vh; }
 }

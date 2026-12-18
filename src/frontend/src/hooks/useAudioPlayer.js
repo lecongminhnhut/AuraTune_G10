@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
 import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
@@ -605,6 +605,27 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
 
   const upcoming = useMemo(() => upcomingOf(state), [state])
 
+  // Lời bài hát đồng bộ: state.elapsed chỉ đổi mỗi giây (tránh render lại cả trình phát), nên giao
+  // diện cần độ chính xác cao hơn đọc thẳng vị trí của phần tử <audio>. Khi âm thanh của bài hiện tại
+  // chưa được nạp (hoặc còn chờ tua tới vị trí khôi phục) thì dùng vị trí trong state.
+  const readPosition = useCallback(() => {
+    const current = refs.stateRef.current
+    const loaded = audio && refs.loadedKeyRef.current === sessionKey(current) && refs.pendingSeekRef.current === null
+    if (!loaded || !Number.isFinite(audio.currentTime)) return current.elapsed
+    // Bắt đầu phát từ lúc đang dừng (ví dụ chạm một dòng lời) phải chờ kiểm tra quyền phát rồi mới
+    // tua; trong lúc đó vị trí mới chỉ có trong state. Khi dừng bình thường hai giá trị lệch dưới 1 giây.
+    if (audio.paused && Math.abs(audio.currentTime - current.elapsed) >= 1) return current.elapsed
+    return audio.currentTime
+  }, [audio])
+
+  // Báo ngay khi vị trí phát nhảy (tua, nạp bài mới) để giao diện cập nhật không cần chờ khung hình kế tiếp.
+  const subscribePosition = useCallback((listener) => {
+    if (!audio) return () => {}
+    const events = ['seeking', 'seeked', 'loadedmetadata', 'emptied']
+    events.forEach((event) => audio.addEventListener(event, listener))
+    return () => events.forEach((event) => audio.removeEventListener(event, listener))
+  }, [audio])
+
   const setVolume = (value) => {
     const next = clampVolume(value)
     if (audio) {
@@ -628,6 +649,8 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     setVolume,
     muted,
     setMuted,
+    readPosition,
+    subscribePosition,
     ...actions,
   }
 }

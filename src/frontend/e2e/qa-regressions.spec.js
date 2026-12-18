@@ -389,7 +389,7 @@ test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) =
   await lyricsStarted.promise
   await minimize(page).click()
   await titleButton(page, 'Mình Từng Là Bình Yên').click()
-  await player.getByText('Bài hát này chưa có lời.').waitFor()
+  await player.getByText('Đây là bài hát không lời.').waitFor()
   delayedLyrics.resolve()
   assert.equal(await player.getByText('Lời đến muộn').count(), 0)
   state.lyrics.set('45', { synced: [], plain: 'Lời mới cho bài từng bỏ trống' })
