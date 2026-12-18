@@ -71,4 +71,19 @@ describe('LyricsPanel states (T031)', () => {
     assert.match(renderToStaticMarkup(<LyricsPanel track={{ ...track, plainLyrics: 'Lời thường' }} elapsed={0} onSeekLine={() => {}} />), /Lời thường/)
     assert.match(renderToStaticMarkup(<LyricsPanel track={track} elapsed={0} onSeekLine={() => {}} />), /Bài hát này chưa có lời/)
   })
+
+  test('synced lyrics show every line, with passed, current and upcoming lines marked', () => {
+    const lines = [{ time: 0, text: 'Một' }, { time: 4, text: 'Hai' }, { time: 8, text: 'Ba' }, { time: 12, text: 'Bốn' }]
+    const html = renderToStaticMarkup(<LyricsPanel track={{ ...track, lyrics: lines }} elapsed={9} onSeekLine={() => {}} />)
+    const states = [...html.matchAll(/data-state="(\w+)"[^>]*>([^<]+)</g)].map(([, state, text]) => `${text}:${state}`)
+    assert.deepEqual(states, ['Một:past', 'Hai:past', 'Ba:current', 'Bốn:upcoming'])
+    assert.equal(html.match(/aria-current="true"/g).length, 1)
+    assert.match(html, /title="Phát từ 0:08"/)
+  })
+
+  test('synced lyrics use the precise audio position when the player provides it', () => {
+    const lines = [{ time: 0, text: 'Một' }, { time: 4, text: 'Hai' }]
+    const html = renderToStaticMarkup(<LyricsPanel track={{ ...track, lyrics: lines }} elapsed={3} readPosition={() => 4.02} onSeekLine={() => {}} />)
+    assert.match(html, /aria-current="true"[^>]*>Hai/)
+  })
 })
