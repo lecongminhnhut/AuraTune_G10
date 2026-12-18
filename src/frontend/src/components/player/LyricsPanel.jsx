@@ -55,10 +55,11 @@ export default function LyricsPanel({ track, elapsed, onSeekLine, status = 'read
     )
   }
 
+  // Bài trong kho không có lời là nhạc không lời (instrumental), không phải bài thiếu dữ liệu.
   return (
     <div className="now-playing-lyrics text-center" role="status">
-      <p className="mx-auto max-w-[360px] text-[19px] font-semibold leading-[1.35] tracking-[-0.02em] text-white/85 lg:text-[22px]">Bài hát này chưa có lời.</p>
-      <p className="mt-2.5 text-[14px] leading-6 text-white/45">Nhạc vẫn tiếp tục phát.</p>
+      <p className="mx-auto max-w-[360px] text-[19px] font-semibold leading-[1.35] tracking-[-0.02em] text-white/85 lg:text-[22px]">Đây là bài hát không lời.</p>
+      <p className="mt-2.5 text-[14px] leading-6 text-white/45">Cứ thả mình theo giai điệu nhé.</p>
     </div>
   )
 }

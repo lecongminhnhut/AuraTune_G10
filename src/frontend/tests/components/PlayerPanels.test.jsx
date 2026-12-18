@@ -65,11 +65,13 @@ describe('LyricsPanel states (T031)', () => {
     assert.match(error, /Thử lại/)
   })
 
-  test('lyrics from the API: synced lines, plain text, or the no-lyrics notice', () => {
+  test('lyrics from the API: synced lines, plain text, or the instrumental notice', () => {
     const synced = renderToStaticMarkup(<LyricsPanel track={{ ...track, lyrics: [{ time: 0, text: 'Dòng một' }, { time: 5, text: 'Dòng hai' }] }} elapsed={6} onSeekLine={() => {}} />)
     assert.match(synced, /aria-current="true"[^>]*>Dòng hai/)
     assert.match(renderToStaticMarkup(<LyricsPanel track={{ ...track, plainLyrics: 'Lời thường' }} elapsed={0} onSeekLine={() => {}} />), /Lời thường/)
-    assert.match(renderToStaticMarkup(<LyricsPanel track={track} elapsed={0} onSeekLine={() => {}} />), /Bài hát này chưa có lời/)
+    const instrumental = renderToStaticMarkup(<LyricsPanel track={track} elapsed={0} onSeekLine={() => {}} />)
+    assert.match(instrumental, /Đây là bài hát không lời\./)
+    assert.doesNotMatch(instrumental, /chưa có lời/)
   })
 
   test('synced lyrics show every line, with passed, current and upcoming lines marked', () => {
