@@ -27,8 +27,10 @@ export function createSearchController(repository = defaultRepository, semanticS
       res.on?.('close', onClose)
       try {
         const result = await semanticSearch({ q, limit, offset, profile: await loadSemanticProfile(req), signal: controller.signal })
+        if (controller.signal.aborted || res.writableEnded) return undefined
         return res.status(200).json({ success: true, message: result.message, data: result.data, pagination: result.pagination, meta: result.meta, error: null })
       } catch (error) {
+        if (error.code === 'CLIENT_ABORTED' || controller.signal.aborted || res.writableEnded) return undefined
         return res.status(500).json({ success: false, message: 'Semantic search is unavailable', data: null, pagination: null, meta: null, error: { code: error.code || 'INTERNAL_ERROR', details: [] } })
       } finally {
         res.off?.('close', onClose) || res.removeListener?.('close', onClose)

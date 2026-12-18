@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -59,6 +60,7 @@ def main() -> None:
     parser.add_argument("--queries", help="Path to newline-delimited query file (up to 100 queries).")
     parser.add_argument("--output", default="sc001-eval-output.json", help="Output JSON path for human scoring.")
     parser.add_argument("--score-report", help="Compute SC-001 pass rate from an annotated JSON file.")
+    parser.add_argument("--chroma-dir", help="Optional dedicated ChromaDB directory for evaluation.")
     args = parser.parse_args()
 
     if args.score_report:
@@ -68,36 +70,44 @@ def main() -> None:
     queries = load_queries(args.queries)
     catalog = semantic_catalog() or DEFAULT_SAMPLE_CATALOG
     by_id = {str(row["song_id"]): row for row in catalog}
-    engine = SemanticEngine()
-    engine.sync_catalog(catalog)
 
-    records = []
-    latencies = []
-    for idx, query in enumerate(queries, start=1):
-        t0 = time.perf_counter()
-        results = engine.search(query, catalog, limit=5, offset=0)
-        dt_ms = (time.perf_counter() - t0) * 1000.0
-        latencies.append(dt_ms)
-        records.append({
-            "query_id": f"Q{idx:03d}",
-            "query": query,
-            "latency_ms": round(dt_ms, 2),
-            "vector_enabled": engine.vector_enabled,
-            "top_results": [
-                {
-                    "id": item["id"],
-                    "title": by_id[item["id"]].get("title"),
-                    "artist": by_id[item["id"]].get("artist"),
-                    "score": round(item["score"], 4),
-                }
-                for item in results
-            ],
-            "human_score_1_to_5": None,
-        })
+    def run_eval(chroma_dir: str) -> None:
+        engine = SemanticEngine(chroma_path=chroma_dir)
+        engine.sync_catalog(catalog)
 
-    Path(args.output).write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-    avg_ms = sum(latencies) / len(latencies) if latencies else 0.0
-    print(f"Evaluated {len(records)} queries (vector={engine.vector_enabled}, avg_latency={avg_ms:.2f} ms) -> {args.output}")
+        records = []
+        latencies = []
+        for idx, query in enumerate(queries, start=1):
+            t0 = time.perf_counter()
+            results = engine.search(query, catalog, limit=5, offset=0)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            latencies.append(dt_ms)
+            records.append({
+                "query_id": f"Q{idx:03d}",
+                "query": query,
+                "latency_ms": round(dt_ms, 2),
+                "vector_enabled": engine.vector_enabled,
+                "top_results": [
+                    {
+                        "id": item["id"],
+                        "title": by_id[item["id"]].get("title"),
+                        "artist": by_id[item["id"]].get("artist"),
+                        "score": round(item["score"], 4),
+                    }
+                    for item in results
+                ],
+                "human_score_1_to_5": None,
+            })
+
+        Path(args.output).write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+        avg_ms = sum(latencies) / len(latencies) if latencies else 0.0
+        print(f"Evaluated {len(records)} queries (vector={engine.vector_enabled}, avg_latency={avg_ms:.2f} ms) -> {args.output}")
+
+    if args.chroma_dir:
+        run_eval(args.chroma_dir)
+    else:
+        with tempfile.TemporaryDirectory(prefix="auratune-sc001-chroma-", ignore_cleanup_errors=True) as tmp_dir:
+            run_eval(tmp_dir)
 
 
 if __name__ == "__main__":

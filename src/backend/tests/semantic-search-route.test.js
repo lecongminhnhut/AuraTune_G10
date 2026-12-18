@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import { createSearchController } from '../controllers/searchController.js'
 import { createSemanticSearchOrchestrator } from '../services/semanticSearchOrchestrator.js'
 import { createSemanticCatalogRepository } from '../repositories/semanticCatalogRepository.js'
+import { searchSemanticWithAi } from '../services/semanticAiClient.js'
 
 const response = () => ({ statusCode: 200, body: null, status(code) { this.statusCode = code; return this }, json(body) { this.body = body; return this } })
 
@@ -116,4 +117,152 @@ test('semanticCatalogRepository caches catalog rows within TTL and refreshes aft
   const r3 = await repository.getRows()
   assert.equal(songsReads, 2)
   assert.equal(r3[0].title, 'Read 2')
+})
+
+test('semanticCatalogRepository re-verifies visibility so moderated songs are excluded immediately without short pages', async () => {
+  const songs = [
+    { song_id: '1', title: 'Rainy Night', is_active: true, deleted_at: null, admin_restricted: false },
+    { song_id: '2', title: 'Rainy Day', is_active: true, deleted_at: null, admin_restricted: false },
+    { song_id: '3', title: 'Rainy Morning', is_active: true, deleted_at: null, admin_restricted: false },
+  ]
+  const client = {
+    from(table) {
+      let filterIds = null
+      const q = {
+        select() { return q },
+        in(_col, ids) { filterIds = new Set(ids.map(String)); return q },
+        then(resolve) {
+          const rows = table === 'songs'
+            ? (filterIds ? songs.filter((s) => filterIds.has(String(s.song_id))) : [...songs])
+            : []
+          return Promise.resolve({ data: rows, error: null }).then(resolve)
+        },
+      }
+      return q
+    },
+  }
+  const repository = createSemanticCatalogRepository(client, { cacheTtlMs: 45_000 })
+  const warmed = await repository.getRows()
+  assert.deepEqual(warmed.map((s) => s.song_id), ['1', '2', '3'])
+
+  songs[0].admin_restricted = true
+
+  const hydrated = await repository.hydrate([{ id: '1', score: 0.9 }, { id: '2', score: 0.8 }, { id: '3', score: 0.7 }], 2, 0)
+  assert.deepEqual(hydrated.data.map((s) => s.id), ['2', '3'])
+
+  const fallback = await repository.fallback({ q: 'Rainy', limit: 2, offset: 0 })
+  assert.deepEqual(fallback.data.map((s) => s.id), ['2', '3'])
+})
+
+test('semanticCatalogRepository works on minimal baseline schema without optional moderation columns', async () => {
+  const baselineColumns = new Set(['song_id', 'album_id', 'title', 'genre', 'duration', 'audio_url', 'image_url', 'total_plays'])
+  const songs = [{ song_id: '1', title: 'Rainy Minimal', genre: 'lofi', duration: 180, total_plays: 10 }]
+  const client = {
+    from(table) {
+      let requestedColumns = '*'
+      let filterIds = null
+      const q = {
+        select(columns) { requestedColumns = columns; return q },
+        in(_col, ids) { filterIds = new Set(ids.map(String)); return q },
+        then(resolve) {
+          if (table === 'songs') {
+            const topLevel = requestedColumns.replace(/\([^()]*\)/g, '').replace(/\([^()]*\)/g, '')
+            const explicitCols = topLevel
+              .split(',')
+              .map((c) => c.trim().split(':')[0])
+              .filter((c) => c && c !== '*' && c !== 'albums' && c !== 'management_artist_id')
+            const unknown = explicitCols.find((c) => !baselineColumns.has(c))
+            if (unknown) return Promise.resolve({ data: null, error: { code: '42703', message: `column songs.${unknown} does not exist` } }).then(resolve)
+            const rows = filterIds ? songs.filter((s) => filterIds.has(String(s.song_id))) : [...songs]
+            return Promise.resolve({ data: rows, error: null }).then(resolve)
+          }
+          return Promise.resolve({ data: [], error: null }).then(resolve)
+        },
+      }
+      return q
+    },
+  }
+  const repository = createSemanticCatalogRepository(client, { cacheTtlMs: 45_000 })
+  const hydrated = await repository.hydrate([{ id: '1', score: 0.9 }], 20, 0)
+  assert.deepEqual(hydrated.data.map((s) => s.id), ['1'])
+  const fallback = await repository.fallback({ q: 'Rainy', limit: 20, offset: 0 })
+  assert.deepEqual(fallback.data.map((s) => s.id), ['1'])
+})
+
+test('searchSemanticWithAi does not call fetch when client signal is already aborted', async () => {
+  const ac = new AbortController()
+  ac.abort()
+  let fetchCalled = false
+  await assert.rejects(
+    () => searchSemanticWithAi(
+      { purpose: 'semantic_search', query: 'rain' },
+      { signal: ac.signal, fetchImpl: async () => { fetchCalled = true; throw new Error('must not call') } },
+    ),
+    (err) => err.code === 'CLIENT_ABORTED',
+  )
+  assert.equal(fetchCalled, false)
+})
+
+test('semanticSearchOrchestrator stops without keyword fallback when client signal aborts in flight', async () => {
+  const ac = new AbortController()
+  let fallbackCalled = false
+  const orchestrator = createSemanticSearchOrchestrator({
+    privacyGuard: { inspect: async (q) => ({ safe: true, sanitizedQuery: q }) },
+    aiSearch: async (_payload, { signal }) => {
+      ac.abort()
+      return searchSemanticWithAi(
+        { purpose: 'semantic_search', query: 'rain' },
+        { signal, fetchImpl: async () => { throw new Error('aborted') } },
+      )
+    },
+    catalog: {
+      getRows: async () => [],
+      fallback: async () => { fallbackCalled = true; return { data: [], pagination: {} } },
+    },
+  })
+
+  await assert.rejects(() => orchestrator({ q: 'rain', signal: ac.signal }), (err) => err.code === 'CLIENT_ABORTED')
+  assert.equal(fallbackCalled, false)
+})
+
+test('semanticSearchOrchestrator falls back to keyword_fallback on AI timeout when client is still waiting', async () => {
+  const clientAc = new AbortController()
+  let fallbackCalled = false
+  const orchestrator = createSemanticSearchOrchestrator({
+    privacyGuard: { inspect: async (q) => ({ safe: true, sanitizedQuery: q }) },
+    aiSearch: (payload, { signal }) => searchSemanticWithAi(payload, {
+      signal,
+      timeoutMs: 20,
+      fetchImpl: (_url, { signal: fetchSignal }) => new Promise((_resolve, reject) => {
+        fetchSignal.addEventListener('abort', () => reject(Object.assign(new Error('timeout'), { name: 'AbortError' })), { once: true })
+      }),
+    }),
+    catalog: {
+      fallback: async ({ limit, offset }) => {
+        fallbackCalled = true
+        return { data: [{ id: '1', title: 'Rain' }], pagination: { limit, offset, next_offset: null, has_more: false } }
+      },
+    },
+  })
+
+  const result = await orchestrator({ q: 'rain', signal: clientAc.signal })
+  assert.equal(fallbackCalled, true)
+  assert.equal(result.meta.search_mode, 'keyword_fallback')
+  assert.equal(result.data[0].id, '1')
+})
+
+test('public search endpoint propagates keyword_fallback when AI service falls back internally', async () => {
+  const orchestrator = createSemanticSearchOrchestrator({
+    privacyGuard: { inspect: async (q) => ({ safe: true, sanitizedQuery: q }) },
+    aiSearch: async () => ({ success: true, data: [{ id: '1', score: 0.7 }], meta: { search_mode: 'keyword_fallback' } }),
+    catalog: {
+      getRows: async () => [{ song_id: '1', title: 'Rain', is_active: true, deleted_at: null }],
+      hydrate: async (items, limit, offset) => ({ data: items, pagination: { limit, offset, next_offset: null, has_more: false } }),
+    },
+  })
+  const controller = createSearchController({}, orchestrator)
+  const res = response()
+  await controller({ query: { q: 'rain', mode: 'semantic' } }, res)
+  assert.equal(res.statusCode, 200)
+  assert.equal(res.body.meta.search_mode, 'keyword_fallback')
 })

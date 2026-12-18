@@ -1,7 +1,10 @@
 """Self-hosted semantic search engine with MiniLM, ChromaDB vector search, and lexical fallback."""
 
+import gc
 import hashlib
+import os
 import re
+import shutil
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -283,7 +286,13 @@ class SemanticEngine:
         model: Any = None,
         client: Any = None,
     ) -> None:
-        self.chroma_path = Path(chroma_path) if chroma_path else Path(__file__).resolve().parent / ".chroma"
+        env_chroma_path = (os.getenv("CHROMA_PATH") or "").strip()
+        if chroma_path:
+            self.chroma_path = Path(chroma_path)
+        elif env_chroma_path:
+            self.chroma_path = Path(env_chroma_path)
+        else:
+            self.chroma_path = Path(__file__).resolve().parent / ".chroma"
         if model is not None:
             self.model = model
         else:
@@ -292,6 +301,7 @@ class SemanticEngine:
             except Exception:
                 self.model = None
 
+        self._custom_client = client is not None
         if client is not None:
             self.client = client
         else:
@@ -302,24 +312,75 @@ class SemanticEngine:
 
         self.metadata_collection = None
         self.lyrics_collection = None
-        if self.client is not None:
-            try:
-                self.metadata_collection = self.client.get_or_create_collection(
-                    name=METADATA_COLLECTION,
-                    metadata={"hnsw:space": "cosine"},
-                )
-                self.lyrics_collection = self.client.get_or_create_collection(
-                    name=LYRICS_COLLECTION,
-                    metadata={"hnsw:space": "cosine"},
-                )
-            except Exception:
-                self.metadata_collection = None
-                self.lyrics_collection = None
+        self._init_collections()
 
         self._synced_meta_hashes: dict[str, str] = {}
         self._synced_lyrics_hashes: dict[str, str] = {}
         self._hashes_loaded = False
         self.last_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
+
+    def _init_collections(self) -> None:
+        if self.client is None:
+            self.metadata_collection = None
+            self.lyrics_collection = None
+            return
+        try:
+            self.metadata_collection = self.client.get_or_create_collection(
+                name=METADATA_COLLECTION,
+                metadata={"hnsw:space": "cosine"},
+            )
+            self.lyrics_collection = self.client.get_or_create_collection(
+                name=LYRICS_COLLECTION,
+                metadata={"hnsw:space": "cosine"},
+            )
+        except Exception:
+            self.metadata_collection = None
+            self.lyrics_collection = None
+
+    def _recover_corrupted_index(self) -> bool:
+        """Reset corrupted ChromaDB collections/storage so the next sync can rebuild the index."""
+        if self.model is None:
+            return False
+        self._synced_meta_hashes.clear()
+        self._synced_lyrics_hashes.clear()
+        self._hashes_loaded = False
+
+        if self.client is not None:
+            for name in (METADATA_COLLECTION, LYRICS_COLLECTION):
+                try:
+                    self.client.delete_collection(name=name)
+                except Exception:
+                    pass
+            self._init_collections()
+            if self.vector_enabled:
+                try:
+                    # Verify collections are readable after delete/recreate.
+                    self.metadata_collection.count()
+                    self.lyrics_collection.count()
+                    return True
+                except Exception:
+                    pass
+
+        if self._custom_client or chromadb is None:
+            return False
+
+        # Release SQLite/HNSW handles before wiping persisted directory on Windows.
+        self.metadata_collection = None
+        self.lyrics_collection = None
+        self.client = None
+        gc.collect()
+        try:
+            if self.chroma_path.exists():
+                shutil.rmtree(self.chroma_path, ignore_errors=True)
+            self.client = chromadb.PersistentClient(path=str(self.chroma_path))
+            self._init_collections()
+            return self.vector_enabled
+        except Exception as error:
+            print(f"ChromaDB recovery failed: {error!r}")
+            self.client = None
+            self.metadata_collection = None
+            self.lyrics_collection = None
+            return False
 
     def _batch_size(self) -> int:
         if self.client is None:
@@ -355,9 +416,16 @@ class SemanticEngine:
                     self._synced_meta_hashes[str(doc_id)] = str(meta["content_hash"])
 
             lyrics_existing = self.lyrics_collection.get(include=["metadatas"])
+            grouped_chunks: dict[str, list[tuple[str, Any]]] = {}
             for meta in lyrics_existing.get("metadatas") or []:
                 if meta and meta.get("song_id") and meta.get("content_hash"):
-                    self._synced_lyrics_hashes[str(meta["song_id"])] = str(meta["content_hash"])
+                    sid = str(meta["song_id"])
+                    grouped_chunks.setdefault(sid, []).append((str(meta["content_hash"]), meta.get("chunk_count")))
+            for sid, entries in grouped_chunks.items():
+                hashes = {h for h, _ in entries}
+                expected_counts = {c for _, c in entries if isinstance(c, int) and not isinstance(c, bool) and c > 0}
+                if len(hashes) == 1 and len(expected_counts) == 1 and len(entries) == next(iter(expected_counts)):
+                    self._synced_lyrics_hashes[sid] = next(iter(hashes))
             self._hashes_loaded = True
         except Exception:
             self._synced_meta_hashes.clear()
@@ -448,10 +516,10 @@ class SemanticEngine:
                 pending_chunks.clear()
 
             for sid, lhash, chunks in lyrics_to_upsert:
-                if sid in self._synced_lyrics_hashes:
-                    self.lyrics_collection.delete(where={"song_id": sid})
+                self.lyrics_collection.delete(where={"song_id": sid})
+                total_chunks = len(chunks)
                 song_chunks = [
-                    (f"{sid}::chunk::{idx}", chunk, {"song_id": sid, "content_hash": lhash, "chunk_index": idx})
+                    (f"{sid}::chunk::{idx}", chunk, {"song_id": sid, "content_hash": lhash, "chunk_index": idx, "chunk_count": total_chunks})
                     for idx, chunk in enumerate(chunks)
                 ]
                 for idx_start in range(0, len(song_chunks), batch_size):
@@ -525,8 +593,17 @@ class SemanticEngine:
             try:
                 self.sync_catalog(catalog)
                 meta_vec_scores, lyrics_vec_scores = self._query_vector_scores(query, len(catalog))
-            except Exception:
-                use_vector = False
+            except Exception as error:
+                print(f"Semantic vector search error, attempting index recovery: {error!r}")
+                if self._recover_corrupted_index():
+                    try:
+                        self.sync_catalog(catalog)
+                        meta_vec_scores, lyrics_vec_scores = self._query_vector_scores(query, len(catalog))
+                    except Exception as retry_error:
+                        print(f"Semantic vector search recovery failed, falling back to keyword search: {retry_error!r}")
+                        use_vector = False
+                else:
+                    use_vector = False
         self.last_search_mode = "semantic" if use_vector else "keyword_fallback"
 
         audio_intent = extract_audio_intent(query)

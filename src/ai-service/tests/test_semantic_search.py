@@ -310,6 +310,43 @@ class SemanticVectorHybridTests(unittest.TestCase):
         self.assertEqual(len(results), 2)
         self.assertEqual(engine.last_search_mode, "semantic")
 
+    def test_restart_reindexes_incomplete_lyrics_chunks_after_batch_write_failure(self):
+        model = FakeEmbeddingModel()
+        client = FakeChromaClient(max_batch_size=2)
+        engine = SemanticEngine(model=model, client=client)
+        four_chunk_lyrics = "\n".join(f"line {i} sad rain night mood words alpha beta gamma" for i in range(16))
+        expected_chunks = len(_chunk_lyrics(four_chunk_lyrics))
+        self.assertGreater(expected_chunks, 2)
+        catalog = [{"song_id": "1", "title": "Song 1", "genre": "ballad", "album": "", "artist": "A", "lyrics": four_chunk_lyrics}]
+
+        lyrics_col = client.get_or_create_collection("songs_lyrics")
+        orig_upsert = lyrics_col.upsert
+        calls = 0
+
+        def fail_second_batch(ids, documents, embeddings, metadatas):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise RuntimeError("simulated second batch failure")
+            return orig_upsert(ids, documents, embeddings, metadatas)
+
+        lyrics_col.upsert = fail_second_batch
+        with self.assertRaises(RuntimeError):
+            engine.sync_catalog(catalog)
+        # Only first 2 of 4 chunks were persisted before the error
+        self.assertEqual(lyrics_col.count(), 2)
+
+        # Simulate restart with a fresh SemanticEngine reading the same ChromaDB client
+        lyrics_col.upsert = orig_upsert
+        restarted = SemanticEngine(model=model, client=client)
+        restarted._ensure_hashes_loaded()
+        self.assertNotIn("1", restarted._synced_lyrics_hashes)
+
+        stats = restarted.sync_catalog(catalog)
+        self.assertEqual(stats["indexed_lyrics_chunks"], expected_chunks)
+        self.assertEqual(lyrics_col.count(), expected_chunks)
+        self.assertIn("1", restarted._synced_lyrics_hashes)
+
 
 class SemanticCatalogAndEndpointTests(unittest.TestCase):
     def setUp(self):
