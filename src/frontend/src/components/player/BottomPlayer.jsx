@@ -9,6 +9,12 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
 
   return (
     <>
+    {player.resumeBlocked && !fullScreenOpen && (
+      <button type="button" onClick={player.togglePlayback} title="Trình duyệt đã chặn tự động phát"
+        className="fixed bottom-36 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-violet-200 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-lg hover:bg-violet-100 md:bottom-40 lg:bottom-24">
+        <Icon name="play" size={16} /> Nghe tiếp
+      </button>
+    )}
     <CompactPlayer onOpenQueue={onOpenQueue} queueOpen={queueOpen} track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={player.nextTrack} />
     <footer aria-label="Trình phát nhạc" className="fixed inset-x-0 bottom-14 z-40 hidden h-[88px] border-t border-white/[0.08] bg-[#09090b]/95 px-3 backdrop-blur-2xl sm:px-5 md:block lg:bottom-0">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1.2fr)_minmax(0,1fr)] md:gap-6">

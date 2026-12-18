@@ -1,8 +1,29 @@
 import { getDurationSeconds } from './playback.js'
 
 // Lưu và khôi phục trạng thái trình phát trong localStorage (045-FR-012, 051-FR-011).
-// Chỉ lưu mã bài hát; khi khôi phục, bài hát được tra lại từ kho dữ liệu hiện tại và
-// luôn ở trạng thái tạm dừng. Âm lượng cố ý không được lưu qua lần tải lại trang.
+// Trạng thái tự phát chỉ dành cho lần tải lại trong cùng tab.
+const RESUME_KEY = 'auratune:resume-on-reload'
+
+export function saveReloadIntent(state, audio) {
+  try {
+    if (!state.isPlaying || !state.track.id || !audio) {
+      window.sessionStorage.removeItem(RESUME_KEY)
+      return
+    }
+    window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({
+      trackId: state.track.id, elapsed: state.elapsed, volume: audio.volume, muted: audio.muted,
+    }))
+  } catch { /* Trình duyệt có thể chặn sessionStorage. */ }
+}
+
+export function takeReloadIntent() {
+  try {
+    const raw = window.sessionStorage.getItem(RESUME_KEY)
+    window.sessionStorage.removeItem(RESUME_KEY)
+    if (window.performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null
+    return JSON.parse(raw)
+  } catch { return null }
+}
 
 export const PLAYER_STORAGE_KEY = 'auratune:player'
 const VERSION = 2

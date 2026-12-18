@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
-import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
+import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot, saveReloadIntent, takeReloadIntent } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
 import { verifyPlaybackStart } from '../services/playbackEligibility.js'
@@ -106,6 +106,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       currentOccurrenceId !== previous.currentOccurrenceId ||
       previous.pinnedNextIds.join('|') !== next.pinnedNextIds.join('|')
     next = { ...next, queue, currentOccurrenceId,
+      resumeBlocked: !changedPlayback && previous.resumeBlocked,
       generation: previous.generation + Number(!preserveGeneration && (changedPlayback || forceMedia)),
       queueRevision: previous.queueRevision + Number(changedQueue),
     }
@@ -141,8 +142,9 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         const intendedGeneration = next.generation
         return audio.play()?.then(() => true, (reason) => {
           if (reason?.name === 'NotAllowedError' && stateRef.current.generation === intendedGeneration) {
-            stateRef.current = { ...stateRef.current, isPlaying: false }
+            stateRef.current = { ...stateRef.current, isPlaying: false, resumeBlocked: true }
             setState(stateRef.current)
+            setStatus('idle')
           }
           // AbortError: nguồn vừa đổi; NotSupportedError: sự kiện 'error' sẽ báo cho người nghe.
           return false
@@ -243,7 +245,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       return albumSegment.length
     },
 
-    setCatalog(catalogTracks) {
+    setCatalog(catalogTracks, resume = null) {
       const state = stateRef.current
       const valid = new Map(catalogTracks.map((track) => [track.id, track]))
       const restored = loadPlayerSnapshot(browserStorage(), optionsRef.current)
@@ -253,9 +255,13 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         ? state.queue.filter((item) => valid.has(item.id)).map((item) => ({ ...item, ...valid.get(item.id) }))
         : (restored?.queue?.length ? restored.queue : catalogTracks)
       const nextQueue = track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue
+      const resumePlaying = resume && state.generation === 0 && restored?.track.id === resume.trackId &&
+        track.id === resume.trackId && valid.has(track.id)
+      const elapsed = currentIsValid ? state.elapsed : (restored?.elapsed ?? 0)
       commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
-        playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null), elapsed: currentIsValid ? state.elapsed : (restored?.elapsed ?? 0),
-        isPlaying: currentIsValid && state.isPlaying })
+        playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null),
+        elapsed: resumePlaying && Math.floor(resume.elapsed) === elapsed ? Number(resume.elapsed) : elapsed,
+        isPlaying: Boolean(resumePlaying || (currentIsValid && state.isPlaying)) }, { skipUnavailable: !resumePlaying })
     },
 
     // ---------- Hàng chờ (Group 050) ----------
@@ -540,8 +546,19 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration }))
   const { audio, actions, handlers } = engine
 
+  const firstCatalog = useRef(true)
   useEffect(() => {
-    if (catalogReady) actions.setCatalog(catalogTracks)
+    if (!catalogReady) return
+    const resume = firstCatalog.current ? takeReloadIntent() : null
+    firstCatalog.current = false
+    if (resume && audio && Number.isFinite(resume.volume)) {
+      const level = clampVolume(resume.volume * 100)
+      audio.volume = level / 100
+      audio.muted = resume.muted === true
+      setVolumeState(level)
+      setMuted(audio.muted)
+    }
+    actions.setCatalog(catalogTracks, resume)
   }, [catalogTracks, catalogReady])
 
   useEffect(() => {
@@ -569,7 +586,13 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
 
   useEffect(() => {
     if (!catalogReady) return undefined
-    const save = () => savePlayerSnapshot(browserStorage(), refs.stateRef.current)
+    const save = () => {
+      const current = refs.stateRef.current
+      const loaded = audio && refs.loadedKeyRef.current === sessionKey(current) && refs.pendingSeekRef.current === null
+      const snapshot = loaded ? { ...current, elapsed: audio.currentTime } : current
+      savePlayerSnapshot(browserStorage(), snapshot)
+      saveReloadIntent(snapshot, audio)
+    }
     window.addEventListener('pagehide', save)
     return () => window.removeEventListener('pagehide', save)
   }, [catalogReady])
