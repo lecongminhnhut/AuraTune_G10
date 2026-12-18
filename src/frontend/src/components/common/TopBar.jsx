@@ -9,7 +9,7 @@ import { Link, navigate } from '../../utils/navigation.jsx'
 
 const roleLabel = { user: 'Người nghe', artist: 'Nghệ sĩ', admin: 'Quản trị viên' }
 
-export default function TopBar({ onOpenChat, chatOpen, onPlayTrack, onPlayPlaylist }) {
+export default function TopBar({ sidebarToggle, onOpenChat, chatOpen, onPlayTrack, onPlayPlaylist }) {
   const store = useStore()
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -17,6 +17,7 @@ export default function TopBar({ onOpenChat, chatOpen, onPlayTrack, onPlayPlayli
     <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 border-b border-white/[0.04] bg-[#111113]/95 px-4 py-3.5 backdrop-blur-xl sm:h-[80px] sm:flex-nowrap sm:gap-4 sm:px-6">
       <Link to="/" aria-label="AuraTune — Trang chủ" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:hidden"><Logo compact /></Link>
       <div className="hidden items-center gap-2 lg:flex">
+        {sidebarToggle}
         <button aria-label="Quay lại" onClick={() => window.history.back()} className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-zinc-300 transition hover:bg-black/70 hover:text-white"><Icon name="arrowLeft" size={18} /></button>
         <button aria-label="Tiến tới" onClick={() => window.history.forward()} className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-zinc-300 transition hover:bg-black/70 hover:text-white"><Icon name="arrowRight" size={18} /></button>
       </div>

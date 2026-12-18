@@ -3,6 +3,7 @@ import BottomPlayer from './components/player/BottomPlayer.jsx'
 import FullScreenPlayer, { playerThemeStyle } from './components/player/FullScreenPlayer.jsx'
 import QueuePanel from './components/player/QueuePanel.jsx'
 import AIHostChat from './components/chat/AIHostChat.jsx'
+import SidebarToggle from './components/common/SidebarToggle.jsx'
 import Sidebar from './components/common/Sidebar.jsx'
 import TopBar from './components/common/TopBar.jsx'
 import MobileNav from './components/common/MobileNav.jsx'
@@ -294,15 +295,25 @@ function AppShell() {
   }
 
   const modalOpen = !authPage && fullScreenOpen
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return window.localStorage.getItem('auratune.sidebar') !== 'hidden' }
+    catch { return true }
+  })
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen)
+    try { window.localStorage.setItem('auratune.sidebar', sidebarOpen ? 'hidden' : 'visible') }
+    catch { /* Keep the preference for this session. */ }
+  }
+  const sidebarToggle = <SidebarToggle expanded={sidebarOpen} onToggle={toggleSidebar} />
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <div className="h-dvh overflow-hidden bg-zinc-950 text-white" data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}>
+      <div data-sidebar-hidden={!sidebarOpen || undefined} className="h-dvh overflow-hidden bg-zinc-950 text-white" data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}>
         <div className="h-full" data-playing-view={modalOpen || undefined} style={modalOpen ? playerThemeStyle(player.track) : undefined}>
           <div className={`page-shell flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
             <Sidebar onNavigate={modalOpen ? closeFullScreen : undefined} />
             <main inert={modalOpen ? '' : undefined} className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
-              <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
+              <TopBar sidebarToggle={sidebarToggle} onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
               <div id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 <AppRouter />
               </div>
@@ -329,6 +340,7 @@ function AppShell() {
         </div>
         <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         <FullScreenPlayer
+          sidebarToggle={sidebarToggle}
           isOpen={modalOpen}
           onClose={closeFullScreen}
           openerRef={fullScreenOpener}

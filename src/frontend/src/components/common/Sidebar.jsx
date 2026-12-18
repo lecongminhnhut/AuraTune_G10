@@ -46,7 +46,7 @@ export default function Sidebar({ onNavigate }) {
   ].filter(Boolean)
 
   return (
-    <aside className="app-sidebar hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
+    <aside id="desktop-sidebar" className="app-sidebar hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
       <div className="sidebar-sections flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">
         <div className="shrink-0 rounded-lg bg-[#111113] px-4 py-3">
         <nav aria-label="Điều hướng chính" className="space-y-1">

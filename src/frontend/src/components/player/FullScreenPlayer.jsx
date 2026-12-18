@@ -26,7 +26,7 @@ export function playerThemeStyle(track) {
 
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
-export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
+export default function FullScreenPlayer({ sidebarToggle, isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
   const [panel, setPanel] = useState('lyrics')
   const panelRef = useRef(null)
   const closeRef = useRef(null)
@@ -92,7 +92,10 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       </div>
       <div className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-between gap-4">
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
+          <div className="flex items-center gap-2">
+            {sidebarToggle}
+            <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
+          </div>
           <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" /><span className="truncate"><ArtistCredits track={track} onNavigate={onClose} /></span></div>
           <button type="button" onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài đang phát' : 'Thích bài đang phát'} aria-pressed={liked} className="player-icon-button -mr-2"><Heart size={25} strokeWidth={1.6} fill={liked ? 'currentColor' : 'none'} /></button>
         </header>

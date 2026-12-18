@@ -175,6 +175,8 @@ button {
     background: #ffffff24;
   }
   .fullscreen-player { left: 248px; container-type: inline-size; }
+  [data-sidebar-hidden] .app-sidebar { display: none; }
+  [data-sidebar-hidden] .fullscreen-player { left: 0; }
 }
 @container (max-width: 960px) {
   .fullscreen-player .now-playing-shell { padding-inline: 24px; }
