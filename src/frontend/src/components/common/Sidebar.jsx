@@ -94,7 +94,7 @@ export default function Sidebar({ onNavigate }) {
                 <Link onClick={handleNavigation} key={item.id} to={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={`group flex min-w-0 items-center gap-3 rounded-md px-2 py-2 transition hover:bg-white/[0.06] ${pathname === item.href ? 'bg-white/[0.06]' : ''}`}>
                   {item.liked ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-violet-500 to-fuchsia-800"><Heart size={16} className="fill-current" /></span>
                     : item.artist ? <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><ArtistAvatar artist={item.artist} /></span>
-                      : <CoverArt variant={item.cover} className="h-10 w-10 shrink-0 rounded-md [&_span]:text-xl" />}
+                      : <CoverArt albumId={filter === 'albums' ? item.id : undefined} variant={item.cover} className="h-10 w-10 shrink-0 rounded-md [&_span]:text-xl" />}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-zinc-200 group-hover:text-white">{item.title}</p>
                     <p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.subtitle}</p>

@@ -90,6 +90,7 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
             <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full rounded-lg shadow-xl" />
           ) : (
             <CoverArt
+              albumId={type === 'album' ? targetId : undefined}
               variant={image_url}
               coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined}
               title={title}
