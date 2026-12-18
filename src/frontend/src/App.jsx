@@ -176,7 +176,7 @@ function AppShell() {
     return count
   }
 
-  const playSelectedTrack = (track, albumTracks = []) => {
+  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
     if (!track || !store.isPlayable(track.id)) {
       store.toast('This track is currently unavailable.', 'error')
       return false
@@ -190,7 +190,7 @@ function AppShell() {
 
     player.playTrack(track)
     for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
-    openFullScreen()
+    if (openPlayer) openFullScreen()
     return true
   }
 

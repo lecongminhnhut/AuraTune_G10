@@ -44,7 +44,8 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
   };
 
   const playInBar = (e) => {
-    stopCardClick(e);
+    e.preventDefault();
+    e.stopPropagation();
     playCardTrackInBar(player, cardTrackOf(item, store?.findTrack));
   };
 
@@ -111,7 +112,7 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
               onClick={playInBar}
               aria-label={isActive ? `Tạm dừng bài hát ${title}` : `Phát ngay bài hát ${title}`}
               title={isActive ? 'Tạm dừng' : 'Phát ở trình phát bên dưới'}
-              className={`absolute bottom-2 right-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-xl transition duration-300 hover:scale-105 hover:bg-violet-200 focus-visible:translate-y-0 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${isCurrent ? '' : '[@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100'}`}
+              className={`absolute bottom-2 right-2 z-20 grid h-10 w-10 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-xl transition duration-300 hover:scale-105 hover:bg-violet-200 focus-visible:translate-y-0 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${isCurrent ? '' : '[@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100'}`}
             >
               <Icon name={isActive ? 'pause' : 'play'} size={18} />
             </button>

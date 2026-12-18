@@ -11,13 +11,14 @@ export const isCardTrackCurrent = (player, trackId) => (
   trackId != null && trackId !== '' && player?.track?.id != null && String(player.track.id) === String(trackId)
 )
 
-export function playCardTrackInBar(player, track) {
+export function playCardTrackInBar(player, track, onPlay) {
   if (!player || !track) return null
   if (isCardTrackCurrent(player, track.id)) {
     player.togglePlayback?.()
     return 'toggle'
   }
-  player.playTrack?.(track, null, null, { openPlayer: false })
+  if (onPlay) onPlay(track, { openPlayer: false })
+  else player.playTrack?.(track, null, null, { openPlayer: false })
   return 'play'
 }
 

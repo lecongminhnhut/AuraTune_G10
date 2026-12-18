@@ -44,7 +44,8 @@ export default function MoodItemCard({ item, onPlaySong }) {
   };
 
   const playInBar = (e) => {
-    stopCardClick(e);
+    e.preventDefault();
+    e.stopPropagation();
     playCardTrackInBar(player, cardTrackOf(item, store?.findTrack));
   };
 
@@ -73,7 +74,7 @@ export default function MoodItemCard({ item, onPlaySong }) {
 
         {/* Hover action overlay */}
         {/* z-10 keeps the button above the stretched song title; clicks elsewhere fall through to it. */}
-        <div className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 ${isCurrent ? 'opacity-100' : 'opacity-0'}`}>
+        <div className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${isCurrent ? 'opacity-100' : 'opacity-0'}`}>
           {isSong ? (
             <button
               type="button"

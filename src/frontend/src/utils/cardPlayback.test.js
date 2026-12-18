@@ -13,6 +13,19 @@ const fakePlayer = (current = null) => {
 }
 
 describe('song card play button', () => {
+  test('row play preserves the page queue callback and toggles without rebuilding it', () => {
+    const player = fakePlayer('7')
+    const track = { id: '26' }
+    const calls = []
+    const onPlay = (...args) => calls.push(args)
+    playCardTrackInBar(player, track, onPlay)
+    assert.deepEqual(calls, [[track, { openPlayer: false }]])
+    player.track = track
+    playCardTrackInBar(player, track, onPlay)
+    assert.equal(calls.length, 1)
+    assert.deepEqual(player.calls, [['togglePlayback']])
+  })
+
   test('stops the click from reaching a parent link or card', () => {
     const called = []
     stopCardClick({ preventDefault: () => called.push('preventDefault'), stopPropagation: () => called.push('stopPropagation') })
