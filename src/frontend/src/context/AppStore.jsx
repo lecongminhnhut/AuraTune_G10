@@ -21,6 +21,7 @@ export const LIKED_PLAYLIST_ID = 'liked'
 // Hàm băm minh họa để không lưu mật khẩu dạng chữ thường trong localStorage.
 // Không dùng cho môi trường thật: backend phải băm bằng bcrypt/Argon2 (spec 011 FR-006).
 const emptyLibrary = () => ({ playlists: [], likedIds: [], savedAlbumIds: [], follows: [], history: [] })
+const newHistoryEventId = () => globalThis.crypto?.randomUUID?.()
 
 const createInitialState = () => ({
   version: 1,
@@ -1048,7 +1049,11 @@ export const formatTotalDuration = (seconds) => {
       trackIds.splice(to, 0, moved)
       // The detail page renders `songs`, so reorder them together with `trackIds` for an immediate update.
       setRemotePlaylists((items) => items?.map((item) => item.id === playlistId ? { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs } : item))
-      return playlistApi.reorder(playlistId, trackIds).then(refreshRemoteLibrary).catch(async (error) => { toast(error.message, 'error'); await refreshRemoteLibrary(); return false })
+      return playlistApi.reorder(playlistId, trackIds).then(() => true).catch((error) => {
+        const disconnected = !error?.status && error?.name !== 'AbortError'
+        toast(disconnected ? 'Chưa lưu được thứ tự do mất kết nối. Thứ tự mới vẫn được giữ trên trang.' : error.message, 'error')
+        return false
+      })
     }
     return updateOwnedPlaylist(playlistId, (playlist) => {
     const trackIds = [...playlist.trackIds]
@@ -1056,7 +1061,7 @@ export const formatTotalDuration = (seconds) => {
     trackIds.splice(to, 0, moved)
     return { ...playlist, trackIds }
     })
-  }, [updateOwnedPlaylist, remotePlaylists, refreshRemoteLibrary, toast])
+  }, [updateOwnedPlaylist, remotePlaylists, toast])
 
   const addCollaborator = useCallback((playlistId, email) => {
     if (stateRef.current.session?.source === 'backend') return (async () => {
@@ -1158,10 +1163,12 @@ export const formatTotalDuration = (seconds) => {
   const recordPlay = useCallback((trackId, listenedSeconds = 0) => {
     if (!stateRef.current.session) return null
     const id = uid('h')
+    const eventId = newHistoryEventId()
+    if (!eventId) { toast('Không thể tạo mã phiên nghe an toàn.', 'error'); return null }
     const entry = { id, trackId, playedAt: new Date().toISOString(), listened: Math.round(listenedSeconds) }
     if (stateRef.current.session.source === 'backend') {
       setRemoteHistory((current) => [entry, ...(current ?? [])].slice(0, 500))
-      const pending = historyApi.record(trackId, listenedSeconds)
+      const pending = historyApi.record(trackId, listenedSeconds, eventId)
         .then((saved) => {
           setRemoteHistory((current) => (current ?? []).map((item) => item.id === id ? { ...fromApiHistoryEntry(saved), listened: Math.max(item.listened, saved.listened_duration) } : item))
           return String(saved.id)
@@ -1176,6 +1183,26 @@ export const formatTotalDuration = (seconds) => {
     }
     updateLibrary((current) => ({ ...current, history: [entry, ...current.history].slice(0, 500) }))
     return id
+  }, [updateLibrary, toast])
+
+  const deleteHistoryEntry = useCallback(async (entryId) => {
+    if (!entryId) return false
+    if (stateRef.current.session?.source === 'backend') {
+      try {
+        const pending = historyServerIds.current.get(entryId)
+        const serverId = pending ? await pending : String(entryId)
+        if (!serverId) return false
+        await historyApi.remove(serverId)
+        historyServerIds.current.delete(entryId)
+        setRemoteHistory((current) => (current ?? []).filter((entry) => entry.id !== String(entryId) && entry.id !== serverId))
+        return true
+      } catch (error) {
+        toast(error.message, 'error')
+        return false
+      }
+    }
+    updateLibrary((current) => ({ ...current, history: current.history.filter((entry) => entry.id !== entryId) }))
+    return true
   }, [updateLibrary, toast])
 
   const updateListened = useCallback((entryId, seconds) => {
@@ -1267,7 +1294,7 @@ export const formatTotalDuration = (seconds) => {
     isLiked, toggleLike, createPlaylist, updatePlaylist, deletePlaylist, bookmarkPlaylist, addTrackToPlaylist, removeTrackFromPlaylist, moveTrackInPlaylist, addCollaborator, removeCollaborator,
     saveAlbum, removeSavedAlbum, savedAlbumsLoading, savedAlbumsError, refreshSavedAlbums, isAlbumSaved, getAlbum,
     setFollow, isFollowing, followingList,
-    recordPlay, updateListened, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
+    recordPlay, updateListened, deleteHistoryEntry, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
     remoteHistoryHasMore: remoteHistoryOwnerId === currentUser?.id && Boolean(remoteHistoryCursor), remoteHistoryLoadingMore, rememberTracks,
     aiAvailable: state.aiAvailable,
     comments: state.comments, addComment, deleteComment,

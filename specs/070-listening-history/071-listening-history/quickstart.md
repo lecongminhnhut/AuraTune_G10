@@ -1,12 +1,12 @@
 # Quickstart: Listening History Validation
 
 **Feature**: [071 Listening History](./spec.md)  
-**Status**: Validation outline; end-to-end validation requires an approved history contract and persistent store.
+**Status**: Acceptance outline for the implemented API; database rollout and scenario execution remain.
 
 ## Prerequisites
 
 - Install repository dependencies using the existing setup.
-- Approve the history routes/payload, storage, authenticated test accounts, and safe test catalog fixtures.
+- Apply migrations 007, 010, and 021 to the controlled Supabase test database; prepare authenticated test accounts and safe catalog fixtures.
 - Do not use production user history for validation.
 
 ## Start Applications
@@ -21,15 +21,18 @@ npm run dev:frontend
 1. Play a track for 29 seconds and stop; verify no history event is recorded.
 2. Play a normal track for 30 seconds; verify exactly one event is recorded for the authenticated listener.
 3. Complete a track shorter than 30 seconds to >=90%; verify exactly one event is recorded.
-4. Replay the same track in a second session; verify it creates a distinct event.
-5. Paginate through records with identical timestamps; verify stable ordering and no duplicate/missing entries.
-6. Verify each row's track metadata, play time, duration, newest-first order, and playback action.
-7. Verify empty history offers navigation to Home and retrieval failure has a clear retry state.
-8. Cancel clear-all and verify data remains; confirm clear-all and verify history, stats, and recommendation inputs exclude cleared data.
-9. Attempt cross-user access and verify denial.
-10. Verify records older than 365 days are purged while records inside the retention window remain.
-11. Simulate progress callback repeats, network interruption, request retry, and purge failure; verify behavior matches the approved idempotency and operational policies.
+4. Retry the same record request with the same event ID; verify the original event is returned and no duplicate row is created.
+5. Replay the same track in a second session with a new event ID; verify it creates a distinct event.
+6. Delete one history row; verify other rows remain and the deleted event is excluded from statistics and recommendations.
+7. Attempt to delete another user's row and verify it is not removed.
+8. Paginate through records with identical timestamps; verify stable ordering and no duplicate/missing entries.
+9. Verify each row's track metadata, play time, duration, newest-first order, and playback action.
+10. Verify empty history offers navigation to Home and retrieval failure has a clear retry state.
+11. Cancel clear-all and verify data remains; confirm clear-all and verify history, stats, and recommendation inputs exclude cleared data.
+12. Attempt cross-user access and verify denial.
+13. Verify records older than 365 days are purged while records inside the retention window remain.
+14. Simulate repeated progress callbacks, network interruption, request retry, and purge failure; verify behavior matches the approved idempotency and operational policies.
 
 ## Tooling Note
 
-The root `npm run test:backend` currently runs authentication smoke coverage and is not evidence of listening-history behavior. Select feature-level test tooling before implementation claims automated coverage.
+Run focused backend coverage with `node --test src/backend/tests/listeningHistory.test.js src/backend/tests/historyRepository.pagination.test.js src/backend/tests/services/listeningAnalysisService.test.js`. The root `npm run test:backend` is authentication smoke coverage and is not history-feature coverage.

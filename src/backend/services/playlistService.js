@@ -1,4 +1,5 @@
 import { supabase } from '../../database/supabaseClient.js';
+import { createHash, randomBytes } from 'node:crypto';
 import { isCatalogSongId, playlistRepository as repo } from '../repositories/playlistRepository.js';
 import { getPlaylistGeneration } from '../clients/aiServiceClient.js';
 import { normalizeAiPlaylistResponse } from './aiPlaylistService.js';
@@ -238,9 +239,55 @@ export async function inviteCollaborator(id, userId, email) {
   if (lookupError) throw lookupError;
   if (!target) throw fail(404, 'NOT_FOUND', 'This email does not belong to a registered AuraTune user.');
   if (target.id === userId) throw fail(400, 'VALIDATION_ERROR', 'The owner is already a playlist member.');
-  const { error } = await supabase.from('playlist_shared_users').upsert({ playlist_id: String(id), shared_with_user_id: target.id }, { onConflict: 'playlist_id,shared_with_user_id', ignoreDuplicates: true });
+  const token = randomBytes(32).toString('base64url');
+  const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
   if (error) throw error;
-  return target;
+  return { id: target.id, displayName: target.display_name, email: target.email, status: 'pending' };
+}
+
+export async function createPlaylistInviteLink(id, userId) {
+  await owned(id, userId);
+  const playlist = await repo.findById(id);
+  if (!playlist?.is_collaborative) throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
+  const token = randomBytes(32).toString('base64url');
+  const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
+  if (error) throw error;
+  return { token };
+}
+
+export async function listPlaylistInvitations(user) {
+  const { data, error } = await supabase.from('playlist_invitations').select('invitation_id,playlist_id,invited_by,status,created_at,expires_at,invite_token,playlists(title),users!playlist_invitations_invited_by_fkey(display_name)').eq('invited_user_id', user.id).eq('status','pending').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  if (error) throw error;
+  return (data || []).map(row => ({ id: row.invitation_id, token: row.invite_token, playlistId: String(row.playlist_id), playlistTitle: row.playlists?.title || 'Playlist', invitedBy: row.users?.display_name || 'Người dùng AuraTune', createdAt: row.created_at }));
+}
+
+export async function getPlaylistInvitationPreview(token, user) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,100}$/.test(token)) throw fail(404,'NOT_FOUND','Invitation not found.');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { data: invite, error } = await supabase.from('playlist_invitations').select('playlist_id,invited_user_id,status,expires_at,invited_by').eq('token_hash',tokenHash).maybeSingle();
+  if (error) throw error;
+  if (!invite || invite.status !== 'pending' || Date.parse(invite.expires_at) <= Date.now()) throw fail(404,'NOT_FOUND','Invitation is invalid or expired.');
+  if (invite.invited_user_id && invite.invited_user_id !== user.id) throw fail(403,'FORBIDDEN','This invitation belongs to another user.');
+  const row = await repo.findById(String(invite.playlist_id));
+  if (!row) throw fail(404,'NOT_FOUND','Playlist not found.');
+  const owner = await loadOwner(row.user_id_creator);
+  return { playlistId: String(row.playlist_id), title: row.name || row.title || 'Playlist', description: row.description || '', coverUrl: row.cover_url || null, cover: row.cover_key || 'aurora', owner: owner?.display_name || 'Người dùng AuraTune' };
+}
+
+export async function respondToPlaylistInvitation(token, user, accept) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,100}$/.test(token)) throw fail(404,'NOT_FOUND','Invitation not found.');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { data: invite, error } = await supabase.from('playlist_invitations').select('invitation_id,playlist_id,invited_user_id,status,expires_at').eq('token_hash',tokenHash).maybeSingle();
+  if (error) throw error;
+  if (!invite || invite.status !== 'pending' || Date.parse(invite.expires_at) <= Date.now()) throw fail(404,'NOT_FOUND','Invitation is invalid or expired.');
+  if (invite.invited_user_id && invite.invited_user_id !== user.id) throw fail(403,'FORBIDDEN','This invitation belongs to another user.');
+  if (accept) {
+    const { error: addError } = await supabase.from('playlist_shared_users').upsert({ playlist_id: String(invite.playlist_id), shared_with_user_id: user.id }, { onConflict: 'playlist_id,shared_with_user_id', ignoreDuplicates: true });
+    if (addError) throw addError;
+  }
+  const { error: updateError } = await supabase.from('playlist_invitations').update({ invited_user_id: user.id, status: accept ? 'accepted' : 'declined' }).eq('invitation_id', invite.invitation_id).eq('status','pending');
+  if (updateError) throw updateError;
+  return { accepted: accept, playlistId: String(invite.playlist_id) };
 }
 export async function removeCollaborator(id, userId, targetId) {
   await owned(id, userId);

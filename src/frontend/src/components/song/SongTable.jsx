@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import Icon from '../common/Icon.jsx'
 import SongRow from './SongRow.jsx'
 
 // editable: cho phép kéo thả / dùng phím mũi tên trên tay nắm để sắp xếp và xóa bài khỏi danh sách.
-export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPlays = false, onRemove, removeLabel, onMove }) {
+export default function SongTable({ songs, onPlayTrack, showPlays = false, onRemove, removeLabel, onMove }) {
   const [dragIndex, setDragIndex] = useState(null)
   const [overIndex, setOverIndex] = useState(null)
+  const dragIndexRef = useRef(null)
+  const overIndexRef = useRef(null)
 
   const moveItems = (index) => onMove ? [
     index > 0 && { label: 'Di chuyển lên', icon: ArrowUp, action: () => onMove(index, index - 1) },
@@ -25,7 +27,6 @@ export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPla
             track={track}
             index={index}
             onPlay={onPlayTrack}
-            onDownloadTrack={onDownloadTrack}
             showPlays={showPlays}
             onRemove={onRemove ? () => onRemove(track) : undefined}
             removeLabel={removeLabel}
@@ -41,10 +42,11 @@ export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPla
             } : undefined}
             rowProps={onMove ? {
               draggable: true,
-              onDragStart: (event) => { setDragIndex(index); event.dataTransfer.effectAllowed = 'move' },
-              onDragOver: (event) => { event.preventDefault(); setOverIndex(index) },
-              onDragEnd: () => { setDragIndex(null); setOverIndex(null) },
-              onDrop: (event) => { event.preventDefault(); if (dragIndex !== null && dragIndex !== index) onMove(dragIndex, index); setDragIndex(null); setOverIndex(null) },
+              onDragStart: (event) => { dragIndexRef.current = index; overIndexRef.current = null; setDragIndex(index); setOverIndex(null); event.dataTransfer.effectAllowed = 'move' },
+              onDragEnter: () => { if (overIndexRef.current !== index) { overIndexRef.current = index; setOverIndex(index) } },
+              onDragOver: (event) => { event.preventDefault() },
+              onDragEnd: () => { dragIndexRef.current = null; overIndexRef.current = null; setDragIndex(null); setOverIndex(null) },
+              onDrop: (event) => { event.preventDefault(); const from = dragIndexRef.current; if (from !== null && from !== index) onMove(from, index); dragIndexRef.current = null; overIndexRef.current = null; setDragIndex(null); setOverIndex(null) },
               className: `${dragIndex === index ? 'opacity-40' : ''} ${overIndex === index && dragIndex !== index ? 'ring-1 ring-violet-300/50' : ''}`,
             } : undefined}
             disabled={track.isPlayable === false}

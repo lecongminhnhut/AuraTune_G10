@@ -1,8 +1,8 @@
 // Group 020 (Home and Charts): ranking rules for popular tracks, charts, featured artists and
 // new albums. Pure functions so the order can be tested without a database.
 //
-// Play counts come from listening_history (one row per recorded play, Group 040/070). The
-// songs.total_plays column is not updated by any write path, so it is not used here.
+// Public play counts come from public_play_events. Personal history can be deleted without
+// changing these counts. The songs.total_plays column is not updated by any write path.
 
 import { isCatalogPlaybackEligible } from '../utils/songPlayback.js';
 

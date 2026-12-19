@@ -4,7 +4,7 @@ import WaveformSeekBar from './WaveformSeekBar.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 
-export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onDownloadTrack, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
+export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
 
   return (
@@ -25,7 +25,6 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
             </div>
           </button>
           <button onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài hát' : 'Thích bài hát'} aria-pressed={liked} className={`ml-1 hidden transition sm:inline-flex ${liked ? 'text-violet-300' : 'text-zinc-500 hover:text-white'}`}><Icon name="heart" size={17} className={liked ? 'fill-current' : ''} /></button>
-          <button onClick={() => onDownloadTrack(track)} aria-label={`Tải xuống ${track.title}`} title="Tải xuống" className="hidden text-zinc-500 transition hover:text-violet-200 sm:inline-flex"><Icon name="download" size={16} /></button>
         </div>
 
         <div className="flex min-w-0 flex-col items-center justify-center gap-1.5">

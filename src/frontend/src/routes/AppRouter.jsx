@@ -16,6 +16,7 @@ import HistoryPage from '../pages/History/HistoryPage.jsx'
 import AIPlaylistPage from '../pages/AIPlaylist/AIPlaylistPage.jsx'
 import StudioPage from '../pages/Studio/StudioPage.jsx'
 import AdminPage from '../pages/Admin/AdminPage.jsx'
+import PlaylistInvitationsPage from '../pages/PlaylistInvitations/PlaylistInvitationsPage.jsx'
 import { NotFound } from '../components/common/ui.jsx'
 import { useLocation } from '../utils/navigation.jsx'
 import { decodeArtistRouteId } from '../utils/artistRoute.js'
@@ -35,6 +36,7 @@ const routes = [
   { pattern: /^\/library$/, render: () => <LibraryPage /> },
   { pattern: /^\/following$/, render: () => <FollowingPage /> },
   { pattern: /^\/history$/, render: () => <HistoryPage /> },
+  { pattern: /^\/(?:notifications|playlist-invitations)$/, render: () => <PlaylistInvitationsPage /> },
   { pattern: /^\/ai-playlist$/, render: () => <AIPlaylistPage /> },
   { pattern: /^\/studio$/, render: () => <StudioPage /> },
   { pattern: /^\/admin$/, render: () => <AdminPage /> },

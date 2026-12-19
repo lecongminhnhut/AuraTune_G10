@@ -2,17 +2,17 @@
 
 **Branch**: `073-top-artists-and-genres` | **Date**: 2026-11-09 | **Spec**: [spec.md](./spec.md)
 
-**Status**: Draft; implementation depends on catalog, event source, and API approval.
+**Status**: Core aggregation and UI implementation exist; acceptance checks remain open.
 
 ## Summary
 
-Add backend-generated personal top-artist, genre, and top-track analytics to the History page. Follow resolved requirements: artists sort by total listened duration then play count; genres count each qualifying play per associated tag; top tracks sort by play count; ranges are 7/30/365 days. Hidden/cleared and short events are excluded.
+Provide backend-generated personal top-artist, genre, and top-track analytics in the History page. Artists sort by total listened duration then play count; genres count each qualifying play per associated tag; top tracks sort by play count; ranges are 7/30/365 days. Deleted/cleared and short events are excluded.
 
 ## Technical Context
 
 **Language/Version**: React 18.3.1/Vite 5.4.11 frontend; Node.js/Express 4.21.2 backend.  
 **Primary Dependencies**: Existing History page/player and approved 071 history store.  
-**Storage**: Unconfirmed; no aggregate schema selected.  
+**Storage**: Supabase/PostgreSQL listening history; analytics aggregate live rows without a stored aggregate.  
 **Testing**: Select feature-level aggregate/contract and responsive UI tooling; root backend test is auth-only.  
 **Target Platform**: Responsive authenticated web application.  
 **Project Type**: React frontend plus Express backend.  
@@ -27,20 +27,20 @@ The constitution is an unratified placeholder; formal compliance cannot be certi
 | Gate | Result | Evidence / action |
 |---|---|---|
 | FR/UC precedence resolved | PASS | G07 README Q-070-3 and UC-070-006 resolve narrative conflicts. |
-| Catalog supports required aggregation | OPEN | Multiple genre tags and event duration source are not established in production storage. |
-| Backend aggregation and owner scope | PASS WITH IMPLEMENTATION GATE | Required by FRs; route/auth pattern remains to be approved. |
-| Empty-state threshold | OPEN | UC states <5 events; confirm whether it gates every ranking. |
+| Catalog supports required aggregation | PASS WITH ACCEPTANCE CHECK | Event duration is persisted; delimiter-separated genre tags are supported by the aggregator. |
+| Backend aggregation and owner scope | PASS | Shared listening-analysis route requires authentication and derives the owner from the principal. |
+| Empty state | RESOLVED | Show the empty state only when the selected range has no qualifying events; no minimum event count applies. |
 
 ## Existing Baseline and Technical Approach
 
-The History page computes mock top artists/genres/tracks in the client. Replace production calculation with an approved backend contract, retaining the page layout and existing playback action. Current mock genre data is a single tag and cannot verify multi-tag behavior. Confirm catalog/event source and all output fields before service implementation.
+The authenticated listening-analysis endpoint computes top artists, genre counts, top tracks, and duration summaries from Supabase history and catalog rows. The UI consumes that response and reuses existing playback behavior. `songs.genre` values with comma, semicolon, or vertical-bar separators are parsed as multiple tags.
 
-Implement an explicit summary time range shared with 072 only if the UI and approved contract define that shared state; avoid duplicate conflicting selectors. Keep 072's top-five artist duration panel distinct from this feature's top-ten/genre-count view unless product design approves consolidation.
+Reuse the shared 072 time-range controls and API response. The interface shows the top five artists initially and exposes ranks six through ten on demand.
 
 ## Structure Decision
 
-Extend existing Express and History page modules; add no datastore or service boundary until approved. Exact route/service files follow existing repository conventions after the contract is signed off.
+Extend the existing Express analytics route/service and History page; no aggregate datastore or cache is used.
 
 ## Complexity Tracking
 
-No complexity exception. Aggregation caching is not selected until freshness and invalidation are approved.
+No complexity exception. Live aggregation avoids a separate cache invalidation path.

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BarChart3, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
+import { Bell, BarChart3, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
 import SemanticSearch from '../search/SemanticSearch.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { Link, navigate } from '../../utils/navigation.jsx'
+import { playlistApi } from '../../services/playlistApi.js'
 
 const roleLabel = { user: 'Người nghe', artist: 'Nghệ sĩ', admin: 'Quản trị viên' }
 
@@ -62,6 +63,7 @@ function UserMenu() {
   const store = useStore()
   const user = store.currentUser
   const [open, setOpen] = useState(false)
+  const [invitations, setInvitations] = useState([])
   const ref = useRef(null)
 
   useEffect(() => {
@@ -73,7 +75,13 @@ function UserMenu() {
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    playlistApi.invitations().then(setInvitations).catch(() => setInvitations([]))
+  }, [open])
+
   const links = [
+    { label: 'Thông báo', icon: Bell, href: '/notifications', badge: invitations.length },
     { label: 'Thư viện', icon: Library, href: '/library' },
     { label: 'Bài hát đã thích', icon: Heart, href: '/playlist/liked' },
     { label: 'Nghệ sĩ đang theo dõi', icon: Users, href: '/following' },
@@ -103,8 +111,8 @@ function UserMenu() {
             <span className="mt-2 inline-flex rounded-full bg-violet-300/10 px-2 py-0.5 text-[10px] font-semibold text-violet-200">{roleLabel[user.role]}</span>
           </div>
           <div className="py-1">
-            {links.map(({ label, icon: IconComponent, href }) => (
-              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={15} className="text-zinc-400" /> {label}</Link>
+            {links.map(({ label, icon: IconComponent, href, badge }) => (
+              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={15} className="text-zinc-400" /> <span className="flex-1">{label}</span>{badge > 0 && <span className="rounded-full bg-violet-400 px-1.5 text-[10px] font-bold text-zinc-950">{badge}</span>}</Link>
             ))}
           </div>
           <button type="button" role="menuitem" onClick={logout} className="flex w-full items-center gap-3 rounded-lg border-t border-white/[0.06] px-3 py-2.5 text-left text-[13px] text-rose-200 transition hover:bg-white/[0.08]"><LogOut size={15} /> Đăng xuất</button>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, BookmarkCheck, Share2, Shuffle } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Pause, Share2, Shuffle } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
 import CoverArt from '../../components/playlist/CoverArt.jsx'
 import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState, NotFound, SectionHeading } from '
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
-import { copyLink, shareLink, shareMessage } from '../../utils/share.js'
+import { shareLink, shareMessage } from '../../utils/share.js'
 import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 
 const formatDuration = (seconds) => {
@@ -81,6 +81,9 @@ export default function AlbumPage({ albumId }) {
 
   const visibleAlbumTracks = useMemo(() => albumTracks.slice(0, visibleTrackCount), [albumTracks, visibleTrackCount])
   const playableAlbumTracks = useMemo(() => albumTracks.filter((track) => track.isPlayable), [albumTracks])
+  const albumIsActive = player.playlistId == null && albumTracks.some((track) => track.id === player.track?.id)
+  const albumIsPlaying = albumIsActive && player.isPlaying
+  const albumShuffleActive = albumIsActive && player.shuffle
   const hasMoreTracks = visibleTrackCount < albumTracks.length
   const queuedIds = useMemo(() => new Set([player.track, ...player.upcoming].map((track) => track.id)), [player.track, player.upcoming])
   useEffect(() => {
@@ -119,22 +122,11 @@ export default function AlbumPage({ albumId }) {
     setSavePending(false)
   }
 
-  const canonicalAlbumUrl = new URL(`/album/${encodeURIComponent(album.id)}`, window.location.origin).toString()
-  const copyAlbumLink = async ({ instagram = false } = {}) => {
-    const result = await copyLink(`/album/${encodeURIComponent(album.id)}`)
-    if (result === 'copied') setShareFeedback({ tone: 'success', message: instagram ? 'Đã sao chép liên kết để dán vào Instagram.' : shareMessage(result) })
-    else setShareFeedback({ tone: 'error', message: 'Không thể sao chép liên kết. Hãy thử sao chép từ thanh địa chỉ.' })
-  }
   const shareAlbum = async () => {
     const result = await shareLink(`/album/${encodeURIComponent(album.id)}`, `${album.title} · ${album.artist.name}`)
     if (result === 'cancelled') setShareFeedback({ tone: 'info', message: 'Đã hủy chia sẻ album.' })
     else if (result === 'failed') setShareFeedback({ tone: 'error', message: shareMessage(result) })
     else setShareFeedback({ tone: 'success', message: shareMessage(result) })
-  }
-  const shareUrls = {
-    Facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(canonicalAlbumUrl)}`,
-    X: `https://twitter.com/intent/tweet?url=${encodeURIComponent(canonicalAlbumUrl)}`,
-    Zalo: `https://share.zalo.me/?url=${encodeURIComponent(canonicalAlbumUrl)}`,
   }
 
   return (
@@ -162,22 +154,17 @@ export default function AlbumPage({ albumId }) {
           ? <ErrorState compact title="Chưa xác minh được khả năng phát" onRetry={store.reloadCatalog} />
           : !store.catalogLoaded && <p role="status" className="pt-4 text-xs text-zinc-400">Đang xác minh khả năng phát…</p>)}
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label="Phát album" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
-          <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
+          <button onClick={() => albumIsActive ? player.togglePlayback() : player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" aria-pressed={albumShuffleActive} className={`rounded-full p-2 transition disabled:opacity-40 ${albumShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>
-          <button onClick={() => copyAlbumLink()} className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">Sao chép liên kết</button>
-          {Object.entries(shareUrls).map(([provider, url]) => (
-            <a key={provider} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Chia sẻ album qua ${provider}`} onClick={() => setShareFeedback({ tone: 'info', message: 'Nếu cửa sổ chia sẻ không mở, hãy chọn Sao chép liên kết.' })} className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">{provider}</a>
-          ))}
-          <button onClick={() => copyAlbumLink({ instagram: true })} aria-label="Sao chép liên kết để chia sẻ qua Instagram" className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">Instagram</button>
           <button onClick={() => player.addManyToQueue(playableAlbumTracks)} disabled={!playableAlbumTracks.length} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white disabled:opacity-40">Thêm tất cả vào danh sách chờ</button>
         </div>
         {saveError && <p role="alert" className="mt-1 text-xs text-rose-300">{saveError}</p>}
         {shareFeedback && <p role="status" className={`mt-1 text-xs ${shareFeedback.tone === 'error' ? 'text-rose-300' : shareFeedback.tone === 'success' ? 'text-emerald-300' : 'text-zinc-300'}`}>{shareFeedback.message}</p>}
 
         {albumTracks.length ? <>
-          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={(track) => player.playSelectedTrack(track, albumTracks)} onDownloadTrack={player.downloadTrack} />
+          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={(track) => player.playSelectedTrack(track, albumTracks)} />
           {hasMoreTracks && <button type="button" onClick={loadMoreTracks} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-violet-300/50 hover:text-white">Hiện thêm bài hát</button>}
           {pendingTracks.length > 0 && <button type="button" onClick={() => queuePage(pendingTracks)} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300">Thêm {pendingTracks.length} bài còn lại vào danh sách chờ</button>}
         </> : <EmptyState title="Album chưa có bài hát" />}
