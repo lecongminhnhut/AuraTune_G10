@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
-import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot } from '../utils/playerStorage.js'
+import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot, saveReloadIntent, takeReloadIntent } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
 import { verifyPlaybackStart } from '../services/playbackEligibility.js'
@@ -106,6 +106,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       currentOccurrenceId !== previous.currentOccurrenceId ||
       previous.pinnedNextIds.join('|') !== next.pinnedNextIds.join('|')
     next = { ...next, queue, currentOccurrenceId,
+      resumeBlocked: !changedPlayback && previous.resumeBlocked,
       generation: previous.generation + Number(!preserveGeneration && (changedPlayback || forceMedia)),
       queueRevision: previous.queueRevision + Number(changedQueue),
     }
@@ -119,7 +120,12 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     if (!audio || !changedPlayback && !forceMedia) return
 
     if (next.isPlaying && next.track?.id) {
-      const newStart=!previous.isPlaying||keyChanged||forceMedia||loadedKeyRef.current!==sessionKey(next)
+      // A paused, already verified media session can resume synchronously.
+      const canResume = !previous.isPlaying && !keyChanged && !forceMedia &&
+        loadedKeyRef.current === sessionKey(next) && !audio.error && !audio.ended &&
+        audio.readyState >= 2 && optionsRef.current.isPlayable(next.track.id)
+      const newStart = (!previous.isPlaying && !canResume) || keyChanged || forceMedia ||
+        loadedKeyRef.current !== sessionKey(next)
       if(newStart&&!eligibilityChecked) {
         if(!audio.paused){ignorePauseUntilRef.current=performance.now()+1000;audio.pause()}
         const generation=next.generation
@@ -141,8 +147,9 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         const intendedGeneration = next.generation
         return audio.play()?.then(() => true, (reason) => {
           if (reason?.name === 'NotAllowedError' && stateRef.current.generation === intendedGeneration) {
-            stateRef.current = { ...stateRef.current, isPlaying: false }
+            stateRef.current = { ...stateRef.current, isPlaying: false, resumeBlocked: true }
             setState(stateRef.current)
+            setStatus('idle')
           }
           // AbortError: nguồn vừa đổi; NotSupportedError: sự kiện 'error' sẽ báo cho người nghe.
           return false
@@ -243,7 +250,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       return albumSegment.length
     },
 
-    setCatalog(catalogTracks) {
+    setCatalog(catalogTracks, resume = null) {
       const state = stateRef.current
       const valid = new Map(catalogTracks.map((track) => [track.id, track]))
       const restored = loadPlayerSnapshot(browserStorage(), optionsRef.current)
@@ -253,9 +260,13 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         ? state.queue.filter((item) => valid.has(item.id)).map((item) => ({ ...item, ...valid.get(item.id) }))
         : (restored?.queue?.length ? restored.queue : catalogTracks)
       const nextQueue = track.id && !queue.some((item) => item.id === track.id) ? [track, ...queue] : queue
+      const resumePlaying = resume && state.generation === 0 && restored?.track.id === resume.trackId &&
+        track.id === resume.trackId && valid.has(track.id)
+      const elapsed = currentIsValid ? state.elapsed : (restored?.elapsed ?? 0)
       commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
-        playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null), elapsed: currentIsValid ? state.elapsed : (restored?.elapsed ?? 0),
-        isPlaying: currentIsValid && state.isPlaying })
+        playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null),
+        elapsed: resumePlaying && Math.floor(resume.elapsed) === elapsed ? Number(resume.elapsed) : elapsed,
+        isPlaying: Boolean(resumePlaying || (currentIsValid && state.isPlaying)) }, { skipUnavailable: !resumePlaying })
     },
 
     // ---------- Hàng chờ (Group 050) ----------
@@ -540,8 +551,19 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration }))
   const { audio, actions, handlers } = engine
 
+  const firstCatalog = useRef(true)
   useEffect(() => {
-    if (catalogReady) actions.setCatalog(catalogTracks)
+    if (!catalogReady) return
+    const resume = firstCatalog.current ? takeReloadIntent() : null
+    firstCatalog.current = false
+    if (resume && audio && Number.isFinite(resume.volume)) {
+      const level = clampVolume(resume.volume * 100)
+      audio.volume = level / 100
+      audio.muted = resume.muted === true
+      setVolumeState(level)
+      setMuted(audio.muted)
+    }
+    actions.setCatalog(catalogTracks, resume)
   }, [catalogTracks, catalogReady])
 
   useEffect(() => {
@@ -569,7 +591,13 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
 
   useEffect(() => {
     if (!catalogReady) return undefined
-    const save = () => savePlayerSnapshot(browserStorage(), refs.stateRef.current)
+    const save = () => {
+      const current = refs.stateRef.current
+      const loaded = audio && refs.loadedKeyRef.current === sessionKey(current) && refs.pendingSeekRef.current === null
+      const snapshot = loaded ? { ...current, elapsed: audio.currentTime } : current
+      savePlayerSnapshot(browserStorage(), snapshot)
+      saveReloadIntent(snapshot, audio)
+    }
     window.addEventListener('pagehide', save)
     return () => window.removeEventListener('pagehide', save)
   }, [catalogReady])
@@ -605,6 +633,27 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
 
   const upcoming = useMemo(() => upcomingOf(state), [state])
 
+  // Lời bài hát đồng bộ: state.elapsed chỉ đổi mỗi giây (tránh render lại cả trình phát), nên giao
+  // diện cần độ chính xác cao hơn đọc thẳng vị trí của phần tử <audio>. Khi âm thanh của bài hiện tại
+  // chưa được nạp (hoặc còn chờ tua tới vị trí khôi phục) thì dùng vị trí trong state.
+  const readPosition = useCallback(() => {
+    const current = refs.stateRef.current
+    const loaded = audio && refs.loadedKeyRef.current === sessionKey(current) && refs.pendingSeekRef.current === null
+    if (!loaded || !Number.isFinite(audio.currentTime)) return current.elapsed
+    // Bắt đầu phát từ lúc đang dừng (ví dụ chạm một dòng lời) phải chờ kiểm tra quyền phát rồi mới
+    // tua; trong lúc đó vị trí mới chỉ có trong state. Khi dừng bình thường hai giá trị lệch dưới 1 giây.
+    if (audio.paused && Math.abs(audio.currentTime - current.elapsed) >= 1) return current.elapsed
+    return audio.currentTime
+  }, [audio])
+
+  // Báo ngay khi vị trí phát nhảy (tua, nạp bài mới) để giao diện cập nhật không cần chờ khung hình kế tiếp.
+  const subscribePosition = useCallback((listener) => {
+    if (!audio) return () => {}
+    const events = ['seeking', 'seeked', 'loadedmetadata', 'emptied']
+    events.forEach((event) => audio.addEventListener(event, listener))
+    return () => events.forEach((event) => audio.removeEventListener(event, listener))
+  }, [audio])
+
   const setVolume = (value) => {
     const next = clampVolume(value)
     if (audio) {
@@ -628,6 +677,8 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     setVolume,
     muted,
     setMuted,
+    readPosition,
+    subscribePosition,
     ...actions,
   }
 }

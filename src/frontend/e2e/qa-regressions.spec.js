@@ -296,6 +296,31 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1366, height: 768 
   })
 }
 
+test('queue stays open across page interactions and song detail toggles', async (t) => {
+  const { page, goto } = await open(t)
+  await goto('/album/55')
+  const queue = page.getByRole('dialog', { name: 'Danh sách chờ' })
+  const toggle = page.getByRole('button', { name: 'Danh sách chờ', exact: true })
+  const detailToggle = page.getByRole('button', { name: 'Xem danh sách chờ' })
+  const url = page.url()
+  await toggle.click()
+  await page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await minimize(page).waitFor()
+  assert.ok(await queue.isVisible())
+  await detailToggle.click()
+  assert.equal(await queue.isVisible(), false)
+  await detailToggle.click()
+  assert.ok(await queue.isVisible())
+  assert.ok(await minimize(page).isVisible())
+  assert.equal(page.url(), url)
+  await minimize(page).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Hiện thêm bài hát' }).click()
+  assert.ok(await queue.isVisible())
+  await toggle.click()
+  assert.equal(await queue.isVisible(), false)
+})
+
 test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay', async (t) => {
   const { page, goto, route } = await open(t)
   await goto('/album/55')
@@ -364,7 +389,7 @@ test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) =
   await lyricsStarted.promise
   await minimize(page).click()
   await titleButton(page, 'Mình Từng Là Bình Yên').click()
-  await player.getByText('Bài hát này chưa có lời.').waitFor()
+  await player.getByText('Đây là bài hát không lời.').waitFor()
   delayedLyrics.resolve()
   assert.equal(await player.getByText('Lời đến muộn').count(), 0)
   state.lyrics.set('45', { synced: [], plain: 'Lời mới cho bài từng bỏ trống' })

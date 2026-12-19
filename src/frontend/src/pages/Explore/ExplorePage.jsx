@@ -45,7 +45,7 @@ export default function ExplorePage() {
         </div>
         {!store.catalogLoaded ? <LoadingState title="Đang tải kho nhạc…" /> : store.catalogError
           ? <ErrorState title="Không tải được kho nhạc" onRetry={store.reloadCatalog} />
-          : genreTracks.length ? <div className="mt-8"><SongTable songs={genreTracks} showPlays onPlayTrack={(track) => player.playTrack(track, genreTracks)} /></div>
+          : genreTracks.length ? <div className="mt-8"><SongTable songs={genreTracks} showPlays onPlayTrack={(track, options) => player.playTrack(track, genreTracks, null, options)} /></div>
             : <div className="mt-8"><EmptyState title={genre ? `Chưa có bài hát thuộc ${genre.name}` : genreId ? 'Không có bài hát theo bộ lọc' : 'Kho nhạc chưa có bài hát'} /></div>}
       </div>
     </div>

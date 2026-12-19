@@ -191,7 +191,7 @@ export default function HomePage() {
             {popular.status === 'error' && <SectionError message="Không tải được bài hát phổ biến." onRetry={popular.retry} />}
             {popular.status === 'ready' && (trending.length ? (
               <div className="mt-4 rounded-xl bg-white/[0.025] p-1 sm:p-2">
-                {trending.map((track, index) => <SongRow key={track.id} track={track} index={index} showPlays onPlay={(item) => player.playTrack(item, trending)} onDownloadTrack={player.downloadTrack} />)}
+                {trending.map((track, index) => <SongRow key={track.id} track={track} index={index} showPlays onPlay={(item, options) => player.playTrack(item, trending, null, options)} onDownloadTrack={player.downloadTrack} />)}
               </div>
             ) : <SectionEmpty>Chưa có bài hát nào để xếp hạng.</SectionEmpty>)}
           </section>

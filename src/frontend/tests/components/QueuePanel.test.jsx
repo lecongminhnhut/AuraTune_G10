@@ -44,6 +44,13 @@ describe('QueuePanel step controls (053)', () => {
 })
 
 describe('QueuePanel view and save (051)', () => {
+  test('keeps the underlying page accessible with no dismissal backdrop', () => {
+    const html = render()
+    assert.match(html, /^<section id="playback-queue" role="dialog"/)
+    assert.doesNotMatch(html, /aria-modal="true"|fixed inset-0/)
+    assert.match(html, /aria-label="Đóng danh sách chờ"/)
+  })
+
   test('shows the upcoming count and the capacity (FR-003, FR-013)', () => {
     const html = render({ upcoming: [track('2'), track('3')] }).replaceAll('<!-- -->', '')
     assert.match(html, /Tiếp theo · 2/)
