@@ -1049,7 +1049,11 @@ export const formatTotalDuration = (seconds) => {
       trackIds.splice(to, 0, moved)
       // The detail page renders `songs`, so reorder them together with `trackIds` for an immediate update.
       setRemotePlaylists((items) => items?.map((item) => item.id === playlistId ? { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs } : item))
-      return playlistApi.reorder(playlistId, trackIds).then(refreshRemoteLibrary).catch(async (error) => { toast(error.message, 'error'); await refreshRemoteLibrary(); return false })
+      return playlistApi.reorder(playlistId, trackIds).then(() => true).catch((error) => {
+        const disconnected = !error?.status && error?.name !== 'AbortError'
+        toast(disconnected ? 'Chưa lưu được thứ tự do mất kết nối. Thứ tự mới vẫn được giữ trên trang.' : error.message, 'error')
+        return false
+      })
     }
     return updateOwnedPlaylist(playlistId, (playlist) => {
     const trackIds = [...playlist.trackIds]
@@ -1057,7 +1061,7 @@ export const formatTotalDuration = (seconds) => {
     trackIds.splice(to, 0, moved)
     return { ...playlist, trackIds }
     })
-  }, [updateOwnedPlaylist, remotePlaylists, refreshRemoteLibrary, toast])
+  }, [updateOwnedPlaylist, remotePlaylists, toast])
 
   const addCollaborator = useCallback((playlistId, email) => {
     if (stateRef.current.session?.source === 'backend') return (async () => {

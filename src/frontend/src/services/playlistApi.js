@@ -39,7 +39,19 @@ export const playlistApi = {
   remove: (id) => request(`/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
-  reorder: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs/order`, { method: 'PUT', body: JSON.stringify({ songIds }) }),
+  reorder: async (id, songIds) => {
+    const path = `/playlists/${encodeURIComponent(id)}/songs/order`
+    const options = { method: 'PUT', body: JSON.stringify({ songIds }) }
+    try {
+      return await request(path, options)
+    } catch (error) {
+      // A dropped connection can happen after the server has already committed the order.
+      // Repeating the same complete order is idempotent and avoids reverting on a brief glitch.
+      if (error?.name === 'AbortError' || error?.status || !/failed to fetch|networkerror/i.test(error?.message || '')) throw error
+      await new Promise(resolve => setTimeout(resolve, 250))
+      return request(path, options)
+    }
+  },
   liked: (options) => request('/users/me/liked-songs', options),
   setLiked: (songId, liked, options) => request(`/songs/${encodeURIComponent(songId)}/like`, { ...options, method: liked ? 'PUT' : 'DELETE' }),
   bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),
