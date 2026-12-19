@@ -7,8 +7,8 @@ import { navigate } from '../../utils/navigation.jsx'
 
 export default function SemanticSearch({ onPlayTrack, autoFocus = false, onDone }) {
   const [query, setQuery] = useState(''); const [open, setOpen] = useState(false); const [activeIndex, setActiveIndex] = useState(-1)
-  const inputRef = useRef(null); const containerRef = useRef(null); const listId = useId(); const state = useSemanticSearch(query, true, 5)
-  const results = state.results.slice(0, 5); const visible = open && query.trim().length > 0
+  const inputRef = useRef(null); const containerRef = useRef(null); const listId = useId(); const visible = open && query.trim().length > 0; const state = useSemanticSearch(query, visible, 5)
+  const results = state.results.slice(0, 5)
   useEffect(() => { if (autoFocus) inputRef.current?.focus() }, [autoFocus])
   useEffect(() => { const close = (event) => { if (!containerRef.current?.contains(event.target)) setOpen(false) }; document.addEventListener('pointerdown', close); return () => document.removeEventListener('pointerdown', close) }, [])
   const openFullResults = () => { if (!query.trim()) return; navigate(`/search?q=${encodeURIComponent(query.trim())}&mode=semantic`); setOpen(false); onDone?.() }
