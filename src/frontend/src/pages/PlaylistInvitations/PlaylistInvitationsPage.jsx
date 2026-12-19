@@ -14,25 +14,30 @@ export default function PlaylistInvitationsPage() {
   const [preview, setPreview] = useState(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [message, setMessage] = useState('')
+
   useEffect(() => {
-    if (!store.currentUser) return
-    if (token) return
+    if (!store.currentUser || token) return
     playlistApi.invitations().then(setItems).catch(error => setMessage(error.message))
   }, [store.currentUser?.id, token])
+
   useEffect(() => {
     if (!store.currentUser || !token) return
     setLoadingPreview(true)
+    setMessage('')
     playlistApi.invitationPreview(token).then(setPreview).catch(error => setMessage(error.message)).finally(() => setLoadingPreview(false))
   }, [store.currentUser?.id, token])
+
   const respond = async (inviteToken, accept) => {
     try {
       const result = await playlistApi.respondInvitation(inviteToken, accept)
-      if (token && accept) window.location.assign(`/playlist/${encodeURIComponent(result.playlistId)}`)
+      if (accept) window.location.assign(`/playlist/${encodeURIComponent(result.playlistId)}`)
       else if (token) setMessage('Lời mời đã được từ chối.')
       else setItems(current => current.filter(item => item.token !== inviteToken))
     } catch (error) { setMessage(error.message) }
   }
+
   if (!store.currentUser) return <LoginRequired description="Đăng nhập để xem và phản hồi lời mời playlist." />
+
   return <div className="px-5 pb-12 sm:px-8">
     <PageHeader eyebrow="Tài khoản" title="Thông báo" />
     {token ? <section className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-[#17171d] shadow-2xl shadow-black/30">
@@ -54,9 +59,13 @@ export default function PlaylistInvitationsPage() {
       </div>
       {preview && <div className="flex flex-col-reverse gap-3 border-t border-white/[0.07] bg-[#121216] px-6 py-5 sm:flex-row sm:justify-end sm:px-10">
         <button className={secondaryButton} onClick={() => respond(token, false)}><X size={15}/> Từ chối</button>
-        <button className={primaryButton} onClick={() => respond(token, true)}><Check size={15}/> Tham gia playlist</button>
+        <button className={primaryButton} onClick={() => respond(token, true)}><Check size={15}/> Chấp nhận</button>
       </div>}
       {message && <p role="status" className="px-6 pb-5 text-sm text-rose-300 sm:px-10">{message}</p>}
-    </section> : <div className="mx-auto mt-6 max-w-3xl space-y-3">{message && <p role="status" className="text-sm text-zinc-400">{message}</p>}{!message && items.length === 0 && <p className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-5 py-8 text-center text-sm text-zinc-400">Không có thông báo</p>}{items.map(item => <div key={item.id} className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.035] p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-white">{item.playlistTitle}</p><p className="mt-1 text-sm text-zinc-400">{item.invitedBy} mời bạn cộng tác</p></div><div className="flex flex-wrap gap-2"><button className={primaryButton} onClick={() => respond(item.token, true)}>Chấp nhận</button><button className={secondaryButton} onClick={() => respond(item.token, false)}>Từ chối</button><Link className={secondaryButton} to={`/playlist-invitations?token=${encodeURIComponent(item.token)}`}>Xem lời mời</Link></div></div>)}</div>}
+    </section> : <div className="mx-auto mt-6 max-w-3xl space-y-3">
+      {message && <p role="status" className="text-sm text-zinc-400">{message}</p>}
+      {!message && items.length === 0 && <p className="rounded-2xl border border-white/[0.08] bg-white/[0.035] px-5 py-8 text-center text-sm text-zinc-400">Không có thông báo</p>}
+      {items.map(item => <Link key={item.id} to={`/playlist-invitations?token=${encodeURIComponent(item.token)}`} className="block rounded-2xl border border-white/[0.08] bg-white/[0.035] p-5 transition hover:border-violet-300/40 hover:bg-white/[0.06]"><p className="font-semibold text-white">Lời mời cộng tác: {item.playlistTitle}</p><p className="mt-1 text-sm text-zinc-400">{item.invitedBy} mời bạn cộng tác. Nhấn để xem và chấp nhận hoặc từ chối.</p></Link>)}
+    </div>}
   </div>
 }
