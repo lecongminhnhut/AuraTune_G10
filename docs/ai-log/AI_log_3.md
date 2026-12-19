@@ -43,6 +43,12 @@
 | 39 | 2026-11-20 | Thực thi implement cho spec 032 bằng Spec Kit `/speckit-implement` | 030 Search |
 | 40 | 2026-11-20 | Thực thi implement cho spec 033 bằng Spec Kit `/speckit-implement` | 030 Search |
 | 41 | 2026-11-21 | Cập nhật tài liệu Software Architecture (Tech Stack & C4 Level 1) cho PA4 Phần B | docs |
+| 42 | 2026-12-17 | Kiểm tra cấu trúc tính điểm Semantic Search hiện tại và đề xuất cải thiện | 030 Search |
+| 43 | 2026-12-17 | Sửa 5 lỗi logic Semantic Search (double-slicing, visibility/PostgREST, tie-breaking, query lặp, Jaccard & normalize) | 030 Search |
+| 44 | 2026-12-17 | Triển khai Vector Search thực sự (Hybrid Scoring) với ChromaDB (`songs_metadata`, `songs_lyrics`), pre-index và chunking lyrics | 030 Search |
+| 45 | 2026-12-17 | Thiết kế trích xuất tín hiệu âm thanh hai phía (chiều `audio` 30%), bổ sung unit test `pytest` và script đánh giá `SC-001` | 030 Search |
+| 46 | 2026-12-17 | Chạy web AuraTune và kiểm thử thực tế Semantic Search (gõ từng ký tự vs dán câu, phân tích lỗi `keyword_fallback`) | 030 Search |
+| 47 | 2026-12-17 | Tối ưu hiệu năng và concurrency Semantic Search (debounce 350ms, hủy request Express bằng `AbortController`, TTL cache 45s) | 030 Search |
 
 ---
 
@@ -4024,3 +4030,257 @@ Thực hiện công việc theo quy trình 2 giai đoạn nghiêm ngặt (Tạo 
 - [x] Kiểm tra vị trí chèn, mã SHA-256 baseline và tính toàn vẹn của `docs/Changes.md` (không làm thay đổi các mục đã có của Phần A).
 - [x] Kiểm tra hiển thị bố cục và sơ đồ context trong `docs/design/architecture/system-architecture.pdf` bằng Chrome headless và rà soát `git status` đảm bảo không tự ý commit/push hay để sót tệp nháp.
 - [x] Người thực hiện đã xem xét và chịu trách nhiệm về nội dung cuối cùng.
+
+---
+
+## Mục 42: Kiểm tra cấu trúc tính điểm Semantic Search hiện tại và đề xuất cải thiện
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Kiểm tra toàn bộ luồng và công thức tính điểm hiện tại của Semantic Search (không chỉnh sửa mã nguồn), lập báo cáo phát hiện lỗi và đề xuất hướng khắc phục. |
+
+### Prompt đã dùng
+
+```text
+Tôi cần bạn kiểm tra cấu trúc tính điểm mà semantic search hiện tại đang dùng. Được phép đọc tất cả các tài liệu trong AuraTune_G10. KHÔNG ĐƯỢC PHÉP CHỈNH SỬA BẤT KÌ THỨ GÌ. Sau khi kiểm tra hãy gửi lại cho tôi 1 bản báo cáo kết quả tìm được, nếu có vấn đề cần cải thiện hãy đưa ra đề xuất.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Rà soát toàn bộ mã nguồn và đặc tả liên quan (`semantic_engine.py`, `main.py`, `semanticRanking.js`, `semanticSearchOrchestrator.js`, `semanticCatalogRepository.js`, `spec.md`, `contracts/semantic-search.md`, `evaluation/`).
+- Chỉ ra 9 vấn đề tồn đọng trong cấu trúc tính điểm và luồng xử lý:
+  - Semantic Search thực tế chưa dùng `SentenceTransformer` / `ChromaDB` mà chỉ tính Jaccard overlap trên token.
+  - Nghịch lý xếp hạng do dùng Jaccard cho `lyrics` dài (làm điểm bài có lyrics bị nén thấp hơn bài thiếu lyrics).
+  - Lỗi double-slicing phân trang giữa `semantic_engine.py` và `semanticCatalogRepository.hydrate()`, làm `offset > 0` trả về rỗng.
+  - Chiều `audio` (30%) luôn bằng `None`; `semantic_catalog()` thiếu lọc visibility, thiếu phân trang 500 dòng và có nguy cơ lỗi schema `lyrics`; xung đột tie-breaking giữa Python và Backend; query lặp `readPublicSongRows` ở Backend; thiếu unit test cho `semantic_engine.py`.
+- Đề xuất lộ trình 3 mức ưu tiên để khắc phục lỗi logic, triển khai Vector Search thực sự và khôi phục chiều `audio`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Báo cáo 9 điểm lỗi logic, kiến trúc và đề xuất 3 mức ưu tiên | Dùng | Phản ánh chính xác trạng thái mã nguồn thực tế, làm cơ sở trực tiếp cho các bước sửa lỗi và nâng cấp tiếp theo. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu trực tiếp từng tệp mã nguồn và đặc tả trong `src/ai-service/`, `src/backend/`, `src/frontend/` và `specs/030-search/033-semantic-vector-search/`.
+- [x] Xác nhận không có tệp nào bị chỉnh sửa trong bước kiểm tra (read-only).
+
+---
+
+## Mục 43: Sửa 5 lỗi logic Semantic Search (double-slicing, visibility/PostgREST, tie-breaking, query lặp, Jaccard & normalize)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Khắc phục dứt điểm 5 lỗi logic cốt lõi trong luồng Semantic Search giữa AI Service và Backend mà vẫn giữ nguyên contract API. |
+
+### Prompt đã dùng
+
+```text
+Role: Bạn là một Senior Full-stack Engineer (Node.js Express + Python FastAPI + Supabase), chuyên về hệ thống tìm kiếm và xếp hạng.
+Context: Dự án AuraTune_G10 (tính năng Semantic Search) vừa được kiểm tra và phát hiện các lỗi logic sau ở luồng hiện tại:
+1. Lỗi Double-Slicing phân trang...
+2. Lệch lọc visibility & schema tại semantic_catalog()...
+3. Xung đột tie-breaking...
+4. Truy vấn thừa: semanticSearchOrchestrator.js gọi catalog.getRows() rồi lại gọi catalog.hydrate()...
+5. Chuẩn hóa văn bản & nghịch lý Jaccard...
+Task: Hãy suy nghĩ từng bước trước khi sửa code để hoàn thiện toàn bộ 5 mục trên trên semantic_engine.py, main.py, semanticSearchOrchestrator.js, semanticCatalogRepository.js, semanticRanking.js và chạy lại test + bổ sung kiểm tra offset > 0.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Cập nhật `src/ai-service/semantic_engine.py`: loại bỏ timestamp LRC và dấu câu trong `normalize()`; thay Jaccard thuần bằng query-coverage pha Jaccard cho `metadata` và `lyrics_similarity()` cho `lyrics`; đồng bộ tie-break theo `(-score, total_plays DESC, numeric song_id ASC)`; hỗ trợ `limit=None` để không cắt trang sớm ở AI Service.
+- Cập nhật `src/ai-service/main.py`: phân trang 500 dòng, lọc visibility (`is_active`, `deleted_at`, `admin_restricted`, `status`, `management_artist_id` + `artist_profile_public`), fallback `select` khi PostgREST trả HTTP 400, và chỉ cắt trang tại một nơi duy nhất ở Backend.
+- Cập nhật `src/backend/services/semanticSearchOrchestrator.js`, `src/backend/repositories/semanticCatalogRepository.js` và `src/backend/services/semanticRanking.js`: tái sử dụng `loadedRows` đã tải để tránh query lặp bảng `songs`, xử lý an toàn `total_plays` không hợp lệ khi tie-break.
+- Bổ sung test phân trang `offset > 0` tại `src/backend/tests/semantic-search-route.test.js`, `semantic-ranking.test.js` và tạo `src/ai-service/tests/test_semantic_search.py`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Cắt trang duy nhất tại Backend + đồng bộ visibility & tie-breaking | Dùng | Khắc phục triệt để lỗi trang 2 rỗng (`offset > 0`) và giữ thứ tự nhất quán với `total_plays DESC, song_id ASC`. |
+| Fallback `select` trong `semantic_catalog()` & tái sử dụng `loadedRows` | Dùng | Tránh lỗi HTTP 400 từ PostgREST khi thiếu quan hệ và loại bỏ truy vấn thừa bảng `songs`. |
+| `lyrics_similarity()` và `normalize()` mới | Dùng | Giải quyết nghịch lý điểm của bài hát có lyrics dài và hỗ trợ dữ liệu karaoke `[mm:ss.xx]`. |
+
+### Cách kiểm chứng
+
+- [x] Chạy bộ test Backend (`semantic-ranking.test.js`, `semantic-fallback.test.js`, `semantic-search-route.test.js`, `search-visibility-compatibility.test.js`, `semanticPrivacy.test.js`, `semanticPrivacyBoundary.test.js`): 15/15 PASS.
+- [x] Chạy bộ test Python (`unittest` cho `test_semantic_search.py` và `test_lyrics_visibility.py`): 8/8 PASS.
+
+---
+
+## Mục 44: Triển khai Vector Search thực sự (Hybrid Scoring) với ChromaDB, pre-index và chunking lyrics
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Kích hoạt tìm kiếm vector ngữ nghĩa bằng `paraphrase-multilingual-MiniLM-L12-v2` và `ChromaDB` (`songs_metadata`, `songs_lyrics`) với pre-index lúc startup và fallback an toàn. |
+
+### Prompt đã dùng
+
+```text
+Role: Bạn là một Machine Learning / Search Engineer chuyên về Semantic Search với sentence-transformers và chromadb.
+Task: Hãy suy nghĩ từng bước và triển khai Vector Search thực sự (Hybrid Scoring) cho src/ai-service/semantic_engine.py và src/ai-service/main.py:
+1. Tạo 2 collection trong ChromaDB: songs_metadata và songs_lyrics.
+2. Xây dựng cơ chế index trước (startup / sync tăng dần theo song_id/nội dung thay đổi) để khi có query chỉ encode duy nhất câu query.
+3. Với lyrics dài, chia đoạn (chunking theo khổ/câu) và lấy max(similarity(query, chunk)).
+4. Kết hợp Hybrid Scoring cho chiều metadata (dense vector cosine + lexical nhẹ).
+5. Giữ cơ chế fallback an toàn về lexical nếu không tải được model hoặc ChromaDB.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Triển khai 2 collection ChromaDB (`songs_metadata`, `songs_lyrics`) cấu hình `hnsw:space: "cosine"` trong `src/ai-service/semantic_engine.py`.
+- Xây dựng `_chunk_lyrics()` (bỏ thẻ LRC, tách theo dòng/khổ tối đa 45 từ, overlap 10 từ) và `sync_catalog()` đối chiếu `sha256` `content_hash` để index tăng dần; thêm `@app.on_event("startup")` trong `src/ai-service/main.py` để pre-index khi khởi động.
+- Áp dụng Hybrid Scoring (`0.7 * vector + 0.3 * lexical` cho metadata; `0.85 * max_chunk_vector + 0.15 * lexical` cho lyrics) và bắt `Exception` khi import/khởi tạo/truy vấn để fallback về lexical nếu thiếu thư viện hoặc lỗi runtime (phát hiện `.venv` hiện thiếu metadata gói `numpy`).
+- Bổ sung `SemanticVectorHybridTests` trong `src/ai-service/tests/test_semantic_search.py`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Hai collection ChromaDB + sync tăng dần theo `content_hash` | Dùng | Tránh encode lại toàn bộ catalog mỗi request, giữ độ trễ nằm dưới ngưỡng `1,500 ms`. |
+| Chunking lyrics + lấy `max(similarity)` và Hybrid Scoring | Dùng | Tránh cắt cụt token với bài hát dài và xử lý tốt cả mô tả cảm xúc lẫn tên bài hát/nghệ sĩ chính xác. |
+| Fallback an toàn khi `numpy` / `chromadb` lỗi | Dùng (ghi nhận môi trường) | Đảm bảo dịch vụ không sập trong `.venv` thiếu `numpy`; cần `pip install --force-reinstall numpy` khi chạy vector thật trên `.venv`. |
+
+### Cách kiểm chứng
+
+- [x] Chạy `unittest` cho `test_semantic_search.py` và `test_lyrics_visibility.py`: 11/11 PASS.
+- [x] Chạy bộ test Backend semantic: 15/15 PASS.
+- [x] Đo thời gian `SemanticEngine.search()` trên 50 bài mẫu ở chế độ fallback lexical: `5.40–8.59 ms`.
+
+---
+
+## Mục 45: Thiết kế tín hiệu âm thanh hai phía (chiều `audio` 30%), bổ sung test `pytest` và script đánh giá `SC-001`
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Kích hoạt chiều `audio` (30%) hai phía (Query ↔ Catalog), chuẩn hóa bộ test Python bằng `pytest` và tạo script chạy kiểm thử đánh giá `SC-001`. |
+
+### Prompt đã dùng
+
+```text
+Role: Bạn là một QA & Search Relevance Engineer cho dự án AuraTune_G10.
+Task:
+1. Thiết kế trích xuất tín hiệu âm thanh hai phía (Query ↔ Catalog): đọc thêm duration/audio fields phía Catalog; phát hiện ý định âm thanh phía Query (nếu không có tín hiệu trả audio = None để tái chuẩn hóa trọng số).
+2. Viết unit test trong src/ai-service/tests/test_semantic_search.py (dùng pytest) bao phủ phân trang offset > 0, lyrics dài vs thiếu lyrics, tiếng Việt có/không dấu & LRC, đồng nghĩa Anh/Việt.
+3. Viết script hoặc hướng dẫn chạy nhanh bộ đánh giá SC-001 theo semantic-search-relevance.md.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Bổ sung `extract_audio_intent()`, `_extract_song_audio()` và `audio_similarity()` vào `src/ai-service/semantic_engine.py`, kết hợp cập nhật `semantic_catalog()` trong `main.py` để truyền `AUDIO_FIELDS` (`duration` và các trường audio mở rộng nếu có) cùng chuẩn hóa `đ -> d` trong `normalize()`.
+- Khi truy vấn không mang ý định âm thanh, `extract_audio_intent()` trả `None` để `combine_dimensions()` tự tái chuẩn hóa trọng số về `metadata`/`lyrics` đúng theo spec.
+- Cài `pytest` vào `.venv`, mở rộng `src/ai-service/tests/test_semantic_search.py` lên 13 test cases bao phủ đầy đủ các kịch bản yêu cầu.
+- Tạo script `src/backend/evaluation/evaluate_semantic_relevance.py` hỗ trợ chạy tập 100 truy vấn (xuất JSON không PII để chấm điểm 1–5) và tính tỷ lệ đạt chuẩn `SC-001` (`>= 80%`).
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Trích xuất tín hiệu âm thanh hai phía + suy diễn bảo thủ theo `genre` khi thiếu cột mở rộng | Dùng | Kích hoạt được chiều `audio` 30% ngay trên schema hiện tại mà vẫn giữ `audio = None` cho truy vấn thuần tên bài/nghệ sĩ. |
+| Bộ test `pytest` tại `test_semantic_search.py` & script `evaluate_semantic_relevance.py` | Dùng | Chuẩn hóa kiểm thử tự động cho AI Service và tạo công cụ đo thực tế cho tiêu chí `SC-001`. |
+
+### Cách kiểm chứng
+
+- [x] Chạy `.venv\Scripts\python.exe -m pytest tests -v` tại `src/ai-service`: 50 passed, 1 skipped (`test_lyrics_postgrest.py` yêu cầu `GROUP090_POSTGREST_URL`).
+- [x] Kiểm tra CLI `evaluate_semantic_relevance.py --help` hoạt động bình thường.
+
+---
+
+## Mục 46: Chạy web AuraTune và kiểm thử thực tế Semantic Search (tái hiện lỗi gõ phím & fallback 200)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Chạy ứng dụng AuraTune thực tế và kiểm thử trực tiếp 2 lỗi người dùng phản ánh (phải dán cả câu mới chạy và trang kết quả báo fallback dù HTTP 200), từ đó xác định nguyên nhân gốc rễ và đề xuất giải pháp. |
+
+### Prompt đã dùng
+
+```text
+Semantic search hiện tại đã sơ bộ thực hiện được. Với vai trò 1 chuyên gia phân tích và kiểm thử, bạn hãy thực hiện chạy web AuraTune và tiến hành kiểm thử chức năng semantic search. Hiện tại tôi vẫn thấy còn tồn tại các vấn đề như sau:
+ - Phải dán toàn bộ câu tìm kiếm ("i feel sad", "i feel happy") thì semantic search mới hoạt đông.
+ - Đôi khi dù semantic search trả về mã 200 và danh sách các bài hát tuy nhiên trang kết quả không tải danh sách chỉ báo kết quả như khi bị fall_back.
+Nếu quá trình kiểm thử của bạn có xuất hiện các lỗi trên hãy nêu cho tôi phương án khắc phục. Nếu không hãy trả lời các khả năng nào khiến tôi gặp các vấn đề trên.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Chạy kiểm thử trực tiếp trên `http://localhost:5173` (Playwright Chrome) và đo API trên `:5000` / `:8000`, tái hiện chính xác cả 2 hiện tượng:
+  - Khi gõ từng ký tự `"i feel sad"`, `useSemanticSearch.js` (không có debounce) bắn 10 request liên tiếp; `searchController.js` truyền `signal: req.signal` (`undefined` trong Express) nên Backend/AI Service không hủy 9 request cũ; mỗi request ở `semantic_catalog()` đọc lại Supabase mất ~`850–950 ms` khiến tổng thời gian vượt `timeoutMs = 1500` ở `semanticAiClient.js` -> rơi về `keyword_fallback` (`HTTP 200`, `data: []`).
+  - Trên trang `/search`, `TopBar` (`limit=5`) và `SearchPage` (`limit=20`) cùng gọi `useSemanticSearch`, cộng với việc `fallback` vẫn trả `HTTP 200` (`meta.search_mode = "keyword_fallback"`) và `useSemanticSearch.js` giữ `searchMode` cũ gây ra trạng thái báo fallback trên trang kết quả.
+- Đề xuất 4 phương án khắc phục: thêm debounce ở `useSemanticSearch.js`, chỉ gọi search trên `TopBar` khi dropdown mở, dùng `AbortController` gắn `res.on('close')` ở Express, và thêm TTL cache in-memory cho catalog ở Backend & AI Service.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Kết quả đo độ trễ thực tế và 4 phương án khắc phục | Dùng | Xác định đúng điểm nghẽn concurrency, abort signal và đọc lặp Supabase làm cơ sở tối ưu hiệu năng ở bước tiếp theo. |
+
+### Cách kiểm chứng
+
+- [x] Chạy Playwright Chrome kiểm thử thực tế luồng gõ từng ký tự, dán câu và trang `/search?mode=semantic` trên `http://localhost:5173`.
+- [x] Đo trực tiếp độ trễ API Backend (`:5000`) và AI Service (`:8000`) bằng PowerShell `Invoke-RestMethod` (`1,408–2,485 ms` ở Backend trước tối ưu).
+
+---
+
+## Mục 47: Tối ưu hiệu năng và concurrency Semantic Search (debounce, `AbortController`, TTL cache)
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-17 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search – Semantic Vector Music Search (Feature 033) |
+| Công cụ AI | Gemini 4 Hydrogen |
+| Mục đích | Triển khai đồng bộ debounce ở Frontend, hủy request thật qua `AbortController` ở Express và in-memory TTL cache 45s cho catalog ở Backend & AI Service để loại bỏ lỗi timeout `1,500 ms` khi gõ phím. |
+
+### Prompt đã dùng
+
+```text
+Role: Bạn là Senior Full-stack Engineer (React + Node.js Express + Python FastAPI + Supabase), chuyên tối ưu hiệu năng, concurrency và khả năng chịu lỗi cho tính năng tìm kiếm thời gian thực.
+Task: Hãy suy nghĩ từng bước trước khi sửa code và hoàn thiện đủ 4 thay đổi sau:
+1. Frontend (useSemanticSearch.js, SemanticSearch.jsx): thêm debounce 300–400 ms, không gọi khi dropdown đóng, reset searchMode: 'semantic' khi bắt đầu tìm kiếm mới.
+2. Backend (searchController.js): tạo AbortController theo res.on('close', ...) và dọn dẹp listener sau khi hoàn tất.
+3. Backend & AI Service (main.py, semanticCatalogRepository.js): thêm in-memory TTL cache 30–60s cho catalog (chỉ cache khi thành công, xử lý lock/inflight an toàn).
+4. Kiểm chứng sau khi sửa: chạy lại test, bổ sung test AbortController và TTL cache, đo độ trễ cho "i feel happy" và "i feel sad".
+```
+
+### Tóm tắt phản hồi của AI
+
+- Cập nhật `src/frontend/src/hooks/useSemanticSearch.js` (debounce `350 ms` khi gõ, gọi ngay nếu `debounceMs <= 0` hoặc `loadMore`/`retry`, reset `searchMode: 'semantic'` khi bắt đầu lượt mới) và `src/frontend/src/components/search/SemanticSearch.jsx` (truyền `visible` làm `enabled`).
+- Cập nhật `src/backend/controllers/searchController.js`: tạo `AbortController` gắn `res.on?.('close', onClose)` abort khi `!res.writableEnded`, truyền `controller.signal` xuống orchestrator/client và gỡ listener trong `finally`.
+- Bổ sung TTL cache `45s`: `SEMANTIC_CATALOG_TTL_SECONDS = 45.0` kèm `threading.Lock()` trong `src/ai-service/main.py`, và `cacheTtlMs = 45_000` kèm `inflightLoad` trong `src/backend/repositories/semanticCatalogRepository.js`.
+- Bổ sung unit test cho `AbortController` và TTL cache tại `src/backend/tests/semantic-search-route.test.js` và `src/ai-service/tests/test_semantic_search.py`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Debounce `350 ms` + `enabled = visible` trên `TopBar` | Dùng | Loại bỏ bão request khi gõ phím và tránh `TopBar` bắn song song `limit=5` với `SearchPage` (`limit=20`). |
+| `AbortController` theo `res.on('close')` + gỡ listener ở `finally` | Dùng | Hủy thật các request Backend/AI khi client đóng kết nối mà không gây rò rỉ listener. |
+| In-memory TTL cache `45s` ở cả AI Service và Backend | Dùng | Giảm độ trễ truy vấn từ `1,408–2,485 ms` xuống còn `31–32 ms` (Backend) và `20 ms` (AI Service) khi hit cache. |
+
+### Cách kiểm chứng
+
+- [x] Chạy Backend semantic tests (`node --test ...`): 17/17 PASS.
+- [x] Chạy Frontend semantic tests (`node --import ./tests/register-loader.js --test ...`): 6/6 PASS.
+- [x] Chạy Python AI Service tests (`pytest tests -v`): 51 passed, 1 skipped.
+- [x] Đo trực tiếp trên `localhost:5000` và `localhost:8000`: `"i feel happy"` cache miss `3,172 ms`, các lần cache hit `"i feel sad"` / `"i feel happy"` đạt `31–32 ms` (Backend) và `20 ms` (AI Service).
