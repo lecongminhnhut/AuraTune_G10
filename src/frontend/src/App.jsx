@@ -18,6 +18,7 @@ import { shareLink, shareMessage, trackSharePath } from './utils/share.js'
 import { sessionIdentity } from './services/sessionApiClient.js'
 import { playThresholdSeconds } from './utils/playback.js'
 import { MAX_QUEUE_ITEMS } from './utils/queue.js'
+import { createCollectionPlayback } from './utils/collectionPlayback.js'
 import { isListenerPath } from './utils/listenerRoutes.js'
 
 const UNAVAILABLE_MESSAGE = 'Bài hát này hiện không khả dụng.'
@@ -156,24 +157,11 @@ function AppShell() {
     if (openPlayer) openFullScreen()
   }
 
-  const playCollection = (collectionTracks, { playlistId = null, shuffle = false, openPlayer = true } = {}) => {
-    const playable = collectionTracks.filter((track) => store.isPlayable(track.id))
-    if (!playable.length) { store.toast('Danh sách này chưa có bài hát nào để phát.', 'error'); return }
-    player.playCollection(playable, { playlistId, shuffle })
-    if (playable.length > MAX_QUEUE_ITEMS) store.toast(QUEUE_TRIMMED_MESSAGE)
-    if (openPlayer) openFullScreen()
-  }
-
-  const playAlbum = (collectionTracks, albumTracks = collectionTracks) => {
-    const playable = collectionTracks.filter((track) => store.isPlayable(track.id))
-    const count = player.playAlbum(playable, albumTracks)
-    if (!count) {
-      store.toast('Album chưa có bài hát phát được.', 'error')
-      return 0
-    }
-    openFullScreen()
-    return count
-  }
+  // Playlist and album Play/Shuffle stay in the bottom player (see utils/collectionPlayback.js).
+  const { playCollection, playAlbum, playPlaylist } = createCollectionPlayback({
+    player, isPlayable: store.isPlayable, getPlaylistTracks: store.getPlaylistTracks, openFullScreen,
+    toast: store.toast, maxQueueItems: MAX_QUEUE_ITEMS, trimmedMessage: QUEUE_TRIMMED_MESSAGE,
+  })
 
   const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
     if (!track || !store.isPlayable(track.id)) {
@@ -191,15 +179,6 @@ function AppShell() {
     for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
     if (openPlayer) openFullScreen()
     return true
-  }
-
-  const playPlaylist = (playlist, { shuffle = false } = {}) => {
-    if (player.playlistId === playlist.id && !shuffle) {
-      if (!player.isPlaying) player.togglePlayback()
-      openFullScreen()
-      return
-    }
-    playCollection(store.getPlaylistTracks(playlist), { playlistId: playlist.id, shuffle })
   }
 
   const toggleFromBottomPlayer = () => {

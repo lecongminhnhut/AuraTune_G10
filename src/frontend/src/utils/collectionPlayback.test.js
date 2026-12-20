@@ -1,0 +1,87 @@
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createCollectionPlayback } from './collectionPlayback.js'
+
+const tracks = [{ id: '1' }, { id: '2' }, { id: '3' }]
+const playlist = { id: 'pl-9', title: 'Đi làm' }
+
+function setup({ playlistId = null, isPlaying = false, playable = () => true } = {}) {
+  const calls = []
+  const player = {
+    playlistId,
+    isPlaying,
+    playCollection: (...args) => calls.push(['playCollection', ...args]),
+    playAlbum: (items) => { calls.push(['playAlbum', items.map((track) => track.id)]); return items.length },
+    togglePlayback: () => calls.push(['togglePlayback']),
+  }
+  const actions = createCollectionPlayback({
+    player,
+    isPlayable: (id) => playable(id),
+    getPlaylistTracks: () => tracks,
+    openFullScreen: () => calls.push(['openFullScreen']),
+    toast: (...args) => calls.push(['toast', ...args]),
+    maxQueueItems: 50,
+    trimmedMessage: 'trimmed',
+  })
+  return { actions, calls, opened: () => calls.some(([name]) => name === 'openFullScreen') }
+}
+
+describe('playlist and album Play/Shuffle buttons play in the bottom player', () => {
+  test('Play on a playlist page starts the playlist without opening the full-screen player', () => {
+    const { actions, calls, opened } = setup()
+    actions.playPlaylist(playlist)
+    assert.deepEqual(calls, [['playCollection', tracks, { playlistId: 'pl-9', shuffle: false }]])
+    assert.equal(opened(), false)
+  })
+
+  test('Shuffle on a playlist page shuffles without opening the full-screen player', () => {
+    const { actions, calls, opened } = setup({ playlistId: 'pl-9', isPlaying: true })
+    actions.playPlaylist(playlist, { shuffle: true })
+    assert.deepEqual(calls, [['playCollection', tracks, { playlistId: 'pl-9', shuffle: true }]])
+    assert.equal(opened(), false)
+  })
+
+  test('Play on the playlist that is already loaded resumes it in place', () => {
+    const { actions, calls, opened } = setup({ playlistId: 'pl-9', isPlaying: false })
+    actions.playPlaylist(playlist)
+    assert.deepEqual(calls, [['togglePlayback']])
+    assert.equal(opened(), false)
+  })
+
+  test('Play on an album page starts the album without opening the full-screen player', () => {
+    const { actions, calls, opened } = setup()
+    assert.equal(actions.playAlbum(tracks, tracks), 3)
+    assert.deepEqual(calls, [['playAlbum', ['1', '2', '3']]])
+    assert.equal(opened(), false)
+  })
+
+  test('Shuffle on an album page (a shuffled collection with openPlayer: false) stays in the bottom player', () => {
+    const { actions, calls, opened } = setup()
+    actions.playCollection(tracks, { shuffle: true, openPlayer: false })
+    assert.deepEqual(calls, [['playCollection', tracks, { playlistId: null, shuffle: true }]])
+    assert.equal(opened(), false)
+  })
+
+  test('callers can still ask for the full-screen player explicitly', () => {
+    for (const run of [
+      ({ actions }) => actions.playPlaylist(playlist, { openPlayer: true }),
+      ({ actions }) => actions.playAlbum(tracks, tracks, { openPlayer: true }),
+      ({ actions }) => actions.playCollection(tracks),
+    ]) {
+      const context = setup()
+      run(context)
+      assert.equal(context.opened(), true)
+    }
+  })
+
+  test('unplayable songs are skipped and an empty collection only shows an error', () => {
+    const { actions, calls, opened } = setup({ playable: (id) => id !== '2' })
+    actions.playPlaylist(playlist)
+    assert.deepEqual(calls, [['playCollection', [{ id: '1' }, { id: '3' }], { playlistId: 'pl-9', shuffle: false }]])
+    const empty = setup({ playable: () => false })
+    empty.actions.playPlaylist(playlist)
+    assert.equal(empty.actions.playAlbum(tracks), 0)
+    assert.deepEqual(empty.calls.map(([name]) => name), ['toast', 'playAlbum', 'toast'])
+    assert.equal(opened() || empty.opened(), false)
+  })
+})
