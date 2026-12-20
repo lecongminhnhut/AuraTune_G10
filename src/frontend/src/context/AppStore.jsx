@@ -65,7 +65,7 @@ export const toCatalogTrack = (song) => {
     coverUrl: song.coverUrl ?? song.cover_url ?? null,
     releaseDate: song.releaseDate ?? song.release_date ?? null,
     ...((song.audioUrl ?? song.audio_url) ? { audioUrl: song.audioUrl ?? song.audio_url } : {}),
-    playCount: song.play_count ?? song.total_plays ?? 0,
+    playCount: song.playCount ?? song.play_count ?? song.total_plays ?? 0,
   }
 }
 

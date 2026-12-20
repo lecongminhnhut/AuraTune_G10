@@ -70,11 +70,12 @@ export async function runArtistIdentityChecks(page) {
   results.push('loading / A-to-B stale-request isolation');
   const sections = { songs: 'Bài hát nổi bật', albums: 'Album', playlists: 'Playlist liên quan' };
   const recovered = new Set();
-  const childPath = /\/api\/v1\/artists\/[^/]+\/(songs|albums|playlists)$/;
+  const childPath = /\/api\/v1\/artists\/[^/]+\/(songs|albums|playlists)(?:\?.*)?$/;
   const children = (route) => {
     const section = new URL(route.request().url()).pathname.split('/').at(-1);
+    const item = { id: '1', title: `Fixture ${section}`, ...(section === 'songs' ? { is_playable: true, duration: null, play_count: '0' } : {}) };
     return recovered.has(section)
-      ? route.fulfill({ json: { success: true, data: [{ id: '1', title: `Fixture ${section}` }], error: null } })
+      ? route.fulfill({ json: { success: true, data: [item], error: null } })
       : route.abort();
   };
   await page.route(childPath, children);
