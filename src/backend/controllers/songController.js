@@ -61,8 +61,13 @@ export function createGetSong({ lookup = findSongById, managedMedia = null, work
   return async function getSong(req, res) {
     try {
       res.set?.('Cache-Control', 'private, no-store');
-      const song = await findRequestedSong(req, res, (id) => lookup(id, { includeCredits: true }));
+      const playbackOnly = req.query?.view === 'playback';
+      const song = await findRequestedSong(req, res, (id) => lookup(id, { includeCredits: !playbackOnly }));
       if (!song) return undefined;
+      const isActive = isCatalogPlaybackEligible(song, hasManagedMediaAdapter(managedMedia));
+      if (playbackOnly) {
+        return res.json({ success: true, data: { id: song.song_id, is_active: isActive } });
+      }
       return res.json({
         success: true,
         data: {
@@ -76,7 +81,7 @@ export function createGetSong({ lookup = findSongById, managedMedia = null, work
           genre: song.genre ?? null,
           cover_url: song.cover_url ?? null,
           duration: song.duration,
-          is_active: isCatalogPlaybackEligible(song, hasManagedMediaAdapter(managedMedia)),
+          is_active: isActive,
           stream_url: `/api/v1/songs/${encodeURIComponent(song.song_id)}/stream`,
           ...(req.query?.view === 'workflow' ? await workflowSongEvidence(song, {
             catalog: workflowCatalog,

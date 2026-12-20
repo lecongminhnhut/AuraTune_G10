@@ -129,4 +129,15 @@ test('catalog and metadata require a configured managed media adapter', async ()
   const available = response()
   await createGetSong({ lookup: async () => managed, managedMedia: { open() {} } })({ params: { id: '2' } }, available)
   assert.equal(available.body.data.is_active, true)
+
+  const playback = response()
+  await createGetSong({
+    lookup: async (id, { includeCredits }) => {
+      assert.equal(id, '2')
+      assert.equal(includeCredits, false)
+      return managed
+    },
+    managedMedia: { open() {} },
+  })({ params: { id: '2' }, query: { view: 'playback' } }, playback)
+  assert.deepEqual(playback.body.data, { id: '2', is_active: true })
 })

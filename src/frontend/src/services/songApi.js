@@ -36,9 +36,10 @@ export async function fetchCatalogSongs({ signal, includeUnavailable = false, fe
 }
 
 // Metadata of one catalog song (GET /api/v1/songs/:id); null when it cannot be loaded.
-export async function fetchSongMetadata(songId) {
+export async function fetchSongMetadata(songId, { playbackOnly = false, fetchImpl = fetch } = {}) {
   try {
-    const response = await fetch(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}`,{cache:'no-store'})
+    const query = playbackOnly ? '?view=playback' : ''
+    const response = await readSongData(`${API_BASE_URL}/songs/${encodeURIComponent(songId)}${query}`, { cache: 'no-store' }, fetchImpl, playbackOnly)
     if (!response.ok) return null
     const payload = await response.json()
     return payload?.success ? payload.data : null
