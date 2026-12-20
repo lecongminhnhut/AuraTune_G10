@@ -167,8 +167,8 @@ function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
   const relations = Array.isArray(song?.artists) ? song.artists : song?.artists;
   const album = Array.isArray(song?.albums) ? song.albums[0] : song?.albums;
   const artist = relations?.[0] ?? relations ?? (Array.isArray(album?.artists) ? album.artists[0] : album?.artists);
-  const artistName = artist?.name ?? song?.artist;
-  const artistId = artist?.artist_id ?? song?.artist_id ?? artistName;
+  const artistName = song?.artist || artist?.name;
+  const artistId = song?.artist_id ?? artist?.artist_id ?? artistName;
   if (artistName) {
     const key = String(artistId);
     const item = artistMap.get(key) || { artistId: key, artistName, accumulatedSeconds: 0, playsCount: 0 };

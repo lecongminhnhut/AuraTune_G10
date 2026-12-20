@@ -18,9 +18,11 @@ const fetchRows = async (client, table, select) => {
 const mapTrack = (row) => {
   const album = relation(row.albums)
   const artist = relation(row.artists) || relation(album?.artists)
+  const artistId = row.artist_id ?? artist?.artist_id
   return {
     id: String(row.song_id), type: 'track', title: row.title ?? '',
-    artist: artist?.name ?? 'Unknown Artist', artist_id: artist?.artist_id ? String(artist.artist_id) : null,
+    artist: row.artist ?? artist?.name ?? 'Unknown Artist', artist_id: artistId == null ? null : String(artistId),
+    ...(row.artist_credits?.length ? { artist_credits: row.artist_credits } : {}),
     album: album?.title ?? null, album_id: row.album_id ? String(row.album_id) : null,
     genre: row.genre ?? null, release_date: toDate(album?.release_date),
     duration_seconds: asNumber(row.duration), play_count: asNumber(row.total_plays),
@@ -54,7 +56,8 @@ const sortItems = (items, sort) => {
 }
 
 const filterItems = (items, query, genre, releaseYear) => items.filter((item) => {
-  const text = item.type === 'artist' ? item.name : item.type === 'playlist' ? item.title : `${item.title} ${item.artist} ${item.album ?? ''}`
+  const creditedNames = item.artist_credits?.map(credit => credit.name).join(' ') ?? ''
+  const text = item.type === 'artist' ? item.name : item.type === 'playlist' ? item.title : `${item.title} ${item.artist} ${item.album ?? ''} ${creditedNames}`
   const matchesQuery = matchesSearchText(text, normalizeSearchText(query))
   const matchesGenre = !genre || item.genre === genre || item._genres?.includes(genre)
   const matchesYear = !releaseYear || item.release_date?.slice(0, 4) === String(releaseYear)

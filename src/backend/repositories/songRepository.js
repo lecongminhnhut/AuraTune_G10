@@ -128,7 +128,8 @@ async function readActiveSongPages(client, applyFilter, { pageSize = 1000, maxRo
     rows.push(...(data ?? []));
     if (!data || data.length < pageSize) break;
   }
-  return (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active);
+  const songs = (await withManagerVisibility(rows, client)).map(normalizeSong).filter((song) => song.is_active);
+  return addSongCredits(client, songs);
 }
 
 // Toàn bộ bài đang hoạt động (Group 020 xếp hạng trên cả danh mục trước khi cắt theo limit).
@@ -204,7 +205,8 @@ export async function findSongsByIds(songIds, { client = supabase } = {}) {
       ({ data, error } = await selectSongs((query) => query.in('song_id', numericIds), client));
     }
     if (error) console.warn('Không đọc được metadata bài hát cho lịch sử nghe:', error.message);
-    for (const row of await withManagerVisibility(data ?? [], client)) found.set(String(row.song_id ?? row.id), normalizeSong(row));
+    const songs = (await withManagerVisibility(data ?? [], client)).map(normalizeSong);
+    for (const song of await addSongCredits(client, songs)) found.set(song.song_id, song);
   }
   for (const id of ids) {
     if (found.has(id)) continue;

@@ -1,4 +1,5 @@
 import { isPublicSong } from './catalogRepository.js'
+import { addSongCredits } from './songCredits.js'
 
 const missingPublicView = (error) => error?.code === 'PGRST205' || error?.code === '42P01'
 
@@ -33,5 +34,5 @@ export async function readPublicSongRows(client, select, filterSongs = (query) =
       if (!missingPublicView(error)) throw error
     }
   }
-  return songs.filter((song) => isPublicSong(song, publicArtistIds))
+  return addSongCredits(client, songs.filter((song) => isPublicSong(song, publicArtistIds)))
 }
