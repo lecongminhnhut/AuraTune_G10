@@ -34,7 +34,7 @@ export function pick(song, results) {
     && (!song.plain || lyricOverlap(parseLyrics(item.syncedLyrics).synced.map(line => line.text).join(' '), song.plain) >= MIN_LYRIC_OVERLAP))
   if (!candidates.length) return { reason: 'No reliable synced match' }
   const albumMatches = candidates.filter(sameAlbum)
-  if (albumMatches.length) return { item: albumMatches.sort((a, b) => difference(a) - difference(b))[0] }
+  if (albumMatches.length) return { item: albumMatches.sort((a, b) => difference(a) - difference(b))[0], albumMatch: true }
   // Duplicate uploads of one release are fine; different albums or different words are not.
   const ranked = candidates.sort((a, b) => difference(a) - difference(b))
   const albums = new Set(ranked.map(item => normalize(item.albumName)).filter(Boolean))
@@ -77,9 +77,13 @@ export async function findLyrics(song, request = lookup) {
   let exact
   try { exact = await request('get', params) }
   catch (error) { if (error.message !== 'LRCLIB HTTP 400') throw error }
+  // Trust /get alone only when it confirms the catalog album. Otherwise also look at every
+  // search hit, so a Live and a Studio take of the same song are seen as ambiguous.
   const direct = pick(song, [exact])
-  if (direct.item) return direct
-  return pick(song, await request('search', { q: song.title + ' ' + song.artist }) ?? [])
+  if (direct.albumMatch) return direct
+  const found = await request('search', { q: song.title + ' ' + song.artist }) ?? []
+  const others = found.filter(item => !exact || item?.id == null || item.id !== exact.id)
+  return pick(song, exact ? [exact, ...others] : others)
 }
 
 async function database(query, lyrics) {

@@ -80,3 +80,38 @@ test('skip instrumentals and timed lyrics, preview, conditionally write once, th
   assert.equal((await backfill({ db, find, dryRun: false })).processed, 0)
   assert.equal(writes, 1)
 })
+
+test('a /get hit without a catalog album is not written when search shows another take', async () => {
+  const live = { ...hit, id: 1, albumName: 'Live', duration: 180 }
+  const studio = { ...hit, id: 2, albumName: 'Studio', duration: 180 }
+  const rows = [{ song_id: '1', title: song.title, duration: 180, artists: { name: song.artist }, lyrics: plain }]
+  let writes = 0
+  const db = async (query, text) => {
+    if (text !== undefined) { writes++; return [] }
+    return query.song_id ? [] : rows
+  }
+  const calls = []
+  const report = await backfill({ db, dryRun: false, find: target => findLyrics(target, async path => {
+    calls.push(path)
+    return path === 'get' ? live : [live, studio]
+  }) })
+  assert.deepEqual(calls, ['get', 'search'])
+  assert.equal(writes, 0)
+  assert.deepEqual(report.failures.map(failure => failure.reason), ['Ambiguous LRCLIB match'])
+})
+
+test('a /get hit that confirms the catalog album is used without searching', async () => {
+  const calls = []
+  const result = await findLyrics({ ...song, album: 'Studio' }, async path => {
+    calls.push(path)
+    return path === 'get' ? { ...hit, albumName: 'Studio' } : []
+  })
+  assert.deepEqual(calls, ['get'])
+  assert.equal(result.item.albumName, 'Studio')
+})
+
+test('a single unambiguous /get hit without album is still used after search confirms it', async () => {
+  const result = await findLyrics(song, async path => path === 'get' ? { ...hit, id: 7 } : [{ ...hit, id: 7 }])
+  assert.equal(result.item.id, 7)
+})
+
