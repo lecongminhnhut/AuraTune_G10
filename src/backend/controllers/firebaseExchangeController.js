@@ -10,6 +10,14 @@ import {
   INACTIVITY_DAYS
 } from '../utils/authHelpers.js';
 
+// Missing project ID or service-account credentials are server configuration
+// problems, not bad user tokens; google-auth-library reports some without a code.
+export function isFirebaseAdminConfigError(error) {
+  if (error?.code?.startsWith('app/') || error?.code === 'auth/invalid-credential') return true;
+  return /unable to detect a project id|could not load the default credentials|must initialize app with a cert credential|project id is required/i
+    .test(error?.message || '');
+}
+
 export async function firebaseExchange(req, res) {
   try {
     // 1. Read Firebase ID Token from Authorization header
@@ -31,7 +39,7 @@ export async function firebaseExchange(req, res) {
     } catch (error) {
       console.error('Firebase token verification failed:', { code: error.code, message: error.message });
 
-      if (error.code?.startsWith('app/')) {
+      if (isFirebaseAdminConfigError(error)) {
         return res.status(503).json({
           success: false,
           code: 'FIREBASE_ADMIN_CONFIGURATION_ERROR',
