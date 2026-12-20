@@ -62,6 +62,10 @@ export async function getWorkflowPlaylist(principal, id) {
   };
 }
 
+// Add/remove take at most 100 songs per request, but a reorder sends the whole playlist,
+// which can grow past 100 through several adds. The If-Match revision still guards it.
+export const MAX_REORDER_IDS = 5000;
+
 export async function mutateWorkflowPlaylist(principal, id, action, etag, input = {}) {
   const expected = /^"playlist-(\d+)"$/u.exec(etag || '')?.[1];
   if (!expected) throw fail(428, 'PRECONDITION_REQUIRED', 'A current playlist ETag is required.');
@@ -74,7 +78,7 @@ export async function mutateWorkflowPlaylist(principal, id, action, etag, input 
   if (['add', 'remove', 'reorder'].includes(action)) {
     const ids = input.songIds;
     if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !isCatalogSongId(id)) ||
-        new Set(ids).size !== ids.length || ids.length > 100 || action !== 'reorder' && !ids.length ||
+        new Set(ids).size !== ids.length || ids.length > (action === 'reorder' ? MAX_REORDER_IDS : 100) || action !== 'reorder' && !ids.length ||
         Object.keys(input).some(field => field !== 'songIds' && !(action === 'add' && field === 'placements'))) throw invalidWorkflowInput();
     if (input.placements !== undefined && (!Array.isArray(input.placements) || input.placements.length !== ids.length ||
         input.placements.some((entry, index) => !entry || entry.songId !== ids[index] || !Object.hasOwn(entry, 'beforeSongId') ||

@@ -87,8 +87,16 @@ GRANT EXECUTE ON FUNCTION public.respond_to_playlist_invitation(text, text, bool
 CREATE OR REPLACE FUNCTION public.set_playlist_collaboration(p_playlist_id bigint, p_enabled boolean)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = public AS $function$
 BEGIN
-  UPDATE public.playlists SET is_collaborative = p_enabled, updated_at = now()
+  -- FR-065-10: collaborative playlists are public by default (same rule as migration 012);
+  -- turning collaboration off keeps the current visibility.
+  UPDATE public.playlists
+    SET is_collaborative = p_enabled,
+        status = CASE WHEN p_enabled THEN 'Public' ELSE status END,
+        updated_at = now()
     WHERE playlist_id = p_playlist_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Playlist not found' USING ERRCODE = 'P0002';
+  END IF;
   IF NOT p_enabled THEN
     DELETE FROM public.playlist_shared_users WHERE playlist_id = p_playlist_id;
     UPDATE public.playlist_invitations SET status = 'revoked'

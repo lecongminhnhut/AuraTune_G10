@@ -49,11 +49,12 @@ export const playlistApi = {
       // Never replay an old order against a newer revision.
       if (error?.name === 'AbortError' || error?.status || !/failed to fetch|networkerror/i.test(error?.message || '')) throw error
       try {
+        // GET ?view=workflow returns the playlist detail itself as `data`.
         const latest = await playlistApi.workflowGet(id)
-        if (Array.isArray(latest.data?.detail?.trackIds) &&
-            latest.data.detail.trackIds.length === songIds.length &&
-            latest.data.detail.trackIds.every((songId, index) => String(songId) === String(songIds[index]))) {
-          return latest.data.detail
+        const liveIds = latest?.data?.trackIds
+        if (Array.isArray(liveIds) && liveIds.length === songIds.length &&
+            liveIds.every((songId, index) => String(songId) === String(songIds[index]))) {
+          return latest.data
         }
       } catch {
         // Keep the original ambiguous write error when readback is unavailable.
