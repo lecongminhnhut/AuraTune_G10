@@ -26,9 +26,24 @@ describe('commentApi', () => {
     const result = await createCommentApi(fetchImpl).list('17', { limit: 20 })
     assert.equal(calls[0].url, '/songs/17/comments?limit=20')
     assert.deepEqual(result, {
-      comments: [{ id: '5', userId: 'u1', author: 'Minh Anh', avatarUrl: null, text: 'Hay quá', createdAt: '2026-11-25T01:00:00.000Z', canDelete: true }],
+      comments: [{ id: '5', parentId: null, userId: 'u1', author: 'Minh Anh', avatarUrl: null, text: 'Hay quá', createdAt: '2026-11-25T01:00:00.000Z', canDelete: true, replies: [] }],
       hasMore: true,
     })
+  })
+
+  test('list maps the replies of each comment', async () => {
+    const reply = { ...apiComment, id: '6', parent_id: '5', content: 'Đồng ý', author: { id: 'u2', name: 'Hoàng Thái', avatar_url: 'https://example.com/a.png' }, can_delete: false }
+    const { fetchImpl } = fakeFetch([jsonResponse(200, { success: true, data: [{ ...apiComment, parent_id: null, replies: [reply], reply_count: 1 }] })])
+    const { comments: [thread] } = await createCommentApi(fetchImpl).list('17')
+    assert.equal(thread.parentId, null)
+    assert.deepEqual(thread.replies, [{ id: '6', parentId: '5', userId: 'u2', author: 'Hoàng Thái', avatarUrl: 'https://example.com/a.png', text: 'Đồng ý', createdAt: '2026-11-25T01:00:00.000Z', canDelete: false, replies: [] }])
+  })
+
+  test('create sends parent_id for a reply', async () => {
+    const { calls, fetchImpl } = fakeFetch([jsonResponse(201, { success: true, data: { ...apiComment, id: '6', parent_id: '5' } })])
+    const reply = await createCommentApi(fetchImpl).create('17', 'Đồng ý', { parentId: '5' })
+    assert.deepEqual(JSON.parse(calls[0].body), { content: 'Đồng ý', parent_id: '5' })
+    assert.equal(reply.parentId, '5')
   })
 
   test('create posts the content and returns the new comment', async () => {

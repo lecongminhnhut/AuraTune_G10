@@ -1,13 +1,57 @@
-import { useState } from 'react'
-import { Loader2, RotateCw, Send, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { CornerDownRight, Loader2, RotateCw, Send, Trash2, X } from 'lucide-react'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { MAX_COMMENT_LENGTH } from '../../services/commentApi.js'
 import { formatRelativeTime } from '../../utils/relativeTime.js'
 
 const COUNTER_FROM = MAX_COMMENT_LENGTH - 50
+// Replies shown under a comment before "Xem thêm phản hồi".
+export const REPLY_PREVIEW_COUNT = 2
+
+export const initialOf = (name) => ([...String(name ?? '').trim()][0] ?? '?').toUpperCase()
+
+// Profile picture, or the first letter of the name when there is none or it fails to load.
+export function CommentAvatar({ url, name, small = false }) {
+  const [failedSource, setFailedSource] = useState(null)
+  const size = small ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-[11px]'
+  if (url && failedSource !== url) {
+    return <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setFailedSource(url)} className={`${size} shrink-0 rounded-full object-cover`} />
+  }
+  return <span aria-hidden="true" className={`grid ${size} shrink-0 place-items-center rounded-full bg-white/15 font-bold`}>{initialOf(name)}</span>
+}
+
+function CommentItem({ comment, small = false, onReply, onDelete, deletingId, now }) {
+  return (
+    <div className="group flex gap-2.5">
+      <CommentAvatar url={comment.avatarUrl} name={comment.author} small={small} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] text-white/60"><span className="font-semibold text-white/90">{comment.author}</span> · <time dateTime={comment.createdAt}>{formatRelativeTime(comment.createdAt, now)}</time></p>
+        <p className="mt-0.5 text-[13px] leading-5 text-white/85 [overflow-wrap:anywhere]">{comment.text}</p>
+        {onReply && (
+          <button type="button" onClick={onReply} aria-label={`Trả lời ${comment.author}`} className="mt-0.5 text-[11px] font-semibold text-white/50 transition hover:text-white">
+            Trả lời
+          </button>
+        )}
+      </div>
+      {comment.canDelete && (
+        <button
+          type="button"
+          onClick={() => onDelete(comment.id)}
+          disabled={deletingId === comment.id}
+          aria-label="Xóa bình luận"
+          className="self-start rounded p-1 text-white/40 transition hover:text-rose-200 disabled:opacity-50 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
+        >
+          {deletingId === comment.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+        </button>
+      )}
+    </div>
+  )
+}
 
 // Feature 046: comment list and input of the full player. It receives the comments and the
 // actions from TrackComments, so it renders the same way for backend and prototype comments.
+// Comments are top-level threads with one level of `replies`; `onSubmit(text, { parentId })`
+// posts a reply when `parentId` is set.
 export default function CommentThread({
   title,
   comments,
@@ -22,19 +66,58 @@ export default function CommentThread({
   onDelete,
   onNavigateAway,
   now = Date.now(),
+  // Initial UI state, used by server-rendered tests: thread ids shown with all replies, and the reply target.
+  initialExpanded = [],
+  initialReplyTo = null,
 }) {
   const [text, setText] = useState('')
   const [postError, setPostError] = useState(null)
+  const [replyTo, setReplyTo] = useState(initialReplyTo) // { parentId, author }
+  const [expanded, setExpanded] = useState(() => new Set(initialExpanded))
+  const inputRef = useRef(null)
   const length = [...text].length
+  // The thread being answered may have been deleted meanwhile.
+  const activeReply = replyTo && comments.some((comment) => comment.id === replyTo.parentId) ? replyTo : null
+
+  const setThreadExpanded = (threadId, open) => setExpanded((previous) => {
+    const next = new Set(previous)
+    if (open) next.add(threadId)
+    else next.delete(threadId)
+    return next
+  })
+
+  // Answering a reply joins the thread of its top-level comment and mentions the reply's author.
+  const startReply = (thread, target) => {
+    setReplyTo({ parentId: thread.id, author: target.author })
+    setPostError(null)
+    if (target.id !== thread.id) {
+      const mention = `@${target.author} `
+      setText((previous) => (previous.startsWith(mention) ? previous : `${mention}${previous}`))
+    }
+    inputRef.current?.focus()
+  }
+
+  const cancelReply = () => {
+    setReplyTo(null)
+    inputRef.current?.focus()
+  }
 
   const submit = async (event) => {
     event.preventDefault()
     const value = text.trim()
     if (!value || posting) return
     setPostError(null)
-    const failure = await onSubmit(value)
-    if (failure) setPostError(failure) // FR-013: the text stays in the input.
-    else setText('')
+    const target = activeReply
+    const failure = await onSubmit(value, target ? { parentId: target.parentId } : undefined)
+    if (failure) {
+      setPostError(failure) // FR-013: the text stays in the input.
+      return
+    }
+    setText('')
+    if (target) {
+      setThreadExpanded(target.parentId, true) // the new reply is the last one of the thread
+      setReplyTo(null)
+    }
   }
 
   return (
@@ -50,44 +133,72 @@ export default function CommentThread({
           </div>
         )}
         {status === 'ready' && comments.length === 0 && <p className="py-8 text-center text-xs text-white/50">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm nhận!</p>}
-        {status !== 'error' && comments.map((comment) => (
-          <div key={comment.id} className="group flex gap-2.5">
-            {comment.avatarUrl
-              ? <img src={comment.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
-              : <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/15 text-[11px] font-bold">{comment.author.slice(0, 1).toUpperCase()}</span>}
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] text-white/60"><span className="font-semibold text-white/90">{comment.author}</span> · <time dateTime={comment.createdAt}>{formatRelativeTime(comment.createdAt, now)}</time></p>
-              <p className="mt-0.5 text-[13px] leading-5 text-white/85 [overflow-wrap:anywhere]">{comment.text}</p>
+        {status !== 'error' && comments.map((comment) => {
+          const replies = comment.replies ?? []
+          const open = expanded.has(comment.id)
+          const shown = open ? replies : replies.slice(0, REPLY_PREVIEW_COUNT)
+          const hidden = replies.length - shown.length
+          return (
+            <div key={comment.id}>
+              <CommentItem
+                comment={comment}
+                onReply={canPost ? () => startReply(comment, comment) : null}
+                onDelete={onDelete}
+                deletingId={deletingId}
+                now={now}
+              />
+              {replies.length > 0 && (
+                <div className="ml-[38px] mt-2 space-y-2.5 border-l border-white/10 pl-3" aria-label={`Phản hồi bình luận của ${comment.author}`}>
+                  {shown.map((reply) => (
+                    <CommentItem
+                      key={reply.id}
+                      comment={reply}
+                      small
+                      onReply={canPost ? () => startReply(comment, reply) : null}
+                      onDelete={onDelete}
+                      deletingId={deletingId}
+                      now={now}
+                    />
+                  ))}
+                  {hidden > 0 && (
+                    <button type="button" onClick={() => setThreadExpanded(comment.id, true)} className="flex items-center gap-1 text-[11px] font-semibold text-white/60 transition hover:text-white">
+                      <CornerDownRight size={12} aria-hidden="true" /> Xem thêm phản hồi ({hidden})
+                    </button>
+                  )}
+                  {open && replies.length > REPLY_PREVIEW_COUNT && (
+                    <button type="button" onClick={() => setThreadExpanded(comment.id, false)} className="text-[11px] font-semibold text-white/50 transition hover:text-white">
+                      Ẩn bớt phản hồi
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-            {comment.canDelete && (
-              <button
-                type="button"
-                onClick={() => onDelete(comment.id)}
-                disabled={deletingId === comment.id}
-                aria-label="Xóa bình luận"
-                className="self-start rounded p-1 text-white/40 transition hover:text-rose-200 disabled:opacity-50 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
-              >
-                {deletingId === comment.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-              </button>
-            )}
-          </div>
-        ))}
+          )
+        })}
       </div>
       {canPost ? (
         <form onSubmit={submit} className="mt-3">
+          {activeReply && (
+            <div className="mb-1.5 flex items-center justify-between gap-2 px-1 text-[11px] text-white/60" aria-live="polite">
+              <span className="min-w-0 truncate">Đang trả lời <span className="font-semibold text-white/90">{activeReply.author}</span></span>
+              <button type="button" onClick={cancelReply} aria-label="Hủy trả lời" className="rounded p-0.5 text-white/50 transition hover:text-white"><X size={12} /></button>
+            </div>
+          )}
           <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1.5 pl-3">
             <input
+              ref={inputRef}
               value={text}
               onChange={(event) => { setText(event.target.value); if (postError) setPostError(null) }}
+              onKeyDown={(event) => { if (event.key === 'Escape' && activeReply) { event.preventDefault(); setReplyTo(null) } }}
               maxLength={MAX_COMMENT_LENGTH}
-              placeholder="Viết bình luận…"
-              aria-label="Viết bình luận"
+              placeholder={activeReply ? `Trả lời ${activeReply.author}…` : 'Viết bình luận…'}
+              aria-label={activeReply ? `Trả lời ${activeReply.author}` : 'Viết bình luận'}
               aria-invalid={postError ? true : undefined}
               aria-describedby={postError ? 'comment-post-error' : undefined}
               className="min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-white/40"
             />
             {length >= COUNTER_FROM && <span className="shrink-0 text-[10px] tabular-nums text-white/50" aria-live="polite">{length}/{MAX_COMMENT_LENGTH}</span>}
-            <button type="submit" disabled={!text.trim() || posting} aria-label="Gửi bình luận" className="grid h-8 w-8 place-items-center rounded-lg bg-white text-zinc-900 transition disabled:bg-white/20 disabled:text-white/40">
+            <button type="submit" disabled={!text.trim() || posting} aria-label={activeReply ? 'Gửi phản hồi' : 'Gửi bình luận'} className="grid h-8 w-8 place-items-center rounded-lg bg-white text-zinc-900 transition disabled:bg-white/20 disabled:text-white/40">
               {posting ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
             </button>
           </div>
