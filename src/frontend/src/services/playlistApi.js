@@ -40,16 +40,25 @@ export const playlistApi = {
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
   reorder: async (id, songIds) => {
-    const path = `/playlists/${encodeURIComponent(id)}/songs/order`
-    const options = { method: 'PUT', body: JSON.stringify({ songIds }) }
+    const current = await playlistApi.workflowGet(id)
     try {
-      return await request(path, options)
+      return await playlistApi.workflowReorder(id, current.etag, songIds)
     } catch (error) {
-      // A dropped connection can happen after the server has already committed the order.
-      // Repeating the same complete order is idempotent and avoids reverting on a brief glitch.
+      // A transport error can arrive after the server committed. Read the current
+      // revision and only treat the request as successful if that exact order is live.
+      // Never replay an old order against a newer revision.
       if (error?.name === 'AbortError' || error?.status || !/failed to fetch|networkerror/i.test(error?.message || '')) throw error
-      await new Promise(resolve => setTimeout(resolve, 250))
-      return request(path, options)
+      try {
+        const latest = await playlistApi.workflowGet(id)
+        if (Array.isArray(latest.data?.detail?.trackIds) &&
+            latest.data.detail.trackIds.length === songIds.length &&
+            latest.data.detail.trackIds.every((songId, index) => String(songId) === String(songIds[index]))) {
+          return latest.data.detail
+        }
+      } catch {
+        // Keep the original ambiguous write error when readback is unavailable.
+      }
+      throw error
     }
   },
   liked: (options) => request('/users/me/liked-songs', options),

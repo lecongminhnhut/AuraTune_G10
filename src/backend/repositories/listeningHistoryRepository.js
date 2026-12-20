@@ -35,15 +35,16 @@ export function createListeningHistoryRepository(client = defaultClient) {
         if (error) throw error;
         return data;
       }
-      const { data, error } = await table()
-        .upsert({ ...payload, event_id: eventId }, { onConflict: 'user_id,event_id', ignoreDuplicates: true })
-        .select(COLUMNS)
-        .maybeSingle();
+      const { data, error } = await client.rpc('record_listening_history_event', {
+        p_user_id: userId, p_song_id: songId, p_duration_listened: listenedSeconds,
+        p_played_at: playedAt.toISOString(), p_event_id: eventId,
+      });
       if (error) throw error;
-      if (data) return data;
-      const existing = await table().select(COLUMNS).eq('user_id', userId).eq('event_id', eventId).single();
-      if (existing.error) throw existing.error;
-      return existing.data;
+      const row = Array.isArray(data) ? data[0] : data;
+      return row ? {
+        id: row.history_id, user_id: row.user_id, song_id: row.song_id,
+        listened_duration: row.duration_listened, played_at: row.played_at,
+      } : null;
     },
 
     // Listened time only grows within a session; the row must belong to the user.

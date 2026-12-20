@@ -256,15 +256,15 @@ export async function createPlaylistInviteLink(id, userId) {
 }
 
 export async function listPlaylistInvitations(user) {
-  const { data, error } = await supabase.from('playlist_invitations').select('invitation_id,playlist_id,invited_by,status,created_at,expires_at,invite_token,playlists(title),users!playlist_invitations_invited_by_fkey(display_name)').eq('invited_user_id', user.id).eq('status','pending').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  const { data, error } = await supabase.from('playlist_invitations').select('invitation_id,playlist_id,invited_by,status,created_at,expires_at,invite_token,playlists!inner(name,is_collaborative),users!playlist_invitations_invited_by_fkey(display_name)').eq('invited_user_id', user.id).eq('status','pending').eq('playlists.is_collaborative', true).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
   if (error) throw error;
-  return (data || []).map(row => ({ id: row.invitation_id, token: row.invite_token, playlistId: String(row.playlist_id), playlistTitle: row.playlists?.title || 'Playlist', invitedBy: row.users?.display_name || 'Người dùng AuraTune', createdAt: row.created_at }));
+  return (data || []).map(row => ({ id: row.invitation_id, token: row.invite_token, playlistId: String(row.playlist_id), playlistTitle: row.playlists?.name || 'Playlist', invitedBy: row.users?.display_name || 'Người dùng AuraTune', createdAt: row.created_at }));
 }
 
 export async function getPlaylistInvitationPreview(token, user) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,100}$/.test(token)) throw fail(404,'NOT_FOUND','Invitation not found.');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { data: invite, error } = await supabase.from('playlist_invitations').select('playlist_id,invited_user_id,status,expires_at,invited_by').eq('token_hash',tokenHash).maybeSingle();
+  const { data: invite, error } = await supabase.from('playlist_invitations').select('playlist_id,invited_user_id,status,expires_at,invited_by,playlists!inner(is_collaborative)').eq('token_hash',tokenHash).eq('playlists.is_collaborative', true).maybeSingle();
   if (error) throw error;
   if (!invite || invite.status !== 'pending' || Date.parse(invite.expires_at) <= Date.now()) throw fail(404,'NOT_FOUND','Invitation is invalid or expired.');
   if (invite.invited_user_id && invite.invited_user_id !== user.id) throw fail(403,'FORBIDDEN','This invitation belongs to another user.');
@@ -277,17 +277,11 @@ export async function getPlaylistInvitationPreview(token, user) {
 export async function respondToPlaylistInvitation(token, user, accept) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,100}$/.test(token)) throw fail(404,'NOT_FOUND','Invitation not found.');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  const { data: invite, error } = await supabase.from('playlist_invitations').select('invitation_id,playlist_id,invited_user_id,status,expires_at').eq('token_hash',tokenHash).maybeSingle();
+  const { data, error } = await supabase.rpc('respond_to_playlist_invitation', { p_token_hash: tokenHash, p_user_id: user.id, p_accept: Boolean(accept) });
   if (error) throw error;
-  if (!invite || invite.status !== 'pending' || Date.parse(invite.expires_at) <= Date.now()) throw fail(404,'NOT_FOUND','Invitation is invalid or expired.');
-  if (invite.invited_user_id && invite.invited_user_id !== user.id) throw fail(403,'FORBIDDEN','This invitation belongs to another user.');
-  if (accept) {
-    const { error: addError } = await supabase.from('playlist_shared_users').upsert({ playlist_id: String(invite.playlist_id), shared_with_user_id: user.id }, { onConflict: 'playlist_id,shared_with_user_id', ignoreDuplicates: true });
-    if (addError) throw addError;
-  }
-  const { error: updateError } = await supabase.from('playlist_invitations').update({ invited_user_id: user.id, status: accept ? 'accepted' : 'declined' }).eq('invitation_id', invite.invitation_id).eq('status','pending');
-  if (updateError) throw updateError;
-  return { accepted: accept, playlistId: String(invite.playlist_id) };
+  if (data?.error === 'forbidden') throw fail(403,'FORBIDDEN','This invitation belongs to another user.');
+  if (data?.error || !data?.playlist_id) throw fail(404,'NOT_FOUND','Invitation is invalid, expired, or collaboration is disabled.');
+  return { accepted: Boolean(data.accepted), playlistId: String(data.playlist_id) };
 }
 export async function removeCollaborator(id, userId, targetId) {
   await owned(id, userId);

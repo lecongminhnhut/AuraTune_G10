@@ -93,6 +93,7 @@ export function createHistoryController({ repository, findSong, findSongs }) {
         if (!song) return sendError(res, 404, 'song_not_found', 'Không tìm thấy bài hát.');
         if (song.is_active === false) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
         const row = await repository.insert({ userId, songId, listenedSeconds, eventId });
+        if (!row) return res.status(200).json({ success: true, data: null });
         return res.status(201).json({ success: true, data: toEntry(row, songSummary(song)) });
       } catch (error) {
         if (NOT_IN_CATALOG_CODES.has(error?.code)) {
