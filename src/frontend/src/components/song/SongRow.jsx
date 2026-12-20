@@ -72,7 +72,7 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
         </div>
       </div>
       <span className="hidden truncate text-xs text-zinc-400 md:block">
-        {track.albumId ? <Link to={`/album/${track.albumId}`} className="hover:text-white hover:underline">{track.album}</Link> : track.album}
+        {track.albumId ? <Link to={`/album/${track.albumId}`} className="hover:text-white hover:underline">{track.album}</Link> : 'Đĩa đơn'}
       </span>
       {!compact && <span className="hidden truncate text-xs text-zinc-500 md:block">{showPlays ? `${formatPlays(track.playCount)} lượt nghe` : track.added}</span>}
       <div className="flex items-center justify-end gap-1.5 text-xs text-zinc-400 sm:gap-2">

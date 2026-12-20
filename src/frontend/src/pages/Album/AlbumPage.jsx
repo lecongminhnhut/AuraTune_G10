@@ -147,7 +147,7 @@ export default function AlbumPage({ albumId }) {
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-7">
           <CoverArt coverArt={album.coverArt} title={album.title} showLabel className="h-48 w-48 shrink-0 rounded-xl shadow-2xl shadow-black/40 sm:h-56 sm:w-56" />
           <div className="min-w-0 pb-1">
-            {albumTracks.length > 0 && <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">{albumTracks.length === 1 ? 'Đĩa đơn' : 'Album'}</p>}
+            {albumTracks.length > 0 && <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">Album</p>}
             <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{album.title || 'Album chưa có tên'}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
               {album.artist.isPublic ? <Link to={`/artist/${album.artist.id}`} className="font-semibold text-white hover:underline">{album.artist.name}</Link> : <span>{album.artist.name}</span>}

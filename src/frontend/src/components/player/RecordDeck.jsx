@@ -56,8 +56,9 @@ export default function RecordDeck({ track, isOpen, isPlaying }) {
     }
   }, [isOpen, isPlaying, track.id])
 
+  const coverLabel = track.albumId && track.album ? `Bìa album ${track.album}` : `Bìa bài hát ${track.title}`
   return (
-    <div className="record-stage relative mx-auto aspect-[1.28]" role="img" aria-label={`Bìa album ${track.album} trên đĩa vinyl`}>
+    <div className="record-stage relative mx-auto aspect-[1.28]" role="img" aria-label={`${coverLabel} trên đĩa vinyl`}>
       <div aria-hidden="true" className="vinyl-record absolute right-[1%] top-[3%] aspect-square w-[76%] rounded-full shadow-[8px_14px_22px_rgba(0,0,0,0.45)]">
         <div className="vinyl-disc absolute inset-0 rounded-full" data-spinning={isOpen && isPlaying}>
           <span className="vinyl-groove-highlight" />

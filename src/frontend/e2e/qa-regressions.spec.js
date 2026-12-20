@@ -166,7 +166,7 @@ for (const browserType of [chromium, firefox, webkit]) {
   })
 }
 
-test('QA-02/09/10/11/24 Home plays a Studio single, Explore and album render credits and album survives catalog failure', async (t) => {
+test('QA-02/09/10/11/24 Home plays a one-track album, Explore and album render credits and album survives catalog failure', async (t) => {
   const { page, state, goto, route } = await open(t)
   await goto('/')
   await page.getByText('Phát Aura Mix').waitFor()
@@ -174,7 +174,7 @@ test('QA-02/09/10/11/24 Home plays a Studio single, Explore and album render cre
   await fullPlayer(page).getByRole('heading', { name: 'Mình Từng Là Bình Yên' }).waitFor()
   await minimize(page).click()
   await page.getByRole('link', { name: 'Xem album AuraTune Original' }).click()
-  await page.getByText('Đĩa đơn', { exact: true }).waitFor()
+  await page.locator('main').getByText('Album', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: 'Lưu album' }).waitFor()
   await route('/explore')
   await page.getByText('HoliznaCC0', { exact: true }).waitFor()
