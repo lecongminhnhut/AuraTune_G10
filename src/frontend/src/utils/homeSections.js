@@ -32,13 +32,15 @@ export function selectRecentTracks(history, { findTrack, isPlayable, limit = REC
 
 // Ranked API songs as playable tracks with their period play count (024-FR-006, FR-009).
 // `toTrack` maps an API song to a track; the catalog copy is preferred when it is known.
-export function selectChartTracks(items, { toTrack, findTrack, isPlayable }) {
+// When the chart fell back to all-time plays (`rankedBy` 'total'), those plays are shown.
+export function selectChartTracks(items, { toTrack, findTrack, isPlayable, rankedBy = 'period' }) {
   return (items ?? [])
     .map((item) => {
       const mapped = toTrack(item)
       if (!mapped) return null
       const known = findTrack(mapped.id)
-      return { ...(known ?? mapped), playCount: Number(item.play_count) || 0, rank: item.rank }
+      const plays = rankedBy === 'total' ? item.total_play_count : item.play_count
+      return { ...(known ?? mapped), playCount: Number(plays) || 0, rank: item.rank }
     })
     .filter((track) => track && isPlayable(track.id))
 }
@@ -84,6 +86,18 @@ export function chartGenreOptions(taxonomy, tracks) {
     options.push({ id: String(track.genre).trim(), name: String(track.genre).trim() })
   }
   return options
+}
+
+// Genre chips for the Charts page from the chart API's `genres` (genres that have available
+// tracks; the server merges spellings such as "Soul-RnB" into "R&B / Soul"). The genre in the
+// address stays selectable while its chart loads or when it has no tracks.
+export function chartGenreChips(apiGenres, selected = '') {
+  const chips = (apiGenres ?? [])
+    .filter((genre) => genre?.id)
+    .map((genre) => ({ id: String(genre.id), name: String(genre.name || genre.id) }))
+  const wanted = String(selected ?? '').trim()
+  if (wanted && !chips.some((chip) => chip.id === wanted)) chips.push({ id: wanted, name: wanted })
+  return chips
 }
 
 // Home shows a page-level error only when every section that loads data has failed (021-FR-008).

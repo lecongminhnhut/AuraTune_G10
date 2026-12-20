@@ -2,6 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   allSectionsFailed,
+  chartGenreChips,
   chartGenreOptions,
   parseChartPeriod,
   selectAlbumTracks,
@@ -48,6 +49,26 @@ describe('selectChartTracks (024)', () => {
   test('leaves out unavailable tracks', () => {
     const items = [{ rank: 1, song_id: '3', play_count: 9 }, { rank: 2, song_id: '99', play_count: 5 }, { rank: 3, song_id: '4', play_count: 0 }]
     assert.deepEqual(selectChartTracks(items, { toTrack, findTrack, isPlayable }).map((track) => track.id), ['4'])
+  })
+
+  test('shows all-time plays when the chart fell back to them', () => {
+    const items = [{ rank: 1, song_id: '2', play_count: 0, total_play_count: 7 }, { rank: 2, song_id: '1', play_count: 0, total_play_count: 2 }]
+    assert.deepEqual(selectChartTracks(items, { toTrack, findTrack, isPlayable, rankedBy: 'total' }).map((track) => [track.id, track.playCount]), [['2', 7], ['1', 2]])
+    assert.deepEqual(selectChartTracks(items, { toTrack, findTrack, isPlayable, rankedBy: 'period' }).map((track) => track.playCount), [0, 0])
+  })
+})
+
+describe('chartGenreChips (024)', () => {
+  const apiGenres = [{ id: 'rnb', name: 'R&B / Soul', song_count: 4 }, { id: 'vinahouse', name: 'Vinahouse', song_count: 13 }, { id: '', name: 'bad' }]
+
+  test('offers only the genres the chart API lists, in its order', () => {
+    assert.deepEqual(chartGenreChips(apiGenres, 'rnb'), [{ id: 'rnb', name: 'R&B / Soul' }, { id: 'vinahouse', name: 'Vinahouse' }])
+    assert.deepEqual(chartGenreChips(apiGenres), [{ id: 'rnb', name: 'R&B / Soul' }, { id: 'vinahouse', name: 'Vinahouse' }])
+  })
+
+  test('keeps the genre from the address selectable before the list has loaded', () => {
+    assert.deepEqual(chartGenreChips([], 'Soul-RnB'), [{ id: 'Soul-RnB', name: 'Soul-RnB' }])
+    assert.deepEqual(chartGenreChips(undefined, ''), [])
   })
 })
 
