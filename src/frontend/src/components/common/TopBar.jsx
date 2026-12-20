@@ -28,8 +28,8 @@ export default function TopBar({ sidebarToggle, onOpenChat, chatOpen, onPlayTrac
 
       <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
         <button type="button" onClick={() => setSearchOpen(true)} aria-label="Mở tìm kiếm" aria-expanded={searchOpen} className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-200 transition hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 md:hidden"><Search size={18} aria-hidden="true" /></button>
-        {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" className="flex h-9 items-center gap-2 rounded-full border border-sky-300/20 bg-gradient-to-r from-sky-300/10 to-violet-300/10 px-3 text-xs font-semibold text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
-          <Sparkles size={16} aria-hidden="true" /> <span>AI Host</span><span className={`h-1.5 w-1.5 rounded-full ${store.aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+        {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" title="AuraTune AI Host" className="relative grid h-9 w-9 place-items-center rounded-full border border-sky-300/20 bg-gradient-to-r from-sky-300/10 to-violet-300/10 text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
+          <Sparkles size={16} aria-hidden="true" /><span aria-hidden="true" className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${store.aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
         </button>}
         {store.currentUser ? <UserMenu /> : (
           <>

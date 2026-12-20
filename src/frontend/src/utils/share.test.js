@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyLink, shareLink, shareMessage, trackSharePath } from './share.js'
+import { shareLink, shareMessage, trackSharePath } from './share.js'
 
 // Feature 046, User Story 1: share a track.
 const origin = 'https://auratune.example'
@@ -62,16 +62,10 @@ describe('shareLink (FR-002..FR-004)', () => {
     assert.equal(await shareLink('/x', 't', { origin, nav: fakeNavigator({ clipboardFails: true }).nav, doc: denied.doc }), 'copied')
     assert.deepEqual(denied.log, [`append ${origin}/x`, 'select', 'copy', 'remove', 'focus restored'])
     const missing = fakeDocument(true)
-    assert.equal(await copyLink('/y', { origin, nav: fakeNavigator({ clipboard: false }).nav, doc: missing.doc }), 'copied')
+    assert.equal(await shareLink('/y', 't', { origin, nav: fakeNavigator({ clipboard: false }).nav, doc: missing.doc }), 'copied')
     const refused = fakeDocument(false)
-    assert.equal(await copyLink('/y', { origin, nav: undefined, doc: refused.doc }), 'failed')
+    assert.equal(await shareLink('/y', 't', { origin, nav: undefined, doc: refused.doc }), 'failed')
     assert.deepEqual(refused.log.slice(-2), ['remove', 'focus restored'], 'the hidden field is always removed')
-  })
-
-  test('copyLink copies without opening a share sheet', async () => {
-    const { nav, calls } = fakeNavigator({ share: true })
-    assert.equal(await copyLink('/album/1', { origin, nav }), 'copied')
-    assert.deepEqual(calls.shared, [])
   })
 })
 
