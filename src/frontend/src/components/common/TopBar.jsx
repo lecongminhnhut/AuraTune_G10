@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BarChart3, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
+import { BarChart3, ChartNoAxesColumn, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
 import SemanticSearch from '../search/SemanticSearch.jsx'
@@ -80,6 +80,7 @@ function UserMenu() {
     { label: 'Nghệ sĩ đang theo dõi', icon: Users, href: '/following' },
     { label: 'Lịch sử & thống kê', icon: BarChart3, href: '/history' },
     { label: 'Cài đặt tài khoản', icon: Settings, href: '/settings/account' },
+    user.role === 'artist' && { label: 'Bảng điều khiển nghệ sĩ', icon: ChartNoAxesColumn, href: '/studio/dashboard' },
     user.role === 'artist' && { label: 'Artist Studio', icon: Mic2, href: '/studio' },
     user.role === 'admin' && { label: 'Quản trị', icon: LayoutDashboard, href: '/admin' },
   ].filter(Boolean)
