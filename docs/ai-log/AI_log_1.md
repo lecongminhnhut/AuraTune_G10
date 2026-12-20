@@ -62,6 +62,11 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
 | 57  | 2026-12-16 | Sửa lỗi còn mở ở PR #95 và #96                                                                                                            | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent |
 | 58  | 2026-12-16 | Sửa 26 mục QA và chạy lại hai ca kiểm thử tích hợp                                                                                        | 01–06, 08–09, 12                                  |
+| 59  | 2026-12-20 | Cập nhật ảnh bài hát, album và nghệ sĩ trên Supabase                                                                                      | 02 – Home Dashboard, 08 – Album Interaction, 09 – Artist Profile & Studio |
+| 60  | 2026-12-20 | Đối chiếu nghệ sĩ chính và feat cho 147 bài hát                                                                                           | 03 – Search, 04 – Music Player, 09 – Artist Profile & Studio |
+| 61  | 2026-12-20 | Sửa biểu tượng trắng chồng lên ảnh bìa                                                                                                    | 02 – Home Dashboard, 04 – Music Player, 08 – Album Interaction |
+| 62  | 2026-12-20 | Đồng bộ nghệ danh và tách bài đơn khỏi album                                                                                              | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 08 – Album Interaction, 09 – Artist Profile & Studio |
+| 63  | 2026-12-20 | Hoàn thiện danh sách bài hát trên trang nghệ sĩ                                                                                           | 04 – Music Player, 05 – Queue Management, 08 – Album Interaction, 09 – Artist Profile & Studio |
 
 ---
 
@@ -7754,3 +7759,333 @@ Khi bàn giao, trả một bảng đủ các mã QA-01 đến QA-26, KT-01 và K
 - [x] Hai phiên Playwright dùng PostgreSQL thử để mời, xem danh sách sau reload, thêm, xóa, sắp xếp và gỡ quyền cộng tác. Fixture lời đồng bộ đã thử lưu LRC và JSON, chuyển dòng khi phát, tua và bấm dòng. Đã kiểm tra bộ lọc AI với ba trạng thái đã duyệt đạt, đã duyệt không đạt và chưa có dữ liệu duyệt.
 - [x] KT-01 tái hiện HTTP 500 khi thiếu FFprobe. Khi đủ hai công cụ, bản gốc đã trả 404 cho album vắng. Lượt chạy lại xác nhận 404, upload hợp lệ ghi một bản và stream trả 206. KT-02 tái hiện assertion cũ rồi kiểm tra hồ sơ vẫn hiện khi cả ba nguồn nội dung lỗi và từng mục tải lại thành công.
 - [x] Kiểm tra `git diff --check`. Migration 013 cho dữ liệu lọc và migration 020 cho credit chỉ được chạy trong cơ sở dữ liệu thử. Danh mục thật đã có credit của nghệ sĩ `7` cho các bài `22`, `23` và `45`. [Migration lọc](../../src/database/migrations/013_catalog_workflow_filters.sql) · [Migration credit](../../src/database/migrations/020_public_song_credits.sql)
+
+---
+
+## Mục 59: Cập nhật ảnh bài hát, album và nghệ sĩ trên Supabase
+
+| Trường                   | Nội dung                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 08 – Album Interaction, 09 – Artist Profile & Studio        |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                       |
+| Mục đích                 | Đọc link_anh_supabase.pdf và gán đúng ảnh cho các bản ghi hiện có trong catalog. |
+
+### Prompt đã dùng (trích đoạn)
+
+```text
+Hãy cập nhật link ảnh cho các bài hát, album và nghệ sĩ trong dự án Supabase của tôi, dựa trên file PDF đính kèm.
+
+Hãy thực hiện cập nhật qua kết nối Supabase hiện có và kiểm tra kết quả sau khi ghi.
+
+NGUỒN DỮ LIỆU
+
+PDF có 165 mục:
+- 147 bài hát → link ảnh bìa.
+- 1 album “7 SINS — Thất Hình Đại Tội” → link bìa album.
+- 17 nghệ sĩ → link ảnh nghệ sĩ.
+
+Các mục được chia theo folder Dang, Hoang, Huy, Khoa và Nhut. Tên folder dùng để phân nhóm; tên nghệ sĩ cần lấy từ từng dòng trong phần NGHỆ SĨ.
+
+Ảnh đã có trên Cloudinary. Hãy lưu nguyên URL HTTPS trong PDF vào trường ảnh tương ứng của Supabase.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex đọc đủ tám trang của `link_anh_supabase.pdf`, đối chiếu tên và quan hệ để xác định ID trên Supabase. Tên trong phần NGHỆ SĨ được dùng để ghép ảnh nghệ sĩ.
+- Ghi URL Cloudinary theo khóa chính vào `image_url` của bài hát, album hoặc nghệ sĩ. Bảng đối chiếu lưu URL cũ và URL mới để có thể kiểm tra hoặc hoàn tác.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                        | Quyết định      | Lý do                                                                                              |
+| --------------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| Danh sách đối chiếu theo ID | Dùng            | Mỗi mục ghi đúng loại bản ghi và trường ảnh cần sửa. Bản ghi có URL đúng được ghi nhận là đã đúng. |
+| URL ảnh Cloudinary          | Dùng nguyên URL | Giữ đoạn `/v.../` và đường dẫn trong PDF, kể cả ảnh bìa Hầu Vương.                                 |
+
+### Cách kiểm chứng
+
+- [x] Đọc lại trên Supabase qua kết nối đã dùng để ghi. Cả 165 mục khớp PDF, gồm 147 bài hát, album Thất Hình Đại Tội và 17 nghệ sĩ.
+
+---
+
+## Mục 60: Đối chiếu nghệ sĩ chính và feat cho 147 bài hát
+
+| Trường                   | Nội dung                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                  |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                           |
+| Nhóm tính năng liên quan | 03 – Search, 04 – Music Player, 09 – Artist Profile & Studio                                |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                  |
+| Mục đích                 | Gán credit từ bảng nguồn cho bài hát đã có trên Supabase và hiển thị đúng nghệ sĩ trên web. |
+
+### Prompt đã dùng
+
+```text
+Đọc song/ và Hãy dùng bảng đối chiếu nghệ sĩ/bài hát đính kèm làm nguồn chuẩn để kiểm tra và gán nghệ sĩ trong Supabase.
+
+Phạm vi: 147 bài, 17 nghệ sĩ; 3 bài feat. Dang 10 bài và Huy 100 bài đã được người dùng xác nhận gán theo tên folder. Meo thuộc Euphoria và Giữ tôi lại thuộc NO cũng đã được xác nhận. Không cần hỏi lại bốn quy ước này.
+
+Đọc schema hiện tại, tìm đúng bảng bài hát/nghệ sĩ và khóa chính. Ghép theo title/title_aliases kết hợp metadata nguồn để xác định duy nhất. Lấy main_artist_name làm nghệ sĩ chính, featured_artist_names làm nghệ sĩ feat. Nếu cần thêm cột feat, dùng featured_artist_id nullable có kiểu dữ liệu và khóa ngoại phù hợp với bảng nghệ sĩ hiện có. Chỉ cập nhật theo khóa chính Supabase thật; ID Drive trong file là chứng cứ đối chiếu, không dùng làm ID Supabase.
+
+Ba bài feat: Đông Về = nhien feat. Yan; Sói = nhien feat. Yan; Trái Cấm = Yan feat. nhien. Yan có 13 bài hát chính và góp giọng ở 2 bài; nhien có 2 bài hát chính và góp giọng ở 1 bài.
+
+Giữ tên bài và dữ liệu không liên quan. Các biến thể như Xoadauvet/qoaduvet, Vẫn Bước/vẫn bước tới, Mưa Qua Rồi/Nếu Ngày Mai Mình Xa Nhau, The Corner Table/The Corner Table (Midnight Lounge), và tên album 7 SINS/Thất Hình Đại Tội là đầu mối đối chiếu được ghi trong file; không tạo bản ghi trùng hoặc tự sửa tên.
+
+Với các mục ghép duy nhất, lưu giá trị cũ rồi thực hiện cập nhật. Mục còn nhiều ứng viên hoặc chưa có bản ghi thì báo riêng. Đọc lại sau khi ghi; báo số bài đúng nghệ sĩ chính, đúng feat, đã đúng từ trước và còn lỗi. Không báo hoàn tất nếu chỉ mới tạo SQL . Một lỗi cần fix là tên nghe sĩ trên web vẫn chưa hiện đúng
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex đối chiếu 147 bài với 17 nghệ sĩ trong bảng nguồn. Các tên biến thể và ID Drive hỗ trợ tìm bản ghi. Thao tác ghi dùng ID Supabase.
+- Migration 021 thêm `songs.featured_artist_id` kiểu `bigint`, cho phép `NULL` và tham chiếu `artists.artist_id`. Migration 022 trả credit theo vai trò để ứng dụng đọc nghệ sĩ chính và feat từ cùng một nguồn.
+- Đông Về và Sói có credit nhien feat. Yan. Trái Cấm có credit Yan feat. nhien. Yan dùng ID `10`, nhien dùng ID `11`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                    | Quyết định | Lý do                                                                                    |
+| ----------------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| Bảng đối chiếu bài hát  | Dùng       | Giữ nguyên các quy ước về Dang, Huy, Meo và Giữ tôi lại do người dùng xác nhận.          |
+| Khóa ngoại nghệ sĩ feat | Bổ sung    | Cột này nhận ID nghệ sĩ đã có. Ba bài trong yêu cầu được gán theo vai trò đã chốt.       |
+| Credit trên web         | Chỉnh sửa  | Giữ thứ tự nghệ sĩ chính trước feat. Tên có liên kết khi hồ sơ của nghệ sĩ đó công khai. |
+
+### Cách kiểm chứng
+
+- [x] Đọc lại credit chính của 147 bài và ba credit feat trên Supabase. Đếm được 13 bài chính và 2 lượt feat của Yan, 2 bài chính và 1 lượt feat của nhien.
+- [x] Kiểm tra quan hệ theo khóa chính và đối chiếu với tài liệu nguồn. [Bảng đối chiếu PDF](../../song/Doi_Chieu_Nghe_Si_Bai_Hat.pdf) · [Mapping JSON](../../song/Artist_Song_Mapping_2026-12-20.json)
+- [x] Đã áp dụng migration trên Supabase. [Cột feat](../../src/database/migrations/021_song_featured_artist.sql) · [Truy vấn credit](../../src/database/migrations/022_catalog_song_artist_roles.sql)
+
+---
+
+## Mục 61: Sửa biểu tượng trắng chồng lên ảnh bìa
+
+| Trường                   | Nội dung                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                  |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                           |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 04 – Music Player, 08 – Album Interaction                              |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                  |
+| Mục đích                 | Tìm lớp tạo hình tròn trắng và sửa ở component dùng chung cho thẻ bài, album và trình phát. |
+
+### Prompt đã dùng
+
+```text
+Hãy sửa lỗi biểu tượng/logo màu trắng đang chồng lên giữa các ảnh bìa trong ứng dụng, theo ảnh chụp màn hình đính kèm.
+
+BIỂU TƯỢNG CẦN XỬ LÝ
+Một hình tròn trắng, nửa trên là vòng rỗng và nửa dưới đặc, đang che nhân vật hoặc chữ trên ảnh bìa. Nó xuất hiện ở thẻ bài hát, ảnh bìa lớn trong trình phát và mini player.
+
+Ảnh bìa gốc của Đánh Mất và Quá Đã đã được kiểm tra và không chứa biểu tượng này.
+
+YÊU CẦU THỰC HIỆN
+
+1. Xác định nguồn của biểu tượng
+- Kiểm tra URL ảnh thực tế đang được render, gồm img.currentSrc hoặc background-image.
+- Đối chiếu với URL ảnh gốc trong Supabase/Cloudinary.
+- Kiểm tra component ảnh bìa, các phần tử absolute, SVG/icon, pseudo-element ::before/::after và lớp placeholder/loading.
+- Xác định chính xác thành phần hoặc bước xử lý ảnh nào đang chèn biểu tượng.
+
+2. Sửa tại đúng nơi phát sinh
+- Nếu là lớp phủ của giao diện, gỡ thành phần tạo biểu tượng khỏi component ảnh bìa dùng chung.
+- Nếu là placeholder/loading còn hiển thị sau khi ảnh đã tải, sửa trạng thái tải ảnh để lớp này kết thúc đúng lúc. Hiển thị fallback khi ảnh thực sự tải lỗi.
+- Nếu URL đang áp dụng transformation chèn logo, chuyển sang URL ảnh gốc tương ứng hoặc bỏ riêng transformation đó.
+- Áp dụng cho toàn bộ nơi dùng component ảnh bìa: danh sách bài hát, thẻ gợi ý, trang album, trình phát lớn và mini player.
+
+3. Kết quả cần đạt
+- Ảnh bìa hiển thị sạch, rõ, đầy đủ nhân vật, tên bài và tên nghệ sĩ.
+- Giữ chất lượng, màu sắc và bố cục của ảnh gốc.
+- Các nút phát nhạc, điều khiển trình phát, nhãn “GỢI Ý” và phần trang trí đĩa vinyl vẫn hoạt động, hiển thị đúng.
+- Giới hạn thay đổi vào biểu tượng chồng lên bìa và nguyên nhân gây ra nó; tránh áp dụng CSS ẩn SVG/icon trên toàn ứng dụng.
+
+4. Kiểm tra sau khi sửa
+- Kiểm tra các bài Quá Đã, THE DEMON, Tại Sao, Đánh Mất và 67 An Giang.
+- Kiểm tra ở trạng thái bình thường, hover, đang phát và sau khi tải lại trang.
+- Kiểm tra cả desktop và mobile.
+- Xác nhận ảnh không còn biểu tượng trắng và thao tác phát nhạc vẫn hoạt động.
+
+Hãy thực hiện sửa code, chạy kiểm tra phù hợp và cung cấp ảnh chụp giao diện sau khi sửa. Báo ngắn gọn nguyên nhân, component/file đã sửa và kết quả kiểm tra.
+```
+
+### Tóm tắt phản hồi của AI
+
+- `CoverArt.jsx` vẽ họa tiết dự phòng `cover-motif` phía trên thẻ `<img>`. Biểu tượng vì thế che cả ảnh Cloudinary đã tải thành công.
+- Codex sửa component để chỉ vẽ họa tiết khi thiếu URL hoặc ảnh tải lỗi. Nhãn GỢI Ý, nút phát và phần vinyl dùng các lớp giao diện riêng.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                         | Quyết định   | Lý do                                                                                           |
+| ---------------------------- | ------------ | ----------------------------------------------------------------------------------------------- |
+| Lớp ảnh và họa tiết dự phòng | Chỉnh sửa    | Tách hai trường hợp hiển thị trong component dùng chung. Đổi URL sẽ đặt lại trạng thái lỗi ảnh. |
+| Ảnh Cloudinary               | Dùng URL gốc | Lỗi nằm ở lớp giao diện nên file ảnh và URL giữ theo catalog.                                   |
+
+### Cách kiểm chứng
+
+- [x] Chạy ba ca trong `CoverArt.test.jsx` cho ảnh có URL, ảnh thiếu và thẻ gợi ý. Khung ảnh thật không còn `cover-motif`. Ca thẻ gợi ý vẫn tìm thấy nhãn và nút phát.
+- [x] Kiểm tra ảnh album, trình phát lớn và mini player trên desktop và mobile. [Trình phát desktop](../test/cover-art-fix/desktop-player.png) · [Trình phát mobile](../test/cover-art-fix/mobile-player.png) · [Album và mini player](../test/cover-art-fix/mobile-album-mini.png)
+
+---
+
+## Mục 62: Đồng bộ nghệ danh và tách bài đơn khỏi album
+
+| Trường                   | Nội dung                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                                |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                         |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 08 – Album Interaction, 09 – Artist Profile & Studio |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                |
+| Mục đích                 | Đồng bộ Yan và nhien theo artist ID, sửa quan hệ album theo Drive và kiểm tra cả năm nhóm trên web.       |
+
+### Prompt đã dùng (trích đoạn)
+
+```text
+TÊN CHÍNH XÁC CẦN HIỂN THỊ
+- Nghệ sĩ đang mang tên “Lê Công Minh Nhựt” → Yan.
+- Nghệ sĩ đang mang tên “LCM.Nhựtt” → nhien.
+- Yan viết hoa chữ Y; nhien viết thường toàn bộ.
+
+MỤC TIÊU
+Mỗi nghệ sĩ có một tên hiển thị thống nhất, được lấy từ nguồn dữ liệu chung theo artist ID. Trang chi tiết trong ảnh phải hiển thị tiêu đề lớn “Yan”.
+
+QUY TẮC DỮ LIỆU
+- Bài đơn phải có album_id = NULL, hoặc trường liên kết album tương ứng trong schema thực tế.
+- Dùng giá trị NULL thật của database.
+- Bài thực sự thuộc album phải liên kết đúng album đó.
+- Xác định quan hệ album từ Drive và file mapping đã cung cấp. Tên nghệ sĩ hoặc tên folder người quản lý không phải căn cứ để gom các bài vào một album.
+
+Album “Thất Hình Đại Tội”, còn được gọi là “7 SINS”, thuộc Yan và gồm đúng 7 bài theo thứ tự:
+1. Hầu Vương
+2. Trái Cấm
+3. Tôi Muốn Nhiều Hơn Nữa
+4. Món Chính
+5. Tại Sao
+6. THE DEMON
+7. Quá Đã
+
+Các bài sau là bài đơn và phải có album_id = NULL:
+- 67 An Giang
+- emkhongbietdau
+- Giả Vờ
+- Gương
+- Kẻ Khờ
+- Đánh Mất
+- Sói
+- Đông Về
+
+kiểm tra toàn web chứ không phải chỉ folder Nhut nha
+```
+
+### Tóm tắt phản hồi của AI
+
+- `artists.name` còn tên cũ, còn truy vấn credit từng ưu tiên `users.display_name`. Codex sửa hai bản ghi hiện có thành Yan (`10`) và nhien (`11`), rồi dùng `artists.name` làm tên hiển thị chung. AppStore tải lại metadata bài sau khi reload.
+- Đã cập nhật 120 bài. Gỡ 112 liên kết album sai, liên kết Beyond the Sky với Open Horizons theo metadata Drive và ghi thứ tự cho bảy bài của 7 SINS. Năm bộ sưu tập rỗng được gỡ khỏi danh mục công khai.
+- Đã xác nhận nghệ sĩ của Midnight Stories là Aura Midnight và của Những Mùa Đi Qua là Mộc Vân. Open Horizons được tạo cho Neon Meridian. Trong 147 bài, 137 bài có `album_id = NULL` và 10 bài thuộc album.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                    | Quyết định | Lý do                                                                                                                              |
+| ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Tên hiển thị và cache   | Chỉnh sửa  | Dùng cùng artist ID qua hồ sơ, tìm kiếm, credit và trình phát. Metadata bài tải lại qua API thay cho bản lưu cũ trong trình duyệt. |
+| Quan hệ bài và album    | Chỉnh sửa  | Dùng metadata Drive để gán album. Giữ tám bài đơn nhóm Nhut với `NULL` thật và bảy bài của 7 SINS trong album ID `12`.             |
+| Danh sách bài công khai | Chỉnh sửa  | Khám phá vẫn hiện metadata khi bài chưa có nguồn âm thanh. Trình phát chỉ nhận bài có thể phát.                                    |
+
+### Cách kiểm chứng
+
+- [x] Đọc lại đủ 147 bài trên Supabase. Đối chiếu cả năm nhóm Dang (10 bài), Hoang (8), Huy (100), Khoa (14) và Nhut (15). Giữ credit feat, khóa chính và ảnh đã gán.
+- [x] Kiểm tra bảng xếp hạng, tìm kiếm, playlist, hồ sơ và Khám phá trên Chromium desktop và mobile. Mỗi nhóm có ít nhất một mẫu stream trả HTTP `206`. Trong phạm vi 147 bài, 121 bài thiếu URL âm thanh vẫn hiện metadata.
+- [x] Kiểm tra 7 SINS trả bảy bài đúng thứ tự, tám bài đơn nhóm Nhut mang `NULL` và hai nghệ danh hiện đúng qua tải lại. [Migration 023](../../src/database/migrations/023_artist_names_and_album_track_order.sql) · [Ảnh kiểm tra](../test/artist-names-and-singles/)
+
+---
+
+## Mục 63: Hoàn thiện danh sách bài hát trên trang nghệ sĩ
+
+| Trường                   | Nội dung                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                     |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                              |
+| Nhóm tính năng liên quan | 04 – Music Player, 05 – Queue Management, 08 – Album Interaction, 09 – Artist Profile & Studio |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                     |
+| Mục đích                 | Sửa danh sách Bài hát nổi bật và kiểm tra phát nhạc từ hồ sơ Yan, nhien.                       |
+
+### Prompt đã dùng
+
+```text
+BỔ SUNG: HOÀN THIỆN TRANG NGHỆ SĨ VỚI DANH SÁCH BÀI HÁT LẤY CẢM HỨNG TỪ SPOTIFY
+
+Hiện mục “Bài hát nổi bật” đang hiện “Chưa có nội dung” dù nghệ sĩ có bài hát trong database. Hãy sửa dữ liệu/truy vấn liên quan và hoàn thiện giao diện bằng dữ liệu thật từ Supabase.
+
+1. TRUY VẤN ĐÚNG BÀI CỦA NGHỆ SĨ
+
+- Xác định đúng artist ID của trang đang mở và quan hệ của ID này với các bài hát.
+- Lấy các bài nghệ sĩ tham gia với vai trò chính hoặc feat, theo schema thực tế và bảng mapping đã cung cấp.
+- Loại bỏ bản ghi trùng nếu một bài xuất hiện qua nhiều quan hệ.
+- Bài có album_id = NULL vẫn phải nằm trong kết quả.
+- Kiểm tra join/filter với bảng album để bài đơn không bị loại khỏi danh sách.
+- Phân biệt rõ đang tải, lỗi truy vấn và kết quả thực sự không có bài. Xử lý lỗi truy vấn đúng nguyên nhân, không biến lỗi thành danh sách rỗng.
+
+2. GIAO DIỆN “BÀI HÁT NỔI BẬT”
+
+Thiết kế danh sách gọn, lấy cảm hứng từ Spotify và dùng theme đen/tím hiện tại của AuraTune.
+
+Mỗi dòng gồm:
+- Số thứ tự; khi hover trên desktop có thể chuyển thành nút Play.
+- Ảnh bìa vuông khoảng 48 × 48 px.
+- Tên bài hát.
+- Credit nghệ sĩ chính và feat khi có.
+- Số lượt nghe thực tế.
+- Thời lượng định dạng mm:ss.
+- Nút lưu bài và menu thao tác nếu ứng dụng đã hỗ trợ.
+
+Hiển thị mặc định 5 bài, có nút “Xem thêm” để mở rộng danh sách và “Thu gọn” để quay lại.
+
+Sắp xếp theo lượt nghe giảm dần. Khi các bài có cùng lượt nghe hoặc đều chưa có lượt nghe, dùng tiêu chí phụ ổn định như ngày phát hành/ngày tạo và ID.
+
+Giá trị chưa có dữ liệu phải được thể hiện đúng trạng thái; không tự tạo lượt nghe hoặc thời lượng.
+
+3. TÍCH HỢP PHÁT NHẠC
+
+- Bấm nút Play phải phát đúng bài bằng trình phát chung hiện có.
+- Đồng bộ bài đang phát, trạng thái play/pause và hàng đợi giữa danh sách, player lớn và mini player.
+- Đánh dấu rõ dòng bài đang phát.
+- Các nút lưu/menu hoạt động riêng, không vô tình kích hoạt phát nhạc.
+- Trên mobile, ưu tiên ảnh bìa, tên bài, thời lượng và thao tác phát; có thể ẩn cột lượt nghe để giữ bố cục gọn.
+
+4. HOÀN THIỆN CÁC KHỐI BÊN DƯỚI
+
+- Mục Album hiển thị dạng thẻ có ảnh bìa, tên album và thông tin thực tế đang có.
+- Chỉ đưa vào đây các album đã được đối chiếu đúng với dữ liệu nguồn.
+- Bài đơn tiếp tục có album_id = NULL và vẫn xuất hiện trong danh sách bài hát của nghệ sĩ.
+- Kiểm tra “Yan Hip-Hop & Rap Collection” trong ảnh: nếu đây là album được tạo để gom các bài đơn, áp dụng yêu cầu tách bài đơn đã nêu trước đó.
+- Mục Playlist liên quan sử dụng playlist thật. Ẩn khối này khi chưa có dữ liệu phù hợp.
+- Dùng skeleton khi đang tải dữ liệu.
+
+5. KIỂM TRA SAU KHI SỬA
+
+- Kiểm tra trang Yan và nhien bằng dữ liệu thật.
+- Xác nhận tập bài của Yan có Đánh Mất dù bài này không thuộc album.
+- Xác nhận tập bài của nhien có Đông Về và Sói, cùng credit feat đúng.
+- Kiểm tra sắp xếp, Xem thêm/Thu gọn, phát nhạc, chuyển bài và tải lại trang.
+- Kiểm tra desktop và mobile.
+
+Hãy thực hiện sửa code và truy vấn cần thiết, chạy kiểm tra phù hợp, rồi gửi ảnh chụp trang nghệ sĩ đã có danh sách bài hát hoạt động. Báo rõ nguyên nhân khiến danh sách trước đó bị trống.
+```
+
+### Tóm tắt phản hồi của AI
+
+- `artist_profile_content` áp điều kiện phát trước khi liệt kê, nên trả rỗng cho Yan và nhien khi cờ phát bài do nghệ sĩ quản lý đang tắt. Migration 024 thêm `artist_profile_tracks` để lấy bài theo credit chính hoặc feat và vẫn giữ các bài có `album_id = NULL`.
+- Truy vấn gộp các credit cùng bài, đếm lượt nghe từ `listening_history` và dùng ngày phát hành cùng ID để xếp các bài đồng hạng. Danh sách lấy năm bài đầu, có Xem thêm và Thu gọn, đồng thời đánh dấu đúng bài đang phát.
+- Trang Yan trả 15 bài, với Đánh Mất trong năm bài đầu. Trang nhien trả Sói, Trái Cấm và Đông Về. Khối Album của Yan hiện Thất Hình Đại Tội. Khối playlist ẩn khi Supabase trả về danh sách rỗng.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                     | Quyết định          | Lý do                                                                                                                                                                     |
+| ------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Danh sách và thẻ album   | Chỉnh sửa           | Dùng dòng bài và thẻ album sẵn có, bổ sung ảnh bìa 48 px, credit, thời lượng và lượt nghe từ API.                                                                         |
+| Kiểm tra khả năng phát   | Tách truy vấn       | Kiểm tra lại trạng thái qua `?view=playback` và thử lại một lần khi lỗi tạm thời. Trang nghệ sĩ dùng metadata của danh sách để xếp hàng chờ khi API catalog chung bị lỗi. |
+| Bài thiếu nguồn âm thanh | Giữ trong danh sách | Đông Về, emkhongbietdau, Gương và Giả Vờ hiện Chưa thể phát. Credit và thời lượng có trong Supabase vẫn được hiển thị.                                                    |
+
+### Cách kiểm chứng
+
+- [x] Chạy thử SQL trên PostgreSQL cục bộ bằng PGlite để kiểm tra credit trùng, bài feat, bài đơn, thứ tự và quyền thực thi. Áp dụng migration rồi đọc lại 15 bài của Yan và 3 bài của nhien từ Supabase thật. [Migration 024](../../src/database/migrations/024_artist_profile_track_list.sql)
+- [x] Dùng Chromium desktop và mobile để mở rộng, thu gọn và tải lại trang. Phát THE DEMON, chuyển sang Đánh Mất, rồi kiểm tra Sói trên trang nhien. Đối chiếu bài đang phát, thao tác tạm dừng, phát tiếp và thứ tự hàng chờ.
+- [x] Mô phỏng HTTP `503` để kiểm tra skeleton, trạng thái lỗi và nút Thử lại. Ca riêng xác nhận danh sách rỗng chỉ hiện sau phản hồi thành công, trang nghệ sĩ vẫn phát được khi catalog chung lỗi và nút lưu của khách chuyển đến đăng nhập mà không phát bài.
+- [x] Chạy các ca kiểm thử backend, frontend liên quan và build Vite. [Yan desktop](../test/artist-track-list/yan-desktop.png) · [Yan mobile](../test/artist-track-list/yan-mobile.png) · [nhien desktop](../test/artist-track-list/nhien-desktop.png) · [nhien mobile](../test/artist-track-list/nhien-mobile.png)
