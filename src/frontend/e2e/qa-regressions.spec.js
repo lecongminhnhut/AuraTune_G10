@@ -272,8 +272,11 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1366, height: 768 
     await openSong.press('Enter')
     await minimize(page).waitFor()
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Thu nhỏ trình phát')
+    // Desktop Now Playing puts the navigation toggle before Minimize; on phones the focus trap wraps to Volume.
+    const desktop = viewport.width >= 1024
     await page.keyboard.press('Shift+Tab')
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Âm lượng')
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), desktop ? 'Ẩn thanh điều hướng' : 'Âm lượng')
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#full-screen-player'))), true)
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Thu nhỏ trình phát')
     await page.keyboard.press('Escape')
@@ -389,7 +392,7 @@ test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) =
   await lyricsStarted.promise
   await minimize(page).click()
   await titleButton(page, 'Mình Từng Là Bình Yên').click()
-  await player.getByText('Đây là bài hát không lời.').waitFor()
+  await player.getByText('Bài hát này chưa có lời.').waitFor()
   delayedLyrics.resolve()
   assert.equal(await player.getByText('Lời đến muộn').count(), 0)
   state.lyrics.set('45', { synced: [], plain: 'Lời mới cho bài từng bỏ trống' })

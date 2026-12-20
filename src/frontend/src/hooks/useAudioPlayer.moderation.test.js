@@ -63,21 +63,40 @@ test('real queue engine bounds unavailable skips and stops without playing denie
   let checks=0;const f=fixture(t,async()=>{checks++;return false;},{repeatMode:'all'});
   f.engine.actions.playTrack(f.tracks[0],{queue:f.tracks});await settle();assert.equal(f.plays(),0);assert.equal(checks,2);assert.equal(f.refs.stateRef.current.isPlaying,false);assert.equal(f.status(),'error');assert.match(f.error(),/không khả dụng/);
 });
-test('resume uses buffered audio immediately and retry checks eligibility again', async t => {
+test('resume re-checks eligibility, then reuses the buffered audio; retry checks again', async t => {
   let checks = 0
   const {engine, tracks, plays} = fixture(t, async () => { checks++; return true })
   engine.actions.playTrack(tracks[0], {queue: tracks})
   await settle()
+  const src = engine.audio.src
   engine.audio.currentTime = 12.75
   engine.actions.togglePlayback()
   assert.equal(engine.audio.paused, true)
   engine.actions.togglePlayback()
+  assert.equal(checks, 2)
+  await settle()
   assert.equal(plays(), 2)
+  assert.equal(engine.audio.src, src)
   assert.equal(engine.audio.currentTime, 12.75)
-  assert.equal(checks, 1)
   engine.actions.retry()
   await settle()
-  assert.equal(checks, 2)
+  assert.equal(checks, 3)
+})
+
+test('resume after the song was restricted in another session does not play the cached buffer', async t => {
+  let restricted = false
+  const f = fixture(t, async track => !(restricted && track.id === '2'))
+  f.engine.actions.playTrack(f.tracks[0], {queue: [f.tracks[0]]})
+  await settle()
+  assert.equal(f.plays(), 1)
+  f.engine.actions.togglePlayback()
+  restricted = true
+  f.engine.actions.togglePlayback()
+  await settle()
+  assert.equal(f.plays(), 1)
+  assert.equal(f.engine.audio.paused, true)
+  assert.equal(f.refs.stateRef.current.isPlaying, false)
+  assert.match(f.error(), /không khả dụng/)
 })
 
 test('late eligibility responses cannot restart a paused or replaced playback intent',async t=>{

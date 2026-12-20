@@ -120,13 +120,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     if (!audio || !changedPlayback && !forceMedia) return
 
     if (next.isPlaying && next.track?.id) {
-      // A paused, already verified media session can resume synchronously.
+      // A paused media session keeps its buffer, but every new playback intent (including a
+      // resume) re-checks eligibility first: the tab's catalog can be stale after moderation.
       const canResume = !previous.isPlaying && !keyChanged && !forceMedia &&
         loadedKeyRef.current === sessionKey(next) && !audio.error && !audio.ended &&
         audio.readyState >= 2 && optionsRef.current.isPlayable(next.track.id)
       const newStart = (!previous.isPlaying && !canResume) || keyChanged || forceMedia ||
         loadedKeyRef.current !== sessionKey(next)
-      if(newStart&&!eligibilityChecked) {
+      if((newStart||canResume)&&!eligibilityChecked) {
         if(!audio.paused){ignorePauseUntilRef.current=performance.now()+1000;audio.pause()}
         const generation=next.generation
         setStatus('loading')

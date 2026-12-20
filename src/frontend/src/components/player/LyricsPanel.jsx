@@ -9,7 +9,7 @@ import useSyncedLyrics from '../../hooks/useSyncedLyrics.js'
 //   luôn được đưa về giữa khung, dòng đã qua và sắp tới mờ hơn; chạm một dòng để tua tới đó và phát
 //   tiếp (FR-002..005, FR-012). Người nghe tự cuộn thì tạm ngưng tự cuộn vài giây.
 // - Chỉ có lời thường: hiển thị nguyên văn, không nhấn mạnh (FR-006).
-// - Không có lời: hiển thị thông báo, nhạc vẫn phát (FR-007, FR-008).
+// - Không có lời: báo chưa có lời (hoặc nhạc không lời khi catalog xác nhận), nhạc vẫn phát (FR-007, FR-008).
 // - Catalog songs load their lyrics from the backend (T031): `status` is 'loading' or 'error' meanwhile.
 export default function LyricsPanel({ track, elapsed, onSeekLine, status = 'ready', onRetry, active = true, isPlaying = false, readPosition, subscribePosition }) {
   const synced = Array.isArray(track.lyrics) && track.lyrics.length ? track.lyrics : null
@@ -55,11 +55,16 @@ export default function LyricsPanel({ track, elapsed, onSeekLine, status = 'read
     )
   }
 
-  // Bài trong kho không có lời là nhạc không lời (instrumental), không phải bài thiếu dữ liệu.
+  // Empty lyrics data only means no lyrics are stored yet; call it instrumental only when the catalog says so.
+  const instrumental = track.instrumental === true || track.filterEvidence?.instrumental === true
   return (
     <div className="now-playing-lyrics text-center" role="status">
-      <p className="mx-auto max-w-[360px] text-[19px] font-semibold leading-[1.35] tracking-[-0.02em] text-white/85 lg:text-[22px]">Đây là bài hát không lời.</p>
-      <p className="mt-2.5 text-[14px] leading-6 text-white/45">Cứ thả mình theo giai điệu nhé.</p>
+      <p className="mx-auto max-w-[360px] text-[19px] font-semibold leading-[1.35] tracking-[-0.02em] text-white/85 lg:text-[22px]">
+        {instrumental ? 'Đây là bài hát không lời.' : 'Bài hát này chưa có lời.'}
+      </p>
+      <p className="mt-2.5 text-[14px] leading-6 text-white/45">
+        {instrumental ? 'Cứ thả mình theo giai điệu nhé.' : 'Nhạc vẫn tiếp tục phát.'}
+      </p>
     </div>
   )
 }
