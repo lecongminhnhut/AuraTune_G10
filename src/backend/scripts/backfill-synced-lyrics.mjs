@@ -1,19 +1,50 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import { parseLyrics } from '../utils/lyrics.js'
+import { parseDurationSeconds } from '../repositories/songRepository.js'
 
 const normalize = value => String(value ?? '').normalize('NFC').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const valid = text => parseLyrics(text).synced.some(line => /[\p{L}\p{N}]/u.test(line.text))
+const words = text => new Set(normalize(text).split(' ').filter(Boolean))
 
-export function match(song, results) {
+// Share of words two lyric texts have in common (Dice coefficient on word sets, 0..1).
+export function lyricOverlap(a, b) {
+  const left = words(a), right = words(b)
+  if (!left.size || !right.size) return 0
+  let common = 0
+  for (const word of left) if (right.has(word)) common++
+  return (2 * common) / (left.size + right.size)
+}
+
+export const MIN_LYRIC_OVERLAP = 0.6
+
+// Choose one LRCLIB record, or explain why none is safe to write. A record must match title and
+// artist, sit within 5 s of the catalog duration, not name a different album, and carry the same
+// words as the lyrics already stored. Records from different albums or with different words and no
+// album match are ambiguous and skipped.
+export function pick(song, results) {
   const difference = item => song.duration ? Math.abs(Number(item.duration) - song.duration) : 0
-  return results.filter(item => item && !item.instrumental && typeof item.syncedLyrics === 'string'
+  const sameAlbum = item => Boolean(song.album && item.albumName) && normalize(item.albumName) === normalize(song.album)
+  const candidates = results.filter(item => item && !item.instrumental && typeof item.syncedLyrics === 'string'
     && normalize(item.trackName) === normalize(song.title)
     && normalize(item.artistName) === normalize(song.artist)
     && (!song.duration || difference(item) <= 5)
-    && !item.syncedLyrics.includes('\uFFFD') && valid(item.syncedLyrics))
-    .sort((a, b) => difference(a) - difference(b))[0]
+    && (!song.album || !item.albumName || sameAlbum(item))
+    && !item.syncedLyrics.includes('\uFFFD') && valid(item.syncedLyrics)
+    && (!song.plain || lyricOverlap(parseLyrics(item.syncedLyrics).synced.map(line => line.text).join(' '), song.plain) >= MIN_LYRIC_OVERLAP))
+  if (!candidates.length) return { reason: 'No reliable synced match' }
+  const albumMatches = candidates.filter(sameAlbum)
+  if (albumMatches.length) return { item: albumMatches.sort((a, b) => difference(a) - difference(b))[0] }
+  // Duplicate uploads of one release are fine; different albums or different words are not.
+  const ranked = candidates.sort((a, b) => difference(a) - difference(b))
+  const albums = new Set(ranked.map(item => normalize(item.albumName)).filter(Boolean))
+  const text = item => parseLyrics(item.syncedLyrics).synced.map(line => line.text).join(' ')
+  if (albums.size > 1 || ranked.some(item => lyricOverlap(text(item), text(ranked[0])) < 0.9))
+    return { reason: 'Ambiguous LRCLIB match' }
+  return { item: ranked[0] }
 }
+
+export const match = (song, results) => pick(song, results).item
 
 let nextRequest = 0
 async function lookup(endpoint, params) {
@@ -46,7 +77,9 @@ export async function findLyrics(song, request = lookup) {
   let exact
   try { exact = await request('get', params) }
   catch (error) { if (error.message !== 'LRCLIB HTTP 400') throw error }
-  return match(song, [exact]) ?? match(song, await request('search', { q: song.title + ' ' + song.artist }) ?? [])
+  const direct = pick(song, [exact])
+  if (direct.item) return direct
+  return pick(song, await request('search', { q: song.title + ' ' + song.artist }) ?? [])
 }
 
 async function database(query, lyrics) {
@@ -80,14 +113,15 @@ export async function backfill({ dryRun, db = database, find = findLyrics }) {
       if (!existing.plain) { report.instrumental++; continue }
       report.processed++
       const song = { id: cursor, title: row.title?.trim(), artist: row.artists?.name ?? row.albums?.artists?.name ?? '',
-        album: row.albums?.title, duration: Number(row.duration) || null }
+        album: row.albums?.title, duration: parseDurationSeconds(row.duration), plain: existing.plain }
       try {
         if (!normalize(song.title) || !normalize(song.artist)) throw new Error('Missing metadata')
-        const candidate = await find(song)
-        if (!candidate) throw new Error('No reliable synced match')
+        const { item: candidate, reason } = await find(song)
+        if (!candidate) throw new Error(reason || 'No reliable synced match')
         const lyrics = candidate.syncedLyrics.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim().normalize('NFC')
         report.matched++
-        report.matches.push({ ...song, lrclibId: candidate.id, seconds: candidate.duration })
+        const { plain, ...summary } = song
+        report.matches.push({ ...summary, lrclibId: candidate.id, album: candidate.albumName ?? song.album, seconds: candidate.duration })
         if (dryRun) continue
         // Compare the original text atomically so a concurrent lyric edit cannot be overwritten.
         const previous = 'eq.' + row.lyrics
