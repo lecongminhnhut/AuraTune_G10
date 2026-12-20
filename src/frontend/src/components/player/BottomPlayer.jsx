@@ -3,6 +3,7 @@ import Icon from '../common/Icon.jsx'
 import WaveformSeekBar from './WaveformSeekBar.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import TrackCover from '../song/TrackCover.jsx'
+import ArtistCredits from '../song/ArtistCredits.jsx'
 
 export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onDownloadTrack, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
@@ -20,7 +21,7 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
             </div>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-white sm:text-sm">{track.title}</p>
-              <p className="mt-1 truncate text-[11px] text-zinc-400">{track.artist}</p>
+              <p className="mt-1 truncate text-[11px] text-zinc-400"><ArtistCredits track={track} linkArtists={false} /></p>
               {playlistContext && <p className="truncate text-[10px] text-violet-200">{playlistContext}</p>}
             </div>
           </button>
@@ -73,7 +74,7 @@ function CompactPlayer({ track, isPlaying, isBuffering, error, onRetry, onExpand
           <span className="block truncate text-[13px] font-semibold text-white">{track.title}</span>
           {error
             ? <span role="alert" className="mt-0.5 block truncate text-[11px] text-amber-300">{error}</span>
-            : <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{track.artist}</span>}
+            : <span className="mt-0.5 block truncate text-[11px] text-zinc-400"><ArtistCredits track={track} linkArtists={false} /></span>}
         </span>
       </button>
       {error ? (

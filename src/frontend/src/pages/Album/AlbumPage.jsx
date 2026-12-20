@@ -58,12 +58,15 @@ export default function AlbumPage({ albumId }) {
     return album.tracks.map((track) => {
       const metadata = catalog.get(track.id)
       const isPlayable = verified && Boolean(metadata) && store.isPlayable(track.id)
+      const artistCredits = track.artistCredits.length ? track.artistCredits : metadata?.artistCredits
+      const mainCredits = artistCredits?.filter((credit) => !credit.is_featured) ?? []
+      const primary = mainCredits.length === 1 ? mainCredits[0] : null
       return {
         ...metadata,
         ...track,
-        artist: metadata?.artist || track.artistCredits.map(({ name }) => name).join(', ') || album.artist.name,
-        artistId: metadata?.artistId,
-        artistCredits: track.artistCredits.length ? track.artistCredits : metadata?.artistCredits,
+        artist: primary?.name || metadata?.artist || mainCredits.map(({ name }) => name).join(', ') || album.artist.name,
+        artistId: primary?.id ?? metadata?.artistId,
+        artistCredits,
         album: album.title,
         albumId: album.id,
         coverArt: album.coverArt,
