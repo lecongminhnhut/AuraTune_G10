@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertTriangle, Loader2, RefreshCw, Sparkles } from 'lucide-react'
 import SongTable from '../../components/song/SongTable.jsx'
 import { LoginRequired, PageHeader, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
@@ -7,6 +7,7 @@ import { usePlayer } from '../../context/PlayerContext.jsx'
 import { navigate } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { formatTime } from '../../utils/playback.js'
+import { newRequestKey } from '../../utils/playlistEditing.js'
 
 const examples = ['Nhạc nhẹ nhàng để học bài buổi tối', 'Năng lượng cho buổi chạy bộ sáng', 'Indie Việt cho chuyến đi xa', 'Lofi chill khi trời mưa']
 
@@ -18,6 +19,8 @@ export default function AIPlaylistPage() {
   const [status, setStatus] = useState('idle')
   const [proposal, setProposal] = useState(null)
   const [noMatchReason, setNoMatchReason] = useState('')
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
 
   if (!store.currentUser) return <LoginRequired description="Đăng nhập để tạo và lưu playlist bằng AI." />
 
@@ -34,7 +37,8 @@ export default function AIPlaylistPage() {
         ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '',
         duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), cover: 'aurora',
       }))
-      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
+      // One request key per proposal: saving it again returns the playlist saved first.
+      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks, requestKey: newRequestKey('ai') })
       setStatus('ready')
     } catch (error) {
       setStatus(error.status === 503 ? 'unavailable' : 'error')
@@ -43,11 +47,17 @@ export default function AIPlaylistPage() {
   }
 
   const save = async () => {
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
     try {
-      const id = await store.createPlaylist({ title: proposal.title, description: `Tạo bởi AI từ mô tả: “${prompt.trim()}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet' })
+      const id = await store.createPlaylist({ title: proposal.title, description: `Tạo bởi AI từ mô tả: “${prompt.trim()}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet', requestKey: proposal.requestKey })
       store.toast('Đã lưu playlist AI vào thư viện.')
       navigate(`/playlist/${id}`)
-    } catch (error) { store.toast(error.message, 'error') }
+    } catch (error) { store.toast(error.message, 'error') } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
 
   const move = (from, to) => setProposal((current) => {
@@ -93,7 +103,7 @@ export default function AIPlaylistPage() {
               <div className="flex gap-2">
                 <button type="button" onClick={() => generate()} className={secondaryButton}><RefreshCw size={14} /> Đề xuất khác</button>
                 <button type="button" onClick={() => player.playCollection(proposal.tracks)} disabled={!proposal.tracks.length} className={secondaryButton}>Nghe thử</button>
-                <button type="button" onClick={save} disabled={!proposal.tracks.length || !proposal.title.trim()} className={primaryButton}>Lưu playlist</button>
+                <button type="button" onClick={save} disabled={saving || !proposal.tracks.length || !proposal.title.trim()} aria-busy={saving} className={`${primaryButton} disabled:opacity-60`}>{saving ? 'Đang lưu…' : 'Lưu playlist'}</button>
               </div>
             </div>
             {proposal.tracks.length ? (
