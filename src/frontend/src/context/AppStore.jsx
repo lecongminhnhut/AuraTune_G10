@@ -31,7 +31,7 @@ const createInitialState = () => ({
   comments: {},
   studioTracks: [],
   trackStatus: {},
-  // Bài trong danh mục Supabase (phát từ Tìm kiếm, đọc lại từ lịch sử) để trình phát và Lịch sử nhận ra sau khi tải lại trang.
+  // Metadata bài hát được giữ trong bộ nhớ và tải lại từ API khi mở ứng dụng.
   knownTracks: {},
   aiAvailable: true,
 })
@@ -92,7 +92,10 @@ export const formatAddedAt = (iso, now = new Date()) => {
 const loadState = () => {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
-    if (saved?.version === 1) return { ...createInitialState(), ...saved }
+    if (saved?.version === 1) {
+      delete saved.knownTracks
+      return { ...createInitialState(), ...saved }
+    }
   } catch {
     // Bỏ qua dữ liệu hỏng hoặc localStorage bị chặn.
   }
@@ -171,20 +174,15 @@ export const formatTotalDuration = (seconds) => {
     useEffect(() => {
       try {
         const persistedState = {
-    ...state,
-    session: state.session?.source === 'backend'
-      ? null
-      : state.session
-  }
-
-  window.localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(persistedState)
-  )
-    } catch {
-      // localStorage có thể bị chặn ở chế độ riêng tư; ứng dụng vẫn chạy trong bộ nhớ.
-    }
-  }, [state])
+          ...state,
+          session: state.session?.source === 'backend' ? null : state.session,
+        }
+        delete persistedState.knownTracks
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedState))
+      } catch {
+        // localStorage có thể bị chặn ở chế độ riêng tư; ứng dụng vẫn chạy trong bộ nhớ.
+      }
+    }, [state])
 
     useEffect(() => {
       configureAuthContext({
