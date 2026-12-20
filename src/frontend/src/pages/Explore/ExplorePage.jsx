@@ -20,23 +20,25 @@ export default function ExplorePage() {
   const player = usePlayer()
   const { search } = useLocation()
   const genreId = normalizeGenre(getQueryParam(search, 'genre'))
+  const catalogTracks = useMemo(() => store.allTracks.filter((track) => store.trackStatus(track.id) === 'active'), [store.allTracks, store.trackStatus])
   const options = useMemo(() => {
-    const present = new Set(store.publicTracks.map(genreOf))
+    const present = new Set(catalogTracks.map(genreOf))
     const chips = []
-    for (const { id, name } of chartGenreOptions(genres, store.publicTracks)) {
+    for (const { id, name } of chartGenreOptions(genres, catalogTracks)) {
       const key = normalizeGenre(id)
       if (key !== UNCLASSIFIED && present.delete(key)) chips.push({ id: key, name })
     }
     if (present.has(UNCLASSIFIED)) chips.push({ id: UNCLASSIFIED, name: 'Chưa phân loại' })
     return chips
-  }, [store.publicTracks])
+  }, [catalogTracks])
   const genre = options.find((item) => item.id === genreId) ?? genres.find((item) => item.id === genreId)
-  const genreTracks = useMemo(() => store.publicTracks.filter((track) => !genreId || genreOf(track) === genreId), [store.publicTracks, genreId])
+  const genreTracks = useMemo(() => catalogTracks.filter((track) => !genreId || genreOf(track) === genreId), [catalogTracks, genreId])
+  const hasPlayable = genreTracks.some((track) => track.isPlayable)
 
   return (
     <div className="pb-12">
       <PageHeader eyebrow="Khám phá" title={genre ? genre.name : 'Khám phá âm nhạc'} description="Duyệt và phát các bài hát đang có trong catalog AuraTune.">
-        {store.catalogLoaded && !store.catalogError && genreTracks.length > 0 && <button type="button" onClick={() => player.playCollection(genreTracks)} className="rounded-full bg-violet-300 px-5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200">Phát {genre?.name || 'danh mục'}</button>}
+        {store.catalogLoaded && !store.catalogError && hasPlayable && <button type="button" onClick={() => player.playCollection(genreTracks)} className="rounded-full bg-violet-300 px-5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200">Phát {genre?.name || 'danh mục'}</button>}
       </PageHeader>
       <div className="px-5 sm:px-8">
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin" aria-label="Thể loại">

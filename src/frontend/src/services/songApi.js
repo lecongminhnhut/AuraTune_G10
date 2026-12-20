@@ -6,11 +6,23 @@ export const songStreamUrl = (trackId) => `${API_BASE_URL}/songs/${encodeURIComp
 
 export const trackAudioUrl = (track) => track.audioUrl || songStreamUrl(track.id)
 
-export async function fetchCatalogSongs({ signal, fetchImpl = fetch } = {}) {
+async function readSongData(url, options, fetchImpl, retryOnFailure) {
+  if (!retryOnFailure) return fetchImpl(url, options)
+
+  const first = await fetchImpl(url, options).catch(error => {
+    if (error?.name === 'AbortError') throw error
+    return null
+  })
+  return !first || first.status >= 500 ? fetchImpl(url, options) : first
+}
+
+export async function fetchCatalogSongs({ signal, includeUnavailable = false, fetchImpl = fetch } = {}) {
   const songs = []
   const limit = 200
   for (let offset = 0; ; offset += limit) {
-    const response = await fetchImpl(`${API_BASE_URL}/songs?limit=${limit}&offset=${offset}`, { signal, cache:'no-store', headers: { Accept: 'application/json' } })
+    const params = new URLSearchParams({ limit, offset })
+    if (includeUnavailable) params.set('include_unavailable', '1')
+    const response = await readSongData(`${API_BASE_URL}/songs?${params}`, { signal, cache:'no-store', headers: { Accept: 'application/json' } }, fetchImpl, true)
     const payload = await response.json().catch(() => null)
     if (!response.ok || !payload?.success || !Array.isArray(payload.data)) {
       throw new Error(payload?.message || 'Không tải được kho nhạc.')

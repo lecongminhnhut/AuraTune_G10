@@ -59,6 +59,7 @@ export const toCatalogTrack = (song) => {
     albumId: song.albumId ?? song.album_id ?? null,
     genre: song.genre ?? null,
     trackNumber: song.trackNumber ?? song.track_number ?? null,
+    isPlayable: song.isPlayable ?? song.is_playable ?? song.is_active ?? true,
     duration: typeof seconds === 'number' ? formatTime(seconds) : (seconds ?? '0:00'),
     cover: song.cover ?? fallbackCoverFor(id),
     coverUrl: song.coverUrl ?? song.cover_url ?? null,
@@ -414,7 +415,7 @@ export const formatTotalDuration = (seconds) => {
     const controller = new AbortController()
     const generation = catalogGeneration.current
     const isCurrent = () => !controller.signal.aborted && generation === catalogGeneration.current
-    fetchCatalogSongs({ signal: controller.signal })
+    fetchCatalogSongs({ signal: controller.signal, includeUnavailable: true })
       .then((songs) => {
         if (!isCurrent()) return
         setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean))
@@ -583,9 +584,9 @@ export const formatTotalDuration = (seconds) => {
   const getArtist = useCallback((id) => artists.find((artist) => artist.id === String(id)) ?? null, [artists])
   const getAlbum = useCallback((id) => albums.find((album) => album.id === String(id)) ?? null, [albums])
   const trackStatus = useCallback((trackId) => state.trackStatus[trackId] ?? 'active', [state.trackStatus])
-  const publicTracks = useMemo(() => allTracks.filter((track) => trackStatus(track.id) === 'active'), [allTracks, trackStatus])
+  const publicTracks = useMemo(() => allTracks.filter((track) => track.isPlayable && trackStatus(track.id) === 'active'), [allTracks, trackStatus])
   const findTrack = useCallback((id) => allTracks.find((track) => track.id === String(id)) ?? (isCatalogSongId(id) ? state.knownTracks?.[id] : null) ?? null, [allTracks, state.knownTracks])
-  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && trackStatus(trackId) === 'active' && Boolean(findTrack(trackId)), [trackStatus, findTrack])
+  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && trackStatus(trackId) === 'active' && Boolean(findTrack(trackId)?.isPlayable), [trackStatus, findTrack])
 
   const loadAlbumDetails = useCallback(async (albumId) => {
     const requestId = ++albumRequestSequence.current
@@ -647,16 +648,16 @@ export const formatTotalDuration = (seconds) => {
   }) : null, [currentUser, library.likedIds, remoteLikedIds])
 
   // Catalog metadata comes from findTrack; the membership (date added, contributor) from the playlist itself.
-  const getPlaylistTracks = useCallback((playlist) => (playlist?.trackIds ?? []).map((id) => {
+  const getPlaylistTracks = useCallback((playlist, { includeUnavailable = false } = {}) => (playlist?.trackIds ?? []).map((id) => {
     const member = playlist?.songs?.find((song) => String(song.id ?? song.song_id) === String(id))
     const known = findTrack(id)
     if (!known) return member
     return member ? { ...known, added: member.added || known.added, addedByName: member.addedByName ?? known.addedByName } : known
-  }).filter((track) => track && isPlayable(track.id)), [findTrack, isPlayable])
+  }).filter((track) => track && (isPlayable(track.id) || (includeUnavailable && track.isPlayable === false && trackStatus(track.id) === 'active'))), [findTrack, isPlayable, trackStatus])
 
   const describePlaylist = useCallback((playlist) => {
     if (!playlist) return null
-    const playlistTracks = getPlaylistTracks(playlist)
+    const playlistTracks = getPlaylistTracks(playlist, { includeUnavailable: true })
     if (playlist.official || playlist.count) return playlist
     const seconds = playlistTracks.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)
     return { ...playlist, count: playlistTracks.length, duration: formatTotalDuration(seconds) }

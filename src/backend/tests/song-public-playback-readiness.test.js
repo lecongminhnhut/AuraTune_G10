@@ -113,6 +113,10 @@ test('catalog and metadata require a configured managed media adapter', async ()
   } }
   assert.deepEqual((await listCatalogSongs({ client })).songs.map((song) => song.song_id), ['1'])
   assert.deepEqual((await listCatalogSongs({ client, managedMediaReady: true })).songs.map((song) => song.song_id), ['1', '2'])
+  const { songs: listed } = await listCatalogSongs({ client, includeUnavailable: true })
+  assert.deepEqual(listed.map(({ song_id, album_id, is_playable }) => [song_id, album_id, is_playable]), [
+    ['1', null, true], ['2', null, false],
+  ])
 
   const managed = { song_id: '2', title: 'Managed', managed: true, is_active: true }
   const response = () => ({ body: null, json(value) { this.body = value; return this } })

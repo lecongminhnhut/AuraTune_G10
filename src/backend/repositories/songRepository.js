@@ -168,7 +168,7 @@ export async function findSongById(songId, { client = supabase, includeCredits =
   return null;
 }
 
-export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false } = {}) {
+export async function listCatalogSongs({ limit = 100, offset = 0, client = supabase, managedMediaReady = false, includeUnavailable = false } = {}) {
   if (!client) throw new SongLookupError(new Error('Supabase is not configured'));
   const { data, error } = await selectSongs((query) => query
     .order('total_plays', { ascending: false })
@@ -178,9 +178,12 @@ export async function listCatalogSongs({ limit = 100, offset = 0, client = supab
 
   // Advance by view rows so source validation can leave a short page without skipping results.
   const rows = data ?? [];
-  const songs = rows.slice(0, limit)
-    .map(row => normalizeSong({ ...row, manager_public: true }))
-    .filter(song => isCatalogPlaybackEligible(song, managedMediaReady));
+  const candidates = rows.slice(0, limit).map(row => normalizeSong({ ...row, manager_public: true }));
+  const canPlay = (song) => isCatalogPlaybackEligible(song, managedMediaReady);
+  const songs = includeUnavailable ? candidates.filter(isCatalogItemAvailable) : candidates.filter(canPlay);
+  if (includeUnavailable) {
+    for (const song of songs) song.is_playable = canPlay(song) && Boolean(song.managed || song.audio_url);
+  }
   return { songs: await addSongCredits(client, songs), hasMore: rows.length > limit };
 }
 

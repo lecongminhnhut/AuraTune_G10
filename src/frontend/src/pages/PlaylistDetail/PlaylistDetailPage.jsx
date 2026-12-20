@@ -70,11 +70,8 @@ export default function PlaylistDetailPage({ playlistId }) {
   // Library mutations such as editing the title refresh the detail view as well.
   const libraryUpdate = libraryPlaylist?.updatedAt
   useEffect(() => { if (libraryUpdate) loadDetail() }, [libraryUpdate, loadDetail])
-  // Catalog metadata from findTrack, membership details (date added, contributor) from the playlist row.
-  const tracks = useMemo(() => playlist?.songs?.length ? playlist.songs.map((track) => {
-    const known = store.findTrack(track.id)
-    return known ? { ...known, added: track.added || known.added, addedByName: track.addedByName ?? known.addedByName } : track
-  }).filter((track) => store.isPlayable(track.id)) : store.getPlaylistTracks(playlist), [store, playlist])
+  const tracks = useMemo(() => store.getPlaylistTracks(playlist, { includeUnavailable: true }), [store, playlist])
+  const playableTracks = tracks.filter((track) => store.isPlayable(track.id))
 
   if (!playlist) {
     if (playlistId === LIKED_PLAYLIST_ID && !store.currentUser) return <LoginRequired description="Đăng nhập để xem những bài hát bạn đã thích." />
@@ -138,15 +135,15 @@ export default function PlaylistDetailPage({ playlistId }) {
 
       <section className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => player.playPlaylist(playlist)} disabled={!tracks.length} aria-label="Phát playlist" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
-          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!tracks.length} aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
+          <button onClick={() => player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label="Phát playlist" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
+          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!playableTracks.length} aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
           {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } }} disabled={following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
           {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white"><Plus size={15} /> Thêm bài hát</button>}
           {isOwner && <button onClick={() => store.openEditPlaylist(playlist)} aria-label="Chỉnh sửa playlist" title="Chỉnh sửa" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Pencil size={18} /></button>}
           {isOwner && <button onClick={() => setCollabOpen(true)} aria-label="Quản lý cộng tác" title="Cộng tác" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Users size={19} /></button>}
           {!isLiked && <button onClick={() => player.share(`/playlist/${playlist.id}${isGenerated ? `?${params.toString()}` : ''}`, playlist.title)} aria-label="Chia sẻ playlist" title="Chia sẻ" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={18} /></button>}
           {isOwner && <button onClick={() => setConfirmDelete(true)} aria-label="Xóa playlist" title="Xóa playlist" className="rounded-full p-2 text-zinc-400 transition hover:bg-rose-400/10 hover:text-rose-300"><Trash2 size={18} /></button>}
-          {tracks.length > 0 && <button onClick={() => player.addManyToQueue(tracks)} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white">Thêm vào danh sách chờ</button>}
+          {playableTracks.length > 0 && <button onClick={() => player.addManyToQueue(playableTracks)} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white">Thêm vào danh sách chờ</button>}
         </div>
 
         {tracks.length ? (

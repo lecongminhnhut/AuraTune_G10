@@ -7,7 +7,7 @@ import { navigate } from '../../utils/navigation.jsx'
 import { trackSharePath } from '../../utils/share.js'
 
 // Menu "…" cho một bài hát: phát tiếp theo, thêm vào hàng chờ / playlist, đi tới album / nghệ sĩ, chia sẻ.
-export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi playlist', extraItems = [], className = '', size = 17 }) {
+export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi playlist', extraItems = [], showPlayback = true, className = '', size = 17 }) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState(null)
   const buttonRef = useRef(null)
@@ -47,8 +47,8 @@ export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi 
 
   const run = (action) => () => { setOpen(false); action() }
   const items = [
-    { label: 'Phát tiếp theo', icon: ListStart, action: () => player.playNext(track) },
-    { label: 'Thêm vào danh sách chờ', icon: ListEnd, action: () => player.addToQueue(track) },
+    showPlayback && { label: 'Phát tiếp theo', icon: ListStart, action: () => player.playNext(track) },
+    showPlayback && { label: 'Thêm vào danh sách chờ', icon: ListEnd, action: () => player.addToQueue(track) },
     { label: 'Thêm vào playlist', icon: ListPlus, action: () => player.requestAddToPlaylist(track) },
     track.albumId && { label: 'Đi tới album', icon: Disc3, action: () => navigate(`/album/${track.albumId}`) },
     artist && { label: 'Đi tới nghệ sĩ', icon: UserRound, action: () => navigate(`/artist/${encodeURIComponent(artist.id)}`) },

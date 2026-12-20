@@ -27,7 +27,7 @@ const formatDuration = (duration) => {
 // Các nút phụ chỉ ẩn khi thiết bị có hover (chuột); trên màn hình cảm ứng luôn hiển thị.
 const hoverReveal = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'
 
-export default function SongRow({ track, index, onPlay, onDownloadTrack, compact = false, showPlays = false, onRemove, removeLabel, menuItems, dragHandleProps, rowProps, disabled = false, disabledReason = 'This track is currently unavailable.' }) {
+export default function SongRow({ track, index, onPlay, onDownloadTrack, compact = false, showPlays = false, onRemove, removeLabel, menuItems, dragHandleProps, rowProps, disabled = false, disabledReason = 'Chưa thể phát' }) {
   const [hovered, setHovered] = useState(false)
   const store = useStore()
   const player = usePlayer()
@@ -43,7 +43,7 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       {...rowProps}
-      aria-disabled={disabled}
+      aria-disabled={disabled && !onRemove}
       title={disabled ? disabledReason : undefined}
       className={`group grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-3 py-2.5 text-sm transition hover:bg-white/[0.07] md:grid-cols-[28px_minmax(0,1.8fr)_minmax(120px,1fr)_minmax(90px,.8fr)_132px] ${disabled ? 'opacity-45' : ''} ${rowProps?.className ?? ''}`}
     >
@@ -77,9 +77,9 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
       {!compact && <span className="hidden truncate text-xs text-zinc-500 md:block">{showPlays ? `${formatPlays(track.playCount)} lượt nghe` : track.added}</span>}
       <div className="flex items-center justify-end gap-1.5 text-xs text-zinc-400 sm:gap-2">
         <button onClick={toggleLike} aria-label={liked ? `Bỏ thích ${track.title}` : `Thích ${track.title}`} aria-pressed={liked} className={`inline-flex transition ${liked ? 'text-violet-300' : `text-zinc-500 hover:text-violet-300 ${hoverReveal}`}`}><Icon name="heart" size={15} className={liked ? 'fill-current' : ''} /></button>
-        {onDownloadTrack && <button onClick={() => onDownloadTrack(track)} aria-label={`Tải xuống ${track.title}`} title="Tải xuống" className={`hidden text-zinc-400 transition hover:text-violet-200 sm:inline-flex ${hoverReveal}`}><Icon name="download" size={15} /></button>}
+        {!disabled && onDownloadTrack && <button onClick={() => onDownloadTrack(track)} aria-label={`Tải xuống ${track.title}`} title="Tải xuống" className={`hidden text-zinc-400 transition hover:text-violet-200 sm:inline-flex ${hoverReveal}`}><Icon name="download" size={15} /></button>}
         <span className="w-12 text-right tabular-nums">{formatDuration(track.duration)}</span>
-        {!disabled && <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} extraItems={menuItems} className={hoverReveal} />}
+        {(!disabled || onRemove) && <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} extraItems={menuItems} showPlayback={!disabled} className={hoverReveal} />}
       </div>
     </div>
   )

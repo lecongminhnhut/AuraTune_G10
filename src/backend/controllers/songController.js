@@ -16,7 +16,8 @@ export function createListSongs({ managedMedia = null, listCatalog = listCatalog
     const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
     const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
     try {
-      const { songs, hasMore } = await listCatalog({ limit, offset, managedMediaReady: hasManagedMediaAdapter(managedMedia) });
+      const includeUnavailable = req.query.include_unavailable === '1';
+      const { songs, hasMore } = await listCatalog({ limit, offset, includeUnavailable, managedMediaReady: hasManagedMediaAdapter(managedMedia) });
       return res.json({
         success: true,
         data: songs.map(({ management_artist_id, ...song }) => song),
