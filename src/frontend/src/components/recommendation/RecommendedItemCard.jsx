@@ -1,9 +1,10 @@
 import React, { useContext } from 'react';
 import Icon from '../common/Icon.jsx';
-import CoverArt from '../playlist/CoverArt.jsx';
-import TrackCover from '../song/TrackCover.jsx';
+import PlaylistArtwork from '../playlist/PlaylistArtwork.jsx';
+import { artworkUrl } from '../playlist/artworkDesign.js';
+import TrackCover, { trackArtwork } from '../song/TrackCover.jsx';
 import MediaCardInfo from '../common/MediaCardInfo.jsx';
-import { ArtistAvatar } from '../playlist/MediaCards.jsx';
+import { AlbumArtwork, ArtistAvatar } from '../playlist/MediaCards.jsx';
 import { Link, navigate } from '../../utils/navigation.jsx';
 import { PlayerContext } from '../../context/PlayerContext.jsx';
 import { useStore } from '../../context/AppStore.jsx';
@@ -28,6 +29,8 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
 
   const { type, id, title, subtitle, image_url, badge, target_id, extra } = item;
   const targetId = target_id || id;
+  const knownPlaylist = type === 'playlist' ? store?.findPlaylistById?.(targetId) : null;
+  const knownTrack = type === 'song' ? store?.findTrack?.(targetId) : null;
 
   const handlePlaySong = (e) => {
     e?.preventDefault();
@@ -84,25 +87,22 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
 
   const cardContent = (
     <article
+      data-aura-tilt="card"
       data-testid={`recommended-card-${type}-${targetId}`}
-      className="group relative flex flex-col justify-between h-full min-w-0 rounded-xl bg-white/[0.035] p-3.5 transition duration-300 hover:bg-white/[0.085] cursor-pointer"
+      className="aura-card group relative flex h-full min-w-0 cursor-pointer flex-col justify-between rounded-xl p-3.5"
     >
       <div>
-        <div className="relative aspect-square w-full">
+        <div className="artwork-card-frame aspect-square w-full rounded-lg">
           {type === 'artist' ? (
             <div className="mx-auto h-full w-full overflow-hidden rounded-full shadow-xl">
-              <ArtistAvatar artist={{ cover: image_url, imageUrl: image_url, name: title }} />
+              <ArtistAvatar artist={{ id: targetId, imageUrl: image_url, name: title }} />
             </div>
           ) : type === 'song' ? (
-            <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full rounded-lg shadow-xl" />
+            <TrackCover track={{ id: targetId, title, coverUrl: artworkUrl(image_url) ?? trackArtwork(knownTrack), cover: extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
+          ) : type === 'playlist' ? (
+            <PlaylistArtwork playlist={{ ...knownPlaylist, id: targetId, title, coverUrl: knownPlaylist?.coverUrl ?? artworkUrl(image_url), cover: knownPlaylist?.cover ?? extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
           ) : (
-            <CoverArt
-              variant={image_url}
-              coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined}
-              title={title}
-              showLabel={type !== 'song'}
-              className="h-full w-full rounded-lg shadow-xl"
-            />
+            <AlbumArtwork album={{ id: targetId, title, coverArt: artworkUrl(image_url), cover: extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
           )}
 
           {badge && (
@@ -114,14 +114,12 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
           )}
 
           {type === 'song' && (
-            <button
-              type="button"
-              onClick={handlePlaySong}
-              aria-label={`Phát ngay bài hát ${title}`}
-              className="absolute bottom-2 right-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-xl transition duration-300 hover:scale-105 hover:bg-violet-200 focus-visible:opacity-100 focus-visible:outline-none [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100"
+            <span
+              aria-hidden="true"
+              className="absolute bottom-2 right-2 z-10 grid h-10 w-10 place-items-center rounded-full bg-violet-200 text-zinc-950 shadow-lg shadow-black/50 transition duration-300 [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100"
             >
               <Icon name="play" size={18} />
-            </button>
+            </span>
           )}
         </div>
 
@@ -146,7 +144,8 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
       <button
         type="button"
         onClick={handlePlaySong}
-        className="block text-left w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 rounded-xl"
+        aria-label={`Phát ngay bài hát ${title}`}
+        className="group block text-left w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 rounded-xl"
       >
         {cardContent}
       </button>

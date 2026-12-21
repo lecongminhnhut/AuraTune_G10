@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import Icon from '../../components/common/Icon.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
+import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
 import { SectionHeading } from '../../components/common/ui.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
-import { formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
+import { formatTotalDuration, fromApiPlaylist, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSectionData from '../../hooks/useSectionData.js'
 import { fetchFeaturedArtists, fetchNewAlbums, fetchPopularSongs, fetchPublicPlaylists } from '../../services/homeApi.js'
@@ -28,15 +28,6 @@ import { getDurationSeconds } from '../../utils/playback.js'
 
 const gridClass = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 const formatCount = (count) => new Intl.NumberFormat('vi-VN').format(count)
-
-// Public playlist from GET /playlists -> PlaylistCard props.
-const toPlaylistCard = (playlist) => ({
-  id: String(playlist.id),
-  title: playlist.title || playlist.name || '',
-  description: playlist.description || '',
-  cover: playlist.cover || 'aurora',
-  trackIds: playlist.trackIds || (playlist.songs || []).map((song) => String(song.song_id ?? song.id)),
-})
 
 // Group 020 Home (021-025): sections load and fail independently.
 export default function HomePage() {
@@ -77,7 +68,7 @@ export default function HomePage() {
   const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [popular.data, findTrack, isPlayable])
   const albums = useMemo(() => (newAlbums.data?.items ?? []).map(toAlbumCard), [newAlbums.data])
   const artists = useMemo(() => (featured.data?.items ?? []).map(toArtistCard), [featured.data])
-  const playlists = useMemo(() => (publicPlaylists.data ?? []).map(toPlaylistCard).slice(0, HOME_PREVIEW_LIMIT), [publicPlaylists.data])
+  const playlists = useMemo(() => (publicPlaylists.data ?? []).slice(0, HOME_PREVIEW_LIMIT).map(fromApiPlaylist), [publicPlaylists.data])
   const recentTracks = useMemo(() => selectRecentTracks(library.history, { findTrack, isPlayable }), [library.history, findTrack, isPlayable])
 
   const catalogStatus = catalogError ? 'error' : (catalogLoaded ? 'ready' : 'loading')
@@ -102,6 +93,7 @@ export default function HomePage() {
   const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
 
   const shortcutPlaylists = playlists.slice(0, 3)
+  const likes = store.likedPlaylist ?? { id: 'liked', title: 'Bài hát đã thích', cover: 'rose' }
   // Guests get public playlists, or popular tracks when there are none (022-FR-003, FR-007).
   const recommendedTitle = currentUser
     ? (aiAvailable ? 'Có thể bạn sẽ thích' : 'Phổ biến trên AuraTune')
@@ -138,12 +130,12 @@ export default function HomePage() {
               </button>
             )) : shortcutPlaylists.length ? shortcutPlaylists.map((item) => (
               <Link key={item.id} to={`/playlist/${item.id}`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12]">
-                <CoverArt variant={item.cover} className="h-14 w-14 shrink-0 rounded-l-lg" />
+                <PlaylistArtwork playlist={item} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">{item.title}</span>
               </Link>
             )) : <p className="col-span-2 rounded-lg bg-white/[0.04] p-3 text-xs text-zinc-500">Lịch sử nghe của bạn sẽ xuất hiện ở đây.</p>}
             <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} className="flex items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-3 transition hover:bg-white/[0.12]">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-l-lg bg-gradient-to-br from-sky-400 to-blue-900 text-xl">♫</div>
+              <PlaylistArtwork playlist={likes} tracks={store.getPlaylistTracks(likes, { includeUnavailable: true })} className="h-14 w-14 shrink-0 rounded-l-lg" />
               <p className="text-xs font-semibold leading-4 text-zinc-200">Những bản hit<br />bạn đã lưu</p>
             </Link>
           </div>

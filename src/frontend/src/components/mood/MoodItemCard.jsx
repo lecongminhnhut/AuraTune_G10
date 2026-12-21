@@ -1,9 +1,10 @@
 import React, { useContext } from 'react';
 import Icon from '../common/Icon.jsx';
-import CoverArt from '../playlist/CoverArt.jsx';
-import TrackCover from '../song/TrackCover.jsx';
+import PlaylistArtwork from '../playlist/PlaylistArtwork.jsx';
+import { artworkUrl } from '../playlist/artworkDesign.js';
+import TrackCover, { trackArtwork } from '../song/TrackCover.jsx';
 import MediaCardInfo from '../common/MediaCardInfo.jsx';
-import { Link, navigate } from '../../utils/navigation.jsx';
+import { Link } from '../../utils/navigation.jsx';
 import { PlayerContext } from '../../context/PlayerContext.jsx';
 import { useStore } from '../../context/AppStore.jsx';
 
@@ -29,6 +30,8 @@ export default function MoodItemCard({ item, onPlaySong }) {
   const { type, id, title, subtitle, image_url, badge, target_id, extra } = item;
   const targetId = target_id || id;
   const isSong = type === 'song';
+  const knownPlaylist = isSong ? null : store?.findPlaylistById?.(targetId);
+  const knownTrack = isSong ? store?.findTrack?.(targetId) : null;
 
   const handlePlaySong = (e) => {
     e?.preventDefault();
@@ -59,15 +62,15 @@ export default function MoodItemCard({ item, onPlaySong }) {
 
   return (
     <article
+      data-aura-tilt="card"
       data-testid="mood-item-card"
       data-entity-type={type}
-      className="group relative flex flex-col rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.06] hover:shadow-xl hover:shadow-black/40"
+      className="aura-card group relative flex flex-col rounded-2xl p-3"
     >
-      {/* Artwork container */}
-      <div className="relative mb-3 aspect-square w-full overflow-hidden rounded-xl bg-zinc-900">
+      <div className="artwork-card-frame mb-3 aspect-square w-full rounded-xl">
         {isSong
-          ? <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-          : <CoverArt variant={image_url} coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined} title={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+          ? <TrackCover track={{ id: targetId, title, coverUrl: artworkUrl(image_url) ?? trackArtwork(knownTrack), cover: extra?.cover ?? image_url }} className="h-full w-full rounded-xl" />
+          : <PlaylistArtwork playlist={{ ...knownPlaylist, id: targetId, title, coverUrl: knownPlaylist?.coverUrl ?? artworkUrl(image_url), cover: knownPlaylist?.cover ?? extra?.cover ?? image_url }} className="h-full w-full rounded-xl" />}
 
         {/* Badge */}
         {badge && (
@@ -78,26 +81,21 @@ export default function MoodItemCard({ item, onPlaySong }) {
           </div>
         )}
 
-        {/* Hover action overlay */}
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100">
+        <div className="absolute bottom-2 right-2 z-10 transition duration-200 [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100">
           {isSong ? (
             <button
               type="button"
               onClick={handlePlaySong}
               aria-label={`Phát ngay bài hát ${title}`}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-zinc-950 shadow-lg shadow-sky-400/40 transition-transform duration-200 hover:scale-110 active:scale-95"
+              className="grid h-10 w-10 place-items-center rounded-full bg-sky-200 text-zinc-950 shadow-lg shadow-black/50 transition hover:bg-white active:scale-95"
             >
               <Icon name="play" size={22} className="ml-0.5" />
             </button>
           ) : (
             <Link
-              href={playlistUrl}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(playlistUrl);
-              }}
+              to={playlistUrl}
               aria-label={`Mở danh sách phát ${title}`}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg shadow-white/30 transition-transform duration-200 hover:scale-110 active:scale-95"
+              className="grid h-10 w-10 place-items-center rounded-full bg-white text-zinc-950 shadow-lg shadow-black/50 transition active:scale-95"
             >
               <Icon name="arrowRight" size={20} />
             </Link>
@@ -118,11 +116,7 @@ export default function MoodItemCard({ item, onPlaySong }) {
           </button>
         ) : (
           <Link
-            href={playlistUrl}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(playlistUrl);
-            }}
+            to={playlistUrl}
             className="block font-bold text-zinc-100 transition-colors hover:text-sky-300"
           >
             <span className="line-clamp-1 text-sm">{title}</span>
