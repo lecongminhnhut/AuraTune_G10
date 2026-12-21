@@ -224,7 +224,7 @@ export default function HomePage() {
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8">
             <SectionHeading title="Thể loại" action="Tất cả thể loại" actionTo="/explore" />
-            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="artwork-genre-grid mt-4">
               {genres.map((genre) => <GenreTile key={genre.id} genre={genre} />)}
             </div>
           </section>
