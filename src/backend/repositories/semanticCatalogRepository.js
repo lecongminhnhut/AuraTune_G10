@@ -26,14 +26,56 @@ const mapTrack = (row, aiReason = null) => {
   }
 }
 
-export function createSemanticCatalogRepository(client = defaultSupabase) {
-  const load = () => readPublicSongRows(client, select)
+export function createSemanticCatalogRepository(client = defaultSupabase, { cacheTtlMs = client === defaultSupabase ? 45_000 : 0 } = {}) {
+  let cachedRows = null
+  let cacheExpiresAt = 0
+  let inflightLoad = null
+  const invalidateCache = () => {
+    cachedRows = null
+    cacheExpiresAt = 0
+  }
+  const load = async () => {
+    if (cacheTtlMs > 0 && cachedRows && Date.now() < cacheExpiresAt) return cachedRows
+    if (cacheTtlMs > 0 && inflightLoad) return inflightLoad
+    const pending = readPublicSongRows(client, select).then((rows) => {
+      if (cacheTtlMs > 0) {
+        cachedRows = rows
+        cacheExpiresAt = Date.now() + cacheTtlMs
+      }
+      return rows
+    }).finally(() => {
+      if (inflightLoad === pending) inflightLoad = null
+    })
+    if (cacheTtlMs > 0) inflightLoad = pending
+    return pending
+  }
+  const filterCurrentlyPublic = async (items, getId) => {
+    if (cacheTtlMs <= 0 || !items.length) return items
+    const ids = [...new Set(items.map((item) => String(getId(item))))]
+    const publicIds = new Set()
+    const chunkSize = 100
+    for (let offset = 0; offset < ids.length; offset += chunkSize) {
+      const batch = ids.slice(offset, offset + chunkSize)
+      const verifiedRows = await readPublicSongRows(
+        client,
+        '*,song_id:song_id::text',
+        (query) => (typeof query.in === 'function' ? query.in('song_id', batch) : query),
+      )
+      for (const row of verifiedRows) publicIds.add(String(row.song_id))
+    }
+    if (cachedRows) {
+      const checked = new Set(ids)
+      cachedRows = cachedRows.filter((row) => !checked.has(String(row.song_id)) || publicIds.has(String(row.song_id)))
+    }
+    return items.filter((item) => publicIds.has(String(getId(item))))
+  }
   const page = (items, limit, offset) => {
     const data = items.slice(offset, offset + limit)
     const hasMore = offset + data.length < items.length
     return { data, pagination: { limit, offset, next_offset: hasMore ? offset + data.length : null, has_more: hasMore } }
   }
   return {
+    invalidateCache,
     async getArtistNames() {
       const rows = await client.from('artists').select('name')
       if (rows.error) throw rows.error
@@ -42,8 +84,9 @@ export function createSemanticCatalogRepository(client = defaultSupabase) {
     async getRows() {
       return load()
     },
-    async hydrate(results, limit, offset, rows = null) {
-      rows ??= await load()
+    async hydrate(results, limit, offset, options = {}) {
+      const preloadedRows = Array.isArray(options) ? options : options?.rows
+      const rows = Array.isArray(preloadedRows) ? preloadedRows : await load()
       const byId = new Map(rows.map((row) => [String(row.song_id), row]))
       const mapped = results
         .map((item) => {
@@ -51,12 +94,13 @@ export function createSemanticCatalogRepository(client = defaultSupabase) {
           return row ? mapTrack(row, item.ai_reason ?? null) : null
         })
         .filter(Boolean)
-      return page(mapped, limit, offset)
+      const verified = await filterCurrentlyPublic(mapped, (item) => item.id)
+      return page(verified, limit, offset)
     },
-    async fallback({ q, limit, offset }) {
-      const rows = await load()
+    async fallback({ q, limit, offset, rows: preloadedRows }) {
+      const rows = Array.isArray(preloadedRows) ? preloadedRows : await load()
       const normalized = String(q).toLocaleLowerCase('vi-VN').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      const results = rows
+      const matched = rows
         .filter((row) => {
           const album = relation(row.albums)
           const artist = relation(row.artists) || relation(album?.artists)
@@ -68,7 +112,8 @@ export function createSemanticCatalogRepository(client = defaultSupabase) {
         })
         .sort((a, b) => Number(b.total_plays ?? -Infinity) - Number(a.total_plays ?? -Infinity) || String(a.song_id).localeCompare(String(b.song_id), undefined, { numeric: true }))
         .map((row) => mapTrack(row, null))
-      return page(results, limit, offset)
+      const verified = await filterCurrentlyPublic(matched, (item) => item.id)
+      return page(verified, limit, offset)
     },
   }
 }

@@ -22,11 +22,18 @@ export function createSearchController(repository = defaultRepository, semanticS
       const validationQuery = String(q).trim()
       if (!validationQuery || validationQuery.length > 150 || !/[\p{L}\p{N}]/u.test(validationQuery)) details.push({ field: 'q', issue: 'Must contain at least one meaningful alphanumeric token and be 150 characters or fewer after trimming' })
       if (details.length) return res.status(400).json({ success: false, message: 'Semantic search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
+      const controller = new AbortController()
+      const onClose = () => { if (!res.writableEnded) controller.abort() }
+      res.on?.('close', onClose)
       try {
-        const result = await semanticSearch({ q, limit, offset, profile: await loadSemanticProfile(req), signal: req.signal })
+        const result = await semanticSearch({ q, limit, offset, profile: await loadSemanticProfile(req), signal: controller.signal })
+        if (controller.signal.aborted || res.writableEnded) return undefined
         return res.status(200).json({ success: true, message: result.message, data: result.data, pagination: result.pagination, meta: result.meta, error: null })
       } catch (error) {
+        if (error.code === 'CLIENT_ABORTED' || controller.signal.aborted || res.writableEnded) return undefined
         return res.status(500).json({ success: false, message: 'Semantic search is unavailable', data: null, pagination: null, meta: null, error: { code: error.code || 'INTERNAL_ERROR', details: [] } })
+      } finally {
+        res.off?.('close', onClose) || res.removeListener?.('close', onClose)
       }
     }
     const details = []
