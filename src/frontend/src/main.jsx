@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './styles/index.css'
+import './styles/visuals.css'
 import './styles/artwork.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(

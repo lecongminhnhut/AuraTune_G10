@@ -47,7 +47,6 @@ export default function AppRouter() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    document.getElementById('page-content')?.scrollTo(0, 0)
     if (isListenerPath(pathname)) window.dispatchEvent(new CustomEvent(listenerRouteEvent, { detail: pathname }))
   }, [pathname])
 

@@ -65,7 +65,7 @@ export default function SearchPage() {
         queryField.current?.focus()
         setSuggestionsOpen(false)
       }}>
-      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
+      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
       <button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>
       {suggestionsOpen && history.length > 0 && <div role="group" aria-label="Search history" className="basis-full rounded-xl border border-white/10 bg-zinc-900 p-2">
         {history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1">

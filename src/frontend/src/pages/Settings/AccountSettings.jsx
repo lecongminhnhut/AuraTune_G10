@@ -3,6 +3,7 @@ import { Check, KeyRound, Link2, Loader2, Unlink } from 'lucide-react'
 import { useStore } from '../../context/AppStore.jsx'
 import { navigate } from '../../utils/navigation.jsx'
 import { linkFacebookForAccount } from '../../services/firebaseAuth.js'
+import { VisualSettings } from '../../components/visuals/VisualSettings.jsx'
 
 const getFacebookLinkErrorMessage = (error) => {
   const messages = {
@@ -211,6 +212,10 @@ export default function AccountSettings() {
             </div>
           </div>
         </div>
+      </section>
+      <section className="aura-card mb-6 rounded-2xl p-6">
+        <h2 className="mb-4 text-lg font-semibold text-white">Giao diện</h2>
+        <VisualSettings />
       </section>
       <div className="rounded-2xl border border-white/[0.08] bg-[#17171b]/80 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
+import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, ErrorState, LoadingState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
@@ -112,14 +112,11 @@ export default function PlaylistDetailPage({ playlistId }) {
 
   return (
     <div className="pb-12">
-      <section className="relative overflow-hidden bg-gradient-to-b from-violet-900/50 via-violet-950/20 to-transparent px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[100px]" />
+      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-7">
-          {isLiked ? (
-            <div className="grid h-48 w-48 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-700 to-indigo-950 shadow-2xl shadow-black/40 sm:h-56 sm:w-56"><Icon name="heart" size={72} className="fill-current text-white/90" /></div>
-          ) : (
-            <CoverArt variant={playlist.cover} title={playlist.title} showLabel className="h-48 w-48 shrink-0 rounded-xl shadow-2xl shadow-black/40 sm:h-56 sm:w-56" />
-          )}
+          <div data-aura-tilt="media" className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
+            <PlaylistArtwork playlist={playlist} tracks={playlist.songs?.length ? playlist.songs : tracks} loading="eager" showLabel className="h-full w-full rounded-xl shadow-2xl shadow-black/40" />
+          </div>
           <div className="min-w-0 pb-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">{playlist.isCollaborative ? 'PLAYLIST CỘNG TÁC' : (playlist.label ?? 'PLAYLIST')}</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{playlist.title}</h1>

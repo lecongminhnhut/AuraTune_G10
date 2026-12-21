@@ -18,6 +18,9 @@ import { sessionIdentity } from './services/sessionApiClient.js'
 import { playThresholdSeconds } from './utils/playback.js'
 import { MAX_QUEUE_ITEMS } from './utils/queue.js'
 import { isListenerPath } from './utils/listenerRoutes.js'
+import VisualEnvironment from './components/visuals/VisualEnvironment.jsx'
+import SceneTransition from './components/visuals/SceneTransition.jsx'
+import { trackArtwork } from './components/song/TrackCover.jsx'
 
 const UNAVAILABLE_MESSAGE = 'Bài hát này hiện không khả dụng.'
 const QUEUE_FULL_MESSAGE = `Danh sách chờ đã đủ ${MAX_QUEUE_ITEMS} bài. Hãy xóa bớt bài rồi thêm lại.`
@@ -301,15 +304,15 @@ function AppShell() {
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <div className="h-dvh overflow-hidden bg-zinc-950 text-white">
-        <div className="h-full" inert={modalOpen ? '' : undefined}>
+      <VisualEnvironment artwork={player.track.id ? trackArtwork(player.track) : null} playing={player.isPlaying && !player.isBuffering}>
+        <div className="aura-player-underlay h-full" inert={modalOpen ? '' : undefined}>
           <div className={`flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
             <Sidebar />
-            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
+            <main className="aura-main relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
               <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
-              <div id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
+              <SceneTransition>
                 <AppRouter />
-              </div>
+              </SceneTransition>
             </main>
           </div>
           <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
@@ -346,7 +349,7 @@ function AppShell() {
         {store.ui.playlistDialog && <PlaylistFormDialog key={store.ui.playlistDialog.playlist?.id ?? 'new'} />}
         {store.ui.addToPlaylistTrack && <AddToPlaylistDialog />}
         <Toaster />
-      </div>
+      </VisualEnvironment>
     </PlayerContext.Provider>
   )
 }

@@ -44,7 +44,7 @@ export default function Sidebar() {
 
   return (
     <aside className="hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
-      <div className="shrink-0 rounded-lg bg-[#111113] px-5 py-5">
+      <div className="aura-sidebar-panel shrink-0 rounded-xl px-5 py-5">
         <Link to="/" className="flex justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
           <Logo />
         </Link>
@@ -52,7 +52,7 @@ export default function Sidebar() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">
-        <div className="shrink-0 rounded-lg bg-[#111113] px-4 py-3">
+        <div className="aura-sidebar-panel shrink-0 rounded-xl px-4 py-3">
         <nav aria-label="Điều hướng chính" className="space-y-1">
           {primaryLinks.map((item) => {
             const active = pathname === item.href
@@ -66,7 +66,7 @@ export default function Sidebar() {
         </nav>
         </div>
 
-      <div className="flex shrink-0 flex-col rounded-lg bg-[#111113] px-4 py-3">
+      <div className="aura-sidebar-panel flex shrink-0 flex-col rounded-xl px-4 py-3">
         <div className="flex items-center justify-between">
           <button onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex items-center gap-3 text-sm font-semibold text-zinc-300 transition hover:text-white">
             <Icon name="library" size={20} />

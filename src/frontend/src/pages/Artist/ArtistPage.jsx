@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, Share2, UserRound } from 'lucide-react'
+import { ChevronDown, Share2 } from 'lucide-react'
 import { ErrorState, NotFound, SectionHeading } from '../../components/common/ui.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
-import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
+import { AlbumCard, ArtistAvatar } from '../../components/playlist/MediaCards.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -13,31 +13,18 @@ import { loadArtistSection } from '../../services/artistProfileService.js'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { loadPlayableArtistSong, pendingArtistSongOutcome } from '../../utils/artistPlayback.js'
 
-function safeImage(value) {
-  try {
-    const url = new URL(value)
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null
-  } catch { return null }
-}
-
-export function ArtistImage({ name, imageUrl }) {
-  const [failed, setFailed] = useState(false)
-  const source = safeImage(imageUrl)
-  if (!source || failed) {
-    return <div role="img" aria-label="Ảnh nghệ sĩ chưa được cung cấp" className="grid h-full w-full place-items-center bg-zinc-800 text-zinc-500"><UserRound className="h-1/2 w-1/2" aria-hidden="true" /></div>
-  }
-  return <img src={source} alt={`Ảnh nghệ sĩ ${name}`} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+export function ArtistImage({ id, name, imageUrl }) {
+  return <ArtistAvatar artist={{ id, name, imageUrl }} loading="eager" />
 }
 
 // Pure public presentation is also exercised independently of auth/player state.
 export function ArtistIdentity({ artist, onCopy, followControl = null, children = null }) {
   return (
     <div className="pb-12">
-      <section className="relative overflow-hidden bg-gradient-to-br from-violet-900/60 via-violet-950/30 to-transparent px-5 pb-6 pt-7 sm:px-8 sm:pb-8 sm:pt-9">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-36 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[100px]" />
+      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-8 sm:px-8 sm:pb-9 sm:pt-10">
         <div className="relative flex items-end gap-4 sm:gap-7">
-          <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full shadow-2xl shadow-black/50 ring-1 ring-white/15 sm:h-40 sm:w-40 lg:h-44 lg:w-44">
-            <ArtistImage key={`${artist.id}/${artist.imageUrl}`} name={artist.name} imageUrl={artist.imageUrl} />
+          <div data-aura-tilt="portrait" className="aura-portrait h-24 w-24 shrink-0 overflow-hidden rounded-full sm:h-40 sm:w-40 lg:h-44 lg:w-44">
+            <ArtistImage id={artist.id} name={artist.name} imageUrl={artist.imageUrl} />
           </div>
           <div className="min-w-0 pb-1 sm:pb-2">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">Nghệ sĩ</p>
