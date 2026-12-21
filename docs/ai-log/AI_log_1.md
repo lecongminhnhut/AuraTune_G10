@@ -67,6 +67,9 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 61  | 2026-12-20 | Sửa biểu tượng trắng chồng lên ảnh bìa                                                                                                    | 02 – Home Dashboard, 04 – Music Player, 08 – Album Interaction |
 | 62  | 2026-12-20 | Đồng bộ nghệ danh và tách bài đơn khỏi album                                                                                              | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 08 – Album Interaction, 09 – Artist Profile & Studio |
 | 63  | 2026-12-20 | Hoàn thiện danh sách bài hát trên trang nghệ sĩ                                                                                           | 04 – Music Player, 05 – Queue Management, 08 – Album Interaction, 09 – Artist Profile & Studio |
+| 64  | 2026-12-20 | Triển khai nền 3D và hiệu ứng tương tác cho AuraTune                                                                                      | 01–04, 06, 08–09                                  |
+| 65  | 2026-12-20 | Chuẩn hóa ảnh bìa và thẻ thể loại                                                                                                         | 02–04, 06, 08–10                                  |
+| 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                  |
 
 ---
 
@@ -8089,3 +8092,172 @@ Hãy thực hiện sửa code và truy vấn cần thiết, chạy kiểm tra ph
 - [x] Dùng Chromium desktop và mobile để mở rộng, thu gọn và tải lại trang. Phát THE DEMON, chuyển sang Đánh Mất, rồi kiểm tra Sói trên trang nhien. Đối chiếu bài đang phát, thao tác tạm dừng, phát tiếp và thứ tự hàng chờ.
 - [x] Mô phỏng HTTP `503` để kiểm tra skeleton, trạng thái lỗi và nút Thử lại. Ca riêng xác nhận danh sách rỗng chỉ hiện sau phản hồi thành công, trang nghệ sĩ vẫn phát được khi catalog chung lỗi và nút lưu của khách chuyển đến đăng nhập mà không phát bài.
 - [x] Chạy các ca kiểm thử backend, frontend liên quan và build Vite. [Yan desktop](../test/artist-track-list/yan-desktop.png) · [Yan mobile](../test/artist-track-list/yan-mobile.png) · [nhien desktop](../test/artist-track-list/nhien-desktop.png) · [nhien mobile](../test/artist-track-list/nhien-mobile.png)
+
+---
+
+## Mục 64: Triển khai nền 3D và hiệu ứng tương tác cho AuraTune
+
+| Trường                   | Nội dung                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                            |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                     |
+| Nhóm tính năng liên quan | 01–04, 06, 08–09                                                                                      |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                            |
+| Mục đích                 | Dùng chung cảnh 3D trên toàn frontend, lấy màu từ ảnh bìa và giữ thao tác nghe nhạc khi chuyển trang. |
+
+### Prompt đã dùng (trích đoạn)
+
+```text
+# NÂNG CẤP TOÀN BỘ AURATUNE THÀNH WEBSITE 3D INTERACTIVE BẰNG THREE.JS
+
+Tôi muốn cải tiến TOÀN BỘ website AuraTune theo phong cách giao diện nghe nhạc hiện đại kết hợp trải nghiệm tương tác 3D như game cao cấp.
+
+**PHẠM VI: TOÀN BỘ WEBSITE — KHÔNG CHỈ MÀN HÌNH PHÁT NHẠC HOẶC TRANG CHI TIẾT.**
+
+Không tạo một canvas WebGL mới cho từng card. Ưu tiên một hệ thống canvas 3D dùng chung kết hợp CSS transform cho các thẻ thông thường.
+
+Khi chưa phát nhạc, dùng bảng màu thương hiệu AuraTune.
+
+Khi phát nhạc, trích màu từ ảnh bìa và chuyển mềm màu nền toàn website sang bảng màu đó.
+
+Không dùng phân loại mood để quyết định màu sắc.
+```
+
+### Tóm tắt phản hồi của AI
+
+- `VisualEnvironment` đặt một canvas Three.js ở lớp gốc. Cảnh dùng `Points` để vẽ hạt, thêm quầng sáng và vệt sáng. Thẻ và banner nghiêng bằng CSS khi rê chuột hoặc chạm. Camera dịch nhẹ khi kéo vùng nền.
+- `coverPalette.js` lấy hai màu từ ảnh bìa bài đang phát. Nền dùng màu thương hiệu trước khi phát hoặc khi trình duyệt không đọc được ảnh. Trạng thái phát điều khiển cường độ quầng sáng và chuyển động của đĩa vinyl.
+- `SceneTransition` làm mờ nhẹ khi mở trang và lưu vị trí cuộn theo từng mục lịch sử trình duyệt. Người dùng đổi hiệu ứng ở thanh trên cùng hoặc trong cài đặt tài khoản.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                        | Quyết định | Lý do                                                                                                                 |
+| --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| Cảnh 3D toàn ứng dụng       | Dùng chung | Canvas tiếp tục chạy khi đổi route. Cảnh tải sau lần vẽ đầu, giảm mật độ hạt ở chế độ Thấp và dừng render khi tab ẩn. |
+| Nghiêng thẻ và chuyển trang | Chỉnh sửa  | Giới hạn góc nghiêng và chỉ nhận kéo nền ngoài vùng điều khiển để thao tác phát nhạc và cuộn trang vẫn dùng được.     |
+| Cài đặt Hiệu ứng            | Bổ sung    | Lưu Tự động, Tắt, Thấp hoặc Cao trong trình duyệt. Chế độ giảm chuyển động hoặc thiếu WebGL dùng nền tĩnh.            |
+
+### Cách kiểm chứng
+
+- [x] Kiểm tra Trang chủ, Khám phá, hai hồ sơ Yan và nhien, album 7 SINS và trình phát trên Chromium desktop và mobile mô phỏng. Ca chuyển trang kiểm tra việc giữ canvas và khôi phục vị trí cuộn khi bấm Back.
+- [x] Phát bài với ảnh bìa kiểm thử màu `#3355ff` để đối chiếu màu nền. Giả lập thiếu WebGL, thử tắt hiệu ứng qua tải lại trang rồi bật giảm chuyển động. [Bộ kiểm thử trình duyệt](../../src/frontend/e2e/qa-regressions.spec.js)
+
+---
+
+## Mục 65: Chuẩn hóa ảnh bìa và thẻ thể loại
+
+| Trường                   | Nội dung                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                               |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                        |
+| Nhóm tính năng liên quan | 02–04, 06, 08–10                                                                         |
+| Công cụ AI               | Codex (GPT-6), ImageGen, skill `humanizer:humanizer` khi ghi nhật ký                     |
+| Mục đích                 | Ưu tiên ảnh đã lưu và bổ sung artwork riêng cho playlist, thể loại và các mục thiếu ảnh. |
+
+### Prompt đã dùng (trích đoạn)
+
+```text
+# NÂNG CẤP TOÀN BỘ ẢNH MẶC ĐỊNH, BIỂU TƯỢNG VÀ CARD TRÊN AURATUNE
+
+## 2. THAY ẢNH PLACEHOLDER BẰNG ARTWORK CAO CẤP
+
+Với playlist có ảnh bìa thực tế:
+- Ưu tiên hiển thị ảnh do người dùng hoặc hệ thống đã lưu.
+- Không tự ý ghi đè ảnh bìa thật.
+- Không chèn logo hoặc biểu tượng vào giữa ảnh.
+
+Với playlist chưa có ảnh:
+- Tạo artwork riêng dựa trên tên và thông tin playlist.
+- Có thể sử dụng bố cục ghép từ các ảnh bìa bài hát thực sự thuộc playlist.
+- Nếu playlist chưa có bài, sử dụng artwork mặc định cao cấp, không dùng hình tròn trắng hoặc icon placeholder thô.
+- Không dùng cùng một ảnh mặc định cho toàn bộ playlist.
+
+Nếu có hệ thống AI tạo ảnh hoặc nguồn artwork đã được cấp quyền, có thể sử dụng để tạo và lưu ảnh riêng. Nếu không có, hãy xây dựng các artwork bằng SVG/CSS hoặc nguồn hình ảnh được phép sử dụng; không giả vờ đã tạo ảnh AI.
+
+Ưu tiên CSS 3D cho card thông thường, Three.js cho các hiệu ứng không gian thực sự cần WebGL.
+```
+
+### Tóm tắt phản hồi của AI
+
+- `CoverArt.jsx` hiển thị ảnh đã lưu trước. Khi playlist thiếu ảnh, `PlaylistArtwork.jsx` lấy bìa các bài thuộc playlist để ghép tối đa bốn ảnh khác nhau. Nếu thiếu ảnh đã lưu và ảnh để ghép, `ArtworkFallback` tạo bố cục SVG theo loại nội dung, ID và tên.
+- ImageGen tạo sáu artwork cho V-Pop, Indie Việt, R&B / Soul, Lofi, Ballad và Chill / Focus. Mỗi ảnh có bản WebP 480 px và 960 px để trình duyệt chọn theo kích thước thẻ.
+- Tìm kiếm playlist trả `cover_url` và `artwork_sources` từ các bài hiển thị công khai. Trang chủ, Khám phá, Thư viện và chi tiết playlist dùng chung cách chọn ảnh.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                             | Quyết định        | Lý do                                                                                                        |
+| -------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Ảnh bìa Supabase và Cloudinary   | Dùng URL gốc      | Khi có ảnh, thẻ hiển thị ảnh đó và giữ đúng tỷ lệ. Ảnh thiếu hoặc tải lỗi mới kích hoạt ảnh dự phòng.        |
+| Artwork cho playlist và thể loại | Chỉnh sửa         | Dùng bố cục ghép cho OKok, khối kính cho chill và dải sáng cho hello. Mỗi thể loại có artwork riêng.         |
+| Tương tác trên thẻ               | Dùng hiệu ứng CSS | Ánh sáng và độ nghiêng thay đổi theo con trỏ. Giảm góc nghiêng trên màn hình cảm ứng để dễ cuộn và chọn thẻ. |
+
+### Cách kiểm chứng
+
+- [x] Kiểm tra OKok, chill, hello, sáu thẻ thể loại, trang playlist, album và Thư viện ở desktop và mobile mô phỏng. Khám phá giữ hai cột thẻ ở chiều rộng 320 px. [Ảnh thể loại](../../src/frontend/public/artwork/genres/) · [Bộ kiểm thử trình duyệt](../../src/frontend/e2e/qa-regressions.spec.js)
+- [x] Chạy bốn ca ảnh bìa và sáu ca tìm kiếm. Kiểm tra URL gốc, thứ tự ảnh ghép, ảnh dự phòng theo playlist và việc loại bài ẩn khỏi nguồn ảnh ghép. [Kiểm thử ảnh bìa](../../src/frontend/tests/components/CoverArt.test.jsx) · [Kiểm thử tìm kiếm](../../src/backend/tests/search.test.js)
+
+---
+
+## Mục 66: Thiết kế logo AT 3D cho AuraTune
+
+| Trường                   | Nội dung                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-20                                                                                         |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                  |
+| Nhóm tính năng liên quan | 01–02, 04–05, 12                                                                                   |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                         |
+| Mục đích                 | Dựng biểu tượng AT biến hình bằng Three.js, bỏ slogan và dùng cùng nhận diện ở các màn hình chính. |
+
+### Prompt đã dùng (trích đoạn)
+
+```text
+Hãy thiết kế và triển khai lại logo AuraTune thành một logo 3D động dùng trên web.
+
+Mục tiêu:
+- Logo chính của AuraTune phải giữ nhận diện “AT”.
+- Bỏ hoàn toàn slogan “Âm nhạc hiểu bạn”.
+- Logo là một vật thể 3D sống, liên tục biến hình theo vòng lặp mềm mại.
+- Vật thể cần chuyển đổi giữa các dạng như: khối cầu, khối lập phương, khối đa diện, khối mềm hữu cơ, nhưng luôn giữ tinh thần hình khối “AT”.
+
+Yêu cầu animation:
+- Logo biến hình liên tục, mượt mà, chậm, cao cấp.
+- Morph loop: sphere → cube → polyhedron → soft organic form → quay về sphere.
+- Chu kỳ khoảng 6–10 giây, không giật, không quá nhanh.
+- Trong suốt quá trình morph, bóng dáng AT vẫn phải được giữ hoặc gợi cảm rõ ràng.
+- Có idle rotation rất nhẹ.
+- Có ánh sáng hoặc các dải năng lượng orbit quanh logo, nhưng tiết chế.
+- Có shimmer / glow pulse nhẹ theo nhịp.
+
+Yêu cầu kỹ thuật:
+- Dùng Three.js.
+- Nếu dự án React, có thể dùng React Three Fiber.
+- Tạo component logo có thể dùng ở:
+  1. trang loading / splash
+  2. header / hero section
+  3. trang landing
+  4. icon motion trong trang chủ
+- Có chế độ giảm chuyển động.
+- Có fallback tĩnh cho thiết bị yếu hoặc khi WebGL không khả dụng.
+- Tối ưu hiệu năng, không gây lag khi đặt trên homepage.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Hai chữ AT nổi trên cùng một lưới 3D. `brandScene.js` chuyển hình cầu, khối lập phương, đa diện và khối hữu cơ trong vòng 8,8 giây. Lớp phản xạ xanh điện và dải sáng quanh khối thay đổi nhẹ theo vòng lặp.
+- `Logo.jsx` dùng ở thanh điều hướng, Trang chủ, trang đăng nhập và màn chờ OAuth. Bản SVG dùng làm favicon và biểu tượng AI Host. Chữ AuraTune đặt dưới biểu tượng ở sidebar và màn xác thực. Slogan đã được gỡ.
+- Khi kiểm tra hàng đợi, một sự kiện cuộn đến trễ làm menu bài hát đóng ngay sau khi mở. `TrackMenu.jsx` đối chiếu vị trí lúc mở để phân biệt sự kiện đó với thao tác cuộn tiếp theo.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần               | Quyết định         | Lý do                                                                                                                                                                  |
+| ------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Biểu tượng AT      | Thay logo cũ       | Độ nổi của chữ là một phần của hình khối ở cả bốn dạng. [Hình học logo](../../src/frontend/src/components/visuals/brandGeometry.js)                                    |
+| Bộ render Three.js | Dùng chung với nền | Logo chỉ render khi có vị trí hiển thị và tạm dừng sau khi mở trình phát toàn màn hình. [Cảnh logo](../../src/frontend/src/components/visuals/brandScene.js)           |
+| Ảnh logo tĩnh      | Bổ sung SVG        | Hiện khi bật giảm chuyển động, tắt hiệu ứng, thiếu WebGL hoặc khi chế độ Tự động phát hiện thiết bị hạn chế. [Logo SVG](../../src/frontend/src/assets/auratune-at.svg) |
+
+### Cách kiểm chứng
+
+- [x] Chụp bốn mốc của vòng biến hình và đối chiếu khung hình ở đầu và cuối vòng. Kiểm thử riêng các mốc nội suy. [Kiểm thử vòng biến hình](../../src/frontend/src/components/visuals/brandScene.test.js)
+- [x] Kiểm tra logo trên Chromium desktop và mobile mô phỏng. Giả lập mất WebGL rồi khôi phục. Nhạc tiếp tục phát khi mở Khám phá từ Trang chủ trên desktop. Ở chế độ Thấp, phép đo ngắn trên Chrome với GPU Intel Iris Xe ghi khoảng 60 fps ở khung mobile mô phỏng khi bật và khi dừng logo.
+- [x] Build Vite thành công. 270 ca frontend và 13 ca Playwright đạt, gồm ca hàng đợi sau khi sửa menu. Vite cảnh báo hai gói JavaScript vượt 500 kB sau khi thu gọn mã. [Bộ kiểm thử trình duyệt](../../src/frontend/e2e/qa-regressions.spec.js)
+- [ ] Ca playlist với hai tài khoản được bỏ qua do thiếu cấu hình QA cho API thật.
