@@ -137,6 +137,88 @@ const fullPlayer = page => page.locator('#full-screen-player')
 const minimize = page => page.getByRole('button', { name: 'Thu nhỏ trình phát' })
 const titleButton = (page, title) => page.getByRole('button', { name: title, exact: true })
 
+test('visual effects preserve the canvas and scroll through navigation and remain optional', async (t) => {
+  const { page, context, state, goto, route } = await open(t, { member: true })
+  state.songs.find(song => song.song_id === '22').cover_url = '/fixtures/aura-cover.svg'
+  await context.route('**/fixtures/aura-cover.svg', request => request.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#3355ff"/></svg>',
+  }))
+  await context.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+      return kind === 'webgl2' ? null : getContext.call(this, kind, ...options)
+    }
+  })
+  await goto('/explore')
+  await titleButton(page, 'Track 22').waitFor()
+  const canvas = page.locator('canvas.aura-canvas')
+  await canvas.waitFor()
+  assert.equal(await canvas.getAttribute('data-engine'), 'fallback')
+  const brand = page.locator('[data-brand-variant="standard"]')
+  const stillLogo = brand.locator('.aura-logo-still')
+  await stillLogo.waitFor()
+  await page.waitForFunction(() => document.querySelector('[data-brand-variant="standard"] img').naturalWidth > 0)
+  assert.equal(await brand.locator('[data-brand-frame]').count(), 0)
+  await titleButton(page, 'Mưa Cuối Hạ').click()
+  await fullPlayer(page).getByRole('heading', { name: 'Mưa Cuối Hạ' }).waitFor()
+  await page.waitForFunction(() => document.querySelector('.aura-shell').style.getPropertyValue('--aura-primary') === '#3355ff')
+  await minimize(page).click()
+  await canvas.evaluate(element => { element.dataset.instance = 'original' })
+  const scroller = page.locator('#page-content')
+  await scroller.evaluate(element => { element.scrollTop = 820 })
+  await route('/charts')
+  await page.getByRole('heading', { name: 'Top bài hát AuraTune' }).waitFor()
+  assert.equal(await canvas.getAttribute('data-instance'), 'original')
+  assert.equal(await scroller.evaluate(element => element.scrollTop), 0)
+  await page.goBack()
+  await titleButton(page, 'Track 22').waitFor()
+  await page.waitForFunction(() => document.getElementById('page-content').scrollTop === 820)
+
+  await page.getByRole('button', { name: 'Cài đặt hiệu ứng' }).click()
+  await page.getByRole('combobox', { name: 'Hiệu ứng', exact: true }).selectOption('off')
+  await canvas.waitFor({ state: 'detached' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('[data-aura-quality="off"]').waitFor()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Cài đặt hiệu ứng' }).click()
+  await page.getByRole('combobox', { name: 'Hiệu ứng', exact: true }).selectOption('high')
+  await page.locator('[data-aura-quality="static"]').waitFor()
+  assert.equal(await canvas.count(), 0)
+  await stillLogo.waitFor()
+  assert.equal(await brand.locator('canvas').count(), 0)
+  await route('/library')
+  await page.locator('main').getByRole('heading', { name: 'Thư viện', exact: true }).waitFor()
+  await route('/settings/account')
+  const accountPreference = page.locator('#page-content').getByRole('combobox', { name: 'Hiệu ứng', exact: true })
+  await accountPreference.selectOption('off')
+  await page.locator('[data-aura-quality="off"]').waitFor()
+  assert.equal(await accountPreference.inputValue(), 'off')
+  assert.equal(await page.locator('#visual-settings-panel select').inputValue(), 'off')
+})
+
+test('genre artwork tiles fit two columns on a narrow screen', async (t) => {
+  const { page, goto } = await open(t, { viewport: { width: 320, height: 568 } })
+  await goto('/explore')
+  const gallery = page.locator('.artwork-genre-grid')
+  await gallery.waitFor()
+  const layout = await gallery.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect()
+    return {
+      left, right,
+      cards: [...element.querySelectorAll('a')].map(card => {
+        const { left, right } = card.getBoundingClientRect()
+        return { left, right }
+      }),
+    }
+  })
+  assert.equal(layout.cards.length, 6)
+  assert.ok(layout.cards.every(card => card.left >= layout.left - 0.5 && card.right <= layout.right + 0.5))
+  for (let i = 0; i < layout.cards.length; i += 2) {
+    assert.ok(layout.cards[i + 1].left - layout.cards[i].right >= 8)
+  }
+})
+
 for (const browserType of [chromium, firefox, webkit]) {
   test(`QA-01 album direct navigation and restore on ${browserType.name()}`, { skip: !existsSync(browserType.executablePath()) }, async (t) => {
     const { page, context, state, goto } = await open(t, { browserType })
