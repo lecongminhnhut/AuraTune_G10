@@ -31,17 +31,24 @@ export default function TrackMenu({ track, onRemove, removeLabel = 'Xóa khỏi 
       setOpen(false)
     }
     const onKey = (event) => { if (event.key === 'Escape') { setOpen(false); buttonRef.current?.focus() } }
-    const onScroll = () => setOpen(false)
+    const scroller = document.getElementById('page-content')
+    const scrollTop = scroller?.scrollTop
+    const scrollLeft = scroller?.scrollLeft
+    const onResize = () => setOpen(false)
+    // Sự kiện cuộn có thể được phát sau khi menu đã mở.
+    const onScroll = () => {
+      if (scroller.scrollTop !== scrollTop || scroller.scrollLeft !== scrollLeft) setOpen(false)
+    }
     document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', onKey)
-    window.addEventListener('resize', onScroll)
-    document.getElementById('page-content')?.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onResize)
+    scroller?.addEventListener('scroll', onScroll, { passive: true })
     menuRef.current?.querySelector('button')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('pointerdown', close)
       document.removeEventListener('keydown', onKey)
-      window.removeEventListener('resize', onScroll)
-      document.getElementById('page-content')?.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+      scroller?.removeEventListener('scroll', onScroll)
     }
   }, [open])
 
