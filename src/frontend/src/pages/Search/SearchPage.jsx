@@ -4,7 +4,7 @@ import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
 import { EmptyState, PageHeader, SectionHeading, chipClass } from '../../components/common/ui.jsx'
-import { useStore } from '../../context/AppStore.jsx'
+import { fromApiPlaylist, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
 import { addSearchHistory, clearSearchHistory, getSearchHistory, removeSearchHistory } from '../../utils/searchHistory.js'
@@ -12,6 +12,7 @@ import useMetadataSearch from './useMetadataSearch.js'
 import useLyricsSearch from './useLyricsSearch.js'
 import useSemanticSearch from '../../hooks/useSemanticSearch.js'
 import { validateSemanticQuery } from '../../utils/semanticQuery.js'
+import { playlistApi } from '../../services/playlistApi.js'
 
 const tabs = [{ id: 'all', label: 'All' }, { id: 'tracks', label: 'Tracks' }, { id: 'artists', label: 'Artists' }, { id: 'albums', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'lyrics', label: 'AI Lyrics' }]
 const grid = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
@@ -43,6 +44,14 @@ export default function SearchPage() {
     tracks.sort((a, b) => (a.trackNumber ?? Number.MAX_SAFE_INTEGER) - (b.trackNumber ?? Number.MAX_SAFE_INTEGER))
     player.playAlbum(tracks)
   }
+  const playPlaylist = async (playlist) => {
+    try {
+      const detail = await playlistApi.get(playlist.id, { cache: 'no-store' })
+      player.playPlaylist(fromApiPlaylist(detail))
+    } catch {
+      store.toast('Không tải được playlist. Vui lòng thử lại.', 'error')
+    }
+  }
   const show = (id) => tab === 'all' || tab === id
   const total = Object.values(metadataState.results).reduce((sum, items) => sum + items.length, 0)
   const tracks = useMemo(() => metadataState.results.tracks.map((item) => ({ ...item, duration: item.duration_seconds, playCount: item.play_count, artistId: item.artist_id, albumId: item.album_id, coverArt: item.cover_url })), [metadataState.results.tracks])
@@ -72,9 +81,9 @@ export default function SearchPage() {
         {show('tracks') && tracks.length > 0 && <section className="mt-8"><SectionHeading title="Tracks" /><div className="mt-3 rounded-xl bg-white/[0.025] p-1 sm:p-2">{tracks.map((track, index) => (
           <SongRow key={track.id} track={track} index={index} showPlays disabled={store.findTrack(track.id)?.isPlayable === false} onPlay={(item) => player.playTrack(item, tracks)} />
         ))}</div></section>}
-        {show('artists') && metadataState.results.artists.length > 0 && <section className="mt-8"><SectionHeading title="Artists" /><div className={grid}>{metadataState.results.artists.map((artist) => <ArtistCard key={artist.id} artist={{ ...artist, cover: artist.avatar_url }} />)}</div></section>}
+        {show('artists') && metadataState.results.artists.length > 0 && <section className="mt-8"><SectionHeading title="Artists" /><div className={grid}>{metadataState.results.artists.map((artist) => <ArtistCard key={artist.id} artist={{ ...artist, imageUrl: artist.avatar_url }} />)}</div></section>}
         {show('albums') && metadataState.results.albums.length > 0 && <section className="mt-8"><SectionHeading title="Albums" /><div className={grid}>{metadataState.results.albums.map((album) => <AlbumCard key={album.id} album={{ ...album, artistId: album.artist_id, releaseDate: album.release_date, coverArt: album.cover_url }} artistName={album.artist} onPlay={playAlbum} />)}</div></section>}
-        {show('playlists') && metadataState.results.playlists.length > 0 && <section className="mt-8"><SectionHeading title="Playlists" /><div className={grid}>{metadataState.results.playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={{ ...playlist, cover: 'aurora', count: playlist.track_count }} onPlayPlaylist={() => player.playPlaylist(playlist)} />)}</div></section>}
+        {show('playlists') && metadataState.results.playlists.length > 0 && <section className="mt-8"><SectionHeading title="Playlists" /><div className={grid}>{metadataState.results.playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={store.catalogLoaded && !store.catalogError ? playPlaylist : undefined} />)}</div></section>}
         {metadataState.pagination.has_more && <button type="button" onClick={metadataState.loadMore} disabled={metadataState.loading} className="mx-auto mt-8 block rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{metadataState.loading ? 'Loading…' : 'Load More'}</button>}
       </>}
     </>}
