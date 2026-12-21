@@ -3,6 +3,7 @@ import { matchesSearchText, normalizeSearchText } from '../utils/searchNormaliza
 import { readPublicSongRows } from './publicSongRows.js'
 
 const GROUPS = ['tracks', 'artists', 'albums', 'playlists']
+const SONG_COLUMNS = '*,song_id:song_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))'
 
 const toDate = (value) => value ? String(value).slice(0, 10) : null
 const asNumber = (value) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0
@@ -44,7 +45,27 @@ const mapAlbum = (row) => {
 
 const mapPlaylist = (row) => {
   const user = relation(row.users)
-  return { id: String(row.playlist_id), type: 'playlist', title: row.name ?? '', description: null, owner: user?.display_name ?? user?.name ?? null, track_count: asNumber(row.playlist_songs?.length ?? row.track_count), cover_url: null }
+  const members = row.playlist_songs ?? []
+  const coverTrackIds = [...members].sort((a, b) => (
+    asNumber(a.sort_order) - asNumber(b.sort_order) || String(a.added_at ?? '').localeCompare(String(b.added_at ?? ''))
+  )).slice(0, 24).map(({ song_id }) => song_id).filter(Boolean)
+  return {
+    id: String(row.playlist_id), type: 'playlist', title: row.name ?? '', description: row.description ?? null,
+    owner: user?.display_name ?? user?.name ?? null, track_count: asNumber(row.playlist_songs?.length ?? row.track_count),
+    cover_url: row.cover_url ?? null, cover: row.cover_key ?? 'aurora', _coverTrackIds: coverTrackIds,
+  }
+}
+
+async function artworkBySongId(client, page, knownTracks) {
+  const ids = [...new Set(page.flatMap(item => item._coverTrackIds ?? []))]
+  if (!ids.length) return new Map()
+  if (knownTracks) return new Map(knownTracks.map(track => [track.id, track.cover_url]))
+  const batches = []
+  for (let offset = 0; offset < ids.length; offset += 100) batches.push(ids.slice(offset, offset + 100))
+  const results = await Promise.allSettled(batches.map(batch => readPublicSongRows(client, SONG_COLUMNS, query => query.in('song_id', batch))))
+  return new Map(results.flatMap(result => result.status === 'fulfilled'
+    ? result.value.map(row => [String(row.song_id), row.image_url ?? relation(row.albums)?.image_url])
+    : []))
 }
 
 const sortItems = (items, sort) => {
@@ -70,19 +91,25 @@ export function createSearchRepository(client = defaultSupabase) {
       const need = type === 'all' ? GROUPS : [type]
       const groups = {}
       if (need.includes('tracks')) {
-        const rows = await readPublicSongRows(client, '*,song_id:song_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))')
+        const rows = await readPublicSongRows(client, SONG_COLUMNS)
         groups.tracks = rows.map(mapTrack)
       }
       if (need.includes('artists')) groups.artists = (await fetchRows(client, 'artists', 'artist_id,name,image_url,users:user_id(role,avatar_url)')).map(mapArtist)
       if (need.includes('albums')) groups.albums = (await fetchRows(client, 'albums', 'album_id,title,artist_id,release_date,image_url,artists:artists(artist_id,name),songs!inner(genre)')).map(mapAlbum)
-      if (need.includes('playlists')) groups.playlists = (await fetchRows(client, 'playlists', 'playlist_id,name,status,user_id_creator,users:user_id_creator(display_name,name),playlist_songs(playlist_id)')).filter((row) => row.status === 'Public').map(mapPlaylist)
+      if (need.includes('playlists')) groups.playlists = (await fetchRows(client, 'playlists', 'playlist_id:playlist_id::text,name,status,description,cover_url,cover_key,user_id_creator,users:user_id_creator(display_name,name),playlist_songs(song_id:song_id::text,sort_order,added_at)')).filter((row) => row.status === 'Public').map(mapPlaylist)
 
       const resultGroups = {}
       for (const group of need) resultGroups[group] = sortItems(filterItems(groups[group] ?? [], q, genre, releaseYear), sort)
-      const ordered = need.flatMap((group) => resultGroups[group]).map(({ _genres, ...item }) => item)
+      const ordered = need.flatMap((group) => resultGroups[group])
       const page = ordered.slice(offset, offset + limit)
       const hasMore = offset + page.length < ordered.length
-      return { data: page, pagination: { limit, offset, next_offset: hasMore ? offset + page.length : null, has_more: hasMore } }
+      const covers = await artworkBySongId(client, page, groups.tracks)
+      const data = page.map(({ _genres, _coverTrackIds, ...item }) => {
+        if (!_coverTrackIds) return item
+        const artwork_sources = [...new Set(_coverTrackIds.map(id => covers.get(String(id))).filter(Boolean))].slice(0, 8)
+        return { ...item, artwork_sources }
+      })
+      return { data, pagination: { limit, offset, next_offset: hasMore ? offset + page.length : null, has_more: hasMore } }
     },
   }
 }
