@@ -20,8 +20,9 @@ function storedPreference() {
 function readDevice() {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   const compact = window.matchMedia?.('(pointer: coarse), (max-width: 767px)').matches ?? false
-  const limited = compact || navigator.connection?.saveData || navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4
-  return { reducedMotion, compact, autoQuality: limited ? 'low' : 'high' }
+  const limitedBrandMotion = navigator.connection?.saveData === true || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2
+  const limited = compact || limitedBrandMotion || navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4
+  return { reducedMotion, compact, limitedBrandMotion, autoQuality: limited ? 'low' : 'high' }
 }
 
 export function useVisualPreferenceState() {

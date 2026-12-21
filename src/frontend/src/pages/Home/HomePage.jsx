@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import Icon from '../../components/common/Icon.jsx'
+import Logo from '../../components/common/Logo.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import { AlbumArtwork, AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
@@ -103,9 +104,12 @@ export default function HomePage() {
   return (
     <div className="pb-12">
       <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-8 pt-5 sm:px-8 sm:pt-7">
-        <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{currentUser ? `Chào ${currentUser.displayName}` : 'Thứ bạn muốn nghe, ở đây'}</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.045em] text-white sm:text-5xl">Tối nay, nghe gì?</h1>
+        <div className="relative flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{currentUser ? `Chào ${currentUser.displayName}` : 'Thứ bạn muốn nghe, ở đây'}</p>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.045em] text-white sm:text-5xl">Tối nay, nghe gì?</h1>
+          </div>
+          <Logo variant="feature" decorative />
         </div>
 
         <div className="mt-7 grid gap-4 lg:grid-cols-[1.55fr_1fr]">

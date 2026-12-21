@@ -2,6 +2,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataTexture, Line, LineBasicMaterial,
   PerspectiveCamera, Points, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector2, WebGLRenderer,
 } from 'three'
+import { createBrandPass } from './brandScene.js'
 
 const POINT_LIMIT = 540
 const CAMERA_DISTANCE = 26
@@ -116,6 +117,7 @@ export function createAuraScene(canvas, context) {
   const camera = new PerspectiveCamera(44, 1, 0.5, 120)
   camera.position.z = CAMERA_DISTANCE
   renderer.setClearColor(0x000000, 0)
+  const brand = createBrandPass(renderer)
 
   const points = createParticles()
   const { halos, texture } = createAmbientLighting()
@@ -152,7 +154,7 @@ export function createAuraScene(canvas, context) {
     halos[2].visible = high
   }
 
-  const render = (dt, { palette, playing, pointer, now }) => {
+  const render = (dt, { palette, playing, pointer, now, brandTargets }) => {
     elapsed += dt
     const active = now - pointer.at < 1200
     const swing = 1 - Math.exp(-dt * 3.2)
@@ -202,10 +204,12 @@ export function createAuraScene(canvas, context) {
       streakStartX = (Math.random() * 21 - 18) * spread
       streakStartY = 2 + Math.random() * 12
     }
+    brand.render(now, quality, brandTargets)
     renderer.render(scene, camera)
   }
 
   const dispose = () => {
+    brand.dispose()
     points.geometry.dispose()
     points.material.dispose()
     streak.geometry.dispose()

@@ -44,11 +44,10 @@ export default function Sidebar() {
 
   return (
     <aside className="hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
-      <div className="aura-sidebar-panel shrink-0 rounded-xl px-5 py-5">
+      <div className="aura-sidebar-panel shrink-0 rounded-xl px-5 py-3">
         <Link to="/" className="flex justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
           <Logo />
         </Link>
-        <p className="mt-3 text-center text-[10px] tracking-[0.18em] text-sky-200/60">ÂM NHẠC HIỂU BẠN</p>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">

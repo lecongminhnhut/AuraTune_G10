@@ -304,7 +304,7 @@ function AppShell() {
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <VisualEnvironment artwork={player.track.id ? trackArtwork(player.track) : null} playing={player.isPlaying && !player.isBuffering}>
+      <VisualEnvironment artwork={player.track.id ? trackArtwork(player.track) : null} playing={player.isPlaying && !player.isBuffering} suspendBrand={modalOpen}>
         <div className="aura-player-underlay h-full" inert={modalOpen ? '' : undefined}>
           <div className={`flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
             <Sidebar />

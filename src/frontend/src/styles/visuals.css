@@ -50,6 +50,53 @@
 
 .aura-canvas[data-engine='webgl'] { opacity: 1; }
 
+.aura-logo {
+  --brand-size: 112px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.aura-logo[data-brand-variant='compact'] { --brand-size: 42px; }
+.aura-logo[data-brand-variant='badge'] { --brand-size: 32px; }
+.aura-logo[data-brand-variant='hero'] { --brand-size: clamp(132px, 25vw, 172px); }
+.aura-logo[data-brand-variant='feature'] { --brand-size: clamp(70px, 12vw, 112px); }
+
+.aura-logo-mark {
+  position: relative;
+  display: block;
+  width: var(--brand-size);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 3px 10px #287bff42);
+  pointer-events: none;
+}
+
+.aura-logo-mark > :is(canvas, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.aura-logo-motion { visibility: hidden; }
+.aura-logo-motion[data-brand-frame] { visibility: visible; }
+.aura-logo-motion[data-brand-frame] + .aura-logo-still { visibility: hidden; }
+
+.aura-wordmark {
+  color: #eaf4ff;
+  font-size: 1.48rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -.055em;
+  text-shadow: 0 0 18px #477cdd60;
+}
+
+.aura-logo[data-brand-variant='hero'] .aura-wordmark { font-size: 1.75rem; }
+
 .aura-main {
   border: 1px solid #e7d9ff13;
   background: linear-gradient(180deg, #100d1c60, #100d1c84 70%, #100d1c80);

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <defs>
+    <radialGradient id="body" cx=".33" cy=".17" r=".88">
+      <stop stop-color="#315fb8"/>
+      <stop offset=".42" stop-color="#102b61"/>
+      <stop offset=".75" stop-color="#050e27"/>
+      <stop offset="1" stop-color="#172c70"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="44" y1="22" x2="121" y2="138" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b5f7ff"/>
+      <stop offset=".28" stop-color="#4ca5ff"/>
+      <stop offset=".65" stop-color="#14336e"/>
+      <stop offset="1" stop-color="#7b69f8"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="51" y1="51" x2="116" y2="113" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e0fbff"/>
+      <stop offset=".27" stop-color="#75dcff"/>
+      <stop offset=".56" stop-color="#3d8cff"/>
+      <stop offset=".74" stop-color="#4da4ff"/>
+      <stop offset="1" stop-color="#8d87ff"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="15" y1="111" x2="145" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7f6bff" stop-opacity="0"/>
+      <stop offset=".34" stop-color="#947eff" stop-opacity=".7"/>
+      <stop offset=".68" stop-color="#70eaff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#70eaff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="at" fill-rule="evenodd" d="M31 108 53 51h14l21 57H75l-4-11H49l-4 11H31Zm22-22h14l-7-20-7 20Zm22-35h55l-3 12h-17v45H97V63H79l-4-12Z"/>
+  </defs>
+  <circle cx="80" cy="80" r="62" fill="url(#body)" stroke="url(#rim)" stroke-width="1.6"/>
+  <path d="M25 64c11-22 34-38 61-42m-59 88c19 21 56 32 87 14m3-88c14 11 22 26 23 43" stroke="url(#rim)" stroke-opacity=".58" stroke-linecap="round"/>
+  <path d="M31 61c9-15 27-28 42-32l-8 7c-13 5-22 12-34 25Z" fill="#72ccff" fill-opacity=".21"/>
+  <use href="#at" transform="translate(0 2)" fill="#10275e" stroke="#041023" stroke-width="5.5" stroke-linejoin="round"/>
+  <use href="#at" fill="url(#metal)" stroke="url(#rim)" stroke-width="1.25" stroke-linejoin="round"/>
+  <path d="M19 108c-9 13 13 16 43 8 36-9 68-29 80-45 5-7 4-12-1-14" stroke="url(#orbit)" stroke-width="1.25" stroke-linecap="round"/>
+</svg>

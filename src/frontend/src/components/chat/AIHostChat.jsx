@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronRight, X, LogIn } from 'lucide-react'
-import brandMark from '../../assets/auratune-mark.png'
+import Logo from '../common/Logo.jsx'
 import PlaylistCard from '../playlist/PlaylistCard.jsx'
 import MarkdownRenderer from './MarkdownRenderer.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -652,7 +652,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
             aria-hidden="true"
             className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/20 md:hidden"
           />
-          <img src={brandMark} alt="" aria-hidden="true" className="h-8 w-auto" />
+          <Logo variant="badge" animated={false} decorative />
           <div className="min-w-0 flex-1">
             <h2 id="ai-host-title" className="text-[14px] font-bold tracking-tight text-white">
               AuraTune Agent
