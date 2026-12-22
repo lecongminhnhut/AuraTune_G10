@@ -1,5 +1,5 @@
 import { supabase } from '../../database/supabaseClient.js';
-import { isCatalogSongId, playlistRepository as repo } from '../repositories/playlistRepository.js';
+import { isCatalogSongId, isPlaylistId, playlistRepository as repo } from '../repositories/playlistRepository.js';
 import { getPlaylistGeneration } from '../clients/aiServiceClient.js';
 import { normalizeAiPlaylistResponse } from './aiPlaylistService.js';
 import { homeRepository } from '../repositories/homeRepository.js';
@@ -86,6 +86,13 @@ export async function mutateWorkflowPlaylist(principal, id, action, etag, input 
       throw invalidWorkflowInput();
     }
   }
+  if (action === 'reorder') {
+    // Same rule as the REST reorder: members the client cannot see keep their slots. The RPC
+    // still checks the ETag revision, so a membership change after this read answers 412.
+    // An order that does not fit is passed on unchanged, so the RPC checks access before it fails.
+    const order = isPlaylistId(id) ? mergeVisibleOrder(await repo.getMemberIds(id), input.songIds) : null;
+    return workflowError(() => repo.workflowAccess(principal, id, action, expected, order ? { ...input, songIds: order } : input));
+  }
   return workflowError(() => repo.workflowAccess(principal, id, action, expected, input));
 }
 const minutes = (song) => Number(song.duration ?? song.duration_seconds ?? 0) || 0;
@@ -144,10 +151,10 @@ const recentCreates = new Map();
 
 export function resetCreateRequestCache() { recentCreates.clear(); }
 
-export async function createPlaylist(userId, input) {
-  if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 80 || (input.description ?? '').length > 300) throw fail(400, 'VALIDATION_ERROR', 'Playlist name and description are invalid.');
-  if (input.requestKey !== undefined && (typeof input.requestKey !== 'string' || !REQUEST_KEY.test(input.requestKey))) throw fail(400, 'VALIDATION_ERROR', 'requestKey is invalid.');
-  if (!input.requestKey) return normalize(await repo.create(userId, input), [], await loadOwner(userId));
+// Creates the playlist row once per (owner, requestKey): joins a request still running in this
+// process, then relies on the unique index of migration 021.
+async function createRowOnce(userId, input) {
+  if (!input.requestKey) return { row: await repo.create(userId, input), deduplicated: false };
   const cacheKey = userId + ':' + input.requestKey;
   const now = Date.now();
   for (const [key, entry] of recentCreates) if (entry.expires <= now) recentCreates.delete(key);
@@ -155,7 +162,7 @@ export async function createPlaylist(userId, input) {
   if (cached) {
     const id = await cached.promise;
     const row = await repo.findById(id);
-    if (row && row.user_id_creator === userId) return { ...normalize(row, await repo.getSongs(id), await loadOwner(userId)), deduplicated: true };
+    if (row && row.user_id_creator === userId) return { row, deduplicated: true };
   }
   const entry = { expires: now + CREATE_KEY_TTL_MS, row: null };
   entry.promise = repo.create(userId, input).then((row) => { entry.row = row; return String(row.id); });
@@ -166,9 +173,36 @@ export async function createPlaylist(userId, input) {
     recentCreates.delete(cacheKey);
     throw error;
   }
-  const { row } = entry;
-  if (row.deduplicated) return { ...normalize(row, await repo.getSongs(row.id), await loadOwner(userId)), deduplicated: true };
-  return normalize(row, [], await loadOwner(userId));
+  return { row: entry.row, deduplicated: Boolean(entry.row.deduplicated) };
+}
+
+// One idempotent operation for "create a playlist with these songs" (create dialog, save queue,
+// AI playlist). Songs are checked before anything is written, and nothing is ever rolled back:
+// if the response is lost or appending fails, sending the same request again (same requestKey)
+// returns the same playlist and appends only the songs that are still missing.
+export async function createPlaylist(userId, input) {
+  if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 80 || (input.description ?? '').length > 300) throw fail(400, 'VALIDATION_ERROR', 'Playlist name and description are invalid.');
+  if (input.requestKey !== undefined && (typeof input.requestKey !== 'string' || !REQUEST_KEY.test(input.requestKey))) throw fail(400, 'VALIDATION_ERROR', 'requestKey is invalid.');
+  if (input.songIds !== undefined && (!Array.isArray(input.songIds) || input.songIds.length > 100 || input.songIds.some((songId) => !['string', 'number'].includes(typeof songId)))) {
+    throw fail(400, 'VALIDATION_ERROR', 'songIds must list at most 100 song IDs.');
+  }
+  let valid = [];
+  if (input.songIds?.length) {
+    ({ valid } = await repo.validateSongs(input.songIds));
+    if (!valid.length) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
+  }
+  const { row, deduplicated } = await createRowOnce(userId, input);
+  if (valid.length) {
+    try {
+      await repo.appendSongs(row.id, userId, valid);
+    } catch (error) {
+      console.error('Playlist songs were not appended:', error.message);
+      throw fail(503, 'PLAYLIST_SONGS_PENDING', 'Playlist đã được tạo nhưng chưa thêm đủ bài hát. Hãy lưu lại để hoàn tất.');
+    }
+  }
+  const songs = valid.length || deduplicated ? await repo.getSongs(row.id) : [];
+  const playlist = normalize(row, songs, await loadOwner(userId));
+  return deduplicated ? { ...playlist, deduplicated: true } : playlist;
 }
 
 async function owned(id, userId) {

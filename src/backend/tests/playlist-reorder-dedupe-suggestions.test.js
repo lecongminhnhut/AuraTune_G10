@@ -181,6 +181,74 @@ describe('item 15: saving to a playlist several times', () => {
   });
 });
 
+describe('review #117: creating a playlist with songs is one idempotent operation', () => {
+  // A fake store: the playlist row and its members survive a lost HTTP response.
+  const setup = ({ failAppendTimes = 0 } = {}) => {
+    const state = { creates: 0, appends: 0, deletes: 0, members: [], failAppend: failAppendTimes };
+    patchRepo({
+      validateSongs: async (ids) => ({ valid: ids.map(String).filter((id) => /^\d+$/.test(id)), invalid: ids.filter((id) => !/^\d+$/.test(String(id))).length }),
+      create: async () => { state.creates += 1; return { ...ownedRow, id: '42' }; },
+      findById: async () => ({ ...ownedRow, id: '42' }),
+      appendSongs: async (_id, _user, ids) => {
+        state.appends += 1;
+        if (state.failAppend > 0) { state.failAppend -= 1; throw Object.assign(new Error('upstream timeout'), { code: '57014' }); }
+        const added = ids.filter((id) => !state.members.includes(id));
+        state.members.push(...added);
+        return { added: added.length, songIds: added, duplicateIds: ids.filter((id) => !added.includes(id)) };
+      },
+      getSongs: async () => state.members.map((song_id) => ({ song_id, title: 'Song ' + song_id, duration: 60 })),
+      delete: async () => { state.deletes += 1; },
+    });
+    return state;
+  };
+  const input = { title: 'Queue', requestKey: 'create-queue-0001', songIds: ['10', '11'] };
+
+  test('the playlist and its songs are saved by one request', async () => {
+    const state = setup();
+    const playlist = await service.createPlaylist('owner', input);
+    assert.equal(state.creates, 1);
+    assert.deepEqual(playlist.trackIds, ['10', '11']);
+  });
+
+  test('sending the same request again after a lost response keeps one playlist with each song once', async () => {
+    const state = setup();
+    await service.createPlaylist('owner', input); // saved, but the browser never saw the answer
+    const again = await service.createPlaylist('owner', input);
+    assert.equal(state.creates, 1);
+    assert.equal(again.id, '42');
+    assert.equal(again.deduplicated, true);
+    assert.deepEqual(state.members, ['10', '11']);
+    assert.equal(state.deletes, 0);
+  });
+
+  test('a failed append is reported without deleting anything, and a retry completes the save', async () => {
+    const state = setup({ failAppendTimes: 1 });
+    await assert.rejects(service.createPlaylist('owner', input), { status: 503, code: 'PLAYLIST_SONGS_PENDING' });
+    assert.equal(state.deletes, 0);
+    const retried = await service.createPlaylist('owner', input);
+    assert.equal(state.creates, 1);
+    assert.deepEqual(retried.trackIds, ['10', '11']);
+  });
+
+  test('songs outside the catalog are rejected before any playlist is written', async () => {
+    const state = setup();
+    await assert.rejects(service.createPlaylist('owner', { ...input, songIds: ['t1'] }), { status: 422 });
+    assert.equal(state.creates, 0);
+    await assert.rejects(service.createPlaylist('owner', { ...input, songIds: 'x' }), { status: 400 });
+  });
+
+  test('the If-Match reorder also keeps hidden members in their slots', async () => {
+    const calls = [];
+    patchRepo({ getMemberIds: async () => ['1', '2', '3'], workflowAccess: async (...args) => { calls.push(args); return { id: '5' }; } });
+    const principal = { id: 'owner', session_id: 's', device: 'd' };
+    await service.mutateWorkflowPlaylist(principal, '5', 'reorder', '"playlist-4"', { songIds: ['3', '1'] });
+    assert.deepEqual(calls[0][4], { songIds: ['3', '2', '1'] });
+    // An order that does not fit is left for the RPC, which checks access first.
+    await service.mutateWorkflowPlaylist(principal, '5', 'reorder', '"playlist-4"', { songIds: ['9'] });
+    assert.deepEqual(calls[1][4], { songIds: ['9'] });
+  });
+});
+
 describe('item 18: suggestions for this playlist', () => {
   const song = (song_id, artist_id, genre, extra = {}) => ({ song_id, title: 'Song ' + song_id, artist: 'Artist ' + artist_id, artist_id, genre, audio_url: 'https://cdn.example/' + song_id + '.mp3', is_active: true, source: 'database', ...extra });
   const catalog = [

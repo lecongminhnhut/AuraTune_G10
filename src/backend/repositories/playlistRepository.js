@@ -169,23 +169,32 @@ export function createPlaylistRepository(client = supabase) {
     // Appends catalog songs that are not in the playlist yet. Ids outside the database catalog
     // (for example the demo ids `t1`…`t10`) are reported as `invalid` instead of being stored.
     // Songs already in the playlist are skipped by the RPC and reported as `duplicateIds`.
-    async addSongs(id, userId, songIds) {
+    // Splits requested ids into active catalog songs and the rest, without writing anything.
+    async validateSongs(songIds) {
       const requested = [...new Set(songIds.map(String))];
       const catalog = await findSongsByIds(requested.filter(isCatalogSongId));
       const valid = requested.filter((songId) => isCatalogSongId(songId) && catalog.get(songId)?.source === 'database' && catalog.get(songId).is_active !== false);
-      const invalid = requested.length - valid.length;
-      if (!valid.length) return { added: 0, invalid, songIds: [], duplicateIds: [] };
+      return { valid, invalid: requested.length - valid.length };
+    },
+    // Appends songs that are not in the playlist yet (append_playlist_songs skips existing ones),
+    // so repeating the call after a lost response changes nothing.
+    async appendSongs(id, userId, validIds) {
+      if (!validIds.length) return { added: 0, songIds: [], duplicateIds: [] };
       const { data, error } = await requireDb().rpc('append_playlist_songs', {
         p_playlist_id: String(id),
-        p_song_ids: valid.map(String),
+        p_song_ids: validIds.map(String),
         p_user_id: userId,
       });
       // A concurrent insert of the same song loses on the (playlist_id, song_id) key.
-      if (error?.code === '23505') return { added: 0, invalid, songIds: [], duplicateIds: valid };
+      if (error?.code === '23505') return { added: 0, songIds: [], duplicateIds: validIds };
       if (error) throw error;
       const addedIds = (data || []).map(String);
       const added = new Set(addedIds);
-      return { added: addedIds.length, invalid, songIds: addedIds, duplicateIds: valid.filter((songId) => !added.has(songId)) };
+      return { added: addedIds.length, songIds: addedIds, duplicateIds: validIds.filter((songId) => !added.has(songId)) };
+    },
+    async addSongs(id, userId, songIds) {
+      const { valid, invalid } = await this.validateSongs(songIds);
+      return { ...(await this.appendSongs(id, userId, valid)), invalid };
     },
     async removeSong(id, songId) {
       if (!isCatalogSongId(songId)) return;

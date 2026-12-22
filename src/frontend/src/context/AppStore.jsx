@@ -11,7 +11,7 @@ import { getAlbumDetails, getArtistAlbums } from '../services/albumDetailsServic
 import { logoutFirebase } from '../services/firebaseAuth.js'
 import { formatTime, getDurationSeconds } from '../utils/playback.js'
 import { playlistApi } from '../services/playlistApi.js'
-import { DUPLICATE_SONG_MESSAGE, createPendingGuard, describeAddResult, mergeVisibleOrder, moveItem } from '../utils/playlistEditing.js'
+import { DUPLICATE_SONG_MESSAGE, SAVE_UNCERTAIN_MESSAGE, createPendingGuard, describeAddResult, isUncertainFailure, mergeVisibleOrder, moveItem, newRequestKey, saveNewPlaylist } from '../utils/playlistEditing.js'
 import { fromApiHistoryEntry, historyApi } from '../services/historyApi.js'
 import { fetchCatalogSongs, fetchSongMetadata, isCatalogSongId } from '../services/songApi.js'
 
@@ -937,17 +937,21 @@ export const formatTotalDuration = (seconds) => {
   // (backend createPlaylist), and adding the same songs again is a no-op.
   const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey }) => {
     if (stateRef.current.session?.source === 'backend') {
-      const playlist = fromApiPlaylist(await playlistApi.create({ title, description, cover, ...(requestKey ? { requestKey } : {}) }))
+      // One request creates the playlist with its songs; it is never rolled back with DELETE,
+      // because a lost response does not mean the save failed (see saveNewPlaylist).
+      const body = { title, description, cover, requestKey: requestKey || newRequestKey('create'), ...(trackIds.length ? { songIds: trackIds.map(String) } : {}) }
+      let playlist
       try {
-        if (trackIds.length) await playlistApi.addSongs(playlist.id, trackIds)
+        playlist = fromApiPlaylist(await saveNewPlaylist(playlistApi.create, body))
       } catch (error) {
-        // A repeated submission must not delete the playlist that the first one created.
-        if (!playlist.deduplicated) await playlistApi.remove(playlist.id).catch(() => {})
-        throw error
+        if (!isUncertainFailure(error) && error.code !== 'PLAYLIST_SONGS_PENDING') throw error
+        // Show whatever the server stored, then let the user save again with the same key.
+        await refreshRemoteLibrary()
+        throw Object.assign(new Error(SAVE_UNCERTAIN_MESSAGE), { status: error.status, code: error.code ?? 'SAVE_UNCERTAIN', cause: error })
       }
       // Keep the new playlist visible immediately, even if the follow-up library refresh fails.
-      // The create response has no songs, so carry the added track ids (051-FR-012 saves a whole queue).
-      const created = trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
+      // Carry the requested track ids if the response lists no songs (051-FR-012 saves a whole queue).
+      const created = trackIds.length && !playlist.trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
       setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.

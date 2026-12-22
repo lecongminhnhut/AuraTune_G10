@@ -8,7 +8,7 @@ import { AppStoreProvider } from '../../src/context/AppStore.jsx'
 import { PlayerContext } from '../../src/context/PlayerContext.jsx'
 import { playlistApi } from '../../src/services/playlistApi.js'
 import {
-  DUPLICATE_SONG_MESSAGE, createPendingGuard, describeAddResult, mergeVisibleOrder, moveItem, newRequestKey, persistReorder, rankLocalSuggestions,
+  DUPLICATE_SONG_MESSAGE, createPendingGuard, describeAddResult, isUncertainFailure, mergeVisibleOrder, moveItem, newRequestKey, persistReorder, rankLocalSuggestions, saveNewPlaylist,
 } from '../../src/utils/playlistEditing.js'
 
 // Group 060 user-reported bugs: 13 (reorder inside a playlist), 15 (repeated saves create
@@ -128,6 +128,45 @@ describe('item 15: saving to a playlist several times', () => {
     await playlistApi.create({ title: 'Chill', requestKey: 'create-abc12345' })
     assert.match(bodies[0].url, /\/playlists$/)
     assert.equal(bodies[0].body.requestKey, 'create-abc12345')
+  })
+})
+
+describe('review #117: a lost response never deletes a saved playlist', () => {
+  test('an unknown outcome is retried once with the same request, which returns the stored playlist', async () => {
+    const server = { playlists: new Map(), requests: [] }
+    let dropNextResponse = true
+    const create = async (body) => {
+      server.requests.push(body)
+      if (!server.playlists.has(body.requestKey)) server.playlists.set(body.requestKey, { id: '42', songs: body.songIds })
+      if (dropNextResponse) { dropNextResponse = false; throw new TypeError('Failed to fetch') }
+      return server.playlists.get(body.requestKey)
+    }
+    const body = { title: 'Queue', requestKey: 'create-queue-0001', songIds: ['10', '11'] }
+    assert.deepEqual(await saveNewPlaylist(create, body), { id: '42', songs: ['10', '11'] })
+    assert.equal(server.requests.length, 2)
+    assert.equal(server.requests[1], body)
+    assert.equal(server.playlists.size, 1)
+  })
+
+  test('only failures with an unknown outcome are retried', async () => {
+    for (const error of [Object.assign(new Error('bad'), { status: 400 }), Object.assign(new Error('nope'), { status: 422 }), Object.assign(new Error('stop'), { name: 'AbortError' })]) {
+      let calls = 0
+      await assert.rejects(saveNewPlaylist(async () => { calls += 1; throw error }, {}), error)
+      assert.equal(calls, 1)
+    }
+    let calls = 0
+    await assert.rejects(saveNewPlaylist(async () => { calls += 1; throw Object.assign(new Error('down'), { status: 503 }) }, {}))
+    assert.equal(calls, 2)
+    assert.equal(isUncertainFailure(new TypeError('Failed to fetch')), true)
+    assert.equal(isUncertainFailure(Object.assign(new Error(), { status: 409 })), false)
+  })
+
+  test('the store saves songs in the create request and has no rollback DELETE', async () => {
+    const { readFile } = await import('node:fs/promises')
+    const source = await readFile(new URL('../../src/context/AppStore.jsx', import.meta.url), 'utf8')
+    const create = source.slice(source.indexOf('const createPlaylist = useCallback'), source.indexOf('const updateOwnedPlaylist'))
+    assert.match(create, /songIds: trackIds\.map\(String\)/)
+    assert.doesNotMatch(create, /playlistApi\.(remove|addSongs)\(/)
   })
 })
 

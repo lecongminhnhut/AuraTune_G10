@@ -60,6 +60,25 @@ export function newRequestKey(prefix = 'create') {
   return `${prefix}-${random}`.replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 120)
 }
 
+// A failure whose outcome is unknown: no HTTP answer (connection dropped, response lost), a
+// timeout or a server error. The write may have happened, so it must never be undone blindly.
+export const isUncertainFailure = (error) => error?.name !== 'AbortError' && (error?.status === undefined || error.status === 408 || error.status >= 500)
+
+export const SAVE_UNCERTAIN_MESSAGE = 'Chưa xác nhận được playlist đã lưu đủ bài hát. Hãy kiểm tra thư viện hoặc bấm lưu lại; playlist sẽ không bị tạo trùng.'
+
+// POST /playlists with { requestKey, songIds } is one idempotent operation on the server, so the
+// client never rolls a save back. When the outcome is unknown it sends the same request once
+// more: the server returns the playlist it stored and appends only the songs still missing.
+export async function saveNewPlaylist(create, body, { retries = 1 } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await create(body)
+    } catch (error) {
+      if (attempt >= retries || !isUncertainFailure(error)) throw error
+    }
+  }
+}
+
 // Result of POST /playlists/:id/songs: { added, duplicates }.
 export function describeAddResult(result) {
   if (result?.added > 0) return 'added'
