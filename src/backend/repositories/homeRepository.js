@@ -3,14 +3,13 @@ import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
 import { countPlays } from '../services/homeChartService.js';
 
 // Group 020 (Home and Charts): reads for the Home sections and the Charts page.
-// listening_history is readable only by the backend (service role, migration 007), so play
-// counts are aggregated here and only totals per track leave the server.
+// Public play events are separate from user-managed listening history, so deleting personal
+// history cannot change public charts. Only totals per track leave the server.
 
 const PAGE_SIZE = 1000;
-const MAX_PLAY_ROWS = 50000;
 // The view of migration 004 (Group 091) is missing on a project that has not applied it.
 const MISSING_VIEW_CODES = new Set(['PGRST205', '42P01']);
-// The function of migration 021 is missing on a project that has not applied it.
+// A counting function is missing until its migration is applied and PostgREST reloads its schema.
 const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883']);
 
 export class HomeDataError extends Error {
@@ -26,20 +25,6 @@ export function createHomeRepository({ client = defaultClient } = {}) {
     if (!client) throw new HomeDataError(new Error('Supabase is not configured'));
     return client;
   };
-  let warnedMissingFunction = false;
-  async function listPlayRows(since = null) {
-    const db = requireClient();
-    const rows = [];
-    for (let from = 0; from < MAX_PLAY_ROWS; from += PAGE_SIZE) {
-      let query = db.from('listening_history').select('song_id').order('history_id', { ascending: true });
-      if (since) query = query.gte('played_at', since.toISOString());
-      const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
-      if (error) throw new HomeDataError(error);
-      rows.push(...(data ?? []));
-      if (!data || data.length < PAGE_SIZE) break;
-    }
-    return rows;
-  }
   const wrap = async (read) => {
     try {
       return await read();
@@ -47,6 +32,41 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       throw error instanceof HomeDataError ? error : new HomeDataError(error);
     }
   };
+
+  // Reads public_play_events to the end; there is no row limit, because a total counted from part
+  // of the plays would be wrong. Ordered by time, so plays recorded meanwhile land on the last
+  // page and cannot shift the earlier ones.
+  async function listPlayRows(since = null, columns = 'song_id') {
+    const db = requireClient();
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = db.from('public_play_events').select(columns)
+        .order('played_at', { ascending: true }).order('event_id', { ascending: true });
+      if (since) query = query.gte('played_at', since.toISOString());
+      const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
+      if (error) throw new HomeDataError(error);
+      rows.push(...(data ?? []));
+      if (!data || data.length < PAGE_SIZE) return rows;
+    }
+  }
+
+  // All rows of a counting function, or null when the function does not exist yet.
+  const warned = new Set();
+  async function callCounter(name, args, key) {
+    const db = requireClient();
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await db.rpc(name, args).order(key, { ascending: true }).range(from, from + PAGE_SIZE - 1);
+      if (error) {
+        if (!MISSING_FUNCTION_CODES.has(error.code)) throw new HomeDataError(error);
+        if (!warned.has(name)) console.warn(`${name} is missing until its migration is applied; reading every play row instead.`);
+        warned.add(name);
+        return null;
+      }
+      rows.push(...(data ?? []));
+      if (!data || data.length < PAGE_SIZE) return rows;
+    }
+  }
 
   return {
     // Every active catalog track with album and artist (same shape as GET /songs). Charts rank
@@ -60,32 +80,16 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       return wrap(() => listSongsByAlbumIds(albumIds, { client: requireClient() }));
     },
 
-    // song_id of every play since `since` (all plays when `since` is null), at most
-    // MAX_PLAY_ROWS rows. Only used when migration 021 is not applied (see listPlayCounts).
+    // Every public play since `since` (all plays when null) as { song_id }.
     listPlayRows,
 
-    // Plays per song since `since` (all plays when null), as a Map of song id -> count. The
-    // database counts them (chart_song_play_counts, migration 021) and returns one row per
-    // played song, so every play is counted. When 021 is not applied, the play rows are
-    // counted here instead, which reads at most MAX_PLAY_ROWS rows.
+    // Plays per song since `since` (all plays when null), as a Map of song id -> count, counted by
+    // the database (chart_song_play_counts, migration 027). Without that function every play row
+    // is read and counted here: slower, but still every play.
     async listPlayCounts(since = null) {
-      const db = requireClient();
-      const counts = new Map();
-      for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, error } = await db
-          .rpc('chart_song_play_counts', { p_since: since ? since.toISOString() : null })
-          .range(from, from + PAGE_SIZE - 1);
-        if (error) {
-          if (!MISSING_FUNCTION_CODES.has(error.code)) throw new HomeDataError(error);
-          if (!warnedMissingFunction) console.warn('chart_song_play_counts is missing (apply migration 021); counting play rows, at most 50,000.');
-          warnedMissingFunction = true;
-          return countPlays(await listPlayRows(since));
-        }
-        for (const row of data ?? []) {
-          if (row?.song_id != null) counts.set(String(row.song_id), Number(row.play_count) || 0);
-        }
-        if (!data || data.length < PAGE_SIZE) return counts;
-      }
+      const rows = await callCounter('chart_song_play_counts', { p_since: since ? since.toISOString() : null }, 'song_id');
+      if (rows) return new Map(rows.map((row) => [String(row.song_id), Number(row.play_count) || 0]));
+      return countPlays(await listPlayRows(since));
     },
 
     // The newest `limit` albums: release date first (albums without one last), then the higher

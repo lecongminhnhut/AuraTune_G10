@@ -498,15 +498,19 @@ describe('homeRepository', () => {
     await assert.rejects(createHomeRepository({ client }).listSongs(), { name: 'HomeDataError' });
   });
 
-  test('listPlayCounts reads the per-song totals counted by the database, page by page', async () => {
+  test('play totals come from the database function, page by page', async () => {
     const calls = [];
     // 1,200 played songs: the second page of the function's result is read too.
     const totals = Array.from({ length: 1200 }, (_, index) => ({ song_id: String(index + 1), play_count: index === 1199 ? 50001 : 1 }));
     const client = {
       rpc(name, args) {
-        const call = { name, args, ranges: [] };
+        const call = { name, args };
         calls.push(call);
-        return { range(from, to) { call.ranges.push([from, to]); return Promise.resolve({ data: totals.slice(from, to + 1), error: null }); } };
+        const query = {
+          order(column) { call.order = column; return query; },
+          range(from, to) { call.range = [from, to]; return Promise.resolve({ data: totals.slice(from, to + 1), error: null }); },
+        };
+        return query;
       },
       from() { throw new Error('play rows must not be read'); },
     };
@@ -514,54 +518,44 @@ describe('homeRepository', () => {
     const all = await repository.listPlayCounts(null);
     assert.equal(all.size, 1200);
     assert.equal(all.get('1200'), 50001);
-    assert.deepEqual(calls.map((call) => [call.name, call.args.p_since, call.ranges[0]]), [
-      ['chart_song_play_counts', null, [0, 999]], ['chart_song_play_counts', null, [1000, 1999]],
-    ]);
     await repository.listPlayCounts(new Date('2026-11-25T00:00:00.000Z'));
-    assert.equal(calls[2].args.p_since, '2026-11-25T00:00:00.000Z');
+    assert.deepEqual(calls.map((call) => [call.name, call.args, call.order, call.range]), [
+      ['chart_song_play_counts', { p_since: null }, 'song_id', [0, 999]],
+      ['chart_song_play_counts', { p_since: null }, 'song_id', [1000, 1999]],
+      ['chart_song_play_counts', { p_since: '2026-11-25T00:00:00.000Z' }, 'song_id', [0, 999]],
+      ['chart_song_play_counts', { p_since: '2026-11-25T00:00:00.000Z' }, 'song_id', [1000, 1999]],
+    ]);
   });
 
-  test('listPlayCounts counts play rows when migration 021 is not applied, and fails on other errors', async () => {
+  test('without the function every play row is counted, past 50,000 rows', async () => {
+    // Song 9 is only played in the last row, 50,001.
+    const rows = Array.from({ length: 50001 }, (_, index) => ({
+      event_id: String(index).padStart(6, '0'), song_id: index === 50000 ? 9 : 4, listener_id: index === 50000 ? 'late' : `u${index % 3}`, played_at: '2026-12-01',
+    }));
+    const events = fakeClient({ public_play_events: { rows } });
+    const client = { from: events.from, rpc: () => { const query = { order: () => query, range: () => Promise.resolve({ data: null, error: { code: 'PGRST202' } }) }; return query; } };
+    const warnings = [];
     const warn = console.warn;
-    console.warn = () => {};
+    console.warn = (message) => warnings.push(message);
     try {
-      const client = {
-        rpc() { return { range: () => Promise.resolve({ data: null, error: { code: 'PGRST202' } }) }; },
-        from() {
-          const query = { select: () => query, order: () => query, gte: () => query, range: () => Promise.resolve({ data: [{ song_id: 4 }, { song_id: 4 }, { song_id: 9 }], error: null }) };
-          return query;
-        },
-      };
-      const counts = await createHomeRepository({ client }).listPlayCounts(null);
-      assert.deepEqual([...counts], [['4', 2], ['9', 1]]);
+      const repository = createHomeRepository({ client });
+      const since = new Date('2026-11-25T00:00:00.000Z');
+      assert.deepEqual([...await repository.listPlayCounts(since)], [['4', 50000], ['9', 1]]);
+      assert.equal(events.calls.length, 51);
+      assert.equal(events.calls[0].select, 'song_id');
+      assert.deepEqual(events.calls[0].filters, [['gte', 'played_at', '2026-11-25T00:00:00.000Z']]);
+      // Newest plays come last, so plays recorded while the pages are read shift nothing.
+      assert.deepEqual(events.calls[0].orders.map(([column]) => column), ['played_at', 'event_id']);
+      await repository.listPlayCounts(null);
+      assert.equal(warnings.length, 1, 'one warning per process');
     } finally {
       console.warn = warn;
     }
-    const failing = { rpc: () => ({ range: () => Promise.resolve({ data: null, error: { code: '57014' } }) }) };
-    await assert.rejects(createHomeRepository({ client: failing }).listPlayCounts(null), { name: 'HomeDataError' });
   });
 
-  test('listPlayRows reads every page of listening_history since the start of the period', async () => {
-    const calls = [];
-    const rows = Array.from({ length: 1500 }, (_, index) => ({ song_id: index % 3 }));
-    const client = {
-      from(table) {
-        const call = { table, filters: [] };
-        calls.push(call);
-        const query = {
-          select() { return query; },
-          order() { return query; },
-          gte(column, value) { call.filters.push([column, value]); return query; },
-          range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
-        };
-        return query;
-      },
-    };
-    const repository = createHomeRepository({ client });
-    const result = await repository.listPlayRows(new Date('2026-11-25T00:00:00.000Z'));
-    assert.equal(result.length, 1500);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].filters, [['played_at', '2026-11-25T00:00:00.000Z']]);
+  test('a failing function is an error, never a partial or empty chart', async () => {
+    const client = { rpc: () => { const query = { order: () => query, range: () => Promise.resolve({ data: null, error: { code: '57014' } }) }; return query; } };
+    await assert.rejects(createHomeRepository({ client }).listPlayCounts(null), { name: 'HomeDataError' });
   });
 
   test('reads fail with HomeDataError when Supabase is not configured', async () => {
