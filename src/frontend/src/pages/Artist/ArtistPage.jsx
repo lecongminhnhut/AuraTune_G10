@@ -39,7 +39,7 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, children 
           <div className="min-w-0 pb-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">Nghệ sĩ</p>
             <h1 className="mt-2 break-words text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-6xl">{artist.name}</h1>
-            <p className="mt-2 text-sm text-zinc-300">{new Intl.NumberFormat('vi-VN').format(BigInt(artist.followerCount ?? '0'))} người theo dõi</p>
+            {artist.followerCount !== undefined && <p className="mt-2 text-sm text-zinc-300">{new Intl.NumberFormat('vi-VN').format(BigInt(artist.followerCount))} người theo dõi</p>}
           </div>
         </div>
       </section>

@@ -2,7 +2,8 @@
 // new albums. Pure functions so the order can be tested without a database.
 //
 // Public play counts come from public_play_events. Personal history can be deleted without
-// changing these counts. The songs.total_plays column is not updated by any write path.
+// changing these counts. songs.total_plays is a lifetime counter without dates, so it cannot
+// rank a period and is not used here.
 
 import { isCatalogPlaybackEligible } from '../utils/songPlayback.js';
 
@@ -52,13 +53,18 @@ export function countPlays(rows) {
   return plays;
 }
 
-// Unique listeners are counted separately from plays. A listener who plays several
-// tracks by the same artist in the selected period counts once for that artist.
-export function countArtistListeners(songs, rows, publicArtists = [], { managedMediaReady = false } = {}) {
+// The available songs of public artists, as a Map of song id -> artist id: the songs that count
+// for an artist in rankArtists.
+export function mapArtistSongs(songs, publicArtists = [], { managedMediaReady = false } = {}) {
   const publicIds = new Set((publicArtists ?? []).map((artist) => String(artist.id ?? artist.artist_id)));
-  const artistBySong = new Map((songs ?? [])
+  return new Map((songs ?? [])
     .filter((song) => isAvailableSong(song, managedMediaReady) && song.artist_id != null && publicIds.has(String(song.artist_id)))
     .map((song) => [String(song.song_id), String(song.artist_id)]));
+}
+
+// Unique listeners are counted separately from plays. A listener who plays several
+// tracks by the same artist in the selected period counts once for that artist.
+export function countArtistListeners(rows, artistBySong) {
   const listeners = new Map();
   for (const row of rows ?? []) {
     if (row?.listener_id == null || row?.song_id == null) continue;
