@@ -6,7 +6,6 @@ import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
 // history cannot change public charts. Only totals per track leave the server.
 
 const PAGE_SIZE = 1000;
-const MAX_PLAY_ROWS = 50000;
 // The view of migration 004 (Group 091) is missing on a project that has not applied it.
 const MISSING_VIEW_CODES = new Set(['PGRST205', '42P01']);
 
@@ -47,7 +46,7 @@ export function createHomeRepository({ client = defaultClient } = {}) {
     async listPlayRows(since = null) {
       const db = requireClient();
       const rows = [];
-      for (let from = 0; from < MAX_PLAY_ROWS; from += PAGE_SIZE) {
+      for (let from = 0; ; from += PAGE_SIZE) {
         let query = db.from('public_play_events').select('song_id,listener_id').order('event_id', { ascending: true });
         if (since) query = query.gte('played_at', since.toISOString());
         const { data, error } = await query.range(from, from + PAGE_SIZE - 1);

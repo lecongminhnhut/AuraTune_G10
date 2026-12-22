@@ -420,9 +420,9 @@ describe('homeRepository', () => {
     await assert.rejects(createHomeRepository({ client }).listSongs(), { name: 'HomeDataError' });
   });
 
-  test('listPlayRows reads every page of listening_history since the start of the period', async () => {
+  test('listPlayRows reads all pages beyond 50,000 events since the start of the period', async () => {
     const calls = [];
-    const rows = Array.from({ length: 1500 }, (_, index) => ({ song_id: index % 3 }));
+    const rows = Array.from({ length: 50001 }, (_, index) => ({ song_id: index % 3, listener_id: String(index) }));
     const client = {
       from(table) {
         const call = { table, filters: [] };
@@ -438,8 +438,9 @@ describe('homeRepository', () => {
     };
     const repository = createHomeRepository({ client });
     const result = await repository.listPlayRows(new Date('2026-11-25T00:00:00.000Z'));
-    assert.equal(result.length, 1500);
-    assert.equal(calls.length, 2);
+    assert.equal(result.length, 50001);
+    assert.equal(result.at(-1).listener_id, '50000');
+    assert.equal(calls.length, 51);
     assert.deepEqual(calls[0].filters, [['played_at', '2026-11-25T00:00:00.000Z']]);
   });
 
