@@ -224,7 +224,7 @@ describe('Home routes', () => {
       albumSongReads.push(ids);
       return [...songs, song(40, { album_id: '9' })].filter((item) => ids.includes(item.album_id));
     },
-    async listPlayRows(since) { return history.filter((row) => !since || new Date(row.played_at) >= since); },
+    async listPlayCounts(since) { return countPlays(history.filter((row) => !since || new Date(row.played_at) >= since)); },
     // Newest first and limited, as the query does it.
     async listAlbums({ limit }) {
       albumLimits.push(limit);
@@ -335,7 +335,7 @@ describe('Home routes over a large catalog', () => {
   const songs = Array.from({ length: 250 }, (_, index) => song(index + 1));
   const repository = {
     async listSongs() { return songs; },
-    async listPlayRows() { return [{ song_id: 250 }, { song_id: 250 }, { song_id: 7 }]; },
+    async listPlayCounts() { return countPlays([{ song_id: 250 }, { song_id: 250 }, { song_id: 7 }]); },
   };
   let server;
   let base;
@@ -352,6 +352,42 @@ describe('Home routes over a large catalog', () => {
     const body = await (await fetch(`${base}/charts/songs?limit=3`)).json();
     assert.equal(body.data.total, 250);
     assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count]), [[1, '250', 2], [2, '7', 1], [3, '1', 0]]);
+  });
+});
+
+describe('Home routes with more than 50,000 plays', () => {
+  // All-time totals past the old 50,000-row read; nothing was played this week.
+  const songs = [song(1, { genre: 'Jazz' }), song(2, { genre: 'Jazz' }), song(3, { genre: 'Pop', artist_id: '3' })];
+  const sinceArgs = [];
+  const repository = {
+    async listSongs() { return songs; },
+    async listPlayCounts(since) {
+      sinceArgs.push(since);
+      return since ? new Map() : new Map([['1', 50000], ['2', 50001], ['3', 7]]);
+    },
+    async listPublicArtists() { return [{ id: '2', name: 'Artist A' }, { id: '3', name: 'B' }]; },
+  };
+  let server;
+  let base;
+
+  before(async () => {
+    const app = express();
+    app.use('/api/v1', createHomeRouter(repository, { now: () => new Date('2026-12-02T12:00:00.000Z') }));
+    server = await new Promise((resolve) => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  });
+  after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+  test('the chart falls back to the full all-time totals', async () => {
+    const body = await (await fetch(`${base}/charts/songs?genre=jazz`)).json();
+    assert.equal(body.data.ranked_by, 'total');
+    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count, item.total_play_count]), [[1, '2', 0, 50001], [2, '1', 0, 50000]]);
+    assert.deepEqual(sinceArgs.map((since) => since && since.toISOString()), ['2026-11-25T12:00:00.000Z', null]);
+  });
+
+  test('featured artists add up the full all-time totals', async () => {
+    const body = await (await fetch(`${base}/artists/featured`)).json();
+    assert.deepEqual(body.data.items.map((artist) => [artist.id, artist.play_count]), [['2', 100001], ['3', 7]]);
   });
 });
 
@@ -460,6 +496,49 @@ describe('homeRepository', () => {
   test('a failed catalog read is a HomeDataError', async () => {
     const client = fakeClient({ songs: { error: { code: '57014', message: 'timeout' } } });
     await assert.rejects(createHomeRepository({ client }).listSongs(), { name: 'HomeDataError' });
+  });
+
+  test('listPlayCounts reads the per-song totals counted by the database, page by page', async () => {
+    const calls = [];
+    // 1,200 played songs: the second page of the function's result is read too.
+    const totals = Array.from({ length: 1200 }, (_, index) => ({ song_id: String(index + 1), play_count: index === 1199 ? 50001 : 1 }));
+    const client = {
+      rpc(name, args) {
+        const call = { name, args, ranges: [] };
+        calls.push(call);
+        return { range(from, to) { call.ranges.push([from, to]); return Promise.resolve({ data: totals.slice(from, to + 1), error: null }); } };
+      },
+      from() { throw new Error('play rows must not be read'); },
+    };
+    const repository = createHomeRepository({ client });
+    const all = await repository.listPlayCounts(null);
+    assert.equal(all.size, 1200);
+    assert.equal(all.get('1200'), 50001);
+    assert.deepEqual(calls.map((call) => [call.name, call.args.p_since, call.ranges[0]]), [
+      ['chart_song_play_counts', null, [0, 999]], ['chart_song_play_counts', null, [1000, 1999]],
+    ]);
+    await repository.listPlayCounts(new Date('2026-11-25T00:00:00.000Z'));
+    assert.equal(calls[2].args.p_since, '2026-11-25T00:00:00.000Z');
+  });
+
+  test('listPlayCounts counts play rows when migration 021 is not applied, and fails on other errors', async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const client = {
+        rpc() { return { range: () => Promise.resolve({ data: null, error: { code: 'PGRST202' } }) }; },
+        from() {
+          const query = { select: () => query, order: () => query, gte: () => query, range: () => Promise.resolve({ data: [{ song_id: 4 }, { song_id: 4 }, { song_id: 9 }], error: null }) };
+          return query;
+        },
+      };
+      const counts = await createHomeRepository({ client }).listPlayCounts(null);
+      assert.deepEqual([...counts], [['4', 2], ['9', 1]]);
+    } finally {
+      console.warn = warn;
+    }
+    const failing = { rpc: () => ({ range: () => Promise.resolve({ data: null, error: { code: '57014' } }) }) };
+    await assert.rejects(createHomeRepository({ client: failing }).listPlayCounts(null), { name: 'HomeDataError' });
   });
 
   test('listPlayRows reads every page of listening_history since the start of the period', async () => {

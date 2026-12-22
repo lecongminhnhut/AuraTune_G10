@@ -3,7 +3,6 @@ import { homeRepository } from '../repositories/homeRepository.js';
 import { hasManagedMediaAdapter } from '../utils/songPlayback.js';
 import {
   chartGenre,
-  countPlays,
   listChartGenres,
   parseLimit,
   parsePeriod,
@@ -46,8 +45,8 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
   // `genres` lists the genres that have available tracks, for the Charts page chips.
   async function chart(period, genre, limit, { withGenres = false } = {}) {
     const since = periodStart(period, now());
-    const [songs, rows, allRows] = await Promise.all([repository.listSongs(), repository.listPlayRows(since), repository.listPlayRows(null)]);
-    const { items, total, ranked_by } = rankSongs(songs, countPlays(rows), { genre, limit, managedMediaReady, totalPlays: countPlays(allRows) });
+    const [songs, plays, totalPlays] = await Promise.all([repository.listSongs(), repository.listPlayCounts(since), repository.listPlayCounts(null)]);
+    const { items, total, ranked_by } = rankSongs(songs, plays, { genre, limit, managedMediaReady, totalPlays });
     const data = { period, since: since.toISOString(), genre: genre ? (chartGenre(genre)?.id ?? genre) : null, ranked_by, total, items };
     return withGenres ? { ...data, genres: listChartGenres(songs, { managedMediaReady }) } : data;
   }
@@ -93,8 +92,8 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
-      const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listPublicArtists()]);
-      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit, managedMediaReady }), { cache: 'no-store' });
+      const [songs, plays, artists] = await Promise.all([repository.listSongs(), repository.listPlayCounts(null), repository.listPublicArtists()]);
+      return send(res, 'Featured artists retrieved.', rankArtists(songs, plays, artists, { limit, managedMediaReady }), { cache: 'no-store' });
     } catch (error) {
       return unavailable(res, 'Featured artists', error);
     }
