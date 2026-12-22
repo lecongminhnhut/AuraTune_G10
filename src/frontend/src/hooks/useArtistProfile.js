@@ -18,6 +18,11 @@ export function useArtistProfile(artistId) {
     return () => { controller.abort(); generation.current++; };
   }, [artistId, attempt]);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
+  useEffect(() => {
+    const refreshFollowers = () => setAttempt(value => value + 1);
+    globalThis.addEventListener?.('auratune-artist-followers-changed', refreshFollowers);
+    return () => globalThis.removeEventListener?.('auratune-artist-followers-changed', refreshFollowers);
+  }, []);
   // Hide the previous identity during render, before the next effect runs.
   const active = state.artistId === artistId && state.attempt === attempt ? state : { status: 'loading', artist: null };
   return { ...active, retry };
