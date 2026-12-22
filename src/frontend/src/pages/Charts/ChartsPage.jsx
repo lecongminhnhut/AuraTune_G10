@@ -59,7 +59,7 @@ export default function ChartsPage() {
           {chart.status === 'loading' && <SectionSkeleton variant="rows" count={8} label="Đang tải bảng xếp hạng" />}
           {chart.status === 'error' && <SectionError message="Không tải được bảng xếp hạng." onRetry={chart.retry} />}
           {chart.status === 'ready' && (ranked.length
-            ? <SongTable songs={ranked} showPlays onPlayTrack={(track) => player.playTrack(track, ranked)} onDownloadTrack={player.downloadTrack} />
+            ? <SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} onDownloadTrack={player.downloadTrack} />
             : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
         </div>
       </div>

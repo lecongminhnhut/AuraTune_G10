@@ -9,6 +9,7 @@ import {
 import { useArtistFollowing } from '../hooks/useArtistFollowing.js'
 import { getAlbumDetails, getArtistAlbums } from '../services/albumDetailsService.js'
 import { logoutFirebase } from '../services/firebaseAuth.js'
+import { validateDisplayName } from '../utils/profile.js'
 import { formatTime, getDurationSeconds } from '../utils/playback.js'
 import { playlistApi } from '../services/playlistApi.js'
 import { fromApiHistoryEntry, historyApi } from '../services/historyApi.js'
@@ -746,7 +747,7 @@ export const formatTotalDuration = (seconds) => {
   const logout = useCallback(async () => {
     await Promise.allSettled([authApi.logout(), logoutFirebase()])
     setState((previous) => ({ ...previous, session: null }))
-    setUi({ playlistDialog: null, addToPlaylistTrack: null, queueOpen: false })
+    setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
   const logoutFromAllDevices = useCallback(async () => {
@@ -756,7 +757,7 @@ export const formatTotalDuration = (seconds) => {
       logoutFirebase(),
     ])
     setState((previous) => ({ ...previous, session: null }))
-    setUi({ playlistDialog: null, addToPlaylistTrack: null, queueOpen: false })
+    setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
   const getActiveSessions = useCallback(async () => {
@@ -852,6 +853,9 @@ export const formatTotalDuration = (seconds) => {
           ok: false,
           code: error.code || null,
           status: error.status || null,
+          // Keep the error type: a TypeError here means the backend was unreachable
+          // (server down or CORS), which the login page reports differently.
+          name: error.name || null,
           error: error.message || 'Firebase Authentication failed.'
         }
       }
@@ -908,6 +912,39 @@ export const formatTotalDuration = (seconds) => {
       return { ok: false, error: error.message || 'Could not connect to the authentication service.' }
     }
   }, [currentUser])
+
+  const updateDisplayName = useCallback(async (rawName) => {
+    const validation = validateDisplayName(rawName)
+    if (!validation.ok) return { ok: false, error: validation.message }
+    const session = stateRef.current.session
+    const userId = session?.userId
+    if (!userId) return { ok: false, error: 'Bạn chưa đăng nhập.' }
+
+    let profile = { displayName: validation.displayName }
+    if (session.source === 'backend') {
+      try {
+        const apiUser = await authApi.updateMe({ displayName: validation.displayName })
+        profile = {
+          displayName: apiUser.display_name || validation.displayName,
+          avatarUrl: apiUser.avatar_url || null,
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') return { ok: false, error: 'Phiên đăng nhập đã thay đổi. Hãy thử lại.' }
+        return {
+          ok: false,
+          error: error.name === 'TypeError'
+            ? 'Không thể kết nối tới máy chủ. Hãy kiểm tra mạng rồi thử lại.'
+            : error.message || 'Không thể cập nhật hồ sơ lúc này.',
+        }
+      }
+    }
+
+    setState((previous) => ({
+      ...previous,
+      users: previous.users.map((item) => item.id === userId ? { ...item, ...profile } : item),
+    }))
+    return { ok: true, displayName: profile.displayName, message: 'Đã cập nhật tên hiển thị.' }
+  }, [])
   // ---------- Thư viện cá nhân ----------
   const isLiked = (trackId) => (remoteLikedIds ?? library.likedIds).includes(trackId)
   const toggleLike = useCallback((trackId) => {
@@ -1251,7 +1288,7 @@ export const formatTotalDuration = (seconds) => {
   // ---------- Hộp thoại dùng chung ----------
   const openCreatePlaylist = useCallback((initialTrackId = null) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', initialTrackId }, addToPlaylistTrack: null })), [])
   // 051-FR-012: hộp thoại tạo playlist với các bài của hàng chờ; đóng bảng hàng chờ để hộp thoại hiện rõ.
-  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null, queueOpen: false })), [])
+  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null })), [])
   const openEditPlaylist = useCallback((playlist) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'edit', playlist } })), [])
   const closePlaylistDialog = useCallback(() => setUi((previous) => ({ ...previous, playlistDialog: null })), [])
   const openAddToPlaylist = useCallback((track) => setUi((previous) => ({ ...previous, addToPlaylistTrack: track })), [])
@@ -1263,7 +1300,7 @@ export const formatTotalDuration = (seconds) => {
     artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
-    register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider,
+    register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider, updateDisplayName,
     isLiked, toggleLike, createPlaylist, updatePlaylist, deletePlaylist, bookmarkPlaylist, addTrackToPlaylist, removeTrackFromPlaylist, moveTrackInPlaylist, addCollaborator, removeCollaborator,
     saveAlbum, removeSavedAlbum, savedAlbumsLoading, savedAlbumsError, refreshSavedAlbums, isAlbumSaved, getAlbum,
     setFollow, isFollowing, followingList,

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   forgotPassword,
   getMe,
+  updateMe,
   getSessions,
   login,
   logout,
@@ -45,5 +46,6 @@ router.post('/logout', logout);
 router.post('/logout-all', authenticateToken, logoutAll);
 router.get('/sessions', authenticateToken, getSessions);
 router.get('/me', authenticateToken, getMe);
+router.patch('/me', authenticateToken, updateMe);
 
 export default router;

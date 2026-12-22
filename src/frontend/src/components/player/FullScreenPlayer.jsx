@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, ChevronDown, Heart, ListEnd, ListMusic, ListPlus, Loader2, MessageCircle, Pause, Play, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import RecordDeck from './RecordDeck.jsx'
+import AlbumSongs from './AlbumSongs.jsx'
 import WaveformSeekBar from './WaveformSeekBar.jsx'
 import TrackComments from './TrackComments.jsx'
 import LyricsPanel from './LyricsPanel.jsx'
@@ -19,17 +20,24 @@ const playerThemes = {
   aurora: { top: '#656aa9', middle: '#645a93', bottom: '#35324f' },
 }
 
+export function playerThemeStyle(track) {
+  const theme = track.playerTheme ?? playerThemes[track.cover] ?? playerThemes.ocean
+  return { '--player-top': theme.top, '--player-middle': theme.middle, '--player-bottom': theme.bottom }
+}
+
 const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
-export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, onAddToPlaylist, onAddToQueue, onShare }) {
+export default function FullScreenPlayer({ sidebarToggle, isOpen, tracks = [], onSelectTrack, onClose, openerRef, player, playlistContext, liked, onToggleLike, onOpenQueue, queueOpen, onAddToPlaylist, onAddToQueue, onShare }) {
   const [panel, setPanel] = useState('lyrics')
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const closeActionRef = useRef(onClose)
   closeActionRef.current = onClose
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
-  const theme = track.playerTheme ?? playerThemes[track.cover] ?? playerThemes.ocean
   const RepeatIcon = repeatMode === 'one' ? Repeat1 : Repeat
+  useLayoutEffect(() => {
+    if (isOpen) panelRef.current.scrollTop = 0
+  }, [isOpen, track.id])
   // Catalog songs load lyrics only while the lyrics tab of the open player is shown (T031).
   const lyrics = useTrackLyrics(track, { enabled: isOpen && panel === 'lyrics' })
 
@@ -41,11 +49,12 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       if (!panelRef.current?.contains(document.activeElement)) closeRef.current?.focus({ preventScroll: true })
     })
     const onKeyDown = (event) => {
+      if (event.target.closest('.app-sidebar, #playback-queue, [aria-modal="true"]:not(#full-screen-player)')) return
       if (event.key === 'Escape') {
         event.preventDefault()
         closeActionRef.current()
       }
-      if (event.key !== 'Tab') return
+      if (event.key !== 'Tab' || window.matchMedia('(min-width: 1024px)').matches || document.getElementById('playback-queue')) return
       const panel = panelRef.current
       const focusable = [...(panel?.querySelectorAll('button, input, textarea, a[href], [tabindex]') ?? [])]
         .filter((element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length && getComputedStyle(element).visibility === 'visible')
@@ -75,12 +84,11 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       ref={panelRef}
       id="full-screen-player"
       role="dialog"
-      aria-modal={isOpen ? true : undefined}
       aria-hidden={!isOpen}
       inert={!isOpen ? '' : undefined}
       aria-labelledby="now-playing-title"
       className={`fullscreen-player fixed inset-0 z-[60] overflow-y-auto overscroll-contain text-white transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'}`}
-      style={{ '--player-top': theme.top, '--player-middle': theme.middle, '--player-bottom': theme.bottom }}
+      style={playerThemeStyle(track)}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         {track.artwork && <img src={track.artwork} alt="" className="absolute left-1/2 top-[22%] w-[115%] max-w-none -translate-x-1/2 scale-125 opacity-[0.08] blur-[100px]" />}
@@ -88,7 +96,10 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
       </div>
       <div className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-between gap-4">
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
+          <div className="flex items-center gap-2">
+            {sidebarToggle}
+            <button ref={closeRef} type="button" onClick={onClose} aria-label="Thu nhỏ trình phát" title="Thu nhỏ (Esc)" className="player-icon-button -ml-2"><ChevronDown size={25} strokeWidth={1.7} /></button>
+          </div>
           <div className="flex min-w-0 items-center justify-center gap-2 text-[13px] font-medium tracking-wide text-white/75"><AudioLines size={14} aria-hidden="true" className="shrink-0 text-[#dbd9aa]" /><span className="truncate"><ArtistCredits track={track} onNavigate={onClose} /></span></div>
           <button type="button" onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài đang phát' : 'Thích bài đang phát'} aria-pressed={liked} className="player-icon-button -mr-2"><Heart size={25} strokeWidth={1.6} fill={liked ? 'currentColor' : 'none'} /></button>
         </header>
@@ -109,7 +120,17 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
               <button type="button" role="tab" aria-selected={panel === 'comments'} onClick={() => setPanel('comments')} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition ${panel === 'comments' ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'}`}><MessageCircle size={12} aria-hidden="true" /> Bình luận</button>
             </div>
             {panel === 'lyrics' ? (
-              <LyricsPanel track={{ ...track, lyrics: lyrics.synced, plainLyrics: lyrics.plain }} status={lyrics.status} onRetry={lyrics.retry} elapsed={elapsed} onSeekLine={player.playFrom} />
+              <LyricsPanel
+                track={{ ...track, lyrics: lyrics.synced, plainLyrics: lyrics.plain }}
+                status={lyrics.status}
+                onRetry={lyrics.retry}
+                elapsed={elapsed}
+                onSeekLine={player.playFrom}
+                active={isOpen}
+                isPlaying={isPlaying}
+                readPosition={player.readPosition}
+                subscribePosition={player.subscribePosition}
+              />
             ) : (
               <TrackComments track={track} active={isOpen} onNavigateAway={onClose} />
             )}
@@ -128,7 +149,7 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => onAddToPlaylist(track)} aria-label="Thêm vào playlist" title="Thêm vào playlist" className="player-icon-button h-9 w-9"><ListPlus size={18} /></button>
                   <button type="button" onClick={() => onAddToQueue(track)} aria-label="Thêm vào danh sách chờ" title="Thêm vào danh sách chờ" className="player-icon-button h-9 w-9"><ListEnd size={18} /></button>
-                  <button type="button" onClick={onOpenQueue} aria-label="Xem danh sách chờ" title="Danh sách chờ" className="player-icon-button h-9 w-9"><ListMusic size={18} /></button>
+                  <button type="button" onClick={onOpenQueue} aria-expanded={queueOpen} aria-controls="playback-queue" aria-label="Xem danh sách chờ" title="Danh sách chờ" className="player-icon-button h-9 w-9 aria-expanded:bg-white/20"><ListMusic size={18} /></button>
                   <button type="button" onClick={() => onShare(track)} aria-label="Chia sẻ bài hát" title="Chia sẻ" className="player-icon-button h-9 w-9"><Share2 size={17} /></button>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
@@ -140,6 +161,7 @@ export default function FullScreenPlayer({ isOpen, onClose, openerRef, player, p
             <p className="mt-4 hidden text-center text-[10px] tracking-wide text-white/30 lg:block">AuraTune · Phát trực tuyến</p>
           </div>
         </div>
+        {isOpen && <AlbumSongs track={track} tracks={tracks} onSelect={onSelectTrack} />}
       </div>
     </section>
   )
