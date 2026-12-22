@@ -18,10 +18,30 @@ export function lyricOverlap(a, b) {
 
 export const MIN_LYRIC_OVERLAP = 0.6
 
+// Share of the stored lyrics that the candidate still carries, counting repeated words and lines:
+// a synced file that drops a verse or a chorus repeat must not replace the full text.
+export const MIN_LYRIC_COVERAGE = 0.9
+const tokenCounts = text => normalize(text).split(' ').filter(Boolean)
+  .reduce((counts, word) => counts.set(word, (counts.get(word) || 0) + 1), new Map())
+const lyricLines = text => String(text ?? '').split(/\r?\n/).map(normalize).filter(Boolean)
+export function lyricCoverage(original, candidate) {
+  const want = tokenCounts(original), have = tokenCounts(candidate)
+  let total = 0, kept = 0
+  for (const [word, count] of want) { total += count; kept += Math.min(count, have.get(word) || 0) }
+  const wordShare = total ? kept / total : 0
+  const lineShare = Math.min(1, lyricLines(candidate).length / Math.max(1, lyricLines(original).length))
+  return Math.min(wordShare, lineShare)
+}
+
 // Choose one LRCLIB record, or explain why none is safe to write. A record must match title and
 // artist, sit within 5 s of the catalog duration, not name a different album, and carry the same
 // words as the lyrics already stored. Records from different albums or with different words and no
 // album match are ambiguous and skipped.
+function coversStoredLyrics(plain, syncedLyrics) {
+  const lines = parseLyrics(syncedLyrics).synced.map(line => line.text).filter(text => /[\p{L}\p{N}]/u.test(text))
+  return lyricOverlap(lines.join(' '), plain) >= MIN_LYRIC_OVERLAP && lyricCoverage(plain, lines.join('\n')) >= MIN_LYRIC_COVERAGE
+}
+
 export function pick(song, results) {
   const difference = item => song.duration ? Math.abs(Number(item.duration) - song.duration) : 0
   const sameAlbum = item => Boolean(song.album && item.albumName) && normalize(item.albumName) === normalize(song.album)
@@ -31,7 +51,7 @@ export function pick(song, results) {
     && (!song.duration || difference(item) <= 5)
     && (!song.album || !item.albumName || sameAlbum(item))
     && !item.syncedLyrics.includes('\uFFFD') && valid(item.syncedLyrics)
-    && (!song.plain || lyricOverlap(parseLyrics(item.syncedLyrics).synced.map(line => line.text).join(' '), song.plain) >= MIN_LYRIC_OVERLAP))
+    && (!song.plain || coversStoredLyrics(song.plain, item.syncedLyrics)))
   if (!candidates.length) return { reason: 'No reliable synced match' }
   const albumMatches = candidates.filter(sameAlbum)
   if (albumMatches.length) return { item: albumMatches.sort((a, b) => difference(a) - difference(b))[0], albumMatch: true }

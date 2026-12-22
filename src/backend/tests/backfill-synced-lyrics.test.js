@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { backfill, findLyrics, pick } from '../scripts/backfill-synced-lyrics.mjs'
+import { backfill, findLyrics, lyricCoverage, pick } from '../scripts/backfill-synced-lyrics.mjs'
 
 const plain = 'Mùa thu lá vàng rơi\nEm đi qua phố cũ'
 const song = { title: 'Mùa thu', artist: 'Nghệ sĩ', duration: 180, plain }
@@ -113,5 +113,28 @@ test('a /get hit that confirms the catalog album is used without searching', asy
 test('a single unambiguous /get hit without album is still used after search confirms it', async () => {
   const result = await findLyrics(song, async path => path === 'get' ? { ...hit, id: 7 } : [{ ...hit, id: 7 }])
   assert.equal(result.item.id, 7)
+})
+
+test('a synced file that drops part of the stored lyrics is skipped and nothing is written', async () => {
+  const partial = { ...hit, id: 9, syncedLyrics: '[00:01.50]Mùa thu lá vàng rơi' }
+  assert.ok(lyricCoverage(plain, 'Mùa thu lá vàng rơi') < 0.9)
+  assert.equal(pick(song, [partial]).item, undefined)
+  const rows = [{ song_id: '1', title: song.title, duration: 180, artists: { name: song.artist }, lyrics: plain }]
+  let writes = 0
+  const db = async (query, text) => {
+    if (text !== undefined) { writes++; return [] }
+    return query.song_id ? [] : rows
+  }
+  const report = await backfill({ db, dryRun: false, find: target => findLyrics(target, async path => path === 'get' ? partial : [partial]) })
+  assert.equal(writes, 0)
+  assert.equal(report.updated, 0)
+  assert.deepEqual(report.failures.map(failure => failure.reason), ['No reliable synced match'])
+})
+
+test('coverage counts repeated chorus lines, and a complete synced file still passes', () => {
+  const chorus = 'Em ơi\nEm ơi\nĐừng đi'
+  assert.ok(lyricCoverage(chorus, 'Em ơi\nĐừng đi') < 0.9)
+  assert.equal(lyricCoverage(chorus, 'Em ơi\nEm ơi\nĐừng đi'), 1)
+  assert.equal(pick(song, [hit]).item, hit)
 })
 
