@@ -32,10 +32,17 @@ const client = {
     return {
       order(column) { orderBy = ` ORDER BY ${column}`; return this; },
       async range(from, to) {
-        if (functionMissing) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } };
-        reads.rpc += 1;
-        const { rows } = await db.query(`SELECT * FROM public.${name}(p_since => $1)${orderBy} LIMIT ${to - from + 1} OFFSET ${from}`, [args.p_since]);
-        return { data: rows, error: null };
+        const missing = { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } };
+        if (functionMissing) return missing;
+        try {
+          const names = Object.keys(args);
+          const { rows } = await db.query(`SELECT * FROM public.${name}(${names.map((key, index) => `${key} => $${index + 1}`).join(', ')})${orderBy} LIMIT ${to - from + 1} OFFSET ${from}`, names.map((key) => args[key]));
+          reads.rpc += 1;
+          return { data: rows, error: null };
+        } catch (error) {
+          if (error.code === '42883') return missing;
+          throw error;
+        }
       },
     };
   },
@@ -49,9 +56,13 @@ const client = {
       gte(column, value) { assert.equal(column, 'played_at'); since = value; return query; },
       async range(from, to) {
         assert.equal(table, 'public_play_events', 'charts must not read deletable history');
-        reads.pages += 1;
-        const { rows } = await db.query(`SELECT ${columns} FROM public.${table} WHERE $1::timestamptz IS NULL OR played_at >= $1 ORDER BY ${orders.join(', ')} LIMIT ${to - from + 1} OFFSET ${from}`, [since]);
-        return { data: rows, error: null };
+        if (columns === 'song_id') reads.pages += 1;
+        try {
+          const { rows } = await db.query(`SELECT ${columns} FROM public.${table} WHERE $1::timestamptz IS NULL OR played_at >= $1 ORDER BY ${orders.join(', ')} LIMIT ${to - from + 1} OFFSET ${from}`, [since]);
+          return { data: rows, error: null };
+        } catch (error) {
+          return { data: null, error: { code: error.code } };
+        }
       },
     };
     return query;
