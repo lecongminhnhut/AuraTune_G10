@@ -56,7 +56,6 @@ async function open(t, { browserType = chromium, viewport = { width: 1366, heigh
   const token = `test.${Buffer.from(JSON.stringify({ user_id: 'artist-fixture', session_id: 'studio-fixture' })).toString('base64url')}.test`
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
-    if (url.hostname === 'www.facebook.com') return route.fulfill({ body: 'Fixture share destination', contentType: 'text/plain' })
     if (apiSession && url.hostname === 'example.invalid') return route.fulfill({ body: wave, contentType: 'audio/wav' })
     if (url.origin !== origin) return route.abort()
     if (!url.pathname.startsWith('/api/v1/')) return route.continue()
@@ -135,6 +134,11 @@ async function open(t, { browserType = chromium, viewport = { width: 1366, heigh
 
 const fullPlayer = page => page.locator('#full-screen-player')
 const minimize = page => page.getByRole('button', { name: 'Thu nhỏ trình phát' })
+// Play on an album or its card keeps the page: the song shows in the bottom player only.
+const playsInBottomPlayer = async (page, title) => {
+  await page.getByRole('button', { name: `Mở trình phát toàn màn hình: ${title}` }).first().waitFor()
+  assert.equal(await minimize(page).isVisible(), false)
+}
 const titleButton = (page, title) => page.getByRole('button', { name: title, exact: true })
 
 for (const browserType of [chromium, firefox, webkit]) {
@@ -171,8 +175,7 @@ test('QA-02/09/10/11/24 Home plays a Studio single, Explore and album render cre
   await goto('/')
   await page.getByText('Phát Aura Mix').waitFor()
   await page.getByRole('button', { name: 'Phát album AuraTune Original' }).click()
-  await fullPlayer(page).getByRole('heading', { name: 'Mình Từng Là Bình Yên' }).waitFor()
-  await minimize(page).click()
+  await playsInBottomPlayer(page, 'Mình Từng Là Bình Yên')
   await page.getByRole('link', { name: 'Xem album AuraTune Original' }).click()
   await page.getByText('Đĩa đơn', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Lưu album' }).waitFor()
@@ -308,6 +311,9 @@ test('queue stays open across page interactions and song detail toggles', async 
   const url = page.url()
   await toggle.click()
   await page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await playsInBottomPlayer(page, 'Track 1')
+  assert.ok(await queue.isVisible())
+  await page.getByRole('button', { name: 'Mở rộng trình phát' }).click()
   await minimize(page).waitFor()
   assert.ok(await queue.isVisible())
   await detailToggle.click()
@@ -327,9 +333,10 @@ test('queue stays open across page interactions and song detail toggles', async 
 test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay', async (t) => {
   const { page, goto, route } = await open(t)
   await goto('/album/55')
-  const playAlbum = page.getByRole('button', { name: 'Phát album', exact: true })
+  // The button of the album that is playing may read "Tạm dừng album".
+  const playAlbum = page.getByRole('button', { name: /^(Phát|Tạm dừng) album$/ })
   await playAlbum.click()
-  await minimize(page).click()
+  await playsInBottomPlayer(page, 'Track 1')
   await page.getByRole('button', { name: 'Hiện thêm bài hát' }).click()
   await titleButton(page, 'Track 55').waitFor()
   const addRemaining = page.getByRole('button', { name: /5 bài còn lại/ })
@@ -351,7 +358,7 @@ test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unr
 
   await route('/album/12')
   await playAlbum.click()
-  await minimize(page).click()
+  await playsInBottomPlayer(page, 'Mưa Cuối Hạ')
   await route('/explore')
   await page.getByRole('button', { name: 'Tùy chọn cho Glad To Be Stuck Inside' }).click()
   await page.getByRole('menuitem', { name: 'Phát tiếp theo' }).click()
@@ -359,7 +366,7 @@ test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unr
   await page.getByRole('button', { name: 'Tùy chọn cho Unclassified Fixture' }).click()
   await page.getByRole('menuitem', { name: 'Phát tiếp theo' }).click()
   await route('/album/12')
-  for (let n = 0; n < 2; n++) { await playAlbum.click(); await minimize(page).click() }
+  for (let n = 0; n < 2; n++) await playAlbum.click()
   await openQueue()
   const order = await queue.getByRole('button', { name: /^Phát ngay/ }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
   assert.deepEqual(order, ['Unclassified Fixture', 'Glad To Be Stuck Inside', 'Soundtrack Fixture', 'Rap Fixture'].map(name => 'Phát ngay ' + name))
@@ -401,8 +408,8 @@ test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) =
   await player.getByText('Lời mới cho bài từng bỏ trống').waitFor()
 })
 
-test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 popup isolates its opener', async (t) => {
-  const { page, context, goto } = await open(t)
+test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 album sharing uses the single Share button', async (t) => {
+  const { page, goto } = await open(t)
   await goto('/search')
   const query = page.getByRole('searchbox', { name: 'Search query' })
   await query.fill('Mua Cuoi Ha')
@@ -419,17 +426,13 @@ test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-2
   await page.keyboard.press('Escape')
   await historyPanel.waitFor({ state: 'hidden' })
   await goto('/album/13')
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
-    value: { writeText: async url => { window.qaCopied = url } } }))
-  const [popup] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Chia sẻ album qua Facebook' }).click()])
-  await popup.getByText('Fixture share destination').waitFor()
-  assert.equal(await popup.evaluate(() => window.opener === null), true)
-  await popup.close()
-  await page.getByText(/Nếu cửa sổ chia sẻ không mở/).waitFor()
-  await page.evaluate(() => document.querySelector('a[aria-label="Chia sẻ album qua X"]').addEventListener('click', event => event.preventDefault(), { once: true }))
-  await page.getByRole('link', { name: 'Chia sẻ album qua X' }).click()
-  assert.equal(context.pages().length, 1)
-  await page.getByRole('button', { name: 'Sao chép liên kết', exact: true }).click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async url => { window.qaCopied = url } } })
+  })
+  for (const provider of ['Facebook', 'X', 'Zalo', 'Instagram']) assert.equal(await page.getByRole('link', { name: `Chia sẻ album qua ${provider}` }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Sao chép liên kết', exact: true }).count(), 0)
+  await page.getByRole('button', { name: 'Chia sẻ album', exact: true }).click()
   await page.getByText('Đã sao chép liên kết vào bộ nhớ tạm.').waitFor()
   assert.equal(await page.evaluate(() => window.qaCopied), `${origin}/album/13`)
 })
