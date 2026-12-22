@@ -17,6 +17,9 @@ import AIPlaylistPage from '../pages/AIPlaylist/AIPlaylistPage.jsx'
 import StudioPage from '../pages/Studio/StudioPage.jsx'
 import ArtistDashboardPage from '../pages/Studio/ArtistDashboardPage.jsx'
 import AdminPage from '../pages/Admin/AdminPage.jsx'
+import NewAlbumsPage from '../pages/Collections/NewAlbumsPage.jsx'
+import ForYouPlaylistsPage from '../pages/Collections/ForYouPlaylistsPage.jsx'
+import GenresPage from '../pages/Collections/GenresPage.jsx'
 import { NotFound } from '../components/common/ui.jsx'
 import { useLocation } from '../utils/navigation.jsx'
 import { decodeArtistRouteId } from '../utils/artistRoute.js'
@@ -33,6 +36,9 @@ const routes = [
   { pattern: /^\/search$/, render: () => <SearchPage /> },
   { pattern: /^\/explore$/, render: () => <ExplorePage /> },
   { pattern: /^\/charts$/, render: () => <ChartsPage /> },
+  { pattern: /^\/albums\/new$/, render: () => <NewAlbumsPage /> },
+  { pattern: /^\/playlists\/for-you$/, render: () => <ForYouPlaylistsPage /> },
+  { pattern: /^\/genres$/, render: () => <GenresPage /> },
   { pattern: /^\/library$/, render: () => <LibraryPage /> },
   { pattern: /^\/following$/, render: () => <FollowingPage /> },
   { pattern: /^\/history$/, render: () => <HistoryPage /> },
@@ -53,6 +59,11 @@ export default function AppRouter() {
     if (isListenerPath(pathname)) window.dispatchEvent(new CustomEvent(listenerRouteEvent, { detail: pathname }))
   }, [pathname])
 
+  return renderRoute(pathname)
+}
+
+// The page element for an address; unknown addresses get the not-found page.
+export function renderRoute(pathname) {
   for (const route of routes) {
     const match = pathname.match(route.pattern)
     if (match) return route.render(match.slice(1))

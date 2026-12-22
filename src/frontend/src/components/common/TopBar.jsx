@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { BarChart3, ChartNoAxesColumn, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
+import UserAvatar from './UserAvatar.jsx'
 import SemanticSearch from '../search/SemanticSearch.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { Link, navigate } from '../../utils/navigation.jsx'
@@ -94,8 +95,13 @@ function UserMenu() {
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} aria-label={`Tài khoản: ${user.displayName}`} className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-300 to-sky-300 text-sm font-bold text-zinc-950 ring-2 ring-transparent transition hover:ring-white/30">
-        {user.displayName.slice(0, 1).toUpperCase()}
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} aria-label={`Tài khoản: ${user.displayName}`} className="grid h-9 w-9 place-items-center overflow-hidden rounded-full ring-2 ring-transparent transition hover:ring-white/30">
+        <UserAvatar
+          name={user.displayName}
+          avatarUrl={user.avatarUrl}
+          className="h-9 w-9 rounded-full"
+          fallbackClassName="bg-gradient-to-br from-violet-300 to-sky-300 text-sm text-zinc-950"
+        />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-white/10 bg-[#1c1c22] p-1.5 shadow-2xl shadow-black/60">
