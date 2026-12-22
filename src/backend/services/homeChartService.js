@@ -99,14 +99,15 @@ export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaRe
 // Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
 // (the artist_profile_public view, Group 091) are ranked, so a hidden profile never reaches a
 // guest. They also need an available track, so every card leads to something to play.
-export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false, listenerCounts = new Map() } = {}) {
+// `unique_listener_count` is null when `listenerCounts` is not known.
+export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false, listenerCounts = null } = {}) {
   const profiles = new Map((publicArtists ?? []).map((artist) => [String(artist.id ?? artist.artist_id), artist]));
   const totals = new Map();
   for (const song of (songs ?? []).filter((song) => isAvailableSong(song, managedMediaReady))) {
     const id = song.artist_id == null ? null : String(song.artist_id);
     const profile = id && profiles.get(id);
     if (!profile) continue;
-    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0, unique_listener_count: listenerCounts.get(id) ?? 0 };
+    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0, unique_listener_count: listenerCounts ? listenerCounts.get(id) ?? 0 : null };
     entry.play_count += plays.get(String(song.song_id)) ?? 0;
     entry.song_count += 1;
     totals.set(id, entry);

@@ -94,7 +94,8 @@ export function createHomeRepository({ client = defaultClient } = {}) {
 
     // Unique listeners per artist since `since`, as a Map of artist id -> count. `artistBySong`
     // (song id -> artist id) names the songs that count for each artist. Counted by the database
-    // (chart_artist_listener_counts, migration 028), or from every play row without it.
+    // (chart_artist_listener_counts, migration 028), or from every play row without it. Null when
+    // the database does not record listeners yet.
     async listArtistListenerCounts(since, artistBySong) {
       const pairs = [...artistBySong].filter(([songId]) => /^\d{1,18}$/.test(songId));
       if (!pairs.length) return new Map();
@@ -104,7 +105,13 @@ export function createHomeRepository({ client = defaultClient } = {}) {
         p_since: since ? since.toISOString() : null,
       }, 'artist_id');
       if (rows) return new Map(rows.map((row) => [String(row.artist_id), Number(row.listener_count) || 0]));
-      return countArtistListeners(await listPlayRows(since, 'song_id,listener_id'), artistBySong);
+      try {
+        return countArtistListeners(await listPlayRows(since, 'song_id,listener_id'), artistBySong);
+      } catch (error) {
+        // Before migration 025 plays have no listener: the plays are known, their listeners are not.
+        if (error.cause?.code === '42703') return null;
+        throw error;
+      }
     },
 
     // The newest `limit` albums: release date first (albums without one last), then the higher

@@ -497,6 +497,34 @@ describe('homeRepository', () => {
     }
   });
 
+  test('before migration 025 plays are counted and listeners are unknown, not zero and not an error', async () => {
+    const missing = () => { const query = { order: () => query, range: () => Promise.resolve({ data: null, error: { code: 'PGRST202' } }) }; return query; };
+    const client = {
+      rpc: missing,
+      from() {
+        let columns = '';
+        const query = {
+          select(value) { columns = value; return query; }, order: () => query, gte: () => query,
+          range: () => Promise.resolve(columns.includes('listener_id') ? { data: null, error: { code: '42703' } } : { data: [{ song_id: 1 }], error: null }),
+        };
+        return query;
+      },
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const repository = createHomeRepository({ client });
+      const songs = [song(1)];
+      const plays = await repository.listPlayCounts(null);
+      const listenerCounts = await repository.listArtistListenerCounts(null, new Map([['1', '2']]));
+      assert.equal(listenerCounts, null);
+      const [artist] = rankArtists(songs, plays, [{ id: '2', name: 'A' }], { listenerCounts }).items;
+      assert.deepEqual([artist.play_count, artist.unique_listener_count], [1, null]);
+    } finally {
+      console.warn = warn;
+    }
+  });
+
   test('a failing function is an error, never a partial or empty chart', async () => {
     const client = { rpc: () => { const query = { order: () => query, range: () => Promise.resolve({ data: null, error: { code: '57014' } }) }; return query; } };
     await assert.rejects(createHomeRepository({ client }).listPlayCounts(null), { name: 'HomeDataError' });
