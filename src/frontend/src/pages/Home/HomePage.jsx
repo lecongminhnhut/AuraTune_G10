@@ -14,12 +14,15 @@ import { genres } from '../../config/genres.js'
 import { Link, loginPath, navigate } from '../../utils/navigation.jsx'
 import {
   HOME_PREVIEW_LIMIT,
+  SEE_ALL_PATHS,
   allSectionsFailed,
+  buildCatalogMixes,
   selectAlbumTracks,
   selectChartTracks,
   selectRecentTracks,
   toAlbumCard,
   toArtistCard,
+  toPlaylistCard,
 } from '../../utils/homeSections.js'
 import RecommendationFeed from '../../components/recommendation/RecommendationFeed.jsx'
 import MoodDiscoverySection from '../../components/mood/MoodDiscoverySection.jsx'
@@ -28,15 +31,6 @@ import { getDurationSeconds } from '../../utils/playback.js'
 
 const gridClass = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 const formatCount = (count) => new Intl.NumberFormat('vi-VN').format(count)
-
-// Public playlist from GET /playlists -> PlaylistCard props.
-const toPlaylistCard = (playlist) => ({
-  id: String(playlist.id),
-  title: playlist.title || playlist.name || '',
-  description: playlist.description || '',
-  cover: playlist.cover || 'aurora',
-  trackIds: playlist.trackIds || (playlist.songs || []).map((song) => String(song.song_id ?? song.id)),
-})
 
 // Group 020 Home (021-025): sections load and fail independently.
 export default function HomePage() {
@@ -49,27 +43,7 @@ export default function HomePage() {
   const featured = useSectionData((options) => fetchFeaturedArtists({ limit: HOME_PREVIEW_LIMIT, ...options }), 'artists')
   const publicPlaylists = useSectionData((options) => fetchPublicPlaylists(options), 'playlists')
   // Catalog mixes (#85): shown in "Tuyển tập dành cho bạn" when there is no public playlist.
-  const catalogMixes = useMemo(() => {
-    const shuffle = (items) => {
-      const result = [...items]
-      for (let index = result.length - 1; index > 0; index -= 1) {
-        const other = Math.floor(Math.random() * (index + 1))
-        ;[result[index], result[other]] = [result[other], result[index]]
-      }
-      return result
-    }
-    const presets = [
-      { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora' },
-      { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean' },
-      { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet' },
-      { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset' },
-      { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest' },
-    ]
-    return presets.map((preset, index) => {
-      const selected = shuffle(publicTracks).slice(0, 5)
-      return { ...preset, id: `home-pick-${index}`, trackIds: selected.map((track) => track.id), songs: selected, count: selected.length, duration: formatTotalDuration(selected.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)) }
-    }).filter((playlist) => playlist.count > 0)
-  }, [publicTracks])
+  const catalogMixes = useMemo(() => buildCatalogMixes(publicTracks, { durationOf: (track) => getDurationSeconds(track.duration), formatDuration: formatTotalDuration }), [publicTracks])
 
   // Ranked songs become known tracks, so they can be played even before the catalog arrives.
   useEffect(() => { if (popular.data?.items?.length) rememberTracks(popular.data.items) }, [popular.data, rememberTracks])
@@ -175,7 +149,7 @@ export default function HomePage() {
           </section>
 
           <section className="mt-10 px-5 sm:px-8" aria-busy={newAlbums.status === 'loading'}>
-            <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo="/explore" />
+            <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.newAlbums} />
             {newAlbums.status === 'loading' && <SectionSkeleton label="Đang tải album mới" />}
             {newAlbums.status === 'error' && <SectionError message="Không tải được album mới." onRetry={newAlbums.retry} />}
             {newAlbums.status === 'ready' && (albums.length ? (
@@ -208,7 +182,7 @@ export default function HomePage() {
           </section>
 
           <section className="mt-10 px-5 sm:px-8" aria-busy={publicPlaylists.status === 'loading'}>
-            <SectionHeading title="Tuyển tập dành cho bạn" action="Khám phá thêm" actionTo="/explore" />
+            <SectionHeading title="Tuyển tập dành cho bạn" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.forYouPlaylists} />
             {publicPlaylists.status === 'loading' && <SectionSkeleton label="Đang tải tuyển tập" />}
             {publicPlaylists.status === 'error' && <SectionError message="Không tải được tuyển tập." onRetry={publicPlaylists.retry} />}
             {publicPlaylists.status === 'ready' && (playlists.length ? (
@@ -223,7 +197,7 @@ export default function HomePage() {
           </section>
 
           <section className="mt-10 px-5 sm:px-8">
-            <SectionHeading title="Thể loại" action="Tất cả thể loại" actionTo="/explore" />
+            <SectionHeading title="Thể loại" action="Tất cả thể loại" actionTo={SEE_ALL_PATHS.genres} />
             <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
               {genres.map((genre) => <GenreTile key={genre.id} genre={genre} />)}
             </div>

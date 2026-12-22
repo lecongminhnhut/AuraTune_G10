@@ -33,6 +33,7 @@ import {createArtistUploadRepository} from './repositories/artistUploadRepositor
 import {createStudioUploadService} from './services/studioUploadService.js';
 import {createManagedCloudinaryUploader} from './services/cloudinaryStorageService.js';
 import {createManagedMediaAdapter} from './services/managedMediaAdapter.js';
+import { createOriginPolicy } from './utils/corsOrigins.js';
 
 dotenv.config();
 
@@ -55,21 +56,13 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // CORS configuration supporting credentials (cookies & Auth headers)
-const developmentOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-  'http://127.0.0.1:3000'
-];
-const allowedOrigins = process.env.CORS_ALLOWED_ORIGINS
-  ? process.env.CORS_ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
-  : process.env.NODE_ENV === 'production' ? [] : developmentOrigins;
+const isAllowedOrigin = createOriginPolicy();
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // allow requests with no origin (like mobile apps or curl)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         callback(null, true);
       } else {
         callback(new Error('Origin is not allowed by CORS'));
