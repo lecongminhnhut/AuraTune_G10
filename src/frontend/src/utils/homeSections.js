@@ -102,3 +102,58 @@ export function chartGenreChips(apiGenres, selected = '') {
 
 // Home shows a page-level error only when every section that loads data has failed (021-FR-008).
 export const allSectionsFailed = (statuses) => statuses.length > 0 && statuses.every((status) => status === 'error')
+
+// "See all" pages opened from the Home section headings (item 11).
+export const SEE_ALL_PATHS = {
+  newAlbums: '/albums/new',
+  forYouPlaylists: '/playlists/for-you',
+  genres: '/genres',
+}
+// The backend caps list endpoints at 50 items.
+export const SEE_ALL_LIMIT = 50
+
+// Public playlist from GET /playlists -> PlaylistCard props.
+export const toPlaylistCard = (playlist) => ({
+  id: String(playlist.id),
+  title: playlist.title || playlist.name || '',
+  description: playlist.description || '',
+  cover: playlist.cover || 'aurora',
+  trackIds: playlist.trackIds || (playlist.songs || []).map((song) => String(song.song_id ?? song.id)),
+})
+
+export const CATALOG_MIX_PRESETS = [
+  { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora' },
+  { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean' },
+  { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet' },
+  { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset' },
+  { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest' },
+]
+export const CATALOG_MIX_SIZE = 5
+
+const shuffled = (items, random) => {
+  const result = [...items]
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1))
+    ;[result[index], result[other]] = [result[other], result[index]]
+  }
+  return result
+}
+
+// Catalog mixes (#85): shown in "Tuyển tập dành cho bạn" when there is no public playlist.
+// `formatDuration` turns the mix's total seconds into its label.
+export function buildCatalogMixes(tracks, { random = Math.random, durationOf = () => 0, formatDuration = () => '' } = {}) {
+  return CATALOG_MIX_PRESETS.map((preset, index) => {
+    const selected = shuffled(tracks ?? [], random).slice(0, CATALOG_MIX_SIZE)
+    return {
+      ...preset,
+      id: `home-pick-${index}`,
+      trackIds: selected.map((track) => track.id),
+      songs: selected,
+      count: selected.length,
+      duration: formatDuration(selected.reduce((sum, track) => sum + durationOf(track), 0)),
+    }
+  }).filter((playlist) => playlist.count > 0)
+}
+
+// Address of a catalog mix: the recommended-playlist page reads the track ids and title from the query.
+export const catalogMixPath = (playlist) => `/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`

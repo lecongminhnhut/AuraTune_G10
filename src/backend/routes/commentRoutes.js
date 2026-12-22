@@ -5,7 +5,7 @@ import { commentRepository } from '../repositories/commentRepository.js';
 import { findSongById } from '../repositories/songRepository.js';
 
 // Group 040, Feature 046: song comments, mounted at /api/v1.
-// GET is public; with a token the response also says which comments the viewer may delete.
+// GETs are public; with a token the response also says which comments the viewer may delete.
 export function createCommentRouter({
   repository = commentRepository,
   findSong = findSongById,
@@ -16,6 +16,7 @@ export function createCommentRouter({
   const router = Router();
   router.get('/songs/:id/comments', optionalAuth, controller.list);
   router.post('/songs/:id/comments', json({ limit: '4kb' }), authenticate, controller.create);
+  router.get('/comments/:id/replies', optionalAuth, controller.listReplies);
   router.delete('/comments/:id', authenticate, controller.remove);
   return router;
 }
