@@ -7,14 +7,29 @@ export function combineSemanticScores(dimensions) {
   return available.reduce((sum, [key, weight]) => sum + dimensions[key] * (weight / totalWeight), 0)
 }
 
+const toPlayCount = (row) => {
+  const raw = row?.total_plays
+  if (raw == null || typeof raw === 'boolean') return -Infinity
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : -Infinity
+}
+
 export function deduplicateSemanticResults(results, catalogById = new Map()) {
   const best = new Map()
   for (const item of results ?? []) {
-    const id = String(item.id ?? item.song_id ?? '')
+    const id = String(item?.id ?? item?.song_id ?? '')
     if (!id || !catalogById.has(id)) continue
-    const candidate = { ...item, id, score: Number(item.score ?? item.relevance_score ?? 0) }
+    const explicit = item.score ?? item.relevance_score
+    const rawScore = explicit != null ? Number(explicit) : combineSemanticScores(item.dimensions)
+    const score = Number.isFinite(rawScore) ? rawScore : 0
+    const candidate = { ...item, id, score }
     const previous = best.get(id)
     if (!previous || candidate.score > previous.score) best.set(id, candidate)
   }
-  return [...best.values()].sort((a, b) => b.score - a.score || (Number(catalogById.get(b.id)?.total_plays ?? -Infinity) - Number(catalogById.get(a.id)?.total_plays ?? -Infinity)) || a.id.localeCompare(b.id, undefined, { numeric: true }))
+  return [...best.values()].sort(
+    (a, b) =>
+      b.score - a.score ||
+      toPlayCount(catalogById.get(b.id)) - toPlayCount(catalogById.get(a.id)) ||
+      a.id.localeCompare(b.id, undefined, { numeric: true }),
+  )
 }

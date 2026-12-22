@@ -153,3 +153,42 @@ test('Agent playback restores only the previous track after the requested track 
     });
   }
 });
+
+async function pausedThenResumedWithPendingCheck(t) {
+  let gate = null
+  const f = fixture(t, () => gate ? new Promise(resolve => gate.push(resolve)) : Promise.resolve(true))
+  f.engine.actions.playTrack(f.tracks[0], {queue: f.tracks})
+  await settle()
+  assert.equal(f.plays(), 1)
+  f.engine.actions.togglePlayback()
+  gate = []
+  f.engine.actions.togglePlayback()
+  assert.equal(gate.length, 1)
+  return {...f, gate}
+}
+
+test('a seek while a resume is still being verified cannot play before a fresh result', async t => {
+  const f = await pausedThenResumedWithPendingCheck(t)
+  f.engine.actions.seek(30)
+  assert.equal(f.plays(), 1)
+  assert.equal(f.gate.length, 2)
+  f.gate[0](true)
+  await settle()
+  assert.equal(f.plays(), 1)
+  f.gate[1](false)
+  await settle()
+  assert.equal(f.plays(), 1)
+  assert.equal(f.engine.audio.paused, true)
+})
+
+test('after a seek during verification, an allowed result plays from the sought position', async t => {
+  const f = await pausedThenResumedWithPendingCheck(t)
+  f.engine.actions.seek(30)
+  f.gate[1](true)
+  await settle()
+  assert.equal(f.plays(), 2)
+  assert.equal(f.engine.audio.currentTime, 30)
+  f.engine.actions.seek(45)
+  assert.equal(f.gate.length, 2)
+  assert.equal(f.engine.audio.currentTime, 45)
+})
