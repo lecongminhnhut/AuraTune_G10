@@ -280,6 +280,9 @@ export async function linkFacebook(req, res) {
     if (error.message?.includes('different identity')) {
       return res.status(409).json({ success: false, code: 'FACEBOOK_ALREADY_LINKED', message: 'Tài khoản AuraTune này đã liên kết với một tài khoản Facebook khác.' });
     }
+    if (isFirebaseAdminConfigError(error)) {
+      return res.status(503).json({ success: false, code: 'FIREBASE_ADMIN_CONFIGURATION_ERROR', message: 'Máy chủ chưa được cấu hình Firebase Admin.' });
+    }
     if (error.code?.startsWith('auth/')) {
       return res.status(401).json({ success: false, code: 'FACEBOOK_TOKEN_INVALID', message: 'Phiên xác thực Facebook không hợp lệ hoặc đã hết hạn. Hãy thử lại.' });
     }

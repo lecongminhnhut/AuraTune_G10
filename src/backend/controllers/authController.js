@@ -528,10 +528,15 @@ export async function updateMe(req, res) {
       display_name: validation.displayName,
       name: validation.displayName,
     });
+    // updateUser() resolves to null when no row was written (e.g. the account was
+    // deleted after the lookup); never confirm a rename the database did not store.
+    if (!updated || updated.display_name !== validation.displayName) {
+      return res.status(404).json({ success: false, code: 'PROFILE_NOT_UPDATED', message: 'Không tìm thấy tài khoản để cập nhật. Hãy đăng nhập lại.' });
+    }
     return res.status(200).json({
       success: true,
       message: 'Đã cập nhật tên hiển thị.',
-      data: await formatUserResponse(updated || { ...user, display_name: validation.displayName })
+      data: await formatUserResponse(updated)
     });
   } catch (error) {
     console.error('Profile update failed:', error.code || 'INTERNAL_ERROR');

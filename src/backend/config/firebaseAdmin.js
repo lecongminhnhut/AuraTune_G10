@@ -42,28 +42,52 @@ export function resolveFirebaseCredential(env = process.env, projectId = resolve
   return applicationDefault();
 }
 
-if (process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
-  process.env.GOOGLE_APPLICATION_CREDENTIALS = resolveCredentialsPath(process.env.GOOGLE_APPLICATION_CREDENTIALS.trim());
-  if (!existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)) {
-    throw new Error('GOOGLE_APPLICATION_CREDENTIALS points to a missing file. Check src/.env (or src/backend/.env).');
+function configurationError(message, cause) {
+  // `app/` codes are what the sign-in controllers treat as server misconfiguration (503).
+  return Object.assign(new Error(message, cause ? { cause } : undefined), { code: 'app/invalid-credential' });
+}
+
+/**
+ * Create the Firebase Admin app from the environment. Kept out of module
+ * evaluation: a malformed key or missing credentials file must fail only the
+ * Firebase sign-in requests (as a configuration error), never the whole server.
+ */
+export function initializeFirebaseAdmin(env = process.env, { exists = existsSync } = {}) {
+  if (env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
+    env.GOOGLE_APPLICATION_CREDENTIALS = resolveCredentialsPath(env.GOOGLE_APPLICATION_CREDENTIALS.trim(), undefined, exists);
+    if (!exists(env.GOOGLE_APPLICATION_CREDENTIALS)) {
+      throw configurationError('GOOGLE_APPLICATION_CREDENTIALS points to a missing file. Check src/.env (or src/backend/.env).');
+    }
+  } else if (env.GOOGLE_APPLICATION_CREDENTIALS !== undefined) {
+    // An empty value would make Google's default-credential lookup fail with a confusing error.
+    delete env.GOOGLE_APPLICATION_CREDENTIALS;
   }
-} else if (process.env.GOOGLE_APPLICATION_CREDENTIALS !== undefined) {
-  // An empty value would make Google's default-credential lookup fail with a confusing error.
-  delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
+
+  const projectId = resolveFirebaseProjectId(env);
+  if (!projectId) {
+    console.warn('Firebase Admin has no project ID. Set FIREBASE_PROJECT_ID in src/.env; Google sign-in will fail until then.');
+  }
+
+  if (getApps().length) return getApp();
+  let credential;
+  try {
+    credential = resolveFirebaseCredential(env, projectId);
+  } catch (error) {
+    // cert() rejects malformed FIREBASE_PRIVATE_KEY / FIREBASE_CLIENT_EMAIL values.
+    throw configurationError('Firebase Admin credentials are invalid. Check FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY.', error);
+  }
+  return initializeApp({ credential, projectId });
 }
 
-const projectId = resolveFirebaseProjectId();
-if (!projectId) {
-  console.warn('Firebase Admin has no project ID. Set FIREBASE_PROJECT_ID in src/.env; Google sign-in will fail until then.');
+let cachedAuth = null;
+
+/** Firebase Admin Auth, initialized on first use. A failed attempt is retried on the next call. */
+export function getAdminAuth() {
+  if (!cachedAuth) cachedAuth = getAuth(initializeFirebaseAdmin());
+  return cachedAuth;
 }
 
-const firebaseAdminApp = getApps().length
-  ? getApp()
-  : initializeApp({
-      credential: resolveFirebaseCredential(process.env, projectId),
-      projectId,
-    });
-
-export const adminAuth = getAuth(firebaseAdminApp);
-
-export default firebaseAdminApp;
+// Lazy facade so importing this module never throws. Tests can mock verifyIdToken on it.
+export const adminAuth = {
+  verifyIdToken: async (idToken, checkRevoked) => getAdminAuth().verifyIdToken(idToken, checkRevoked),
+};

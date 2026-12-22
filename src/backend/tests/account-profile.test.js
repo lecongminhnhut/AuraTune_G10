@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { updateMe, validateDisplayName } from '../controllers/authController.js';
-import { firebaseExchange, isFirebaseAdminConfigError } from '../controllers/firebaseExchangeController.js';
-import { adminAuth, resolveCredentialsPath, resolveFirebaseProjectId } from '../config/firebaseAdmin.js';
+import { firebaseExchange, isFirebaseAdminConfigError, linkFacebook } from '../controllers/firebaseExchangeController.js';
+import { adminAuth, initializeFirebaseAdmin, resolveCredentialsPath, resolveFirebaseProjectId } from '../config/firebaseAdmin.js';
 import { db } from '../repositories/authRepository.js';
 import { createOriginPolicy } from '../utils/corsOrigins.js';
 import authRoutes from '../routes/authRoutes.js';
@@ -136,4 +138,68 @@ test('development CORS accepts any loopback port; production and explicit lists 
   assert.equal(explicit('https://auratune.example.com'), true);
   assert.equal(explicit('https://staging.example.com'), true);
   assert.equal(explicit('http://localhost:5173'), false);
+});
+
+test('updateMe does not confirm a rename the repository did not store', async (t) => {
+  t.mock.method(db, 'findUserById', async () => ({ ...storedUser }));
+  // maybeSingle() resolves to null when the row disappeared between lookup and update.
+  t.mock.method(db, 'updateUser', async () => null);
+  const res = response();
+  await updateMe({ user: { user_id: 'u-1' }, body: { display_name: 'Tên mới' } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.success, false);
+  assert.equal(res.body.code, 'PROFILE_NOT_UPDATED');
+  assert.equal(res.body.data, undefined);
+});
+
+const MALFORMED_KEY_ENV = {
+  FIREBASE_PROJECT_ID: 'demo-project',
+  FIREBASE_CLIENT_EMAIL: 'svc@demo-project.iam.gserviceaccount.com',
+  FIREBASE_PRIVATE_KEY: 'not-a-pem-key',
+};
+
+test('a malformed Firebase key does not stop the backend from loading', () => {
+  const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const script = [
+    "await import('./config/firebaseAdmin.js');",
+    "await import('./controllers/firebaseExchangeController.js');",
+    "await import('./routes/authRoutes.js');",
+    "console.log('loaded');",
+  ].join('');
+  const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: backendDir,
+    env: { ...process.env, ...MALFORMED_KEY_ENV, GOOGLE_APPLICATION_CREDENTIALS: '' },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  assert.match(output, /loaded/);
+});
+
+test('initialization reports malformed keys and missing key files as configuration errors', () => {
+  assert.throws(() => initializeFirebaseAdmin({ ...MALFORMED_KEY_ENV }), (error) => error.code === 'app/invalid-credential' && isFirebaseAdminConfigError(error));
+  assert.throws(
+    () => initializeFirebaseAdmin({ FIREBASE_PROJECT_ID: 'demo-project', GOOGLE_APPLICATION_CREDENTIALS: 'missing/key.json' }, { exists: () => false }),
+    (error) => error.code === 'app/invalid-credential' && /missing file/.test(error.message),
+  );
+});
+
+test('Firebase sign-in and Facebook linking answer 503 when Admin credentials are malformed', async (t) => {
+  const saved = Object.fromEntries(Object.keys(MALFORMED_KEY_ENV).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, MALFORMED_KEY_ENV);
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+
+  const exchange = response();
+  await firebaseExchange({ headers: { authorization: 'Bearer some.id.token' }, body: {} }, exchange);
+  assert.equal(exchange.statusCode, 503);
+  assert.equal(exchange.body.code, 'FIREBASE_ADMIN_CONFIGURATION_ERROR');
+
+  t.mock.method(db, 'findUserById', async () => ({ ...storedUser }));
+  const link = response();
+  await linkFacebook({ user: { user_id: 'u-1' }, headers: { 'x-firebase-id-token': 'some.id.token' } }, link);
+  assert.equal(link.statusCode, 503);
+  assert.equal(link.body.code, 'FIREBASE_ADMIN_CONFIGURATION_ERROR');
 });
