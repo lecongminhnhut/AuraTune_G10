@@ -68,9 +68,11 @@ before(async () => {
     INSERT INTO songs (song_id, title, total_plays) VALUES (1, 'Counted', 41), (2, 'Untouched', 7), (3, 'Never counted', NULL);
   `);
   await db.exec(await migration('007_listening_history.sql'));
+  await db.exec(await migration('021_listening_history_event_idempotency.sql'));
+  await db.exec(await migration('022_public_play_count_events.sql'));
   // Applying the migration twice must not double count.
-  await db.exec(await migration('021_song_total_plays.sql'));
-  await db.exec(await migration('021_song_total_plays.sql'));
+  await db.exec(await migration('029_song_total_plays.sql'));
+  await db.exec(await migration('029_song_total_plays.sql'));
 
   const app = express();
   app.use('/history', createHistoryRouter({
