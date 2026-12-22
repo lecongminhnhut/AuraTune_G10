@@ -278,21 +278,11 @@ function AppShell() {
     if (!store.toggleLike(player.track.id)) requireLogin('Đăng nhập để lưu bài hát yêu thích.')
   }
 
-  const downloadTrack = (track) => {
-    if (!track.audioUrl) { store.toast('Bản demo chưa có tệp âm thanh để tải xuống.', 'error'); return }
-    const link = document.createElement('a')
-    link.href = track.audioUrl
-    link.download = `${track.title}.mp3`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-  }
-
   const playerValue = {
     ...player,
     catalogReadyForPlayback: catalogReady && catalogReadyForPlayback,
     playTrack, playCollection, playAlbum, playSelectedTrack, playPlaylist, addToQueue, playNext, addManyToQueue,
-    requestAddToPlaylist, share, requireLogin, openQueue, downloadTrack,
+    requestAddToPlaylist, share, requireLogin, openQueue,
   }
 
   const modalOpen = !authPage && fullScreenOpen
@@ -327,7 +317,6 @@ function AppShell() {
               playlistContext={playlistContext}
               liked={store.isLiked(player.track.id)}
               onToggleLike={toggleCurrentLike}
-              onDownloadTrack={downloadTrack}
               onOpenChat={openChat}
               chatOpen={chatOpen}
               onExpand={openFullScreen}
