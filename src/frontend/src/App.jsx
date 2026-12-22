@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BottomPlayer from './components/player/BottomPlayer.jsx'
-import FullScreenPlayer from './components/player/FullScreenPlayer.jsx'
+import FullScreenPlayer, { playerThemeStyle } from './components/player/FullScreenPlayer.jsx'
 import QueuePanel from './components/player/QueuePanel.jsx'
 import AIHostChat from './components/chat/AIHostChat.jsx'
+import SidebarToggle from './components/common/SidebarToggle.jsx'
 import Sidebar from './components/common/Sidebar.jsx'
 import TopBar from './components/common/TopBar.jsx'
 import MobileNav from './components/common/MobileNav.jsx'
@@ -62,11 +63,11 @@ function AppShell() {
   const openFullScreen = () => {
     if (!fullScreenOpen) fullScreenOpener.current = document.activeElement
     setChatOpen(false)
-    store.setQueueOpen(false)
     setFullScreenOpen(true)
   }
-  const openChat = () => { store.setQueueOpen(false); setChatOpen(true) }
-  const openQueue = () => { setChatOpen(false); setFullScreenOpen(false); store.setQueueOpen(true) }
+  const openChat = () => setChatOpen(true)
+  const openQueue = () => store.setQueueOpen(true)
+  const toggleQueue = () => store.setQueueOpen(!queueOpen)
 
   // Sau khi khách đăng nhập để lưu hàng chờ, mở lại bảng hàng chờ ở trang cũ.
   // Yêu cầu bị bỏ khi khách sang trang khác hoặc sau 10 phút. Trên đúng trang cũ, hiệu ứng chờ tới khi
@@ -80,8 +81,7 @@ function AppShell() {
     if (!authPage) return
     closeFullScreen()
     closeChat()
-    closeQueue()
-  }, [authPage, closeFullScreen, closeChat, closeQueue])
+  }, [authPage, closeFullScreen, closeChat])
 
   useEffect(() => {
     if (isAuthPath(pathname)) return
@@ -143,17 +143,17 @@ function AppShell() {
   const requireLogin = (message = 'Bạn cần đăng nhập để dùng tính năng này.') => {
     closeFullScreen()
     closeChat()
-    closeQueue()
     store.toast(message, 'error')
     navigate(loginPath())
   }
 
-  const playTrack = (track, queue = null, playlistId = null) => {
+  // openPlayer: false keeps the listener on the current page (play buttons on song cards).
+  const playTrack = (track, queue = null, playlistId = null, { openPlayer = true } = {}) => {
     if (!store.isPlayable(track.id)) { store.toast(UNAVAILABLE_MESSAGE, 'error'); return }
     const playable = queue?.filter((item) => store.isPlayable(item.id))
     player.playTrack(track, { queue: playable, playlistId })
     if (playable && playable.length > MAX_QUEUE_ITEMS) store.toast(QUEUE_TRIMMED_MESSAGE)
-    openFullScreen()
+    if (openPlayer) openFullScreen()
   }
 
   const playCollection = (collectionTracks, { playlistId = null, shuffle = false, openPlayer = true } = {}) => {
@@ -174,7 +174,7 @@ function AppShell() {
     return count
   }
 
-  const playSelectedTrack = (track, albumTracks = []) => {
+  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
     if (!track || !store.isPlayable(track.id)) {
       store.toast('This track is currently unavailable.', 'error')
       return false
@@ -188,7 +188,7 @@ function AppShell() {
 
     player.playTrack(track)
     for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
-    openFullScreen()
+    if (openPlayer) openFullScreen()
     return true
   }
 
@@ -254,7 +254,6 @@ function AppShell() {
   const saveQueueAsPlaylist = () => {
     if (!store.currentUser) {
       reopenQueueRequest.set(window.location.pathname)
-      closeQueue()
       requireLogin('Đăng nhập để lưu danh sách chờ thành playlist.')
       return
     }
@@ -265,7 +264,6 @@ function AppShell() {
 
   const requestAddToPlaylist = (track) => {
     if (!store.currentUser) { requireLogin('Đăng nhập để thêm bài hát vào playlist.'); return }
-    setFullScreenOpen(false)
     store.openAddToPlaylist(track)
   }
 
@@ -286,46 +284,62 @@ function AppShell() {
   }
 
   const modalOpen = !authPage && fullScreenOpen
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return window.localStorage.getItem('auratune.sidebar') !== 'hidden' }
+    catch { return true }
+  })
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen)
+    try { window.localStorage.setItem('auratune.sidebar', sidebarOpen ? 'hidden' : 'visible') }
+    catch { /* Keep the preference for this session. */ }
+  }
+  const sidebarToggle = <SidebarToggle expanded={sidebarOpen} onToggle={toggleSidebar} />
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <div className="h-dvh overflow-hidden bg-zinc-950 text-white">
-        <div className="h-full" inert={modalOpen ? '' : undefined}>
-          <div className={`flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
-            <Sidebar />
-            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
-              <TopBar onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
+      <div data-sidebar-hidden={!sidebarOpen || undefined} className="h-dvh overflow-hidden bg-zinc-950 text-white" data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}>
+        <div className="h-full" data-playing-view={modalOpen || undefined} style={modalOpen ? playerThemeStyle(player.track) : undefined}>
+          <div className={`page-shell flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
+            <Sidebar onNavigate={modalOpen ? closeFullScreen : undefined} />
+            <main inert={modalOpen ? '' : undefined} className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#111113]">
+              <TopBar sidebarToggle={sidebarToggle} onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
               <div id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
                 <AppRouter />
               </div>
             </main>
           </div>
-          <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
-          {!authPage && <BottomPlayer
-            player={player}
-            playlistContext={playlistContext}
-            liked={store.isLiked(player.track.id)}
-            onToggleLike={toggleCurrentLike}
-            onOpenChat={openChat}
-            chatOpen={chatOpen}
-            onExpand={openFullScreen}
-            fullScreenOpen={fullScreenOpen}
-            onTogglePlayback={toggleFromBottomPlayer}
-            onOpenQueue={() => (queueOpen ? closeQueue() : openQueue())}
-            queueOpen={queueOpen}
-          />}
-          <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
-          <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
+          <div inert={modalOpen ? '' : undefined}>
+            <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
+            {!authPage && <BottomPlayer
+              player={player}
+              playlistContext={playlistContext}
+              liked={store.isLiked(player.track.id)}
+              onToggleLike={toggleCurrentLike}
+              onOpenChat={openChat}
+              chatOpen={chatOpen}
+              onExpand={openFullScreen}
+              fullScreenOpen={fullScreenOpen}
+              onTogglePlayback={toggleFromBottomPlayer}
+              onOpenQueue={toggleQueue}
+              queueOpen={queueOpen}
+            />}
+            <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
+          </div>
         </div>
+        <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
         <FullScreenPlayer
+          sidebarToggle={sidebarToggle}
           isOpen={modalOpen}
           onClose={closeFullScreen}
           openerRef={fullScreenOpener}
+          tracks={store.publicTracks}
+          onSelectTrack={playTrack}
           player={player}
           playlistContext={playlistContext}
           liked={store.isLiked(player.track.id)}
           onToggleLike={toggleCurrentLike}
-          onOpenQueue={openQueue}
+          onOpenQueue={toggleQueue}
+          queueOpen={queueOpen}
           onAddToPlaylist={requestAddToPlaylist}
           onAddToQueue={addToQueue}
           onShare={(track) => share(trackSharePath(track), `${track.title} · ${track.artist}`)}

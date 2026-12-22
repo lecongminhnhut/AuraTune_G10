@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { isCardTrackCurrent, playCardTrackInBar, stopCardClick } from '../../utils/cardPlayback.js'
 import { GripVertical } from 'lucide-react'
 import Icon from '../common/Icon.jsx'
 import TrackCover from './TrackCover.jsx'
@@ -28,11 +28,15 @@ const formatDuration = (duration) => {
 const hoverReveal = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'
 
 export default function SongRow({ track, index, onPlay, compact = false, showPlays = false, onRemove, removeLabel, menuItems, dragHandleProps, rowProps, disabled = false, disabledReason = 'This track is currently unavailable.' }) {
-  const [hovered, setHovered] = useState(false)
   const store = useStore()
   const player = usePlayer()
   const liked = store.isLiked(track.id)
-  const isCurrent = player.track.id === track.id
+  const isCurrent = isCardTrackCurrent(player, track.id)
+  const isActive = isCurrent && player.isPlaying
+  const playInBar = (event) => {
+    stopCardClick(event)
+    playCardTrackInBar(player, track, onPlay)
+  }
 
   const toggleLike = () => {
     if (!store.toggleLike(track.id)) player.requireLogin('Đăng nhập để lưu bài hát yêu thích.')
@@ -40,8 +44,6 @@ export default function SongRow({ track, index, onPlay, compact = false, showPla
 
   return (
     <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       {...rowProps}
       aria-disabled={disabled}
       title={disabled ? disabledReason : undefined}
@@ -51,8 +53,9 @@ export default function SongRow({ track, index, onPlay, compact = false, showPla
         {dragHandleProps ? (
           <span {...dragHandleProps} className="grid h-7 w-7 cursor-grab place-items-center text-zinc-500 hover:text-white active:cursor-grabbing" title="Kéo để sắp xếp"><GripVertical size={16} aria-hidden="true" /></span>
         ) : (
-          <button disabled={disabled} onClick={() => onPlay(track)} aria-label={disabled ? `${track.title}: ${disabledReason}` : `Play ${track.title}`} className={`grid h-7 w-7 place-items-center text-xs transition group-hover:text-white disabled:cursor-not-allowed ${isCurrent ? 'text-violet-300' : 'text-zinc-500'}`}>
-            {hovered ? <Icon name="play" size={15} /> : <span>{String(index + 1).padStart(2, '0')}</span>}
+          <button type="button" disabled={disabled} onClick={playInBar} aria-label={disabled ? `${track.title}: ${disabledReason}` : `${isActive ? 'Pause' : 'Play'} ${track.title}`} className={`grid h-7 w-7 place-items-center text-xs transition group-hover:text-white disabled:cursor-not-allowed ${isCurrent ? 'text-violet-300' : 'text-zinc-500'}`}>
+            <span className={isActive ? '' : 'hidden group-hover:block group-focus-within:block'}><Icon name={isActive ? 'pause' : 'play'} size={15} /></span>
+            {!isActive && <span className="group-hover:hidden group-focus-within:hidden">{String(index + 1).padStart(2, '0')}</span>}
           </button>
         )}
       </div>

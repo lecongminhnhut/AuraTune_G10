@@ -747,7 +747,7 @@ export const formatTotalDuration = (seconds) => {
   const logout = useCallback(async () => {
     await Promise.allSettled([authApi.logout(), logoutFirebase()])
     setState((previous) => ({ ...previous, session: null }))
-    setUi({ playlistDialog: null, addToPlaylistTrack: null, queueOpen: false })
+    setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
   const logoutFromAllDevices = useCallback(async () => {
@@ -757,7 +757,7 @@ export const formatTotalDuration = (seconds) => {
       logoutFirebase(),
     ])
     setState((previous) => ({ ...previous, session: null }))
-    setUi({ playlistDialog: null, addToPlaylistTrack: null, queueOpen: false })
+    setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
   const getActiveSessions = useCallback(async () => {
@@ -1278,7 +1278,7 @@ export const formatTotalDuration = (seconds) => {
   // ---------- Hộp thoại dùng chung ----------
   const openCreatePlaylist = useCallback((initialTrackId = null) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', initialTrackId }, addToPlaylistTrack: null })), [])
   // 051-FR-012: hộp thoại tạo playlist với các bài của hàng chờ; đóng bảng hàng chờ để hộp thoại hiện rõ.
-  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null, queueOpen: false })), [])
+  const openSaveQueueAsPlaylist = useCallback((trackIds, title = '') => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'create', source: 'queue', initialTrackIds: trackIds, initialTitle: title }, addToPlaylistTrack: null })), [])
   const openEditPlaylist = useCallback((playlist) => setUi((previous) => ({ ...previous, playlistDialog: { mode: 'edit', playlist } })), [])
   const closePlaylistDialog = useCallback(() => setUi((previous) => ({ ...previous, playlistDialog: null })), [])
   const openAddToPlaylist = useCallback((track) => setUi((previous) => ({ ...previous, addToPlaylistTrack: track })), [])

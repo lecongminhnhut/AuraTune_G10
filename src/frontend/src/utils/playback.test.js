@@ -65,4 +65,14 @@ describe('findActiveLyricIndex (044-FR-002)', () => {
     assert.equal(findActiveLyricIndex(lines, 300), 2)
     assert.equal(findActiveLyricIndex(undefined, 10), -1)
   })
+
+  test('matches a linear scan on long lyrics, including repeated time stamps and odd positions', () => {
+    const long = Array.from({ length: 240 }, (_, index) => ({ time: Math.floor(index / 2) * 1.5, text: String(index) }))
+    const linear = (time) => long.findLastIndex((line) => time >= line.time)
+    for (const time of [-1, 0, 0.2, 1.5, 1.49, 33.75, 100, 178.5, 500]) {
+      assert.equal(findActiveLyricIndex(long, time), linear(time), `time ${time}`)
+    }
+    assert.equal(findActiveLyricIndex(lines, Number.NaN), -1)
+    assert.equal(findActiveLyricIndex([], 10), -1)
+  })
 })
