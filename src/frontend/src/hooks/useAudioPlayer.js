@@ -61,6 +61,9 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   const { stateRef, optionsRef, durationRef, listenRef, loadedKeyRef, loadedTrackRef, pendingSeekRef, ignorePauseUntilRef } = refs
   const audio = typeof Audio === 'undefined' ? null : new Audio()
   if (audio) audio.preload = 'metadata'
+  // Session whose playback is still waiting for its eligibility result. While set, nothing
+  // in that session may reach audio.play(): a seek restarts the check instead.
+  let awaitingVerification = null
 
   const resetListen = (state) => {
     listenRef.current = { key: sessionKey(state), seconds: 0, reported: 0, last: state.elapsed, counted: false }
@@ -127,12 +130,16 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         audio.readyState >= 2 && optionsRef.current.isPlayable(next.track.id)
       const newStart = (!previous.isPlaying && !canResume) || keyChanged || forceMedia ||
         loadedKeyRef.current !== sessionKey(next)
-      if((newStart||canResume)&&!eligibilityChecked) {
+      const verificationPending = awaitingVerification === sessionKey(next)
+      if((newStart||canResume||verificationPending)&&!eligibilityChecked) {
         if(!audio.paused){ignorePauseUntilRef.current=performance.now()+1000;audio.pause()}
         const generation=next.generation
         setStatus('loading')
+        const verifiedKey=sessionKey(next)
+        awaitingVerification=verifiedKey
         return verifyStart(next.track).then(allowed=>{
           if(stateRef.current.generation!==generation)return false
+          if(awaitingVerification===verifiedKey)awaitingVerification=null
           if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true,preserveGeneration:true})
           unavailableIds.add(next.track.id)
           const candidate=skipUnavailable && pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
