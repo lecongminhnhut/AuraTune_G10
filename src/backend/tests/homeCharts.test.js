@@ -5,6 +5,7 @@ import { createHomeRouter } from '../routes/homeRoutes.js';
 import { createHomeRepository } from '../repositories/homeRepository.js';
 import {
   compareIds,
+  countArtistListeners,
   countPlays,
   genreKey,
   parseLimit,
@@ -63,6 +64,16 @@ describe('homeChartService', () => {
     assert.equal(plays.get('2'), 2);
     assert.equal(plays.get('1'), 1);
     assert.equal(plays.size, 2);
+  });
+
+  test('countArtistListeners deduplicates listeners across an artist’s tracks and period rows', () => {
+    const songs = [song(1, { artist_id: '2' }), song(2, { artist_id: '2' }), song(3, { artist_id: '3' })];
+    const rows = [
+      { song_id: 1, listener_id: 'u1' }, { song_id: 2, listener_id: 'u1' },
+      { song_id: 2, listener_id: 'u2' }, { song_id: 3, listener_id: 'u1' },
+      { song_id: 1, listener_id: null },
+    ];
+    assert.deepEqual([...countArtistListeners(songs, rows, [{ id: '2' }, { id: '3' }])], [['2', 2], ['3', 1]]);
   });
 
   test('rankSongs ranks by plays, keeps id order for ties and leaves out unavailable tracks', () => {
@@ -155,11 +166,11 @@ describe('homeChartService', () => {
 describe('Home routes', () => {
   const songs = [song(1, { genre: 'Soundtrack' }), song(2), song(3, { artist_id: '3', artist: 'B', album_id: '2' })];
   const history = [
-    { song_id: 2, played_at: '2026-12-02T08:00:00.000Z' },
-    { song_id: 2, played_at: '2026-11-30T08:00:00.000Z' },
-    { song_id: 3, played_at: '2026-11-20T08:00:00.000Z' },
-    { song_id: 3, played_at: '2026-11-19T08:00:00.000Z' },
-    { song_id: 3, played_at: '2026-11-18T08:00:00.000Z' },
+    { song_id: 2, listener_id: 'listener-a', played_at: '2026-12-02T08:00:00.000Z' },
+    { song_id: 2, listener_id: 'listener-a', played_at: '2026-11-30T08:00:00.000Z' },
+    { song_id: 3, listener_id: 'listener-b', played_at: '2026-11-20T08:00:00.000Z' },
+    { song_id: 3, listener_id: 'listener-c', played_at: '2026-11-19T08:00:00.000Z' },
+    { song_id: 3, listener_id: 'listener-b', played_at: '2026-11-18T08:00:00.000Z' },
   ];
   let failing = false;
   const albumSongReads = [];
@@ -253,6 +264,13 @@ describe('Home routes', () => {
     assert.equal(artists.cache, 'no-store');
     assert.deepEqual(artists.body.data.items.map((artist) => [artist.id, artist.name, artist.image_url, artist.play_count]), [['3', 'B', 'https://img/b.jpg', 3]]);
     assert.equal(artists.body.data.total, 1);
+  });
+
+  test('GET /charts/artists counts plays and unique listeners separately for the selected period', async () => {
+    const artists = await get('/charts/artists?period=month');
+    assert.equal(artists.status, 200);
+    assert.equal(artists.body.data.period, 'month');
+    assert.deepEqual(artists.body.data.items.map(({ play_count, unique_listener_count }) => [play_count, unique_listener_count]), [[3, 2]]);
   });
 
   test('a failed read returns 503 in the standard error format', async () => {
