@@ -1,5 +1,5 @@
 import { supabase } from '../../database/supabaseClient.js';
-import { isCatalogSongId, isPlaylistId, playlistRepository as repo } from '../repositories/playlistRepository.js';
+import { isCatalogSongId, playlistRepository as repo } from '../repositories/playlistRepository.js';
 import { getPlaylistGeneration } from '../clients/aiServiceClient.js';
 import { normalizeAiPlaylistResponse } from './aiPlaylistService.js';
 import { homeRepository } from '../repositories/homeRepository.js';
@@ -85,13 +85,6 @@ export async function mutateWorkflowPlaylist(principal, id, action, etag, input 
           Object.keys(entry).length !== 2 || entry.beforeSongId !== null && (typeof entry.beforeSongId !== 'string' || !isCatalogSongId(entry.beforeSongId))))) {
       throw invalidWorkflowInput();
     }
-  }
-  if (action === 'reorder') {
-    // Same rule as the REST reorder: members the client cannot see keep their slots. The RPC
-    // still checks the ETag revision, so a membership change after this read answers 412.
-    // An order that does not fit is passed on unchanged, so the RPC checks access before it fails.
-    const order = isPlaylistId(id) ? mergeVisibleOrder(await repo.getMemberIds(id), input.songIds) : null;
-    return workflowError(() => repo.workflowAccess(principal, id, action, expected, order ? { ...input, songIds: order } : input));
   }
   return workflowError(() => repo.workflowAccess(principal, id, action, expected, input));
 }

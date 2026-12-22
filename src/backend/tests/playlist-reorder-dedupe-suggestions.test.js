@@ -132,17 +132,6 @@ describe('review #117: creating a playlist with songs is one idempotent operatio
     await assert.rejects(service.createPlaylist('owner', { ...input, songIds: ['t1'] }), { status: 422 });
     await assert.rejects(service.createPlaylist('owner', { ...input, songIds: 'x' }), { status: 400 });
   });
-
-  test('the If-Match reorder also keeps hidden members in their slots', async () => {
-    const calls = [];
-    patchRepo({ getMemberIds: async () => ['1', '2', '3'], workflowAccess: async (...args) => { calls.push(args); return { id: '5' }; } });
-    const principal = { id: 'owner', session_id: 's', device: 'd' };
-    await service.mutateWorkflowPlaylist(principal, '5', 'reorder', '"playlist-4"', { songIds: ['3', '1'] });
-    assert.deepEqual(calls[0][4], { songIds: ['3', '2', '1'] });
-    // An order that does not fit is left for the RPC, which checks access first.
-    await service.mutateWorkflowPlaylist(principal, '5', 'reorder', '"playlist-4"', { songIds: ['9'] });
-    assert.deepEqual(calls[1][4], { songIds: ['9'] });
-  });
 });
 
 describe('item 18: suggestions for this playlist', () => {
