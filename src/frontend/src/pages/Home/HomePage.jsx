@@ -17,7 +17,6 @@ import {
   SEE_ALL_PATHS,
   allSectionsFailed,
   buildCatalogMixes,
-  catalogMixPath,
   selectAlbumTracks,
   selectChartTracks,
   selectRecentTracks,
@@ -74,7 +73,7 @@ export default function HomePage() {
   }
 
   const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [])
-  const openCatalogMix = (playlist) => navigate(catalogMixPath(playlist))
+  const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
 
   const shortcutPlaylists = playlists.slice(0, 3)
   // Guests get public playlists, or popular tracks when there are none (022-FR-003, FR-007).

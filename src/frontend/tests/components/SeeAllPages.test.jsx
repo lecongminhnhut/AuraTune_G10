@@ -11,6 +11,7 @@ import GenresPage, { GenreGrid } from '../../src/pages/Collections/GenresPage.js
 import { renderRoute } from '../../src/routes/AppRouter.jsx'
 import { NotFound } from '../../src/components/common/ui.jsx'
 import { genres } from '../../src/config/genres.js'
+import { catalogGenre, catalogGenreId, genreExplorePath, listCatalogGenres } from '../../src/utils/catalogGenres.js'
 import { CATALOG_MIX_PRESETS, SEE_ALL_PATHS, buildCatalogMixes, catalogMixPath, toPlaylistCard } from '../../src/utils/homeSections.js'
 
 // Item 11: the Home section links open their own "see all" pages.
@@ -134,15 +135,62 @@ describe('Playlists for you page', () => {
 })
 
 describe('Genres page', () => {
-  test('shows its title and a tile for every genre, each opening that genre', () => {
-    const html = text(renderToStaticMarkup(<GenresPage />))
+  // Chromium review case: a Jazz song and a song labelled "Soul-RnB".
+  const tracks = [
+    { id: '1', genre: 'V-Pop' }, { id: '2', genre: 'Soul-RnB' }, { id: '3', genre: 'Jazz' },
+    { id: '4', genre: 'jazz' }, { id: '5', genre: 'R&B' }, { id: '6', genre: 'Vinahouse' }, { id: '7', genre: '' },
+  ]
+
+  test('shows its title and starts in the loading state', (t) => {
+    const html = text(withShell(t, '/genres', <GenresPage />))
     assert.match(html, /<h1[^>]*>Tất cả thể loại<\/h1>/)
-    assert.deepEqual(hrefs(html), genres.map((genre) => `/explore?genre=${genre.id}`))
-    for (const genre of genres) assert.ok(html.includes(genre.description))
-    assert.match(html, /<ul[^>]*aria-label="Tất cả thể loại"/)
+    assert.match(html, /aria-label="Đang tải thể loại"/)
   })
 
-  test('has an empty state', () => {
-    assert.match(text(renderToStaticMarkup(<GenreGrid genres={[]} />)), /Chưa có thể loại nào\./)
+  test('lists every catalog genre, merging spellings, each opening that genre', () => {
+    const html = text(renderToStaticMarkup(<GenreGrid status="ready" genres={listCatalogGenres(tracks)} />))
+    assert.deepEqual(hrefs(html), ['/explore?genre=vpop', '/explore?genre=rnb', '/explore?genre=jazz', '/explore?genre=vinahouse'])
+    assert.match(html, />R&amp;B \/ Soul</)
+    assert.match(html, />Jazz</)
+    assert.match(html, /2 bài hát/)
+    assert.match(html, /<ul[^>]*aria-label="Tất cả thể loại"/)
+    // Only taxonomy genres have a photo; Jazz and Vinahouse get a gradient cover.
+    assert.deepEqual([...html.matchAll(/\/images\/genres\/([a-z]+)\.webp/g)].map((match) => match[1]), ['vpop', 'rnb'])
+  })
+
+  test('has loading, error and empty states', () => {
+    assert.match(text(renderToStaticMarkup(<GenreGrid status="loading" />)), /role="status" aria-label="Đang tải thể loại"/)
+    const error = text(renderToStaticMarkup(<GenreGrid status="error" onRetry={() => {}} />))
+    assert.match(error, /role="alert"/)
+    assert.match(error, /Thử lại/)
+    assert.match(text(renderToStaticMarkup(<GenreGrid status="ready" genres={[]} />)), /Kho nhạc chưa có bài hát nào được gắn thể loại\./)
+  })
+
+  test('every tile opens a genre the Explore filter finds tracks for', () => {
+    for (const genre of listCatalogGenres(tracks)) {
+      const wanted = catalogGenreId(new URL(genreExplorePath(genre), 'http://x').searchParams.get('genre'))
+      assert.ok(tracks.some((track) => catalogGenreId(track.genre) === wanted), genre.name)
+    }
+  })
+})
+
+describe('Shared genre rule', () => {
+  test('maps catalog spellings to the taxonomy, other text to its own genre', () => {
+    for (const spelling of ['Soul-RnB', 'R&B', 'RnB', 'R&B / Soul', 'rnb', 'Soul']) assert.equal(catalogGenreId(spelling), 'rnb', spelling)
+    assert.equal(catalogGenreId('Lo-fi'), 'lofi')
+    assert.equal(catalogGenreId('Nhạc Trẻ'), 'vpop')
+    assert.deepEqual(catalogGenre('  Jazz  Fusion '), { id: 'jazzfusion', name: 'Jazz Fusion', taxonomy: null })
+    assert.equal(catalogGenre(''), null)
+    assert.equal(catalogGenreId(undefined), '')
+  })
+
+  test('orders taxonomy genres first, then the others by track count and name', () => {
+    const list = listCatalogGenres([{ genre: 'Rock' }, { genre: 'Jazz' }, { genre: 'Jazz' }, { genre: 'Ballad' }, { genre: 'V-Pop' }, { genre: 'Blues' }])
+    assert.deepEqual(list.map((genre) => [genre.id, genre.songCount]), [['vpop', 1], ['ballad', 1], ['jazz', 2], ['blues', 1], ['rock', 1]])
+    assert.equal(list[0].description, genres[0].description)
+  })
+
+  test('genre addresses are encoded', () => {
+    assert.equal(genreExplorePath({ id: 'r&b x' }), '/explore?genre=r%26b%20x')
   })
 })
