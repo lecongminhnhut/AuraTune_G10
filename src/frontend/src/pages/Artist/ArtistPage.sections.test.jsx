@@ -2,7 +2,7 @@ import React from 'react';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ArtistIdentity,Discography,FeaturedPlaylists,PopularSongs,initialsOf} from './ArtistPage.jsx';
+import {ArtistIdentity,Discography,FeaturedPlaylists,FOLLOWING_CHANGED_EVENT,PopularSongs,initialsOf,watchFollowerCount} from './ArtistPage.jsx';
 import {loadArtistSection,loadArtistStats} from '../../services/artistProfileService.js';
 
 const artist={id:'7',name:'Sơn Tùng M-TP',imageUrl:null,biography:'Ca sĩ, nhạc sĩ.'};
@@ -64,4 +64,20 @@ test('section details are validated and stats require a non-negative integer',as
   assert.deepEqual(await loadArtistStats('1',{fetchImpl:response({success:true,error:null,data:{followerCount:3}})}),{followerCount:3});
   await assert.rejects(loadArtistStats('1',{fetchImpl:response({success:true,error:null,data:{followerCount:-1}})}));
   await assert.rejects(loadArtistStats('1',{fetchImpl:response({success:false,error:{code:'X'},data:null},500)}));
+});
+
+test('follower count reloads after a confirmed follow change and ignores stale or late responses',async()=>{
+  const target=new EventTarget();const counts=[];const pending=[];
+  const load=(id,{signal})=>new Promise((resolve,reject)=>{pending.push({id,signal,resolve});signal.addEventListener('abort',()=>reject(Object.assign(Error('aborted'),{name:'AbortError'})));});
+  const stop=watchFollowerCount({artistId:'7',onCount:value=>counts.push(value),target,load});
+  pending[0].resolve({followerCount:10});await new Promise(setImmediate);
+  assert.deepEqual(counts,[10]);
+  target.dispatchEvent(new Event(FOLLOWING_CHANGED_EVENT));
+  target.dispatchEvent(new Event(FOLLOWING_CHANGED_EVENT));
+  assert.equal(pending.length,3);assert.equal(pending[1].signal.aborted,true);
+  pending[1].resolve({followerCount:99});pending[2].resolve({followerCount:11});await new Promise(setImmediate);
+  assert.deepEqual(counts,[10,11]);
+  stop();
+  target.dispatchEvent(new Event(FOLLOWING_CHANGED_EVENT));
+  assert.equal(pending.length,3);
 });

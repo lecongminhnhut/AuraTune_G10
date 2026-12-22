@@ -22,7 +22,12 @@ before(async()=>{
       ('Second artist song',200,'https://example.test/c.mp3','pop',900,7,'active'),
       ('Owned deleted',100,'https://example.test/d.mp3','pop',40,${OWN},'active');
     UPDATE songs SET deleted_at=now() WHERE title='Owned deleted';
-    CREATE TABLE listening_history(history_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id text,song_id bigint REFERENCES songs(song_id),played_at timestamptz DEFAULT now(),duration_listened integer);
+    CREATE TABLE listening_history(history_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id text,song_id bigint REFERENCES songs(song_id),played_at timestamptz DEFAULT now(),duration_listened integer,event_id uuid NOT NULL DEFAULT gen_random_uuid());
+    -- Same shape and capture trigger as migration 022 (public_play_events).
+    CREATE TABLE public_play_events(event_id uuid PRIMARY KEY,song_id bigint NOT NULL REFERENCES songs(song_id) ON DELETE CASCADE,played_at timestamptz NOT NULL);
+    CREATE FUNCTION capture_public_play_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      INSERT INTO public_play_events(event_id,song_id,played_at) VALUES(NEW.event_id,NEW.song_id,COALESCE(NEW.played_at,now())) ON CONFLICT(event_id) DO NOTHING; RETURN NEW; END $$;
+    CREATE TRIGGER listening_history_capture_public_play AFTER INSERT ON listening_history FOR EACH ROW EXECUTE FUNCTION capture_public_play_event();
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT u,s.song_id,now()-interval '1 hour' FROM songs s,unnest(ARRAY['fan-1','fan-2','fan-1']) u WHERE s.title='Owned active';
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-1',song_id,now()-interval '3 days' FROM songs WHERE title='Owned hidden';
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-2',song_id,now()-interval '20 days' FROM songs WHERE title='Owned active';
@@ -93,15 +98,32 @@ test('no catalog or history query runs before the artist link is authorized',asy
   await assert.rejects(repository.read({userId:'account-a'},14),error=>error.status===400);
 });
 
-test('missing listening history keeps lifetime totals and marks the window unavailable',async()=>{
+test('a listener deleting their history keeps recorded plays but leaves the unique-listener count',async()=>{
+  const before=(await get('/studio/me/dashboard?days=7')).body.data;
+  assert.equal(before.totals.windowPlays,4);assert.equal(before.totals.windowListeners,2);
+  assert.deepEqual(before.sources,{plays:'public_play_events',listeners:'listening_history'});
+  const removed=await db.query("DELETE FROM listening_history WHERE user_id='fan-2' RETURNING *");
+  try {
+    const after=(await get('/studio/me/dashboard?days=7')).body.data;
+    assert.equal(after.totals.windowPlays,4);
+    assert.deepEqual(after.songs.map(song=>song.windowPlays),[3,1]);
+    assert.equal(after.daily.reduce((sum,day)=>sum+day.plays,0),4);
+    assert.equal(after.totals.windowListeners,1);
+  } finally {
+    for(const row of removed.rows)await db.query('INSERT INTO listening_history(user_id,song_id,played_at,event_id) VALUES($1,$2,$3,$4)',[row.user_id,row.song_id,row.played_at,row.event_id]);
+  }
+});
+
+test('missing play events leave plays unavailable instead of falling back to deletable history',async()=>{
   const repository=createArtistDashboardRepository({
-    getClient:async()=>{const base=postgrestQueryShim(db);return {from:table=>table==='listening_history'?base.from('missing_history_table'):base.from(table)};},
+    getClient:async()=>{const base=postgrestQueryShim(db);return {from:table=>table==='public_play_events'?base.from('missing_events_table'):base.from(table)};},
     trackRepository:{read:async()=>({id:OWN,name:'Public Artist',imageUrl:null,profileVisibility:'public'})},
   });
   const data=await repository.read({userId:'account-a'},7);
   assert.equal(data.history.available,false);assert.equal(data.daily,null);
   assert.equal(data.totals.totalPlays,10);assert.equal(data.totals.windowPlays,null);
   assert.deepEqual(data.songs.map(song=>song.windowPlays),[null,null]);
+  assert.equal(data.totals.windowListeners,2);
 });
 
 test('window buckets use Vietnam calendar days',()=>{

@@ -17,7 +17,7 @@ const payload=(overrides={})=>({
 
 test('dashboard shows totals, daily chart, songs by plays and Studio quick links',()=>{
   const html=renderToStaticMarkup(<DashboardView data={parseDashboard(payload(),7)} days={7} onDays={()=>{}} uploadEnabled />);
-  for(const text of ['Second Artist','1.200','Người theo dõi','Lượt nghe 7 ngày qua','4 người nghe','1 đang công khai','Lượt nghe theo ngày','Hit','Đang ẩn','3:20','Tải bài hát mới','Quản lý &amp; chỉnh sửa bài hát','href="/studio"','href="/artist/7"','20/12: 6 lượt nghe'])
+  for(const text of ['Second Artist','1.200','Người theo dõi','Lượt nghe 7 ngày qua','4 người nghe còn lưu lịch sử','1 đang công khai','Lượt nghe theo ngày','Hit','Đang ẩn','3:20','Tải bài hát mới','Quản lý &amp; chỉnh sửa bài hát','href="/studio"','href="/artist/7"','20/12: 6 lượt nghe'])
     assert.ok(html.includes(text),text);
   assert.ok(html.indexOf('Hit')<html.indexOf('Draft'));
   assert.ok(html.includes('aria-pressed="true"'));
@@ -27,7 +27,7 @@ test('dashboard shows totals, daily chart, songs by plays and Studio quick links
 test('missing history, hidden profile and empty catalog have explicit states',()=>{
   const data=parseDashboard(payload({history:{available:false,complete:false},daily:null,songs:[],totals:{tracks:0,publicTracks:0,totalPlays:0,followers:null,windowPlays:null,windowListeners:null},artist:{id:'7',name:'A',imageUrl:null,profileVisibility:'hidden'}}),7);
   const html=renderToStaticMarkup(<DashboardView data={data} days={7} onDays={()=>{}} />);
-  assert.ok(html.includes('Chưa có dữ liệu lịch sử nghe'));
+  assert.ok(html.includes('Chưa có dữ liệu lượt nghe'));
   assert.ok(html.includes('Hồ sơ của bạn chưa công khai'));
   assert.ok(html.includes('Chưa có bài hát'));
 });

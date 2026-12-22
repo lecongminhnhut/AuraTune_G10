@@ -101,6 +101,31 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, playContr
   )
 }
 
+// FollowButton dispatches this after a follow/unfollow has been sent and reconciled.
+export const FOLLOWING_CHANGED_EVENT = 'auratune-following-changed'
+
+// Loads the public follower count now and again after every follow change, keeping the
+// last known value while reloading and ignoring responses that arrive out of order.
+export function watchFollowerCount({ artistId, onCount, target, load = loadArtistStats }) {
+  let controller = null
+  let stopped = false
+  const refresh = () => {
+    controller?.abort()
+    const current = new AbortController()
+    controller = current
+    load(artistId, { signal: current.signal })
+      .then((stats) => { if (!stopped && controller === current) onCount(stats.followerCount) })
+      .catch(() => {})
+  }
+  refresh()
+  target?.addEventListener?.(FOLLOWING_CHANGED_EVENT, refresh)
+  return () => {
+    stopped = true
+    controller?.abort()
+    target?.removeEventListener?.(FOLLOWING_CHANGED_EVENT, refresh)
+  }
+}
+
 export function useArtistSection(artistId, section, onUnavailable) {
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [attempt, setAttempt] = useState(0)
@@ -237,11 +262,9 @@ export default function ArtistPage({ artistId }) {
   const playlists = useArtistSection(sectionId, 'playlists', retry)
 
   useEffect(() => {
-    if (!ready) return undefined
-    const controller = new AbortController()
     setFollowerCount(null)
-    loadArtistStats(artistId, { signal: controller.signal }).then((stats) => { if (!controller.signal.aborted) setFollowerCount(stats.followerCount) }).catch(() => {})
-    return () => controller.abort()
+    if (!ready) return undefined
+    return watchFollowerCount({ artistId, onCount: setFollowerCount, target: globalThis })
   }, [artistId, ready])
 
   const unavailable = useCallback(() => store.toast('Bài hát này hiện không khả dụng.', 'error'), [store.toast])

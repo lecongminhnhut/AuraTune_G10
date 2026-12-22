@@ -18,17 +18,26 @@ export function dashboardWindow(days,now=new Date()) {
   return {start:new Date(start),dates:Array.from({length:days},(_,index)=>localDay(start+index*DAY_MS))};
 }
 
-async function readWindowPlays(client,songIds,start) {
+// Reads every row of a windowed, song-scoped event table in stable pages.
+async function readWindow(client,table,columns,orderColumn,songIds,start) {
   const rows=[];
   for(let offset=0;offset<HISTORY_MAX_ROWS;offset+=HISTORY_PAGE) {
-    const {data,error}=await client.from('listening_history').select('song_key:song_id::text,user_id,played_at')
-      .in('song_id',songIds).gte('played_at',start.toISOString()).order('history_id',{ascending:true}).range(offset,offset+HISTORY_PAGE-1);
-    if(error || !Array.isArray(data))throw Error('History unavailable');
+    const {data,error}=await client.from(table).select(columns)
+      .in('song_id',songIds).gte('played_at',start.toISOString()).order(orderColumn,{ascending:true}).range(offset,offset+HISTORY_PAGE-1);
+    if(error || !Array.isArray(data))throw Error(table+' unavailable');
     rows.push(...data);
     if(data.length<HISTORY_PAGE)return {rows,complete:true};
   }
   return {rows,complete:false};
 }
+
+// Play counts come from public_play_events (migration 022): each recorded play is
+// copied there on insert and stays when a listener deletes their own history.
+const readWindowPlays=(client,songIds,start)=>readWindow(client,'public_play_events','song_key:song_id::text,played_at','event_id',songIds,start);
+// Unique listeners need an account, which public_play_events deliberately does not
+// keep. They are counted from listening history that listeners still keep, so a
+// listener who deletes their history in the window is no longer counted.
+const readWindowListeners=(client,songIds,start)=>readWindow(client,'listening_history','user_id','history_id',songIds,start);
 
 // The signed-in account is resolved to its linked artist by the same SQL
 // authorization as the rest of Studio (session, ban, role and link checks).
@@ -55,40 +64,43 @@ export function createArtistDashboardRepository({
 
       const {start,dates}=dashboardWindow(days,now());
       const ids=songs.map(row=>row.song_key);const owned=new Set(ids);
-      let history=null;
+      let plays=null;let listenerRows=null;
       if(ids.length) {
-        try {history=await readWindowPlays(client,ids,start);} catch {history=null;}
-      } else history={rows:[],complete:true};
+        try {plays=await readWindowPlays(client,ids,start);} catch {plays=null;}
+        try {listenerRows=await readWindowListeners(client,ids,start);} catch {listenerRows=null;}
+      } else {plays={rows:[],complete:true};listenerRows={rows:[],complete:true};}
 
-      const perSong=new Map();const perDay=new Map(dates.map(date=>[date,0]));const listeners=new Set();
-      if(history) for(const row of history.rows) {
+      const perSong=new Map();const perDay=new Map(dates.map(date=>[date,0]));
+      if(plays) for(const row of plays.rows) {
         const songId=row.song_key;const time=Date.parse(row.played_at);
         if(!owned.has(songId) || !Number.isFinite(time) || time<start.getTime())continue;
         perSong.set(songId,(perSong.get(songId)??0)+1);
         const day=localDay(time);if(perDay.has(day))perDay.set(day,perDay.get(day)+1);
-        if(row.user_id!=null)listeners.add(String(row.user_id));
       }
+      const listeners=listenerRows?new Set(listenerRows.rows.filter(row=>row.user_id!=null).map(row=>String(row.user_id))):null;
 
       const status=row=>row.admin_restricted===true?'restricted':row.artist_preference==='active' && identity.profileVisibility==='public'?'public':'hidden';
       const tracks=songs.map(row=>({
         id:row.song_key,title:row.title.trim(),coverUrl:safeImage(row.image_url ?? row.cover_url),
         durationSeconds:count(row.duration),totalPlays:count(row.total_plays),
-        windowPlays:history?perSong.get(row.song_key)??0:null,status:status(row),
+        windowPlays:plays?perSong.get(row.song_key)??0:null,status:status(row),
       })).sort((a,b)=>(b.totalPlays??-1)-(a.totalPlays??-1) || (b.windowPlays??0)-(a.windowPlays??0) || a.title.localeCompare(b.title));
       const knownPlays=tracks.map(track=>track.totalPlays).filter(value=>value!==null);
 
       return {
         artist:{id:identity.id,name:identity.name,imageUrl:identity.imageUrl,profileVisibility:identity.profileVisibility},
         window:{days,from:dates[0],to:dates.at(-1),timeZone:'Asia/Ho_Chi_Minh'},
-        history:{available:Boolean(history),complete:history?.complete ?? false},
+        // `history` describes the play-count source; listeners are reported separately.
+        history:{available:Boolean(plays),complete:plays?.complete ?? false},
+        sources:{plays:'public_play_events',listeners:'listening_history'},
         totals:{
           tracks:tracks.length,publicTracks:tracks.filter(track=>track.status==='public').length,
           totalPlays:knownPlays.length===tracks.length?knownPlays.reduce((sum,value)=>sum+value,0):null,
-          followers,windowPlays:history?[...perSong.values()].reduce((sum,value)=>sum+value,0):null,
-          windowListeners:history?listeners.size:null,
+          followers,windowPlays:plays?[...perSong.values()].reduce((sum,value)=>sum+value,0):null,
+          windowListeners:listeners && listenerRows.complete?listeners.size:null,
         },
         songs:tracks.slice(0,MAX_SONGS),
-        daily:history?dates.map(date=>({date,plays:perDay.get(date)})):null,
+        daily:plays?dates.map(date=>({date,plays:perDay.get(date)})):null,
       };
     } catch(error) {if(error instanceof StudioError)throw error;throw new StudioError(500,'INTERNAL_ERROR');}
   }};
