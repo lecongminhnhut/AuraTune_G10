@@ -43,12 +43,12 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       return wrap(() => listSongsByAlbumIds(albumIds, { client: requireClient() }));
     },
 
-    // song_id of every public play since `since` (all plays when `since` is null).
+    // Public play and listener ids since `since`; private history deletion cannot remove them.
     async listPlayRows(since = null) {
       const db = requireClient();
       const rows = [];
       for (let from = 0; from < MAX_PLAY_ROWS; from += PAGE_SIZE) {
-        let query = db.from('public_play_events').select('song_id').order('event_id', { ascending: true });
+        let query = db.from('public_play_events').select('song_id,listener_id').order('event_id', { ascending: true });
         if (since) query = query.gte('played_at', since.toISOString());
         const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
         if (error) throw new HomeDataError(error);

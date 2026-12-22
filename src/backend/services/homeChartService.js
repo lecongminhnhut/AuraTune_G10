@@ -52,6 +52,24 @@ export function countPlays(rows) {
   return plays;
 }
 
+// Unique listeners are counted separately from plays. A listener who plays several
+// tracks by the same artist in the selected period counts once for that artist.
+export function countArtistListeners(songs, rows, publicArtists = [], { managedMediaReady = false } = {}) {
+  const publicIds = new Set((publicArtists ?? []).map((artist) => String(artist.id ?? artist.artist_id)));
+  const artistBySong = new Map((songs ?? [])
+    .filter((song) => isAvailableSong(song, managedMediaReady) && song.artist_id != null && publicIds.has(String(song.artist_id)))
+    .map((song) => [String(song.song_id), String(song.artist_id)]));
+  const listeners = new Map();
+  for (const row of rows ?? []) {
+    if (row?.listener_id == null || row?.song_id == null) continue;
+    const artistId = artistBySong.get(String(row.song_id));
+    if (!artistId) continue;
+    if (!listeners.has(artistId)) listeners.set(artistId, new Set());
+    listeners.get(artistId).add(String(row.listener_id));
+  }
+  return new Map([...listeners].map(([id, ids]) => [id, ids.size]));
+}
+
 export const isAvailableSong = (song, managedMediaReady = false) => Boolean(song?.song_id &&
   isCatalogPlaybackEligible(song, managedMediaReady) && (song.managed || song.audio_url));
 
@@ -75,14 +93,14 @@ export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaRe
 // Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
 // (the artist_profile_public view, Group 091) are ranked, so a hidden profile never reaches a
 // guest. They also need an available track, so every card leads to something to play.
-export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false } = {}) {
+export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false, listenerCounts = new Map() } = {}) {
   const profiles = new Map((publicArtists ?? []).map((artist) => [String(artist.id ?? artist.artist_id), artist]));
   const totals = new Map();
   for (const song of (songs ?? []).filter((song) => isAvailableSong(song, managedMediaReady))) {
     const id = song.artist_id == null ? null : String(song.artist_id);
     const profile = id && profiles.get(id);
     if (!profile) continue;
-    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0 };
+    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0, unique_listener_count: listenerCounts.get(id) ?? 0 };
     entry.play_count += plays.get(String(song.song_id)) ?? 0;
     entry.song_count += 1;
     totals.set(id, entry);

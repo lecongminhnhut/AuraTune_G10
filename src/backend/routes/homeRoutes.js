@@ -3,6 +3,7 @@ import { homeRepository } from '../repositories/homeRepository.js';
 import { hasManagedMediaAdapter } from '../utils/songPlayback.js';
 import {
   countPlays,
+  countArtistListeners,
   parseLimit,
   parsePeriod,
   periodStart,
@@ -70,6 +71,24 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     }
   });
 
+  router.get('/charts/artists', async (req, res) => {
+    const period = parsePeriod(req.query.period);
+    if (!period) return invalid(res, 'period pháº£i lÃ  day, week hoáº·c month.');
+    const limit = parseLimit(req.query.limit, 20, MAX_LIMIT);
+    if (limit === null) return invalid(res, `limit pháº£i lÃ  sá»‘ nguyÃªn tá»« 1 Ä‘áº¿n ${MAX_LIMIT}.`);
+    try {
+      const since = periodStart(period, now());
+      const [songs, rows, artists] = await Promise.all([
+        repository.listSongs(), repository.listPlayRows(since), repository.listPublicArtists(),
+      ]);
+      const listenerCounts = countArtistListeners(songs, rows, artists, { managedMediaReady });
+      const ranked = rankArtists(songs, countPlays(rows), artists, { limit, managedMediaReady, listenerCounts });
+      return send(res, 'Artist chart retrieved.', { period, since: since.toISOString(), ...ranked });
+    } catch (error) {
+      return unavailable(res, 'Artist chart', error);
+    }
+  });
+
   router.get('/albums/new', async (req, res) => {
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
@@ -88,7 +107,8 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
       const [songs, rows, artists] = await Promise.all([repository.listSongs(), repository.listPlayRows(null), repository.listPublicArtists()]);
-      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit, managedMediaReady }), { cache: 'no-store' });
+      const listenerCounts = countArtistListeners(songs, rows, artists, { managedMediaReady });
+      return send(res, 'Featured artists retrieved.', rankArtists(songs, countPlays(rows), artists, { limit, managedMediaReady, listenerCounts }), { cache: 'no-store' });
     } catch (error) {
       return unavailable(res, 'Featured artists', error);
     }
