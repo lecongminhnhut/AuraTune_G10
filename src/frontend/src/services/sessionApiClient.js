@@ -152,7 +152,8 @@ export const authApi = {
       })
     });
 
-    const result = await response.json();
+    // A proxy or crashed backend can answer with HTML; keep the HTTP status then.
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       const error = new Error(
@@ -259,6 +260,22 @@ export const authApi = {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
+  },
+
+  /** Update the signed-in user's display name; resolves to the API user object. */
+  async updateMe({ displayName }) {
+    const res = await apiFetch('/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ display_name: displayName }),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || !result.success || !result.data) {
+      const error = new Error(result.message || 'Không thể cập nhật hồ sơ lúc này.');
+      error.status = res.status;
+      error.code = result.code;
+      throw error;
+    }
+    return result.data;
   }
 };
 
