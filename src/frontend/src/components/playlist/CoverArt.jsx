@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const coverStyles = {
   aurora: 'from-indigo-950 via-violet-800 to-orange-300',
   night: 'from-slate-950 via-indigo-900 to-violet-500',
@@ -12,7 +14,28 @@ const motifs = {
   aurora: '◒', night: '☾', ocean: '≈', rose: '✳', sunset: '◉', forest: '✦', violet: '✺',
 }
 
-export default function CoverArt({ variant = 'aurora', backgroundVariant = variant, title, coverArt, className = '', showLabel = false }) {
+const albumIds = new Set([1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13])
+
+function catalogCover(songId, albumId) {
+  const song = Number(songId)
+  if (Number.isInteger(song) && song >= 1 && song <= 52 && song !== 20 && song !== 21) {
+    return `/images/covers/song-${song}.webp`
+  }
+  const album = Number(albumId)
+  return albumIds.has(album) ? `/images/covers/album-${album}.webp` : null
+}
+
+export default function CoverArt({ songId, albumId, variant = 'aurora', backgroundVariant = variant, title, coverArt, className = '', showLabel = false }) {
+  const [failed, setFailed] = useState(null)
+  const artwork = catalogCover(songId, albumId)
+  if (artwork && artwork !== failed) {
+    return (
+      <div className={`relative overflow-hidden bg-zinc-900 ${className}`}>
+        <img src={artwork} alt={title ?? ''} loading="lazy" decoding="async"
+          className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(artwork)} />
+      </div>
+    )
+  }
   return (
     <div className={`group relative isolate overflow-hidden bg-gradient-to-br ${coverStyles[backgroundVariant] ?? coverStyles.aurora} ${className}`}>
       {coverArt && <img src={coverArt} alt={title ?? ''} className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
