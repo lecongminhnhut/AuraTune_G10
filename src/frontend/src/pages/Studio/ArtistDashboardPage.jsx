@@ -113,14 +113,14 @@ export function DashboardView({data,days,onDays,uploadEnabled=false}) {
       <section aria-label="Tổng quan" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile icon={Headphones} label="Tổng lượt nghe" value={metric(totals.totalPlays)} hint="Từ trước đến nay" />
         <StatTile icon={Users} label="Người theo dõi" value={metric(totals.followers)} />
-        <StatTile icon={BarChart3} label={`Lượt nghe ${days} ngày qua`} value={metric(totals.windowPlays)} hint={totals.windowListeners===null?null:`${formatCount(totals.windowListeners)} người nghe còn lưu lịch sử`} />
+        <StatTile icon={BarChart3} label={`Lượt nghe ${days} ngày qua`} value={metric(totals.windowPlays)} hint={totals.windowListeners===null?null:`${formatCount(totals.windowListeners)} người nghe khác nhau`} />
         <StatTile icon={Music2} label="Bài hát" value={formatCount(totals.tracks)} hint={`${formatCount(totals.publicTracks)} đang công khai`} />
       </section>
       <section aria-label="Lượt nghe theo ngày">
         <SectionHeading title="Lượt nghe theo ngày" subtitle={`${dayLabel(data.window.from)} – ${dayLabel(data.window.to)} (giờ Việt Nam)`} />
         {data.daily ? <DailyPlaysChart daily={data.daily} /> : <div className="mt-4"><EmptyState compact icon={BarChart3} title="Chưa có dữ liệu lượt nghe" description="Lượt nghe theo ngày sẽ hiển thị khi nguồn thống kê lượt nghe khả dụng." /></div>}
         {history.available && !history.complete && <p className="mt-2 text-xs text-zinc-500">Đã đạt giới hạn dữ liệu; số liệu theo ngày có thể thấp hơn thực tế.</p>}
-        <p className="mt-2 text-xs text-zinc-500">Lượt nghe đã ghi nhận vẫn được giữ khi người nghe xóa lịch sử của họ. Số người nghe chỉ tính những người còn lưu lịch sử nghe trong khoảng này.</p>
+        <p className="mt-2 text-xs text-zinc-500">Lượt nghe và số người nghe đã ghi nhận vẫn được giữ khi người nghe xóa lịch sử của họ. Một người nghe nhiều lần chỉ tính là một người.</p>
       </section>
       <section aria-label="Bài hát nổi bật"><SectionHeading title="Bài hát theo lượt nghe" subtitle="Sắp xếp theo tổng lượt nghe" />
         <SongPerformance songs={data.songs} days={days} historyAvailable={history.available} /></section>

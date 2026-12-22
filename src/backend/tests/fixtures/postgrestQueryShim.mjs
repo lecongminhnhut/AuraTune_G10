@@ -6,7 +6,7 @@ const ident=name=>{if(!IDENTIFIER.test(name))throw Error('Unsupported identifier
 export function postgrestQueryShim(db,{onQuery=()=>{}}={}) {
   return {from(table) {
     onQuery(table);
-    const state={columns:'*',count:false,head:false,where:[],params:[],order:null,range:null};
+    const state={columns:'*',count:false,head:false,where:[],params:[],orders:[],range:null};
     const builder={
       select(columns='*',options={}) {
         state.columns=columns.split(',').map(column=>{
@@ -20,7 +20,7 @@ export function postgrestQueryShim(db,{onQuery=()=>{}}={}) {
       is(column,value) {if(value!==null)throw Error('Only IS NULL is supported');state.where.push(`${ident(column)} IS NULL`);return builder;},
       in(column,values) {state.params.push(values.map(String));state.where.push(`${ident(column)}::text=ANY($${state.params.length}::text[])`);return builder;},
       gte(column,value) {state.params.push(value);state.where.push(`${ident(column)}>=$${state.params.length}`);return builder;},
-      order(column,{ascending=true}={}) {state.order=`${ident(column)} ${ascending?'ASC':'DESC'}`;return builder;},
+      order(column,{ascending=true}={}) {state.orders.push(`${ident(column)} ${ascending?'ASC':'DESC'}`);return builder;},
       range(from,to) {state.range=[from,to];return builder;},
       async execute() {
         try {
@@ -30,7 +30,7 @@ export function postgrestQueryShim(db,{onQuery=()=>{}}={}) {
             return {data:null,count:result.rows[0].count,error:null};
           }
           let sql=`SELECT ${state.columns} FROM ${ident(table)}${where}`;
-          if(state.order)sql+=` ORDER BY ${state.order}`;
+          if(state.orders.length)sql+=` ORDER BY ${state.orders.join(',')}`;
           if(state.range)sql+=` LIMIT ${state.range[1]-state.range[0]+1} OFFSET ${state.range[0]}`;
           const result=await db.query(sql,state.params);
           const data=result.rows.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key,typeof value==='bigint'?value.toString():value instanceof Date?value.toISOString():value])));

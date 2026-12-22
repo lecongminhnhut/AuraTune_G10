@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {before,after,test} from 'node:test';
 import express from 'express';
 import jwt from 'jsonwebtoken';
@@ -10,8 +11,15 @@ import {createArtistDashboardRepository,dashboardWindow} from '../repositories/a
 import {createStudioRouter} from '../routes/studioRoutes.js';
 
 const OWN='9007199254740993';
-let db,server,base;
+// The real migrations behind the 7/30-day numbers (shared with PR #100), in deployment order.
+const EVENT_MIGRATIONS=['021_listening_history_event_idempotency.sql','022_public_play_count_events.sql','025_public_listener_and_follower_counts.sql'];
+const ARTIST_A={userId:'account-a',sessionId:'session-a',device:null};
+const migration=name=>readFile(new URL(`../../database/migrations/${name}`,import.meta.url),'utf8');
+let db,server,base,beforeEvents;
 const client=()=>({...studioSqlClient(db),...postgrestQueryShim(db)});
+// The dashboard of artist A without HTTP, for database states the server test does not have.
+const dashboard=(getClient=async()=>client())=>createArtistDashboardRepository({getClient,
+  trackRepository:{read:async()=>({id:OWN,name:'Public Artist',imageUrl:null,profileVisibility:'public'})}});
 before(async()=>{
   db=await createStudioDatabase();
   await db.exec(`
@@ -22,13 +30,14 @@ before(async()=>{
       ('Second artist song',200,'https://example.test/c.mp3','pop',900,7,'active'),
       ('Owned deleted',100,'https://example.test/d.mp3','pop',40,${OWN},'active');
     UPDATE songs SET deleted_at=now() WHERE title='Owned deleted';
-    CREATE TABLE listening_history(history_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id text,song_id bigint REFERENCES songs(song_id),played_at timestamptz DEFAULT now(),duration_listened integer,event_id uuid NOT NULL DEFAULT gen_random_uuid());
-    -- Same shape and capture trigger as migration 022 (public_play_events).
-    CREATE TABLE public_play_events(event_id uuid PRIMARY KEY,song_id bigint NOT NULL REFERENCES songs(song_id) ON DELETE CASCADE,played_at timestamptz NOT NULL);
-    CREATE FUNCTION capture_public_play_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-      INSERT INTO public_play_events(event_id,song_id,played_at) VALUES(NEW.event_id,NEW.song_id,COALESCE(NEW.played_at,now())) ON CONFLICT(event_id) DO NOTHING; RETURN NEW; END $$;
-    CREATE TRIGGER listening_history_capture_public_play AFTER INSERT ON listening_history FOR EACH ROW EXECUTE FUNCTION capture_public_play_event();
-    INSERT INTO listening_history(user_id,song_id,played_at) SELECT u,s.song_id,now()-interval '1 hour' FROM songs s,unnest(ARRAY['fan-1','fan-2','fan-1']) u WHERE s.title='Owned active';
+  `);
+  // One play from before the event store exists; migration 022 must bring it into the dashboard.
+  await db.exec(await migration('007_listening_history.sql'));
+  await db.exec("INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-1',song_id,now()-interval '1 hour' FROM songs WHERE title='Owned active'");
+  beforeEvents=await dashboard().read(ARTIST_A,7);
+  for(const name of EVENT_MIGRATIONS)await db.exec(await migration(name));
+  await db.exec(`
+    INSERT INTO listening_history(user_id,song_id,played_at) SELECT u,s.song_id,now()-interval '1 hour' FROM songs s,unnest(ARRAY['fan-1','fan-2']) u WHERE s.title='Owned active';
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-1',song_id,now()-interval '3 days' FROM songs WHERE title='Owned hidden';
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-2',song_id,now()-interval '20 days' FROM songs WHERE title='Owned active';
     INSERT INTO listening_history(user_id,song_id,played_at) SELECT 'fan-2',song_id,now()-interval '60 days' FROM songs WHERE title='Owned active';
@@ -98,32 +107,53 @@ test('no catalog or history query runs before the artist link is authorized',asy
   await assert.rejects(repository.read({userId:'account-a'},14),error=>error.status===400);
 });
 
-test('a listener deleting their history keeps recorded plays but leaves the unique-listener count',async()=>{
+test('without the event migrations the window is unavailable; applying them shows earlier plays',async()=>{
+  assert.equal(beforeEvents.history.available,false);assert.equal(beforeEvents.daily,null);
+  assert.equal(beforeEvents.totals.windowPlays,null);assert.equal(beforeEvents.totals.windowListeners,null);
+  assert.equal(beforeEvents.totals.totalPlays,10);assert.deepEqual(beforeEvents.songs.map(song=>song.windowPlays),[null,null]);
+  // The play recorded before 022 is one of the three of "Owned active" once it has run.
+  const week=(await get('/studio/me/dashboard?days=7')).body.data;
+  assert.equal(week.history.available,true);assert.deepEqual(week.songs.map(song=>song.windowPlays),[3,1]);
+});
+
+test('a play stays in the chart, songs and listeners after the listener deletes their history',async()=>{
   const before=(await get('/studio/me/dashboard?days=7')).body.data;
   assert.equal(before.totals.windowPlays,4);assert.equal(before.totals.windowListeners,2);
-  assert.deepEqual(before.sources,{plays:'public_play_events',listeners:'listening_history'});
   const removed=await db.query("DELETE FROM listening_history WHERE user_id='fan-2' RETURNING *");
+  assert.ok(removed.rows.length>0);
   try {
     const after=(await get('/studio/me/dashboard?days=7')).body.data;
-    assert.equal(after.totals.windowPlays,4);
-    assert.deepEqual(after.songs.map(song=>song.windowPlays),[3,1]);
-    assert.equal(after.daily.reduce((sum,day)=>sum+day.plays,0),4);
-    assert.equal(after.totals.windowListeners,1);
+    assert.deepEqual(after.daily,before.daily);
+    assert.deepEqual(after.songs,before.songs);
+    assert.deepEqual(after.totals,before.totals);
+    const month=(await get('/studio/me/dashboard')).body.data;
+    assert.equal(month.totals.windowPlays,5);assert.equal(month.daily.reduce((sum,day)=>sum+day.plays,0),5);
   } finally {
     for(const row of removed.rows)await db.query('INSERT INTO listening_history(user_id,song_id,played_at,event_id) VALUES($1,$2,$3,$4)',[row.user_id,row.song_id,row.played_at,row.event_id]);
   }
+  // Putting the same events back is a retry: nothing is counted twice.
+  assert.deepEqual((await get('/studio/me/dashboard?days=7')).body.data.totals,before.totals);
+});
+
+test('unique listeners count people, and are unknown (not zero) without migration 025',async()=>{
+  const without025=await dashboard(async()=>{const real=postgrestQueryShim(db);return {from:table=>{
+    const query=real.from(table);const select=query.select;
+    query.select=(columns,options)=>columns.includes('listener_id')?select('missing_column',options):select(columns,options);
+    return query;}};}).read(ARTIST_A,7);
+  assert.equal(without025.totals.windowPlays,4);assert.equal(without025.totals.windowListeners,null);
+  // An event whose history was deleted before 025 has no listener: it is a play, not a person.
+  await db.exec("INSERT INTO public_play_events(event_id,song_id,played_at) SELECT gen_random_uuid(),song_id,now()-interval '1 hour' FROM songs WHERE title='Owned hidden'");
+  try {
+    const {totals}=(await get('/studio/me/dashboard?days=7')).body.data;
+    assert.equal(totals.windowPlays,5);assert.equal(totals.windowListeners,2);
+  } finally {await db.exec('DELETE FROM public_play_events WHERE listener_id IS NULL');}
 });
 
 test('missing play events leave plays unavailable instead of falling back to deletable history',async()=>{
-  const repository=createArtistDashboardRepository({
-    getClient:async()=>{const base=postgrestQueryShim(db);return {from:table=>table==='public_play_events'?base.from('missing_events_table'):base.from(table)};},
-    trackRepository:{read:async()=>({id:OWN,name:'Public Artist',imageUrl:null,profileVisibility:'public'})},
-  });
-  const data=await repository.read({userId:'account-a'},7);
+  const data=await dashboard(async()=>{const real=postgrestQueryShim(db);return {from:table=>real.from(table==='public_play_events'?'missing_events_table':table)};}).read(ARTIST_A,7);
   assert.equal(data.history.available,false);assert.equal(data.daily,null);
-  assert.equal(data.totals.totalPlays,10);assert.equal(data.totals.windowPlays,null);
+  assert.equal(data.totals.totalPlays,10);assert.equal(data.totals.windowPlays,null);assert.equal(data.totals.windowListeners,null);
   assert.deepEqual(data.songs.map(song=>song.windowPlays),[null,null]);
-  assert.equal(data.totals.windowListeners,2);
 });
 
 test('window buckets use Vietnam calendar days',()=>{
