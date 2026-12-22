@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Check, KeyRound, Link2, Loader2, Unlink } from 'lucide-react'
+import { Check, KeyRound, Link2, Loader2, Pencil, Unlink, X } from 'lucide-react'
 import { useStore } from '../../context/AppStore.jsx'
+import UserAvatar from '../../components/common/UserAvatar.jsx'
+import { validateDisplayName } from '../../utils/profile.js'
 import { navigate } from '../../utils/navigation.jsx'
 import { linkFacebookForAccount } from '../../services/firebaseAuth.js'
 
@@ -27,6 +29,85 @@ const getFacebookLinkErrorMessage = (error) => {
   if (text.toLowerCase().includes('already linked')) return 'Tài khoản Facebook này đã được liên kết với tài khoản khác.'
   if (text.toLowerCase().includes('thiếu cấu hình firebase')) return text
   return text || 'Không thể liên kết Facebook. Hãy thử lại.'
+}
+
+/** Display name with an inline editor; `onSave` resolves to `{ ok, error? }`. */
+export function DisplayNameEditor({ displayName, onSave, initialEditing = false }) {
+  const [editing, setEditing] = useState(initialEditing)
+  const [draft, setDraft] = useState(displayName || '')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const startEditing = () => {
+    setDraft(displayName || '')
+    setError('')
+    setEditing(true)
+  }
+
+  const cancel = () => {
+    setEditing(false)
+    setError('')
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const validation = validateDisplayName(draft)
+    if (!validation.ok) {
+      setError(validation.message)
+      return
+    }
+    if (validation.displayName === displayName) {
+      setEditing(false)
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const result = await onSave(validation.displayName)
+      if (result?.ok) setEditing(false)
+      else setError(result?.error || 'Không thể cập nhật tên hiển thị.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <p className="truncate text-base font-bold text-white">{displayName}</p>
+        <button type="button" onClick={startEditing} aria-label="Đổi tên hiển thị" title="Đổi tên hiển thị" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+          <Pencil size={14} aria-hidden="true" />
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={submit} onKeyDown={(event) => { if (event.key === 'Escape') cancel() }} className="flex flex-col gap-1.5" noValidate>
+      <label htmlFor="account-display-name" className="sr-only">Tên hiển thị</label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="account-display-name"
+          value={draft}
+          onChange={(event) => { setDraft(event.target.value); setError('') }}
+          autoFocus
+          autoComplete="nickname"
+          disabled={saving}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'account-display-name-error' : undefined}
+          className={`h-9 w-56 max-w-full rounded-lg border bg-black/30 px-3 text-sm text-white outline-none transition focus:ring-2 ${error ? 'border-rose-400/60 focus:ring-rose-300/10' : 'border-white/15 focus:border-violet-300/70 focus:ring-violet-300/10'}`}
+        />
+        <button type="submit" disabled={saving} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-violet-300 px-3 text-xs font-bold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-60">
+          {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+          {saving ? 'Đang lưu…' : 'Lưu'}
+        </button>
+        <button type="button" onClick={cancel} disabled={saving} aria-label="Hủy đổi tên" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-zinc-300 transition hover:bg-white/[0.06] disabled:opacity-60">
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {error && <p id="account-display-name-error" role="alert" className="text-xs text-rose-300">{error}</p>}
+    </form>
+  )
 }
 
 export default function AccountSettings() {
@@ -96,6 +177,12 @@ export default function AccountSettings() {
     }
   }
 
+  const handleSaveDisplayName = async (displayName) => {
+    const result = await store.updateDisplayName(displayName)
+    if (result.ok) store.toast(result.message, 'success')
+    return result
+  }
+
   const handleLogoutAll = async () => {
     setErrorMsg('')
     setSuccessMsg('')
@@ -114,15 +201,15 @@ export default function AccountSettings() {
       <div className="mb-6 rounded-2xl border border-white/[0.08] bg-[#17171b]/80 p-6 backdrop-blur-md">
         <h2 className="text-lg font-semibold text-white mb-4">Thông tin cá nhân</h2>
         <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
-            <img src={user.avatarUrl} alt={user.displayName} className="h-14 w-14 rounded-full object-cover border border-white/20" />
-          ) : (
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-violet-500/20 text-lg font-bold text-violet-300">
-              {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
-            </div>
-          )}
-          <div>
-            <p className="text-base font-bold text-white">{user.displayName}</p>
+          <UserAvatar
+            name={user.displayName}
+            avatarUrl={user.avatarUrl}
+            className="h-14 w-14 shrink-0 rounded-full"
+            imageClassName="border border-white/20"
+            fallbackClassName="bg-violet-500/20 text-lg text-violet-300"
+          />
+          <div className="min-w-0">
+            <DisplayNameEditor displayName={user.displayName} onSave={handleSaveDisplayName} />
             <p className="text-xs text-zinc-400">{user.email}</p>
             <span className="mt-1 inline-block rounded-full bg-violet-400/10 px-2.5 py-0.5 text-[10px] font-semibold text-violet-300 uppercase">
               {user.role || 'user'}
