@@ -7,7 +7,7 @@ import { createArtistDatabase, postgresArtistClient } from './fixtures/artistDat
 
 let db, server, base;
 before(async () => {
-  db = await createArtistDatabase();
+  db = await createArtistDatabase({ publicMetrics: true });
   const repository = createArtistRepository({ getClient: async () => postgresArtistClient(db) });
   const app = express();
   app.use('/api/v1/artists', createArtistRouter(repository));
