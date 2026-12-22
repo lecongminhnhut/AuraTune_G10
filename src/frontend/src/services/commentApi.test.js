@@ -26,17 +26,38 @@ describe('commentApi', () => {
     const result = await createCommentApi(fetchImpl).list('17', { limit: 20 })
     assert.equal(calls[0].url, '/songs/17/comments?limit=20')
     assert.deepEqual(result, {
-      comments: [{ id: '5', parentId: null, userId: 'u1', author: 'Minh Anh', avatarUrl: null, text: 'Hay quá', createdAt: '2026-11-25T01:00:00.000Z', canDelete: true, replies: [] }],
+      comments: [{ id: '5', parentId: null, userId: 'u1', author: 'Minh Anh', avatarUrl: null, text: 'Hay quá', createdAt: '2026-11-25T01:00:00.000Z', deleted: false, canDelete: true, replies: [], replyCount: 0, replyCursor: null }],
       hasMore: true,
     })
   })
 
   test('list maps the replies of each comment', async () => {
     const reply = { ...apiComment, id: '6', parent_id: '5', content: 'Đồng ý', author: { id: 'u2', name: 'Hoàng Thái', avatar_url: 'https://example.com/a.png' }, can_delete: false }
-    const { fetchImpl } = fakeFetch([jsonResponse(200, { success: true, data: [{ ...apiComment, parent_id: null, replies: [reply], reply_count: 1 }] })])
+    const { fetchImpl } = fakeFetch([jsonResponse(200, { success: true, data: [{ ...apiComment, parent_id: null, replies: [reply], reply_count: 40 }] })])
     const { comments: [thread] } = await createCommentApi(fetchImpl).list('17')
     assert.equal(thread.parentId, null)
-    assert.deepEqual(thread.replies, [{ id: '6', parentId: '5', userId: 'u2', author: 'Hoàng Thái', avatarUrl: 'https://example.com/a.png', text: 'Đồng ý', createdAt: '2026-11-25T01:00:00.000Z', canDelete: false, replies: [] }])
+    assert.equal(thread.replyCount, 40, 'the true count, not the preview length')
+    assert.equal(thread.replyCursor, '6')
+    assert.deepEqual(thread.replies, [{ id: '6', parentId: '5', userId: 'u2', author: 'Hoàng Thái', avatarUrl: 'https://example.com/a.png', text: 'Đồng ý', createdAt: '2026-11-25T01:00:00.000Z', deleted: false, canDelete: false, replies: [], replyCount: 0, replyCursor: null }])
+  })
+
+  test('a deleted comment has no author or text and cannot be deleted again', () => {
+    const comment = fromApiComment({ ...apiComment, content: '', author: null, deleted: true, can_delete: true, reply_count: 2 })
+    assert.deepEqual([comment.deleted, comment.author, comment.text, comment.avatarUrl, comment.canDelete, comment.replyCount], [true, '', '', null, false, 2])
+  })
+
+  test('listReplies reads the next page of a thread', async () => {
+    const reply = { ...apiComment, id: '9', parent_id: '5' }
+    const { calls, fetchImpl } = fakeFetch([
+      jsonResponse(200, { success: true, data: [reply], pagination: { has_more: true } }),
+      jsonResponse(200, { success: true, data: [], pagination: { has_more: false } }),
+    ])
+    const api = createCommentApi(fetchImpl)
+    const page = await api.listReplies('5', { after: '8' })
+    assert.equal(calls[0].url, '/comments/5/replies?limit=50&after=8')
+    assert.deepEqual([page.hasMore, page.replies.map((item) => [item.id, item.parentId])], [true, [['9', '5']]])
+    assert.deepEqual(await api.listReplies('5', { limit: 10 }), { replies: [], hasMore: false })
+    assert.equal(calls[1].url, '/comments/5/replies?limit=10')
   })
 
   test('create sends parent_id for a reply', async () => {
@@ -56,9 +77,16 @@ describe('commentApi', () => {
   })
 
   test('remove sends DELETE /comments/:id', async () => {
-    const { calls, fetchImpl } = fakeFetch([jsonResponse(200, { success: true, data: { id: '5' } })])
-    assert.equal(await createCommentApi(fetchImpl).remove('5'), true)
+    const { calls, fetchImpl } = fakeFetch([
+      jsonResponse(200, { success: true, data: { id: '5', soft_deleted: false, removed_parent_id: null } }),
+      jsonResponse(200, { success: true, data: { id: '5', soft_deleted: true, removed_parent_id: null } }),
+      jsonResponse(200, { success: true, data: { id: '7', soft_deleted: false, removed_parent_id: 5 } }),
+    ])
+    const api = createCommentApi(fetchImpl)
+    assert.deepEqual(await api.remove('5'), { softDeleted: false, removedParentId: null })
     assert.deepEqual([calls[0].method, calls[0].url], ['DELETE', '/comments/5'])
+    assert.deepEqual(await api.remove('5'), { softDeleted: true, removedParentId: null })
+    assert.deepEqual(await api.remove('7'), { softDeleted: false, removedParentId: '5' })
   })
 
   test('errors carry the status, code and a readable message', async () => {

@@ -3,7 +3,8 @@ import { apiFetch } from './sessionApiClient.js'
 // Group 040, Feature 046: song comments stored by the backend in Supabase `song_comments`.
 // Reading is public; apiFetch adds the access token when the listener is signed in, so the
 // response also tells which comments the viewer may delete. Comments come back as top-level
-// threads (newest first), each with its replies (oldest first, one level deep).
+// threads (newest first), each with a preview of its replies (oldest first, one level deep) and
+// its true reply count; listReplies reads the rest of a thread.
 
 export const MAX_COMMENT_LENGTH = 300
 
@@ -54,25 +55,46 @@ export function createCommentApi(fetchImpl = apiFetch) {
       })
       return fromApiComment(payload.data)
     },
+    // Replies of a top-level comment oldest first, after the reply id `after`.
+    async listReplies(commentId, { after = null, limit = 50, signal } = {}) {
+      const query = new URLSearchParams({ limit: String(limit) })
+      if (after) query.set('after', String(after))
+      const payload = await request(`/comments/${encodeURIComponent(commentId)}/replies?${query}`, { signal })
+      return { replies: (payload.data ?? []).map(fromApiComment), hasMore: Boolean(payload.pagination?.has_more) }
+    },
+    // softDeleted: the comment had replies and stays as "deleted"; removedParentId: the deleted
+    // comment that went with its last reply.
     async remove(commentId) {
-      await request(`/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' })
-      return true
+      const payload = await request(`/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' })
+      return {
+        softDeleted: Boolean(payload?.data?.soft_deleted),
+        removedParentId: payload?.data?.removed_parent_id ? String(payload.data.removed_parent_id) : null,
+      }
     },
   }
 }
 
-// Maps an API comment to the shape the comments panel renders.
-export const fromApiComment = (comment) => ({
-  id: String(comment.id),
-  parentId: comment.parent_id == null ? null : String(comment.parent_id),
-  userId: String(comment.author?.id ?? ''),
-  author: comment.author?.name || 'Người nghe AuraTune',
-  avatarUrl: comment.author?.avatar_url ?? null,
-  text: comment.content ?? '',
-  createdAt: comment.created_at,
-  canDelete: Boolean(comment.can_delete),
-  replies: Array.isArray(comment.replies) ? comment.replies.map(fromApiComment) : [],
-})
+// Maps an API comment to the shape the comments panel renders. A deleted comment keeps its
+// place (and its replies) without author or text.
+export const fromApiComment = (comment) => {
+  const replies = Array.isArray(comment.replies) ? comment.replies.map(fromApiComment) : []
+  const deleted = Boolean(comment.deleted)
+  return {
+    id: String(comment.id),
+    parentId: comment.parent_id == null ? null : String(comment.parent_id),
+    userId: deleted ? '' : String(comment.author?.id ?? ''),
+    author: deleted ? '' : comment.author?.name || 'Người nghe AuraTune',
+    avatarUrl: deleted ? null : comment.author?.avatar_url ?? null,
+    text: deleted ? '' : comment.content ?? '',
+    createdAt: comment.created_at,
+    deleted,
+    canDelete: !deleted && Boolean(comment.can_delete),
+    replies,
+    replyCount: Math.max(Number(comment.reply_count) || 0, replies.length),
+    // Last reply read from the server; the next page of the thread starts after it.
+    replyCursor: replies.at(-1)?.id ?? null,
+  }
+}
 
 export const commentApi = createCommentApi()
 

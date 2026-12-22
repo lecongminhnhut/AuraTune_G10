@@ -95,6 +95,26 @@ describe('CommentThread replies (one level)', () => {
     assert.match(html, /aria-label="Gửi phản hồi"/)
   })
 
+  test('replies not loaded yet count in "Xem thêm phản hồi" when the thread can load more', () => {
+    const partial = { ...thread, replies: thread.replies.slice(0, 3), replyCount: 1001 }
+    assert.match(render({ comments: [partial], onLoadReplies: () => {} }), /Xem thêm phản hồi \((<!-- -->)?999(<!-- -->)?\)/)
+    assert.match(render({ comments: [partial], onLoadReplies: () => {}, initialExpanded: ['1'] }), /Phản hồi ba[\s\S]*Xem thêm phản hồi \((<!-- -->)?998(<!-- -->)?\)/)
+    assert.match(render({ comments: [partial] }), /Xem thêm phản hồi \((<!-- -->)?1(<!-- -->)?\)/, 'without a loader only loaded replies count')
+    assert.doesNotMatch(render({ comments: [{ ...partial, repliesComplete: true }], onLoadReplies: () => {}, initialExpanded: ['1'] }), /Xem thêm phản hồi/)
+    const loading = render({ comments: [partial], onLoadReplies: () => {}, loadingRepliesId: '1', initialExpanded: ['1'] })
+    assert.match(loading, /Đang tải phản hồi…/)
+    assert.match(loading, /disabled=""[^>]*aria-busy="true"|aria-busy="true"[^>]*disabled=""/)
+  })
+
+  test('a deleted comment keeps its place and its replies, without author, text or actions', () => {
+    const deleted = { ...thread, deleted: true, author: '', text: '', canDelete: false, replies: thread.replies.slice(0, 1), replyCount: 1 }
+    const html = render({ comments: [deleted], signedIn: true, canPost: true })
+    assert.match(html, /Bình luận đã bị xóa[\s\S]*aria-label="Phản hồi bình luận đã bị xóa"[\s\S]*Phản hồi một/)
+    assert.doesNotMatch(html, /Cũ hơn/)
+    assert.equal(html.match(/>Trả lời<\/button>/g)?.length, 1, 'only the reply can be answered')
+    assert.doesNotMatch(html, /aria-label="Xóa bình luận"/)
+  })
+
   test('a reply target whose thread is gone falls back to a new comment', () => {
     const html = render({ comments: [thread], signedIn: true, canPost: true, initialReplyTo: { parentId: 'deleted', author: 'Linh' } })
     assert.doesNotMatch(html, /Đang trả lời/)

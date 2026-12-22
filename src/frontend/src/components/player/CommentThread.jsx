@@ -21,6 +21,15 @@ export function CommentAvatar({ url, name, small = false }) {
 }
 
 function CommentItem({ comment, small = false, onReply, onDelete, deletingId, now }) {
+  if (comment.deleted) {
+    // The comment was deleted after people replied: it keeps its place, without author or text.
+    return (
+      <div className="flex gap-2.5">
+        <span aria-hidden="true" className={`${small ? 'h-6 w-6' : 'h-7 w-7'} shrink-0 rounded-full border border-dashed border-white/20`} />
+        <p className="min-w-0 flex-1 self-center text-[12px] italic text-white/45">Bình luận đã bị xóa</p>
+      </div>
+    )
+  }
   return (
     <div className="group flex gap-2.5">
       <CommentAvatar url={comment.avatarUrl} name={comment.author} small={small} />
@@ -51,7 +60,8 @@ function CommentItem({ comment, small = false, onReply, onDelete, deletingId, no
 // Feature 046: comment list and input of the full player. It receives the comments and the
 // actions from TrackComments, so it renders the same way for backend and prototype comments.
 // Comments are top-level threads with one level of `replies`; `onSubmit(text, { parentId })`
-// posts a reply when `parentId` is set.
+// posts a reply when `parentId` is set. A thread has `replyCount` replies, of which the first
+// ones are loaded; `onLoadReplies(threadId)` reads the next page of a thread.
 export default function CommentThread({
   title,
   comments,
@@ -65,6 +75,8 @@ export default function CommentThread({
   onSubmit,
   onDelete,
   onNavigateAway,
+  onLoadReplies = null,
+  loadingRepliesId = null,
   now = Date.now(),
   // Initial UI state, used by server-rendered tests: thread ids shown with all replies, and the reply target.
   initialExpanded = [],
@@ -137,18 +149,25 @@ export default function CommentThread({
           const replies = comment.replies ?? []
           const open = expanded.has(comment.id)
           const shown = open ? replies : replies.slice(0, REPLY_PREVIEW_COUNT)
-          const hidden = replies.length - shown.length
+          // Replies not loaded yet are read from the server when the thread is opened further.
+          const unloaded = onLoadReplies && !comment.repliesComplete ? Math.max((comment.replyCount ?? 0) - replies.length, 0) : 0
+          const hidden = replies.length - shown.length + unloaded
+          const loadingReplies = loadingRepliesId === comment.id
+          const showMore = () => {
+            setThreadExpanded(comment.id, true)
+            if (unloaded > 0 && !loadingReplies) onLoadReplies(comment.id)
+          }
           return (
             <div key={comment.id}>
               <CommentItem
                 comment={comment}
-                onReply={canPost ? () => startReply(comment, comment) : null}
+                onReply={canPost && !comment.deleted ? () => startReply(comment, comment) : null}
                 onDelete={onDelete}
                 deletingId={deletingId}
                 now={now}
               />
-              {replies.length > 0 && (
-                <div className="ml-[38px] mt-2 space-y-2.5 border-l border-white/10 pl-3" aria-label={`Phản hồi bình luận của ${comment.author}`}>
+              {(replies.length > 0 || hidden > 0) && (
+                <div className="ml-[38px] mt-2 space-y-2.5 border-l border-white/10 pl-3" aria-label={comment.deleted ? 'Phản hồi bình luận đã bị xóa' : `Phản hồi bình luận của ${comment.author}`}>
                   {shown.map((reply) => (
                     <CommentItem
                       key={reply.id}
@@ -161,8 +180,10 @@ export default function CommentThread({
                     />
                   ))}
                   {hidden > 0 && (
-                    <button type="button" onClick={() => setThreadExpanded(comment.id, true)} className="flex items-center gap-1 text-[11px] font-semibold text-white/60 transition hover:text-white">
-                      <CornerDownRight size={12} aria-hidden="true" /> Xem thêm phản hồi ({hidden})
+                    <button type="button" onClick={showMore} disabled={loadingReplies} aria-busy={loadingReplies || undefined} className="flex items-center gap-1 text-[11px] font-semibold text-white/60 transition hover:text-white disabled:opacity-60">
+                      {loadingReplies
+                        ? <><Loader2 size={12} className="animate-spin" aria-hidden="true" /> Đang tải phản hồi…</>
+                        : <><CornerDownRight size={12} aria-hidden="true" /> Xem thêm phản hồi ({hidden})</>}
                     </button>
                   )}
                   {open && replies.length > REPLY_PREVIEW_COUNT && (

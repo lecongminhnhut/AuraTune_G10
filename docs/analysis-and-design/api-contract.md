@@ -128,6 +128,7 @@
 | DELETE | `/songs/:id/like`     | User           | Bỏ thích bài hát                                                   |
 | GET    | `/songs/:id/comments` | Public         | Bình luận gốc mới nhất trước, mỗi bình luận kèm `replies`          |
 | POST   | `/songs/:id/comments` | User           | Thêm bình luận (`content`; tùy chọn `parent_id` để trả lời, `timestamp_seconds`) |
+| GET    | `/comments/:id/replies` | Public       | Trang phản hồi tiếp theo của một bình luận (`after`, `limit`)      |
 | DELETE | `/comments/:id`       | User / Admin   | Xóa bình luận (chủ bình luận hoặc admin)                           |
 | POST   | `/songs`              | Artist / Admin | Thêm bài hát (`multipart/form-data`)                               |
 | PUT    | `/songs/:id`          | Artist / Admin | Sửa bài hát                                                        |
