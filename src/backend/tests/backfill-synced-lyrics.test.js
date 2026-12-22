@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { backfill, findLyrics, lyricCoverage, pick } from '../scripts/backfill-synced-lyrics.mjs'
+import { INCOMPLETE_MATCH, backfill, findLyrics, missingLines, pick } from '../scripts/backfill-synced-lyrics.mjs'
 
 const plain = 'Mùa thu lá vàng rơi\nEm đi qua phố cũ'
 const song = { title: 'Mùa thu', artist: 'Nghệ sĩ', duration: 180, plain }
@@ -115,26 +115,66 @@ test('a single unambiguous /get hit without album is still used after search con
   assert.equal(result.item.id, 7)
 })
 
-test('a synced file that drops part of the stored lyrics is skipped and nothing is written', async () => {
-  const partial = { ...hit, id: 9, syncedLyrics: '[00:01.50]Mùa thu lá vàng rơi' }
-  assert.ok(lyricCoverage(plain, 'Mùa thu lá vàng rơi') < 0.9)
-  assert.equal(pick(song, [partial]).item, undefined)
-  const rows = [{ song_id: '1', title: song.title, duration: 180, artists: { name: song.artist }, lyrics: plain }]
+// A database with one song: reads return its row, conditional writes change it.
+function songDatabase(lyrics) {
+  const row = { song_id: '1', title: song.title, duration: 180, artists: { name: song.artist }, lyrics }
   let writes = 0
-  const db = async (query, text) => {
-    if (text !== undefined) { writes++; return [] }
-    return query.song_id ? [] : rows
+  return {
+    row,
+    writes: () => writes,
+    db: async (query, text) => {
+      if (text === undefined) return query.song_id ? [] : [row]
+      writes++
+      if (query.lyrics !== 'eq.' + row.lyrics) return []
+      row.lyrics = text
+      return [row]
+    },
   }
-  const report = await backfill({ db, dryRun: false, find: target => findLyrics(target, async path => path === 'get' ? partial : [partial]) })
-  assert.equal(writes, 0)
-  assert.equal(report.updated, 0)
-  assert.deepEqual(report.failures.map(failure => failure.reason), ['No reliable synced match'])
+}
+const toLrc = lines => lines.map((line, index) => `[00:${String(index + 1).padStart(2, '0')}.00]${line}`).join('\n')
+const chorus = 'Mùa thu ơi hãy ở lại đây'
+const twelve = ['Mùa thu lá vàng rơi', 'Em đi qua phố cũ', chorus, 'Gió đưa hương hoa sữa', 'Hồ gương soi bóng ai', chorus,
+  'Ngày mai nắng lên rồi', 'Anh vẫn đứng nơi này', chorus, 'Dòng người trôi vội vã', 'Tiếng chuông chiều ngân nga', 'Mùa thu đã xa rồi']
+
+test('11 of 12 stored lines is not enough: the original 12 lines stay in the database', async () => {
+  for (const [label, dropped] of [['a verse line', 3], ['one chorus repeat', 5], ['the first line', 0], ['the last line', 11]]) {
+    const partial = { ...hit, id: 9, syncedLyrics: toLrc(twelve.filter((_, index) => index !== dropped)) }
+    const stored = songDatabase(twelve.join('\n'))
+    const report = await backfill({ db: stored.db, dryRun: false,
+      find: target => findLyrics(target, async path => path === 'get' ? partial : [partial]) })
+    assert.equal(stored.writes(), 0, label)
+    assert.equal(stored.row.lyrics.split('\n').length, 12, label)
+    assert.equal(stored.row.lyrics, twelve.join('\n'), label)
+    assert.deepEqual([report.matched, report.updated], [0, 0], label)
+    assert.deepEqual(report.failures.map(failure => failure.reason), [INCOMPLETE_MATCH], label)
+  }
 })
 
-test('coverage counts repeated chorus lines, and a complete synced file still passes', () => {
-  const chorus = 'Em ơi\nEm ơi\nĐừng đi'
-  assert.ok(lyricCoverage(chorus, 'Em ơi\nĐừng đi') < 0.9)
-  assert.equal(lyricCoverage(chorus, 'Em ơi\nEm ơi\nĐừng đi'), 1)
-  assert.equal(pick(song, [hit]).item, hit)
+test('the write itself refuses incomplete lyrics, however the candidate was found', async () => {
+  const stored = songDatabase(twelve.join('\n'))
+  const report = await backfill({ db: stored.db, dryRun: false,
+    find: async () => ({ item: { ...hit, syncedLyrics: toLrc(twelve.slice(0, 11)) } }) })
+  assert.equal(stored.writes(), 0)
+  assert.equal(stored.row.lyrics, twelve.join('\n'))
+  assert.deepEqual(report.failures.map(failure => failure.reason), [INCOMPLETE_MATCH])
 })
 
+test('a complete synced file is written, whatever its line breaks, case and punctuation', async () => {
+  // LRCLIB splits line 1, joins lines 4 and 5, and adds an ad-lib of its own.
+  const lines = ['MÙA THU,', 'lá vàng rơi...', ...twelve.slice(1, 3), twelve[3] + ' / ' + twelve[4], ...twelve.slice(5), '(Oh oh)']
+  const stored = songDatabase(twelve.join('\n\n'))
+  const complete = { ...hit, id: 9, syncedLyrics: toLrc(lines) }
+  const report = await backfill({ db: stored.db, dryRun: false,
+    find: target => findLyrics(target, async path => path === 'get' ? complete : [complete]) })
+  assert.equal(report.updated, 1)
+  assert.equal(stored.row.lyrics, toLrc(lines))
+})
+
+test('missingLines counts repeats and order, and ignores blank or symbol-only lines', () => {
+  assert.deepEqual(missingLines(twelve.join('\n'), toLrc(twelve)), [])
+  assert.deepEqual(missingLines('Em ơi\nEm ơi\n\n♪\nĐừng đi', toLrc(['Em ơi', 'Đừng đi'])), ['Em ơi'])
+  assert.deepEqual(missingLines('Em ơi\nEm ơi đừng đi', toLrc(['Em ơi đừng đi'])), ['Em ơi đừng đi'])
+  assert.deepEqual(missingLines('Một\nHai', toLrc(['Hai', 'Một'])), ['Hai'])
+  // Lines without a time stamp are not shown by the player, so they do not count.
+  assert.deepEqual(missingLines('Một\nHai', '[00:01.00]Một\nHai'), ['Hai'])
+})

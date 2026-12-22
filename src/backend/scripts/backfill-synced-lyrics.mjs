@@ -17,48 +17,53 @@ export function lyricOverlap(a, b) {
 }
 
 export const MIN_LYRIC_OVERLAP = 0.6
+export const INCOMPLETE_MATCH = 'LRCLIB lyrics are missing stored lines'
 
-// Share of the stored lyrics that the candidate still carries, counting repeated words and lines:
-// a synced file that drops a verse or a chorus repeat must not replace the full text.
-export const MIN_LYRIC_COVERAGE = 0.9
-const tokenCounts = text => normalize(text).split(' ').filter(Boolean)
-  .reduce((counts, word) => counts.set(word, (counts.get(word) || 0) + 1), new Map())
-const lyricLines = text => String(text ?? '').split(/\r?\n/).map(normalize).filter(Boolean)
-export function lyricCoverage(original, candidate) {
-  const want = tokenCounts(original), have = tokenCounts(candidate)
-  let total = 0, kept = 0
-  for (const [word, count] of want) { total += count; kept += Math.min(count, have.get(word) || 0) }
-  const wordShare = total ? kept / total : 0
-  const lineShare = Math.min(1, lyricLines(candidate).length / Math.max(1, lyricLines(original).length))
-  return Math.min(wordShare, lineShare)
+const lineWords = text => normalize(text).split(' ').filter(Boolean)
+const syncedLines = lyrics => parseLyrics(lyrics).synced.map(line => line.text)
+
+// Stored lines the synced text no longer carries. Every stored line must appear with all its
+// words together, in the stored order and as often as it is stored, so a missing verse or one
+// missing chorus repeat is always found. Case, punctuation and where LRCLIB breaks a line do not
+// matter; extra lines in the synced text are fine.
+export function missingLines(stored, lyrics) {
+  const synced = syncedLines(lyrics).flatMap(lineWords)
+  const missing = []
+  let from = 0
+  for (const line of String(stored ?? '').split(/\r\n?|\n/)) {
+    const wanted = lineWords(line)
+    if (!wanted.length) continue
+    let at = from
+    while (at + wanted.length <= synced.length && !wanted.every((word, index) => synced[at + index] === word)) at++
+    if (at + wanted.length > synced.length) missing.push(line.trim())
+    else from = at + wanted.length
+  }
+  return missing
 }
 
 // Choose one LRCLIB record, or explain why none is safe to write. A record must match title and
-// artist, sit within 5 s of the catalog duration, not name a different album, and carry the same
-// words as the lyrics already stored. Records from different albums or with different words and no
-// album match are ambiguous and skipped.
-function coversStoredLyrics(plain, syncedLyrics) {
-  const lines = parseLyrics(syncedLyrics).synced.map(line => line.text).filter(text => /[\p{L}\p{N}]/u.test(text))
-  return lyricOverlap(lines.join(' '), plain) >= MIN_LYRIC_OVERLAP && lyricCoverage(plain, lines.join('\n')) >= MIN_LYRIC_COVERAGE
-}
-
+// artist, sit within 5 s of the catalog duration, not name a different album, and carry every line
+// of the lyrics already stored. Records from different albums or with different words and no album
+// match are ambiguous and skipped.
 export function pick(song, results) {
   const difference = item => song.duration ? Math.abs(Number(item.duration) - song.duration) : 0
   const sameAlbum = item => Boolean(song.album && item.albumName) && normalize(item.albumName) === normalize(song.album)
-  const candidates = results.filter(item => item && !item.instrumental && typeof item.syncedLyrics === 'string'
+  const sameSong = results.filter(item => item && !item.instrumental && typeof item.syncedLyrics === 'string'
     && normalize(item.trackName) === normalize(song.title)
     && normalize(item.artistName) === normalize(song.artist)
     && (!song.duration || difference(item) <= 5)
     && (!song.album || !item.albumName || sameAlbum(item))
     && !item.syncedLyrics.includes('\uFFFD') && valid(item.syncedLyrics)
-    && (!song.plain || coversStoredLyrics(song.plain, item.syncedLyrics)))
-  if (!candidates.length) return { reason: 'No reliable synced match' }
+    && (!song.plain || lyricOverlap(syncedLines(item.syncedLyrics).join(' '), song.plain) >= MIN_LYRIC_OVERLAP))
+  if (!sameSong.length) return { reason: 'No reliable synced match' }
+  const candidates = sameSong.filter(item => !song.plain || !missingLines(song.plain, item.syncedLyrics).length)
+  if (!candidates.length) return { reason: INCOMPLETE_MATCH }
   const albumMatches = candidates.filter(sameAlbum)
   if (albumMatches.length) return { item: albumMatches.sort((a, b) => difference(a) - difference(b))[0], albumMatch: true }
   // Duplicate uploads of one release are fine; different albums or different words are not.
   const ranked = candidates.sort((a, b) => difference(a) - difference(b))
   const albums = new Set(ranked.map(item => normalize(item.albumName)).filter(Boolean))
-  const text = item => parseLyrics(item.syncedLyrics).synced.map(line => line.text).join(' ')
+  const text = item => syncedLines(item.syncedLyrics).join(' ')
   if (albums.size > 1 || ranked.some(item => lyricOverlap(text(item), text(ranked[0])) < 0.9))
     return { reason: 'Ambiguous LRCLIB match' }
   return { item: ranked[0] }
@@ -143,6 +148,8 @@ export async function backfill({ dryRun, db = database, find = findLyrics }) {
         const { item: candidate, reason } = await find(song)
         if (!candidate) throw new Error(reason || 'No reliable synced match')
         const lyrics = candidate.syncedLyrics.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim().normalize('NFC')
+        // Last check on the exact text about to be stored: never trade complete lyrics for less.
+        if (missingLines(existing.plain, lyrics).length) throw new Error(INCOMPLETE_MATCH)
         report.matched++
         const { plain, ...summary } = song
         report.matches.push({ ...summary, lrclibId: candidate.id, album: candidate.albumName ?? song.album, seconds: candidate.duration })
