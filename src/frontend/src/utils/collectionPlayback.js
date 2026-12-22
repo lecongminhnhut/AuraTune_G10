@@ -1,3 +1,5 @@
+import { selectAlbumTracks } from './homeSections.js'
+
 // Play, Shuffle and card play buttons of playlists and albums start the music in the bottom player
 // and keep the listener on the page they are browsing. The full-screen player opens only when a
 // caller asks for it with { openPlayer: true }.
@@ -32,4 +34,24 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
   }
 
   return { playCollection, playAlbum, playPlaylist }
+}
+
+// Play buttons of album and playlist cards on the "see all" pages (/albums/new, /playlists/for-you).
+// `player` is the PlayerContext value, whose playAlbum already stays in the bottom player.
+export function createCardPlayback({ player, findTrack, isPlayable, toast }) {
+  const tracksOf = (item) => selectAlbumTracks(item, { findTrack, isPlayable })
+
+  const playAlbum = (album) => {
+    const tracks = tracksOf(album)
+    if (!tracks.length) { toast(`Album “${album.title}” chưa có bài nào phát được.`, 'error'); return }
+    player.playAlbum(tracks)
+  }
+  const playPlaylist = (playlist) => {
+    const tracks = tracksOf(playlist)
+    if (!tracks.length) { toast(`Playlist “${playlist.title}” chưa có bài nào phát được.`, 'error'); return }
+    player.playCollection(tracks, { playlistId: playlist.id, openPlayer: false })
+  }
+  const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [], { openPlayer: false })
+
+  return { playAlbum, playPlaylist, playCatalogMix }
 }

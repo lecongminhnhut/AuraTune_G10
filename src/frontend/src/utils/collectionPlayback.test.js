@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createCollectionPlayback } from './collectionPlayback.js'
+import { createCardPlayback, createCollectionPlayback } from './collectionPlayback.js'
 
 const tracks = [{ id: '1' }, { id: '2' }, { id: '3' }]
 const playlist = { id: 'pl-9', title: 'Đi làm' }
@@ -83,5 +83,41 @@ describe('playlist and album Play/Shuffle buttons play in the bottom player', ()
     assert.equal(empty.actions.playAlbum(tracks), 0)
     assert.deepEqual(empty.calls.map(([name]) => name), ['toast', 'playAlbum', 'toast'])
     assert.equal(opened() || empty.opened(), false)
+  })
+})
+
+describe('album and playlist cards on the see-all pages play in the bottom player', () => {
+  // The cards use the actions above, as the player context does, so opening the player would show.
+  const cards = (options) => {
+    const { actions, calls, opened } = setup(options)
+    const toasts = []
+    const card = createCardPlayback({
+      player: actions,
+      findTrack: (id) => tracks.find((track) => track.id === id) ?? null,
+      isPlayable: options?.playable ?? (() => true),
+      toast: (...args) => toasts.push(args),
+    })
+    return { card, calls, opened, toasts }
+  }
+
+  test('a playlist, a catalog mix and an album start without opening the full-screen player', () => {
+    for (const [name, item, expected] of [
+      ['playPlaylist', { id: 'pl-9', title: 'Đi làm', trackIds: ['3', '1', 'unknown'] }, ['playCollection', [tracks[2], tracks[0]], { playlistId: 'pl-9', shuffle: false }]],
+      ['playCatalogMix', { title: 'Tuyển tập', songs: [tracks[1]] }, ['playCollection', [tracks[1]], { playlistId: null, shuffle: false }]],
+      ['playAlbum', { id: 'al-1', title: 'Album', trackIds: ['1', '2'] }, ['playAlbum', ['1', '2']]],
+    ]) {
+      const { card, calls, opened } = cards()
+      card[name](item)
+      assert.deepEqual(calls, [expected], name)
+      assert.equal(opened(), false, name)
+    }
+  })
+
+  test('a card without a playable track says so and plays nothing', () => {
+    const { card, calls, toasts } = cards({ playable: () => false })
+    card.playPlaylist({ id: 'pl-9', title: 'Đi làm', trackIds: ['1'] })
+    card.playAlbum({ id: 'al-1', title: 'Album', trackIds: [] })
+    assert.deepEqual(calls, [])
+    assert.deepEqual(toasts.map(([message]) => message), ['Playlist “Đi làm” chưa có bài nào phát được.', 'Album “Album” chưa có bài nào phát được.'])
   })
 })
