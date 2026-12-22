@@ -131,6 +131,15 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
       { songId: '2', beforeSongId: '3' }, { songId: '4', beforeSongId: null }, { songId: '5', beforeSongId: null },
     ] });
     assert.deepEqual(await order(), ['1', '6', '2', '3', '4', '5']);
+    // The page hides inactive songs, so a reorder sends only the visible IDs; hidden songs keep their slots.
+    const beforeVisibleReorder = await run('inspect');
+    await run('reorder', beforeVisibleReorder.revision, { songIds: ['5', '1', '2', '3', '4'] });
+    assert.deepEqual(await order(), ['5', '6', '1', '2', '3', '4']);
+    const afterVisibleReorder = await run('inspect');
+    await assert.rejects(run('reorder', afterVisibleReorder.revision, { songIds: ['5', '1', '2', '3', '4', '999'] }), error => error.code === 'WT412');
+    await assert.rejects(run('reorder', beforeVisibleReorder.revision, { songIds: ['1', '5', '2', '3', '4'] }), error => error.code === 'WT412');
+    await run('reorder', afterVisibleReorder.revision, { songIds: ['1', '6', '2', '3', '4', '5'] });
+    assert.deepEqual(await order(), ['1', '6', '2', '3', '4', '5']);
     const beforeShare = await run('inspect');
     await db.query("INSERT INTO playlist_shared_users VALUES ($1,'b')", [id]);
     const shared = await run('inspect', null, {}, 'b', 'sb');
