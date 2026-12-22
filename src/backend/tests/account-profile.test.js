@@ -203,3 +203,20 @@ test('Firebase sign-in and Facebook linking answer 503 when Admin credentials ar
   assert.equal(link.statusCode, 503);
   assert.equal(link.body.code, 'FIREBASE_ADMIN_CONFIGURATION_ERROR');
 });
+
+test('the exported adminAuth forwards every Firebase Admin Auth method, initialized on first use', () => {
+  const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const script = `
+    const { adminAuth } = await import('./config/firebaseAdmin.js');
+    const report = { createUser: typeof adminAuth.createUser, updateUser: typeof adminAuth.updateUser, getUser: typeof adminAuth.getUser };
+    console.log(JSON.stringify(report));`;
+  const run = (env) => execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: backendDir, env: { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: '', FIREBASE_CLIENT_EMAIL: '', FIREBASE_PRIVATE_KEY: '', ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  // As in the emulator integration job: project ID plus FIREBASE_AUTH_EMULATOR_HOST.
+  const output = run({ FIREBASE_PROJECT_ID: 'demo-project', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' });
+  assert.deepEqual(JSON.parse(output.trim().split('\n').pop()), { createUser: 'function', updateUser: 'function', getUser: 'function' });
+
+  // With malformed credentials the import still succeeds; using the Admin API reports a configuration error.
+  assert.throws(() => run({ ...MALFORMED_KEY_ENV }), (error) => /invalid-credential|credentials are invalid/i.test(String(error.stderr)));
+});

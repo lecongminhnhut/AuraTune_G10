@@ -87,7 +87,21 @@ export function getAdminAuth() {
   return cachedAuth;
 }
 
-// Lazy facade so importing this module never throws. Tests can mock verifyIdToken on it.
-export const adminAuth = {
+// Lazy stand-in for Firebase Admin Auth so importing this module never throws.
+// Every Auth method (verifyIdToken, createUser, updateUser, ...) is forwarded to
+// the real instance, which is created on first use; a configuration error then
+// reaches only the caller (the Firebase routes answer it with a 503).
+// verifyIdToken is an own async property so a failed initialization always
+// arrives as a rejected promise, and tests can mock it with t.mock.method.
+export const adminAuth = new Proxy({
   verifyIdToken: async (idToken, checkRevoked) => getAdminAuth().verifyIdToken(idToken, checkRevoked),
-};
+}, {
+  get(target, property, receiver) {
+    if (Object.prototype.hasOwnProperty.call(target, property)) return Reflect.get(target, property, receiver);
+    // Inspection (util.inspect, await on the object) must not trigger initialization.
+    if (typeof property === 'symbol' || property === 'then') return undefined;
+    const auth = getAdminAuth();
+    const value = Reflect.get(auth, property, auth);
+    return typeof value === 'function' ? value.bind(auth) : value;
+  },
+});
