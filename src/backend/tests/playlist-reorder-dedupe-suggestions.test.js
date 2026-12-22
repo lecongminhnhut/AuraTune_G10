@@ -7,7 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 process.env.SUPABASE_URL = 'https://local-test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'local-test-key';
 const { supabase } = await import('../../database/supabaseClient.js');
-const { createPlaylistRepository, playlistRepository: repo } = await import('../repositories/playlistRepository.js');
+const { playlistRepository: repo } = await import('../repositories/playlistRepository.js');
 const service = await import('../services/playlistService.js');
 const { rankPlaylistSuggestions, parseSuggestionLimit } = await import('../services/playlistSuggestionService.js');
 
@@ -22,7 +22,6 @@ beforeEach(() => {
   const single = async () => ({ data: null, error: null });
   const filter = () => Object.assign(Promise.resolve({ data: [], error: null }), { eq: filter, maybeSingle: single });
   supabase.from = () => ({ select: () => ({ eq: filter }) });
-  service.resetCreateRequestCache();
 });
 afterEach(() => {
   Object.assign(repo, originals.repo);
@@ -69,69 +68,10 @@ describe('item 13: reordering songs inside a playlist', () => {
 });
 
 describe('item 15: saving to a playlist several times', () => {
-  test('a double submit with one request key creates a single playlist', async () => {
-    let creates = 0;
-    patchRepo({
-      create: async (userId, input) => { creates += 1; await new Promise((resolve) => setTimeout(resolve, 10)); return { ...ownedRow, id: '42', name: input.title, title: input.title, user_id_creator: userId }; },
-      findById: async () => ({ ...ownedRow, id: '42' }),
-      getSongs: async () => [],
-    });
-    const input = { title: 'Chill', requestKey: 'create-abc12345' };
-    const [first, second] = await Promise.all([service.createPlaylist('owner', input), service.createPlaylist('owner', input)]);
-    const third = await service.createPlaylist('owner', input);
-    assert.equal(creates, 1);
-    assert.equal(first.id, '42');
-    assert.equal(second.id, '42');
-    assert.equal(third.id, '42');
-    assert.equal(third.deduplicated, true);
-  });
-
-  test('different keys, or no key, still create separate playlists', async () => {
-    let next = 0;
-    patchRepo({ create: async () => ({ ...ownedRow, id: String(++next) }) });
-    assert.equal((await service.createPlaylist('owner', { title: 'A', requestKey: 'key-one-0001' })).id, '1');
-    assert.equal((await service.createPlaylist('owner', { title: 'A', requestKey: 'key-two-0002' })).id, '2');
-    assert.equal((await service.createPlaylist('owner', { title: 'A' })).id, '3');
-    await assert.rejects(service.createPlaylist('owner', { title: 'A', requestKey: 'bad key!' }), { status: 400 });
-  });
-
-  test('a failed create releases the key so the user can retry', async () => {
-    let calls = 0;
-    patchRepo({ create: async () => { calls += 1; if (calls === 1) throw new Error('network'); return { ...ownedRow, id: '7' }; } });
-    await assert.rejects(service.createPlaylist('owner', { title: 'A', requestKey: 'retry-key-01' }));
-    assert.equal((await service.createPlaylist('owner', { title: 'A', requestKey: 'retry-key-01' })).id, '7');
-  });
-
-  test('the repository returns the stored playlist when the request key is already used', async () => {
-    const inserts = [];
-    const client = {
-      from: () => ({
-        insert: (row) => { inserts.push(row); return { select: () => ({ single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }) }) }; },
-        select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { playlist_id: 8, id: '8', name: 'Chill' }, error: null }) }) }) }),
-      }),
-    };
-    const row = await createPlaylistRepository(client).create('owner', { title: 'Chill', requestKey: 'create-abc12345' });
-    assert.equal(row.id, '8');
-    assert.equal(row.deduplicated, true);
-    assert.equal(inserts.length, 1);
-    assert.equal(inserts[0].client_request_key, 'create-abc12345');
-  });
-
-  test('before migration 021 the repository still creates the playlist without the key column', async () => {
-    const inserts = [];
-    const client = {
-      from: () => ({
-        insert: (row) => {
-          inserts.push(row);
-          const error = 'client_request_key' in row ? { code: 'PGRST204', message: "Could not find the 'client_request_key' column of 'playlists'" } : null;
-          return { select: () => ({ single: async () => ({ data: error ? null : { playlist_id: 9, id: '9', name: row.name }, error }) }) };
-        },
-      }),
-    };
-    const row = await createPlaylistRepository(client).create('owner', { title: 'Chill', requestKey: 'create-abc12345' });
-    assert.equal(row.id, '9');
-    assert.equal(inserts.length, 2);
-    assert.equal('client_request_key' in inserts[1], false);
+  // Creating a playlist with a request key is covered by playlist-save-idempotency.test.js.
+  test('an invalid request key is rejected before anything is read or written', async () => {
+    patchRepo({ findByRequestKey: async () => assert.fail('must not read'), createWithSongs: async () => assert.fail('must not write') });
+    for (const requestKey of ['bad key!', 'short', 7]) await assert.rejects(service.createPlaylist('owner', { title: 'A', requestKey }), { status: 400 });
   });
 
   test('adding a song that is already in the playlist reports it instead of failing', async () => {
@@ -182,58 +122,14 @@ describe('item 15: saving to a playlist several times', () => {
 });
 
 describe('review #117: creating a playlist with songs is one idempotent operation', () => {
-  // A fake store: the playlist row and its members survive a lost HTTP response.
-  const setup = ({ failAppendTimes = 0 } = {}) => {
-    const state = { creates: 0, appends: 0, deletes: 0, members: [], failAppend: failAppendTimes };
-    patchRepo({
-      validateSongs: async (ids) => ({ valid: ids.map(String).filter((id) => /^\d+$/.test(id)), invalid: ids.filter((id) => !/^\d+$/.test(String(id))).length }),
-      create: async () => { state.creates += 1; return { ...ownedRow, id: '42' }; },
-      findById: async () => ({ ...ownedRow, id: '42' }),
-      appendSongs: async (_id, _user, ids) => {
-        state.appends += 1;
-        if (state.failAppend > 0) { state.failAppend -= 1; throw Object.assign(new Error('upstream timeout'), { code: '57014' }); }
-        const added = ids.filter((id) => !state.members.includes(id));
-        state.members.push(...added);
-        return { added: added.length, songIds: added, duplicateIds: ids.filter((id) => !added.includes(id)) };
-      },
-      getSongs: async () => state.members.map((song_id) => ({ song_id, title: 'Song ' + song_id, duration: 60 })),
-      delete: async () => { state.deletes += 1; },
-    });
-    return state;
-  };
-  const input = { title: 'Queue', requestKey: 'create-queue-0001', songIds: ['10', '11'] };
-
-  test('the playlist and its songs are saved by one request', async () => {
-    const state = setup();
-    const playlist = await service.createPlaylist('owner', input);
-    assert.equal(state.creates, 1);
-    assert.deepEqual(playlist.trackIds, ['10', '11']);
-  });
-
-  test('sending the same request again after a lost response keeps one playlist with each song once', async () => {
-    const state = setup();
-    await service.createPlaylist('owner', input); // saved, but the browser never saw the answer
-    const again = await service.createPlaylist('owner', input);
-    assert.equal(state.creates, 1);
-    assert.equal(again.id, '42');
-    assert.equal(again.deduplicated, true);
-    assert.deepEqual(state.members, ['10', '11']);
-    assert.equal(state.deletes, 0);
-  });
-
-  test('a failed append is reported without deleting anything, and a retry completes the save', async () => {
-    const state = setup({ failAppendTimes: 1 });
-    await assert.rejects(service.createPlaylist('owner', input), { status: 503, code: 'PLAYLIST_SONGS_PENDING' });
-    assert.equal(state.deletes, 0);
-    const retried = await service.createPlaylist('owner', input);
-    assert.equal(state.creates, 1);
-    assert.deepEqual(retried.trackIds, ['10', '11']);
-  });
-
   test('songs outside the catalog are rejected before any playlist is written', async () => {
-    const state = setup();
+    patchRepo({
+      findByRequestKey: async () => null,
+      validateSongs: async (ids) => ({ valid: ids.map(String).filter((id) => /^\d+$/.test(id)), invalid: 0 }),
+      createWithSongs: async () => assert.fail('must not write'),
+    });
+    const input = { title: 'Queue', requestKey: 'create-queue-0001' };
     await assert.rejects(service.createPlaylist('owner', { ...input, songIds: ['t1'] }), { status: 422 });
-    assert.equal(state.creates, 0);
     await assert.rejects(service.createPlaylist('owner', { ...input, songIds: 'x' }), { status: 400 });
   });
 

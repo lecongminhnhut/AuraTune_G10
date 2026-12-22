@@ -4,7 +4,7 @@ import CoverArt from './CoverArt.jsx'
 import { Modal, inputClass, primaryButton, secondaryButton } from '../common/ui.jsx'
 import { LIKED_PLAYLIST_ID, useStore } from '../../context/AppStore.jsx'
 import { navigate } from '../../utils/navigation.jsx'
-import { newRequestKey } from '../../utils/playlistEditing.js'
+import { createRequestKeys } from '../../utils/playlistEditing.js'
 
 const coverOptions = ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet']
 
@@ -22,9 +22,9 @@ export function PlaylistFormDialog() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // A ref closes the gap before React re-renders the disabled button; the request key lets the
-  // server return the same playlist if the form is still submitted twice.
+  // server return the same playlist if the same form is still submitted twice.
   const submittingRef = useRef(false)
-  const [requestKey] = useState(() => newRequestKey('create'))
+  const [requestKeyFor] = useState(() => createRequestKeys('create'))
 
   const submit = async (event) => {
     event.preventDefault()
@@ -49,7 +49,8 @@ export function PlaylistFormDialog() {
       } catch (submitError) { setError(submitError.message); return }
     } else {
       try {
-        const id = await store.createPlaylist({ title, description, cover, trackIds: initialTrackIds, requestKey })
+        const content = { title, description, cover, trackIds: initialTrackIds }
+        const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content) })
         store.toast(fromQueue
           ? `Đã lưu ${initialTrackIds.length} bài từ danh sách chờ vào “${title.trim()}”.`
           : initialTrackIds.length ? `Đã tạo “${title.trim()}” và thêm bài hát.` : `Đã tạo playlist “${title.trim()}”.`)

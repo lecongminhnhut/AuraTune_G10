@@ -142,67 +142,40 @@ export async function getPlaylist(id, userId = null) {
   };
 }
 
-// Saving the same form twice (double click, retry after a slow response) must not create two
-// playlists. The client sends one `requestKey` per form; the database keeps it unique per owner
-// (migration 021) and this map also joins requests that are still running in this process.
-const REQUEST_KEY = /^[A-Za-z0-9:_-]{8,120}$/u;
-const CREATE_KEY_TTL_MS = 10 * 60 * 1000;
-const recentCreates = new Map();
-
-export function resetCreateRequestCache() { recentCreates.clear(); }
-
-// Creates the playlist row once per (owner, requestKey): joins a request still running in this
-// process, then relies on the unique index of migration 021.
-async function createRowOnce(userId, input) {
-  if (!input.requestKey) return { row: await repo.create(userId, input), deduplicated: false };
-  const cacheKey = userId + ':' + input.requestKey;
-  const now = Date.now();
-  for (const [key, entry] of recentCreates) if (entry.expires <= now) recentCreates.delete(key);
-  const cached = recentCreates.get(cacheKey);
-  if (cached) {
-    const id = await cached.promise;
-    const row = await repo.findById(id);
-    if (row && row.user_id_creator === userId) return { row, deduplicated: true };
-  }
-  const entry = { expires: now + CREATE_KEY_TTL_MS, row: null };
-  entry.promise = repo.create(userId, input).then((row) => { entry.row = row; return String(row.id); });
-  recentCreates.set(cacheKey, entry);
-  try {
-    await entry.promise;
-  } catch (error) {
-    recentCreates.delete(cacheKey);
-    throw error;
-  }
-  return { row: entry.row, deduplicated: Boolean(entry.row.deduplicated) };
-}
-
 // One idempotent operation for "create a playlist with these songs" (create dialog, save queue,
-// AI playlist). Songs are checked before anything is written, and nothing is ever rolled back:
-// if the response is lost or appending fails, sending the same request again (same requestKey)
-// returns the same playlist and appends only the songs that are still missing.
+// AI playlist). The client sends one `requestKey` per save and repeats it when it does not know
+// whether the save arrived. The database stores the playlist, its songs and the key together
+// (migration 030), so a known key means a finished save: sending it again returns that playlist as
+// it is now, and never brings back a song the listener has removed since.
+const REQUEST_KEY = /^[A-Za-z0-9:_-]{8,120}$/u;
+
 export async function createPlaylist(userId, input) {
   if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 80 || (input.description ?? '').length > 300) throw fail(400, 'VALIDATION_ERROR', 'Playlist name and description are invalid.');
   if (input.requestKey !== undefined && (typeof input.requestKey !== 'string' || !REQUEST_KEY.test(input.requestKey))) throw fail(400, 'VALIDATION_ERROR', 'requestKey is invalid.');
   if (input.songIds !== undefined && (!Array.isArray(input.songIds) || input.songIds.length > 100 || input.songIds.some((songId) => !['string', 'number'].includes(typeof songId)))) {
     throw fail(400, 'VALIDATION_ERROR', 'songIds must list at most 100 song IDs.');
   }
-  let valid = [];
-  if (input.songIds?.length) {
-    ({ valid } = await repo.validateSongs(input.songIds));
-    if (!valid.length) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
-  }
-  const { row, deduplicated } = await createRowOnce(userId, input);
-  if (valid.length) {
+  // Looked up before the songs are checked: a finished save stays finished even if one of its songs
+  // has left the catalog since.
+  const finished = input.requestKey ? await repo.findByRequestKey(userId, input.requestKey) : null;
+  let row = finished && { ...finished, deduplicated: true };
+  if (!row) {
+    let valid = [];
+    if (input.songIds?.length) {
+      ({ valid } = await repo.validateSongs(input.songIds));
+      if (!valid.length) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
+    }
     try {
-      await repo.appendSongs(row.id, userId, valid);
+      row = await repo.createWithSongs(userId, input, valid);
     } catch (error) {
-      console.error('Playlist songs were not appended:', error.message);
-      throw fail(503, 'PLAYLIST_SONGS_PENDING', 'Playlist đã được tạo nhưng chưa thêm đủ bài hát. Hãy lưu lại để hoàn tất.');
+      if (!valid.length) throw error;
+      console.error('Playlist was not saved:', error.message);
+      throw fail(503, 'PLAYLIST_NOT_SAVED', 'Chưa lưu được playlist cùng các bài hát. Hãy lưu lại; playlist sẽ không bị tạo trùng.');
     }
   }
-  const songs = valid.length || deduplicated ? await repo.getSongs(row.id) : [];
+  const songs = input.songIds?.length || row.deduplicated ? await repo.getSongs(row.id) : [];
   const playlist = normalize(row, songs, await loadOwner(userId));
-  return deduplicated ? { ...playlist, deduplicated: true } : playlist;
+  return row.deduplicated ? { ...playlist, deduplicated: true } : playlist;
 }
 
 async function owned(id, userId) {

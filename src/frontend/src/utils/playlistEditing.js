@@ -60,6 +60,18 @@ export function newRequestKey(prefix = 'create') {
   return `${prefix}-${random}`.replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 120)
 }
 
+// Request keys for one form. A key stands for one save, so the same content keeps its key on every
+// retry (the server returns the playlist it already stored), and edited content gets a new key
+// (otherwise the server would answer with the first version and the edit would be lost).
+export function createRequestKeys(prefix = 'create') {
+  const keys = new Map()
+  return (content) => {
+    const signature = JSON.stringify(content)
+    if (!keys.has(signature)) keys.set(signature, newRequestKey(prefix))
+    return keys.get(signature)
+  }
+}
+
 // A failure whose outcome is unknown: no HTTP answer (connection dropped, response lost), a
 // timeout or a server error. The write may have happened, so it must never be undone blindly.
 export const isUncertainFailure = (error) => error?.name !== 'AbortError' && (error?.status === undefined || error.status === 408 || error.status >= 500)
@@ -68,7 +80,7 @@ export const SAVE_UNCERTAIN_MESSAGE = 'Chưa xác nhận được playlist đã 
 
 // POST /playlists with { requestKey, songIds } is one idempotent operation on the server, so the
 // client never rolls a save back. When the outcome is unknown it sends the same request once
-// more: the server returns the playlist it stored and appends only the songs still missing.
+// more: the server returns the playlist it stored, or stores it now if the first try did not.
 export async function saveNewPlaylist(create, body, { retries = 1 } = {}) {
   for (let attempt = 0; ; attempt += 1) {
     try {

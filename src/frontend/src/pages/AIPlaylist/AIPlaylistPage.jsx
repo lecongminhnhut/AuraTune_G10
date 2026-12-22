@@ -7,7 +7,7 @@ import { usePlayer } from '../../context/PlayerContext.jsx'
 import { navigate } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { formatTime } from '../../utils/playback.js'
-import { newRequestKey } from '../../utils/playlistEditing.js'
+import { createRequestKeys } from '../../utils/playlistEditing.js'
 
 const examples = ['Nhạc nhẹ nhàng để học bài buổi tối', 'Năng lượng cho buổi chạy bộ sáng', 'Indie Việt cho chuyến đi xa', 'Lofi chill khi trời mưa']
 
@@ -21,6 +21,7 @@ export default function AIPlaylistPage() {
   const [noMatchReason, setNoMatchReason] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const [requestKeyFor] = useState(() => createRequestKeys('ai'))
 
   if (!store.currentUser) return <LoginRequired description="Đăng nhập để tạo và lưu playlist bằng AI." />
 
@@ -37,8 +38,7 @@ export default function AIPlaylistPage() {
         ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '',
         duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), cover: 'aurora',
       }))
-      // One request key per proposal: saving it again returns the playlist saved first.
-      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks, requestKey: newRequestKey('ai') })
+      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
       setStatus('ready')
     } catch (error) {
       setStatus(error.status === 503 ? 'unavailable' : 'error')
@@ -51,7 +51,9 @@ export default function AIPlaylistPage() {
     savingRef.current = true
     setSaving(true)
     try {
-      const id = await store.createPlaylist({ title: proposal.title, description: `Tạo bởi AI từ mô tả: “${prompt.trim()}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet', requestKey: proposal.requestKey })
+      // Saving the same proposal again returns the playlist saved first; an edited one is a new save.
+      const content = { title: proposal.title, description: `Tạo bởi AI từ mô tả: “${prompt.trim()}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet' }
+      const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content) })
       store.toast('Đã lưu playlist AI vào thư viện.')
       navigate(`/playlist/${id}`)
     } catch (error) { store.toast(error.message, 'error') } finally {

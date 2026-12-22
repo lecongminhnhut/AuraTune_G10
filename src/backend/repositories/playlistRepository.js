@@ -26,6 +26,14 @@ export const fromPlaylistRow = (row) => (row ? { ...row, id: String(row.id ?? ro
 // PostgREST reports an unknown column as PGRST204 (insert payload) or Postgres 42703.
 export const isMissingColumn = (error, column) => ['PGRST204', '42703'].includes(error?.code) && String(error?.message ?? '').includes(column);
 
+// A function is missing until its migration is applied and PostgREST reloads its schema.
+const isMissingFunction = (error) => ['PGRST202', '42883'].includes(error?.code);
+
+const newPlaylistRow = (userId, payload) => ({
+  user_id_creator: userId, name: payload.title.trim(), description: payload.description?.trim() || '', cover_url: payload.coverUrl || null,
+  cover_key: payload.cover || 'aurora', status: 'Private', is_official: false, is_collaborative: false,
+});
+
 const toColumns = (patch) => {
   const { title, ...rest } = patch;
   return title === undefined ? rest : { ...rest, name: title };
@@ -109,29 +117,52 @@ export function createPlaylistRepository(client = supabase) {
       if (error) throw error;
       return (data || []).map((row) => String(row.song_id));
     },
+    // The playlist a finished save stored under this key, or null. The key is only ever stored
+    // together with the complete playlist (see createWithSongs).
     async findByRequestKey(userId, requestKey) {
       const { data, error } = await requireDb().from('playlists').select(PLAYLIST_SELECT).eq('user_id_creator', userId).eq('client_request_key', requestKey).maybeSingle();
+      if (error && isMissingColumn(error, 'client_request_key')) return null; // before migration 021
       if (error) throw error;
       return fromPlaylistRow(data);
     },
-    // With `requestKey`, a repeated save of the same form returns the playlist created first
-    // (unique index of migration 021). Before that migration the column is missing, so the row is
-    // stored without it and the service's in-process guard is the only protection.
-    async create(userId, payload) {
-      const db = requireDb();
-      const row = { user_id_creator: userId, name: payload.title.trim(), description: payload.description?.trim() || '', cover_url: payload.coverUrl || null, cover_key: payload.cover || 'aurora', status: 'Private', is_official: false, is_collaborative: false };
-      if (payload.requestKey) {
-        const keyed = await db.from('playlists').insert({ ...row, client_request_key: payload.requestKey }).select(PLAYLIST_SELECT).single();
-        if (!keyed.error) return fromPlaylistRow(keyed.data);
-        if (keyed.error.code === '23505') {
-          const existing = await this.findByRequestKey(userId, payload.requestKey);
-          if (existing) return { ...existing, deduplicated: true };
-        }
-        if (!isMissingColumn(keyed.error, 'client_request_key')) throw keyed.error;
-      }
-      const { data, error } = await db.from('playlists').insert(row).select(PLAYLIST_SELECT).single();
+    // Stores a playlist, its songs and its request key in one transaction (migration 030). When the
+    // key belongs to a finished save, that playlist is returned with `deduplicated` and nothing is
+    // written. `songIds` must already be validated.
+    async createWithSongs(userId, payload, songIds = []) {
+      const row = newPlaylistRow(userId, payload);
+      const { data, error } = await requireDb().rpc('create_playlist_with_songs', {
+        p_user_id: userId, p_request_key: payload.requestKey ?? null, p_name: row.name, p_description: row.description,
+        p_cover_url: row.cover_url, p_cover_key: row.cover_key, p_song_ids: songIds.map(String),
+      });
+      if (error && isMissingFunction(error)) return this.createInSteps(userId, payload, songIds);
       if (error) throw error;
-      return fromPlaylistRow(data);
+      const saved = await this.findById(data?.id);
+      if (!saved) throw new Error('The saved playlist could not be read back.');
+      return data.created ? saved : { ...saved, deduplicated: true };
+    },
+    // Used until migration 030 is applied. The request key is written last, so here too a stored key
+    // means the songs were saved. A save that fails half way removes its own playlist, which no
+    // client has seen yet.
+    async createInSteps(userId, payload, songIds) {
+      const db = requireDb();
+      const finished = payload.requestKey ? await this.findByRequestKey(userId, payload.requestKey) : null;
+      if (finished) return { ...finished, deduplicated: true };
+      const { data, error } = await db.from('playlists').insert(newPlaylistRow(userId, payload)).select(PLAYLIST_SELECT).single();
+      if (error) throw error;
+      const saved = fromPlaylistRow(data);
+      try {
+        await this.appendSongs(saved.id, userId, songIds);
+        if (!payload.requestKey) return saved;
+        const keyed = await db.from('playlists').update({ client_request_key: payload.requestKey }).eq('playlist_id', saved.id);
+        if (keyed.error && !isMissingColumn(keyed.error, 'client_request_key')) throw keyed.error;
+        return saved;
+      } catch (failure) {
+        await this.delete(saved.id).catch((cleanup) => console.error('Unfinished playlist was not removed:', cleanup.message));
+        // Another request with the same key finished first: its playlist is the result.
+        const winner = failure.code === '23505' && payload.requestKey ? await this.findByRequestKey(userId, payload.requestKey) : null;
+        if (winner) return { ...winner, deduplicated: true };
+        throw failure;
+      }
     },
     async update(id, patch) {
       const { data, error } = await requireDb().from('playlists').update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq('playlist_id', id).select(PLAYLIST_SELECT).single();

@@ -8,7 +8,7 @@ import { AppStoreProvider } from '../../src/context/AppStore.jsx'
 import { PlayerContext } from '../../src/context/PlayerContext.jsx'
 import { playlistApi } from '../../src/services/playlistApi.js'
 import {
-  DUPLICATE_SONG_MESSAGE, createPendingGuard, describeAddResult, isUncertainFailure, mergeVisibleOrder, moveItem, newRequestKey, persistReorder, rankLocalSuggestions, saveNewPlaylist,
+  DUPLICATE_SONG_MESSAGE, createPendingGuard, createRequestKeys, describeAddResult, isUncertainFailure, mergeVisibleOrder, moveItem, newRequestKey, persistReorder, rankLocalSuggestions, saveNewPlaylist,
 } from '../../src/utils/playlistEditing.js'
 
 // Group 060 user-reported bugs: 13 (reorder inside a playlist), 15 (repeated saves create
@@ -111,6 +111,20 @@ describe('item 15: saving to a playlist several times', () => {
     assert.equal(describeAddResult({ added: 0, duplicates: 1 }), 'duplicate')
     assert.equal(describeAddResult({ added: 0 }), 'none')
     assert.equal(DUPLICATE_SONG_MESSAGE, 'Bài hát đã có trong playlist.')
+  })
+
+  test('retries of the same save share a request key; edited content is a new save', () => {
+    const keyFor = createRequestKeys('create')
+    const content = { title: 'Chill', description: '', cover: 'night', trackIds: ['1', '2'] }
+    const first = keyFor(content)
+    assert.match(first, /^create-[A-Za-z0-9:_-]{8,}$/)
+    assert.equal(keyFor({ ...content, trackIds: [...content.trackIds] }), first)
+    // Renaming, or changing or reordering songs after a failed save must not return the first version.
+    const edited = [{ ...content, title: 'Chill 2' }, { ...content, trackIds: ['2', '1'] }, { ...content, trackIds: ['1'] }].map(keyFor)
+    assert.equal(new Set([first, ...edited]).size, 4)
+    assert.equal(keyFor(content), first)
+    // Another form is another save even with the same content.
+    assert.notEqual(createRequestKeys('create')(content), first)
   })
 
   test('request keys are unique and accepted by the backend format', () => {
