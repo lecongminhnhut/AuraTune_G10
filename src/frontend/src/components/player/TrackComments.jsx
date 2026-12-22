@@ -21,6 +21,11 @@ export default function TrackComments({ track, onNavigateAway, active = true }) 
         canPost: Boolean(user && backendSession),
         posting: thread.posting,
         deletingId: thread.deletingId,
+        loadingRepliesId: thread.loadingRepliesId,
+        onLoadReplies: async (threadId) => {
+          const error = await thread.loadReplies(threadId)
+          if (error) store.toast(error, 'error')
+        },
         onSubmit: thread.post,
         onDelete: async (commentId) => {
           const error = await thread.remove(commentId)
