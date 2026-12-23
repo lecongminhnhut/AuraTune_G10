@@ -8,15 +8,12 @@ import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { genres } from '../../config/genres.js'
 import { Link, getQueryParam, useLocation } from '../../utils/navigation.jsx'
-import { chartGenreOptions, genreKey } from '../../utils/homeSections.js'
+import { catalogGenreId, listCatalogGenres } from '../../utils/catalogGenres.js'
 
 const UNCLASSIFIED = 'unclassified'
 const featuredGenres = new Set(genres.map(({ id }) => id))
-const genreAliases = new Map(genres.flatMap(({ id, name }) => [[genreKey(id), id], [genreKey(name), id]]))
-const normalizeGenre = (value) => {
-  const key = genreKey(value)
-  return genreAliases.get(key) ?? key
-}
+// Same genre rule as the "Tất cả thể loại" page, so every genre tile has its tracks here.
+const normalizeGenre = catalogGenreId
 const genreOf = (track) => normalizeGenre(track.genre) || UNCLASSIFIED
 
 export default function ExplorePage() {
@@ -26,13 +23,8 @@ export default function ExplorePage() {
   const genreId = normalizeGenre(getQueryParam(search, 'genre'))
   const catalogTracks = useMemo(() => store.allTracks.filter((track) => store.trackStatus(track.id) === 'active'), [store.allTracks, store.trackStatus])
   const options = useMemo(() => {
-    const present = new Set(catalogTracks.map(genreOf))
-    const chips = []
-    for (const { id, name } of chartGenreOptions(genres, catalogTracks)) {
-      const key = normalizeGenre(id)
-      if (key !== UNCLASSIFIED && present.delete(key)) chips.push({ id: key, name })
-    }
-    if (present.has(UNCLASSIFIED)) chips.push({ id: UNCLASSIFIED, name: 'Chưa phân loại' })
+    const chips = listCatalogGenres(catalogTracks).filter((item) => item.id !== UNCLASSIFIED).map(({ id, name }) => ({ id, name }))
+    if (catalogTracks.some((track) => genreOf(track) === UNCLASSIFIED)) chips.push({ id: UNCLASSIFIED, name: 'Chưa phân loại' })
     return chips
   }, [catalogTracks])
   const genre = options.find((item) => item.id === genreId) ?? genres.find((item) => item.id === genreId)
@@ -40,7 +32,7 @@ export default function ExplorePage() {
   const genreTracks = useMemo(() => catalogTracks.filter((track) => !genreId || genreOf(track) === genreId), [catalogTracks, genreId])
   const hasPlayable = genreTracks.some((track) => track.isPlayable)
   const picks = useMemo(() => genreTracks.filter(track => track.isPlayable && trackArtwork(track)).slice(0, 4), [genreTracks])
-  const play = (track) => player.playTrack(track, genreTracks)
+  const play = (track, options) => player.playTrack(track, genreTracks, null, options)
 
   return (
     <div className="pb-12">

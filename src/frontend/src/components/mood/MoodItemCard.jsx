@@ -7,13 +7,15 @@ import MediaCardInfo from '../common/MediaCardInfo.jsx';
 import { Link } from '../../utils/navigation.jsx';
 import { PlayerContext } from '../../context/PlayerContext.jsx';
 import { useStore } from '../../context/AppStore.jsx';
+import { cardTrackOf, isCardTrackCurrent, playCardTrackInBar, stopCardClick } from '../../utils/cardPlayback.js';
 
 /**
  * MoodItemCard (Feature 103 - T017, FR-007, SC-004)
  * Polymorphic card rendering Song or Playlist matching active mood/context.
  * Strictly 2 entity types: 'song' and 'playlist' (no albums, no artists).
  * 1-click interactions:
- *  - Song: calls player.playTrack() immediately
+ *  - Song card: plays the song and opens the full-screen player
+ *  - Song play button: plays (or pauses/resumes) the song in the bottom player and stays on the page
  *  - Playlist: navigates to /playlist/:id
  */
 export default function MoodItemCard({ item, onPlaySong }) {
@@ -32,30 +34,22 @@ export default function MoodItemCard({ item, onPlaySong }) {
   const isSong = type === 'song';
   const knownPlaylist = isSong ? null : store?.findPlaylistById?.(targetId);
   const knownTrack = isSong ? store?.findTrack?.(targetId) : null;
+  const isCurrent = isSong && isCardTrackCurrent(player, targetId);
+  const isActive = isCurrent && Boolean(player?.isPlaying);
 
-  const handlePlaySong = (e) => {
-    e?.preventDefault();
-    e?.stopPropagation();
-
+  const openSong = (e) => {
+    stopCardClick(e);
     if (onPlaySong) {
       onPlaySong(item);
       return;
     }
+    player?.playTrack?.(cardTrackOf(item, store?.findTrack));
+  };
 
-    const existingTrack = store?.findTrack?.(targetId);
-    const track = existingTrack || {
-      id: targetId,
-      title,
-      artist: subtitle,
-      artistId: extra?.artist_id,
-      duration: extra?.duration,
-      audioUrl: extra?.audio_url || `/api/v1/songs/${targetId}/stream`,
-      cover: image_url,
-    };
-
-    if (player?.playTrack) {
-      player.playTrack(track);
-    }
+  const playInBar = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    playCardTrackInBar(player, cardTrackOf(item, store?.findTrack));
   };
 
   const playlistUrl = `/playlist/${targetId}`;
@@ -74,28 +68,31 @@ export default function MoodItemCard({ item, onPlaySong }) {
 
         {/* Badge */}
         {badge && (
-          <div className="absolute left-2.5 top-2.5 z-10">
+          <div className="pointer-events-none absolute left-2.5 top-2.5 z-10">
             <span className="inline-flex items-center rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-zinc-100 backdrop-blur-md ring-1 ring-white/10">
               {badge}
             </span>
           </div>
         )}
 
-        <div className="absolute bottom-2 right-2 z-10 transition duration-200 [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:translate-y-0 [@media(hover:hover)]:group-focus-within:opacity-100">
+        {/* Hover action overlay */}
+        {/* z-10 keeps the button above the stretched song title; clicks elsewhere fall through to it. */}
+        <div className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${isCurrent ? 'opacity-100' : 'opacity-0'}`}>
           {isSong ? (
             <button
               type="button"
-              onClick={handlePlaySong}
-              aria-label={`Phát ngay bài hát ${title}`}
-              className="grid h-10 w-10 place-items-center rounded-full bg-sky-200 text-zinc-950 shadow-lg shadow-black/50 transition hover:bg-white active:scale-95"
+              onClick={playInBar}
+              aria-label={isActive ? `Tạm dừng bài hát ${title}` : `Phát ngay bài hát ${title}`}
+              title={isActive ? 'Tạm dừng' : 'Phát ở trình phát bên dưới'}
+              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-sky-400 text-zinc-950 shadow-lg shadow-sky-400/40 transition-transform duration-200 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95"
             >
-              <Icon name="play" size={22} className="ml-0.5" />
+              <Icon name={isActive ? 'pause' : 'play'} size={22} className={isActive ? '' : 'ml-0.5'} />
             </button>
           ) : (
             <Link
               to={playlistUrl}
               aria-label={`Mở danh sách phát ${title}`}
-              className="grid h-10 w-10 place-items-center rounded-full bg-white text-zinc-950 shadow-lg shadow-black/50 transition active:scale-95"
+              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg shadow-white/30 transition-transform duration-200 hover:scale-110 active:scale-95"
             >
               <Icon name="arrowRight" size={20} />
             </Link>
@@ -107,10 +104,11 @@ export default function MoodItemCard({ item, onPlaySong }) {
       <MediaCardInfo
         className="flex flex-1 flex-col justify-between"
         title={isSong ? (
+          // Stretched over the whole card (after:inset-0): clicking the cover or the title opens the song.
           <button
             type="button"
-            onClick={handlePlaySong}
-            className="block w-full text-left font-bold text-zinc-100 transition-colors hover:text-sky-300"
+            onClick={openSong}
+            className="block w-full text-left font-bold text-zinc-100 transition-colors hover:text-sky-300 focus-visible:outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-sky-300"
           >
             <span className="line-clamp-1 text-sm">{title}</span>
           </button>

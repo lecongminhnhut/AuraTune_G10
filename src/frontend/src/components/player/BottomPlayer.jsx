@@ -5,12 +5,18 @@ import PlaybackAlert from './PlaybackAlert.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
 
-export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onDownloadTrack, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
+export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
 
   return (
     <>
-    <CompactPlayer track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={player.nextTrack} />
+    {player.resumeBlocked && !fullScreenOpen && (
+      <button type="button" onClick={player.togglePlayback} title="Trình duyệt đã chặn tự động phát"
+        className="fixed bottom-36 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-violet-200 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-lg hover:bg-violet-100 md:bottom-40 lg:bottom-24">
+        <Icon name="play" size={16} /> Nghe tiếp
+      </button>
+    )}
+    <CompactPlayer onOpenQueue={onOpenQueue} queueOpen={queueOpen} track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={player.nextTrack} />
     <footer aria-label="Trình phát nhạc" className="aura-player-bar fixed inset-x-0 bottom-14 z-40 hidden h-[88px] border-t border-white/[0.08] px-3 sm:px-5 md:block lg:bottom-0">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1.2fr)_minmax(0,1fr)] md:gap-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -26,7 +32,6 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
             </div>
           </button>
           <button onClick={onToggleLike} aria-label={liked ? 'Bỏ thích bài hát' : 'Thích bài hát'} aria-pressed={liked} className={`ml-1 hidden transition sm:inline-flex ${liked ? 'text-violet-300' : 'text-zinc-500 hover:text-white'}`}><Icon name="heart" size={17} className={liked ? 'fill-current' : ''} /></button>
-          <button onClick={() => onDownloadTrack(track)} aria-label={`Tải xuống ${track.title}`} title="Tải xuống" className="hidden text-zinc-500 transition hover:text-violet-200 sm:inline-flex"><Icon name="download" size={16} /></button>
         </div>
 
         <div className="flex min-w-0 flex-col items-center justify-center gap-1.5">
@@ -48,7 +53,7 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
 
         <div className="flex items-center justify-end gap-2 text-zinc-400 sm:gap-3">
           <button onClick={onExpand} aria-label="Xem lời bài hát" className="hidden transition hover:text-violet-300 lg:inline-flex"><Icon name="lyrics" size={17} /></button>
-          <button onClick={onOpenQueue} aria-label="Danh sách chờ" aria-expanded={queueOpen} title="Danh sách chờ" className={`inline-flex transition hover:text-violet-300 ${queueOpen ? 'text-violet-300' : ''}`}><Icon name="queue" size={18} /></button>
+          <button type="button" aria-controls="playback-queue" onClick={onOpenQueue} aria-label="Danh sách chờ" aria-expanded={queueOpen} title="Danh sách chờ" className={`inline-flex transition hover:text-violet-300 ${queueOpen ? 'text-violet-300' : ''}`}><Icon name="queue" size={18} /></button>
                     <button onClick={() => player.setMuted(!muted)} aria-label={muted ? 'Bật tiếng' : 'Tắt tiếng'} aria-pressed={muted} className="hidden transition hover:text-white md:inline-flex">{muted || volume === 0 ? <VolumeX size={17} /> : <Icon name="volume" size={17} />}</button>
           <input aria-label="Âm lượng" type="range" min="0" max="100" value={muted ? 0 : volume} onChange={(event) => { player.setVolume(Number(event.target.value)); if (muted) player.setMuted(false) }} className="hidden h-1 w-16 cursor-pointer accent-violet-300 md:block xl:w-24" />
           <button onClick={onExpand} aria-label="Mở rộng trình phát" aria-expanded={fullScreenOpen} aria-controls="full-screen-player" title="Toàn màn hình" className="hidden rounded-md p-1.5 transition hover:bg-white/5 hover:text-white sm:inline-flex"><Maximize2 size={17} /></button>
@@ -63,7 +68,7 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
 }
 
 // Trình phát thu gọn cho điện thoại (dưới md): nằm ngay trên thanh điều hướng, chạm vào để mở trình phát toàn màn hình.
-function CompactPlayer({ track, isPlaying, isBuffering, error, onRetry, onExpand, fullScreenOpen, onTogglePlayback, onNext }) {
+function CompactPlayer({ onOpenQueue, queueOpen, track, isPlaying, isBuffering, error, onRetry, onExpand, fullScreenOpen, onTogglePlayback, onNext }) {
   return (
     <section aria-label="Trình phát thu gọn" className="aura-player-bar fixed inset-x-2 bottom-[60px] z-40 flex h-14 items-center gap-1 rounded-xl border border-white/[0.08] pl-2 pr-1 shadow-xl shadow-black/50 md:hidden">
       <button type="button" onClick={onExpand} aria-label={`Mở trình phát toàn màn hình: ${track.title}`} aria-expanded={fullScreenOpen} aria-controls="full-screen-player" className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
@@ -86,6 +91,9 @@ function CompactPlayer({ track, isPlaying, isBuffering, error, onRetry, onExpand
           {isBuffering ? <Loader2 size={22} className="animate-spin" aria-hidden="true" /> : <Icon name={isPlaying ? 'pause' : 'play'} size={24} />}
         </button>
       )}
+      <button type="button" onClick={onOpenQueue} aria-controls="playback-queue" aria-expanded={queueOpen} aria-label="Danh sách chờ" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-300 aria-expanded:bg-violet-300/15 aria-expanded:text-violet-300">
+        <Icon name="queue" size={20} />
+      </button>
       <button type="button" onClick={onNext} aria-label="Bài tiếp theo" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-300 transition hover:text-white active:scale-95">
         <Icon name="next" size={22} />
       </button>

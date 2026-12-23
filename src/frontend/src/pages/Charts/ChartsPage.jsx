@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import SongTable from '../../components/song/SongTable.jsx'
 import { PageHeader, chipClass } from '../../components/common/ui.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
@@ -6,13 +6,14 @@ import { toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSectionData from '../../hooks/useSectionData.js'
 import { fetchChartSongs } from '../../services/homeApi.js'
-import { genres } from '../../config/genres.js'
 import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
-import { CHART_LIMIT, CHART_PERIODS, DEFAULT_CHART_PERIOD, chartGenreOptions, parseChartPeriod, selectChartTracks } from '../../utils/homeSections.js'
+import { CHART_LIMIT, CHART_PERIODS, DEFAULT_CHART_PERIOD, chartGenreChips, parseChartPeriod, selectChartTracks } from '../../utils/homeSections.js'
 
-// Group 020 Charts (024): AuraTune's own plays in the selected period, top 20.
+// Group 020 Charts (024): AuraTune's own plays in the selected period, top 20. When nothing in
+// the period was played, the server ranks by all-time plays and the page says so.
 // The period and genre live in the address (?period=day&genre=…) so the page can be shared and
-// the Back button restores the previous filter.
+// the Back button restores the previous filter. Genre chips come from the chart API, so only
+// genres with tracks are offered.
 export default function ChartsPage() {
   const store = useStore()
   const player = usePlayer()
@@ -25,10 +26,15 @@ export default function ChartsPage() {
   const { rememberTracks, findTrack, isPlayable } = store
   useEffect(() => { if (chart.data?.items?.length) rememberTracks(chart.data.items) }, [chart.data, rememberTracks])
 
-  const ranked = useMemo(() => selectChartTracks(chart.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [chart.data, findTrack, isPlayable])
-  // The genre in the address stays selectable even before the catalog has loaded.
-  const genreOptions = useMemo(() => chartGenreOptions(genres, [...store.publicTracks, { genre }]), [store.publicTracks, genre])
-  const genreLabel = genreOptions.find((item) => item.id === genre)?.name ?? genre
+  const rankedBy = chart.data?.ranked_by === 'total' ? 'total' : 'period'
+  const ranked = useMemo(() => selectChartTracks(chart.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable, rankedBy }), [chart.data, findTrack, isPlayable, rankedBy])
+  // The last genre list stays on screen while another period or genre loads.
+  const [apiGenres, setApiGenres] = useState([])
+  useEffect(() => { if (Array.isArray(chart.data?.genres)) setApiGenres(chart.data.genres) }, [chart.data])
+  // The server answers with the genre id the address resolved to ("Soul-RnB" -> "rnb").
+  const selectedGenre = (chart.status === 'ready' && chart.data?.genre) || genre
+  const genreOptions = useMemo(() => chartGenreChips(apiGenres, selectedGenre), [apiGenres, selectedGenre])
+  const genreLabel = genreOptions.find((item) => item.id === selectedGenre)?.name ?? genre
 
   const setFilter = (next) => {
     const params = new URLSearchParams(search)
@@ -53,13 +59,14 @@ export default function ChartsPage() {
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-thin" role="tablist" aria-label="Lọc theo thể loại">
           <button type="button" role="tab" aria-selected={!genre} onClick={() => setFilter({ genre: '' })} className={chipClass(!genre)}>Tất cả</button>
-          {genreOptions.map((item) => <button key={item.id} type="button" role="tab" aria-selected={genre === item.id} onClick={() => setFilter({ genre: item.id })} className={chipClass(genre === item.id)}>{item.name}</button>)}
+          {genreOptions.map((item) => <button key={item.id} type="button" role="tab" aria-selected={selectedGenre === item.id} onClick={() => setFilter({ genre: item.id })} className={chipClass(selectedGenre === item.id)}>{item.name}</button>)}
         </div>
         <div aria-live="polite" aria-busy={chart.status === 'loading'}>
           {chart.status === 'loading' && <SectionSkeleton variant="rows" count={8} label="Đang tải bảng xếp hạng" />}
           {chart.status === 'error' && <SectionError message="Không tải được bảng xếp hạng." onRetry={chart.retry} />}
+          {chart.status === 'ready' && rankedBy === 'total' && ranked.length > 0 && <p className="mt-4 text-xs text-zinc-400">Chưa có lượt nghe nào {periodInfo.phrase}{genre ? ` cho ${genreLabel}` : ''}, nên bảng đang xếp theo tổng lượt nghe.</p>}
           {chart.status === 'ready' && (ranked.length
-            ? <div className="aura-chart-update"><SongTable songs={ranked} showPlays onPlayTrack={(track) => player.playTrack(track, ranked)} onDownloadTrack={player.downloadTrack} /></div>
+            ? <div className="aura-chart-update"><SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} /></div>
             : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
         </div>
       </div>

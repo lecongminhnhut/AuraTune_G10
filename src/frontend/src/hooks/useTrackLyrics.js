@@ -1,19 +1,32 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchSongLyrics, isCatalogSongId } from '../services/songApi.js'
+import { parseLrc } from '../utils/lrc.js'
 
 // The HTTP cache revalidates the catalog response each time the lyrics panel opens.
 
+// Lời có mốc thời gian còn ở dạng văn bản LRC ("[00:12.50] lời") được đọc ngay tại trình duyệt;
+// văn bản không có mốc nào được giữ nguyên làm lời thường.
+export const normalizeLyrics = ({ synced, plain }) => {
+  if (Array.isArray(synced) && synced.length) return { synced, plain: null }
+  const text = typeof plain === 'string' && plain.trim() ? plain : null
+  const parsed = text ? parseLrc(text) : []
+  return parsed.length ? { synced: parsed, plain: null } : { synced: [], plain: text }
+}
+
 export const localLyricsOf = (track) => {
+  const lrcText = typeof track?.lyrics === 'string' ? track.lyrics : null
   const synced = Array.isArray(track?.lyrics) && track.lyrics.length ? track.lyrics : null
-  const plain = typeof track?.plainLyrics === 'string' && track.plainLyrics.trim() ? track.plainLyrics : null
-  return synced || plain ? { synced: synced ?? [], plain } : null
+  const plain = typeof track?.plainLyrics === 'string' && track.plainLyrics.trim() ? track.plainLyrics : lrcText
+  const lyrics = normalizeLyrics({ synced, plain })
+  return lyrics.synced.length || lyrics.plain ? lyrics : null
 }
 
 // Returns { status: 'ready' | 'loading' | 'error', synced, plain, retry }.
 export function useTrackLyrics(track, { enabled = true, load = fetchSongLyrics } = {}) {
   const songId = track?.id != null ? String(track.id) : ''
   const remote = isCatalogSongId(songId)
-  const local = remote ? null : localLyricsOf(track)
+  // Giữ nguyên mảng dòng giữa các lần render để khung lời không tưởng là đã đổi bài.
+  const local = useMemo(() => (remote ? null : localLyricsOf(track)), [remote, track?.lyrics, track?.plainLyrics])
   const [state, setState] = useState({ songId: '', status: 'idle', lyrics: null })
   const [attempt, setAttempt] = useState(0)
 
@@ -22,8 +35,8 @@ export function useTrackLyrics(track, { enabled = true, load = fetchSongLyrics }
     const controller = new AbortController()
     setState({ songId, status: 'loading', lyrics: null })
     load(songId, { signal: controller.signal })
-      .then((lyrics) => {
-        if (!controller.signal.aborted) setState({ songId, status: 'ready', lyrics })
+      .then((response) => {
+        if (!controller.signal.aborted) setState({ songId, status: 'ready', lyrics: normalizeLyrics(response ?? {}) })
       })
       .catch((error) => {
         if (!controller.signal.aborted && error?.name !== 'AbortError') setState({ songId, status: 'error', lyrics: null })

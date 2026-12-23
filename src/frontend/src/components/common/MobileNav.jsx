@@ -26,12 +26,11 @@ export default function MobileNav({ onOpenChat, chatOpen }) {
           </Link>
         )
       })}
-      {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" className={itemClass(chatOpen)}>
+      {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" title="AuraTune AI Host" className={itemClass(chatOpen)}>
         <span className="relative">
           <Sparkles size={20} aria-hidden="true" className={chatOpen ? 'text-sky-300' : 'text-sky-300/80'} />
           <span className={`absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full ${aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
         </span>
-        AI Host
       </button>}
     </nav>
   )

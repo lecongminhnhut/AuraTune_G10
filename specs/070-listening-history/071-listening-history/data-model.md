@@ -1,11 +1,11 @@
 # Data Model: Listening History
 
 **Feature**: [071 Listening History](./spec.md)  
-**Status**: Logical model only. The repository does not confirm a production database or migration schema.
+**Status**: Implemented against Supabase/PostgreSQL; see migrations 007, 010, and 021.
 
 ## Persistence Decision
 
-No physical schema or migration is proposed. Database documentation mentions PostgreSQL-style tables but explicitly says the current database choice is unconfirmed; Firestore documentation is a template, not an approved design. Confirm the canonical store before implementation.
+The source of truth is `public.listening_history` in Supabase/PostgreSQL. `duration_listened` stores actual listening seconds and `event_id` stores an idempotency UUID unique per user.
 
 ## Logical Entities
 
@@ -15,19 +15,19 @@ One qualifying playback session belonging to one authenticated listener.
 
 | Attribute | Meaning / constraint |
 |---|---|
-| Event identity | Stable unique identity required for pagination and safe retry handling; exact representation is pending storage/API approval. |
+| Event identity | `history_id` is the database identity; `event_id` is a client UUID used to deduplicate retries per user. |
 | Owner | Authenticated user identity; required and derived from the authenticated session, never trusted from request input. |
 | Song identity | Stable catalog song identity; missing/deleted catalog behavior needs alignment with catalog policy. |
 | Played at | Timestamp for the qualifying event; stored and compared consistently in UTC, rendered in the listener's local timezone. |
 | Listened duration | Actual elapsed playback seconds needed by analytics; not present in the minimal historical FR-003 fields and must be confirmed against the 072 source requirement. |
-| Visibility/deletion state | Supports the agreed hidden/cleared behavior. Clearing history permanently excludes events from personal stats and recommendations; the precise physical deletion vs tombstone approach is unresolved. |
+| Visibility/deletion state | Events are physically deleted for single-entry removal and clear-all; removed events are excluded from later statistics and recommendation queries. |
 
 ## Qualification Rules
 
 - A session qualifies at 30 seconds of playback.
 - A track shorter than 30 seconds qualifies at >=90% completion.
 - Each qualifying replay is a distinct event.
-- A session must not produce multiple events as progress callbacks repeat. Retry idempotency depends on an approved event identity/contract.
+- A session must not produce multiple events as progress callbacks repeat. Record requests reuse `event_id` on retry; the database enforces uniqueness per user.
 - Events older than 365 days are purged.
 
 ## Relationships and Access
@@ -36,9 +36,7 @@ One qualifying playback session belonging to one authenticated listener.
 - A listener may read, paginate, replay from, or clear only their own history.
 - Hidden/cleared/expired events are excluded from analytics and recommendation inputs immediately after the defined state change.
 
-## Open Decisions
+## Operational Follow-up
 
-- Canonical database, physical field names, indexes, and retention job implementation.
-- Whether actual listened seconds are persisted per event or derived elsewhere; 072 analytics requires an accurate source.
-- Hard delete versus tombstone for clear-all, including how the recommendation pipeline observes the purge.
-- Cursor format, stable sort tie-breaker, and API contract.
+- Apply the migrations to the target Supabase project and confirm the daily `pg_cron` job. Reads and analytics independently exclude records older than 365 days if scheduled deletion is unavailable.
+- Acceptance and performance scenarios remain to be checked against a controlled database.

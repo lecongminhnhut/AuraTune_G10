@@ -12,7 +12,7 @@ export function createArtistRouter(repository = createArtistRepository(), follow
   router.put('/:id/follow', authenticateFollowToken, follow);
   router.delete('/:id/follow', authenticateFollowToken, follow);
   // Only public GET paths. Do not gate future personal follow DELETE by visibility.
-  router.get(['/:id', '/:id/songs', '/:id/albums', '/:id/playlists'], async (req, res, next) => {
+  router.get(['/:id', '/:id/songs', '/:id/albums', '/:id/playlists', '/:id/stats'], async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (!isArtistId(req.params.id)) return artistError(res, 400, 'VALIDATION_ERROR', 'Invalid Artist ID');
     try {
@@ -24,6 +24,16 @@ export function createArtistRouter(repository = createArtistRepository(), follow
     }
   });
   router.get('/:id', getArtistProfile);
+  // Public aggregate for the profile hero; only reached after the visibility gate above.
+  router.get('/:id/stats', async (req, res) => {
+    try {
+      if (Object.keys(req.query).length) return artistError(res, 400, 'VALIDATION_ERROR', 'Invalid request');
+      const followerCount = await repository.countFollowers(req.params.id);
+      return res.json({ success: true, message: 'Artist stats loaded', data: { followerCount }, error: null });
+    } catch {
+      return artistError(res, 500, 'INTERNAL_ERROR', 'Artist stats temporarily unavailable');
+    }
+  });
   for(const section of ['songs','albums','playlists'])router.get(`/:id/${section}`,async(req,res)=>{
     try {
       const keys = Object.keys(req.query);

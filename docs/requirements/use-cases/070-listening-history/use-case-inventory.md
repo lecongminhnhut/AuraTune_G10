@@ -52,7 +52,7 @@ Coverage is mapped to the requirements in the three linked `spec.md` files. Note
 | 072-FR-001 | Aggregate qualifying duration for 7-day, 30-day, and all-time windows. | UC-070-005 | Covered | |
 | 072-FR-002 | Rank top five artists by listening duration. | UC-070-005 | Covered | |
 | 072-FR-003 | Provide daily totals for the previous seven days. | UC-070-005 | Covered | |
-| 072-FR-004 | Exclude hidden history from statistics. | UC-070-005, UC-070-006 | Covered | |
+| 072-FR-004 | Exclude deleted or cleared history from statistics. | UC-070-005, UC-070-006 | Covered | |
 | 072-FR-005 | Restrict analytics to the authenticated history owner. | UC-070-005 | Covered | |
 | 072-FR-006 | Integrate analytics into History with load/manual refresh. | UC-070-005 | Covered | |
 | 072-FR-007 | Aggregate on the backend with a fixed seven-day trend window. | UC-070-005 | Covered | |
@@ -60,10 +60,10 @@ Coverage is mapped to the requirements in the three linked `spec.md` files. Note
 | 073-FR-001 | Rank top ten artists by duration, then play count. | UC-070-006 | Covered | Follow the explicit FR; the source conflict is recorded as resolved in the group README and UC. |
 | 073-FR-002 | Rank genres by qualifying play count, counting every associated genre. | UC-070-006 | Covered | |
 | 073-FR-003 | Provide 7-day, 30-day, and 365-day ranges. | UC-070-006 | Covered | |
-| 073-FR-004 | Immediately exclude hidden history from calculations. | UC-070-006 | Covered | |
+| 073-FR-004 | Exclude deleted or cleared history from calculations. | UC-070-006 | Covered | |
 | 073-FR-005 | Aggregate statistics on the backend. | UC-070-006 | Covered | |
 | 073-FR-006 | Integrate statistics into History. | UC-070-006 | Covered | |
-| 073-FR-007 | Show a “Not enough data yet” state. | UC-070-006 | Covered | |
+| 073-FR-007 | Show an empty state only when no qualifying events exist; do not impose a minimum count. | UC-070-006 | Covered | |
 | 073-FR-008 | Support responsive mobile and desktop layouts. | UC-070-006 | Covered | |
 | 073-FR-009 | Show top genres and group the rest as Other. | UC-070-006 | Covered | |
 | 073-FR-010 | Rank top ten tracks and allow immediate playback. | UC-070-006 | Covered | |

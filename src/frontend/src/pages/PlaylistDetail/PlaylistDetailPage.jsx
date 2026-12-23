@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
+import { Copy, Music2, Pause, Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
 import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
@@ -12,6 +12,9 @@ import { navigate, useLocation } from '../../utils/navigation.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 import { searchMetadata } from '../../services/searchApi.js'
 import { getDurationSeconds } from '../../utils/playback.js'
+import { getPersonalizedRecommendations } from '../../services/recommendationService.js'
+import { REORDER_CONFLICT_MESSAGE, REORDER_FAILED_MESSAGE, moveItem, persistReorder } from '../../utils/playlistEditing.js'
+import PlaylistSuggestions from './PlaylistSuggestions.jsx'
 
 export default function PlaylistDetailPage({ playlistId }) {
   const store = useStore()
@@ -29,10 +32,15 @@ export default function PlaylistDetailPage({ playlistId }) {
     cover: generatedTracks[0]?.cover || 'aurora', owner: 'AuraTune',
   } : null
   const [following, setFollowing] = useState(false)
+  const [savingPlaylist, setSavingPlaylist] = useState(false)
+  const savingPlaylistRef = useRef(false)
   const [addOpen, setAddOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
   const [remote, setRemote] = useState(null)
+  // Optimistic order shown while a drag or move is being saved; null shows the stored order.
+  const [orderOverride, setOrderOverride] = useState(null)
+  const [reordering, setReordering] = useState(false)
   const request = useRef(null)
   const backend = store.state.session?.source === 'backend'
   const viewer = store.currentUser?.id ?? null
@@ -70,7 +78,14 @@ export default function PlaylistDetailPage({ playlistId }) {
   // Library mutations such as editing the title refresh the detail view as well.
   const libraryUpdate = libraryPlaylist?.updatedAt
   useEffect(() => { if (libraryUpdate) loadDetail() }, [libraryUpdate, loadDetail])
-  const tracks = useMemo(() => store.getPlaylistTracks(playlist, { includeUnavailable: true }), [store, playlist])
+  const storedTracks = useMemo(() => store.getPlaylistTracks(playlist, { includeUnavailable: true }), [store, playlist])
+  const tracks = useMemo(() => {
+    if (!orderOverride || orderOverride.playlistId !== playlist?.id) return storedTracks
+    const byId = new Map(storedTracks.map((track) => [track.id, track]))
+    const ordered = orderOverride.ids.map((id) => byId.get(id)).filter(Boolean)
+    // Tracks that appeared meanwhile (polling) stay at the end until the save finishes.
+    return [...ordered, ...storedTracks.filter((track) => !orderOverride.ids.includes(track.id))]
+  }, [storedTracks, orderOverride, playlist?.id])
   const playableTracks = tracks.filter((track) => store.isPlayable(track.id))
 
   if (!playlist) {
@@ -86,6 +101,8 @@ export default function PlaylistDetailPage({ playlistId }) {
   const isGenerated = playlist.id === 'recommended'
   const isOwner = useRemote ? playlist.isOwner === true : Boolean(viewer && playlist.ownerId === viewer)
   const canEdit = isLiked || (useRemote ? playlist.canEdit === true : isOwner || playlist.collaborators?.includes(viewer))
+  const playlistIsPlaying = player.playlistId === playlist.id && player.isPlaying
+  const playlistShuffleActive = player.playlistId === playlist.id && player.shuffle
   const removeTrack = async (track) => {
     const removed = await store.removeTrackFromPlaylist(playlist.id, track.id)
     if (removed !== false) {
@@ -94,12 +111,25 @@ export default function PlaylistDetailPage({ playlistId }) {
     await loadDetail()
   }
 
+  // Drag and drop, arrow keys and the "…" menu all land here. The new order shows at once, is
+  // saved through PUT /playlists/:id/songs/order and is rolled back with a message if saving fails.
   const moveTrack = async (from, to) => {
-    const fromIndex = playlist.trackIds.indexOf(tracks[from]?.id)
-    const toIndex = playlist.trackIds.indexOf(tracks[to]?.id)
-    if (fromIndex < 0 || toIndex < 0) return
-    await store.moveTrackInPlaylist(playlist.id, fromIndex, toIndex, playlist)
-    await loadDetail()
+    if (reordering) return
+    const previous = tracks.map((track) => track.id)
+    const next = moveItem(previous, from, to)
+    if (next === previous) return
+    setReordering(true)
+    const saved = await persistReorder({
+      previous,
+      next,
+      apply: (ids) => setOrderOverride({ playlistId: playlist.id, ids }),
+      save: (ids) => store.reorderPlaylistTracks(playlist.id, ids),
+      onError: (error) => store.toast([409, 412].includes(error?.status) || error?.code === 'PLAYLIST_CHANGED' ? REORDER_CONFLICT_MESSAGE : REORDER_FAILED_MESSAGE, 'error'),
+    })
+    if (useRemote) await loadDetail()
+    setOrderOverride(null)
+    setReordering(false)
+    return saved
   }
 
   const deletePlaylist = async () => {
@@ -132,9 +162,9 @@ export default function PlaylistDetailPage({ playlistId }) {
 
       <section className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label="Phát playlist" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
-          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!playableTracks.length} aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
-          {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } }} disabled={following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
+          <button onClick={() => playlistIsPlaying ? player.togglePlayback() : player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label={playlistIsPlaying ? 'Tạm dừng playlist' : 'Phát playlist'} aria-pressed={playlistIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{playlistIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!playableTracks.length} aria-label="Phát ngẫu nhiên" aria-pressed={playlistShuffleActive} title="Phát ngẫu nhiên" className={`rounded-full p-2 transition disabled:opacity-40 ${playlistShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
+          {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } if (savingPlaylistRef.current || following || playlist.saved) return; savingPlaylistRef.current = true; setSavingPlaylist(true); try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } finally { savingPlaylistRef.current = false; setSavingPlaylist(false) } }} disabled={savingPlaylist || following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savingPlaylist ? 'Đang lưu…' : following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
           {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white"><Plus size={15} /> Thêm bài hát</button>}
           {isOwner && <button onClick={() => store.openEditPlaylist(playlist)} aria-label="Chỉnh sửa playlist" title="Chỉnh sửa" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Pencil size={18} /></button>}
           {isOwner && <button onClick={() => setCollabOpen(true)} aria-label="Quản lý cộng tác" title="Cộng tác" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Users size={19} /></button>}
@@ -146,20 +176,23 @@ export default function PlaylistDetailPage({ playlistId }) {
         {tracks.length ? (
           <SongTable
             songs={tracks}
-            onPlayTrack={(track) => player.playTrack(track, tracks, playlist.id)}
-            onDownloadTrack={player.downloadTrack}
+            onPlayTrack={(track, options) => player.playTrack(track, tracks, playlist.id, options)}
             onRemove={canEdit ? removeTrack : undefined}
             removeLabel={isLiked ? 'Bỏ thích' : 'Xóa khỏi playlist'}
             onMove={canEdit && !isLiked ? moveTrack : undefined}
+            reorderBusy={reordering}
           />
         ) : (
           <EmptyState title={isLiked ? 'Bạn chưa thích bài hát nào' : 'Playlist chưa có bài hát'} description={isLiked ? 'Thả tim một bài hát để lưu vào đây.' : 'Thêm bài hát từ tìm kiếm, album hoặc nút “Thêm bài hát”.'}>
             {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className={primaryButton}><Plus size={15} /> Thêm bài hát</button>}
           </EmptyState>
         )}
+        {canEdit && !isOwner && !isLiked && <CollaboratorSuggestions playlist={playlist} onChanged={loadDetail} />}
         {canEdit && !isLiked && tracks.length > 1 && <p className="mt-4 text-[11px] text-zinc-500">Mẹo: kéo biểu tượng ⋮⋮ để sắp xếp, hoặc dùng menu “…” để di chuyển lên/xuống.</p>}
         {playlist.official && <p className="mt-7 text-xs text-zinc-500">Cập nhật gần đây · {tracks.length} bài hát trong bản xem trước</p>}
       </section>
+
+      {isOwner && !isLiked && !isGenerated && <PlaylistSuggestions playlist={playlist} tracks={tracks} remote={useRemote} onAdded={loadDetail} />}
 
       {canEdit && addOpen && <AddSongsDialog playlist={playlist} onClose={() => setAddOpen(false)} onChanged={loadDetail} />}
       {isOwner && collabOpen && <CollaboratorsDialog playlist={playlist} onClose={() => setCollabOpen(false)} onChanged={loadDetail} />}
@@ -173,6 +206,40 @@ export default function PlaylistDetailPage({ playlistId }) {
       )}
     </div>
   )
+}
+
+function CollaboratorSuggestions({ playlist, onChanged }) {
+  const store = useStore()
+  const player = usePlayer()
+  const [suggestions, setSuggestions] = useState([])
+  const [pending, setPending] = useState(null)
+  useEffect(() => {
+    let active = true
+    const excluded = new Set(playlist.trackIds.map(String))
+    const fallback = () => (store.publicTracks || []).filter(track => !excluded.has(String(track.id))).slice(0, 8)
+    getPersonalizedRecommendations({ type: 'song', limit: 20 }).then(response => {
+      if (!active) return
+      const songs = (response?.data?.items || []).filter(item => item.type === 'song')
+        .map(item => store.findTrack(String(item.target_id ?? item.id)))
+        .filter(track => track && !excluded.has(String(track.id)) && store.isPlayable(track.id))
+      setSuggestions(songs.length ? songs.slice(0, 8) : fallback())
+    }).catch(() => { if (active) setSuggestions(fallback()) })
+    return () => { active = false }
+  }, [playlist.id, playlist.trackIds.join(','), store.publicTracks, store.findTrack, store.isPlayable])
+
+  if (!suggestions.length) return null
+  return <section className="mt-10">
+    <h2 className="flex items-center gap-2 text-lg font-bold text-white"><Music2 size={18} className="text-violet-200" /> Gợi ý bài hát để thêm</h2>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      {suggestions.map(track => <div key={track.id} className="group flex min-w-0 items-center gap-3 rounded-lg py-2 transition-[box-shadow,background-color] hover:bg-white/[0.025] hover:shadow-[0_0_0_8px_rgba(255,255,255,0.025)]">
+        <button type="button" onClick={() => player.playTrack(track)} aria-label={`Phát ${track.title}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+          <TrackCover track={track} className="h-10 w-10 shrink-0 rounded-md" />
+          <span className="min-w-0"><span className="block truncate text-sm font-medium text-white">{track.title}</span><span className="mt-0.5 block truncate text-xs text-zinc-500">{track.artist}</span></span>
+        </button>
+        <button type="button" disabled={pending === track.id} aria-label={`Thêm ${track.title} vào playlist`} title="Thêm vào playlist" onClick={async () => { setPending(track.id); try { const added = await store.addTrackToPlaylist(playlist.id, track.id); if (added) { setSuggestions(items => items.filter(item => item.id !== track.id)); await onChanged() } } finally { setPending(null) } }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-400 transition hover:bg-violet-300/10 hover:text-violet-200 disabled:opacity-50"><Plus size={18} /></button>
+      </div>)}
+    </div>
+  </section>
 }
 
 // Backend playlists only accept songs from the Supabase catalog, so in a backend session the
@@ -205,11 +272,23 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
   const results = backend
     ? (query.trim().length < 2 ? recentCatalog : catalog.tracks)
     : store.publicTracks.filter((track) => !needle || normalizeText(`${track.title} ${track.artist} ${track.album}`).includes(needle)).slice(0, 30)
+  // Buttons stay disabled while their request runs, so a double click adds the song once.
+  const [pending, setPending] = useState(() => new Set())
+  const [addedIds, setAddedIds] = useState(() => new Set())
   const add = async (track) => {
-    if (backend) store.rememberTracks([track])
-    const success = await store.addTrackToPlaylist(playlist.id, track.id)
-    if (success) store.toast(`Đã thêm “${track.title}” vào playlist.`)
-    await onChanged()
+    if (pending.has(track.id)) return
+    setPending((current) => new Set(current).add(track.id))
+    try {
+      if (backend) store.rememberTracks([track])
+      const success = await store.addTrackToPlaylist(playlist.id, track.id)
+      if (success) {
+        store.toast(`Đã thêm “${track.title}” vào playlist.`)
+        setAddedIds((current) => new Set(current).add(track.id))
+      }
+      await onChanged()
+    } finally {
+      setPending((current) => { const next = new Set(current); next.delete(track.id); return next })
+    }
   }
 
   return (
@@ -220,12 +299,13 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
       </label>
       <div className="mt-3 max-h-[50dvh] space-y-1 overflow-y-auto scrollbar-thin">
         {results.map((track) => {
-          const added = playlist.trackIds.includes(track.id)
+          const added = playlist.trackIds.includes(track.id) || addedIds.has(track.id)
+          const busy = pending.has(track.id)
           return (
             <div key={track.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-white/[0.05]">
               <TrackCover track={track} className="h-10 w-10 shrink-0 rounded-md" />
               <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-medium text-white">{track.title}</p><p className="truncate text-[11px] text-zinc-500">{track.artist}</p></div>
-              <button type="button" disabled={added} onClick={() => add(track)} className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-white/50 disabled:border-transparent disabled:text-violet-300">{added ? 'Đã thêm' : 'Thêm'}</button>
+              <button type="button" disabled={added || busy} aria-busy={busy || undefined} onClick={() => add(track)} className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-white/50 disabled:border-transparent disabled:text-violet-300">{busy ? 'Đang thêm…' : added ? 'Đã thêm' : 'Thêm'}</button>
             </div>
           )
         })}
@@ -239,32 +319,48 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
 
 function CollaboratorsDialog({ playlist, onClose, onChanged }) {
   const store = useStore()
-  const [email, setEmail] = useState('')
   const [error, setError] = useState('')
+  const [inviteLink, setInviteLink] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [sendingInvite, setSendingInvite] = useState(false)
+  const [creatingLink, setCreatingLink] = useState(false)
   const [collaborationEnabled, setCollaborationEnabled] = useState(Boolean(playlist.isCollaborative))
   const [updatingCollaboration, setUpdatingCollaboration] = useState(false)
-  const current = playlist
-  useEffect(() => setCollaborationEnabled(Boolean(current.isCollaborative)), [current.isCollaborative])
-  const collaborators = current.collaboratorDetails?.length
-    ? current.collaboratorDetails
-    : (current.collaborators ?? []).map((id) => store.state.users.find((user) => user.id === id)).filter(Boolean)
+  useEffect(() => setCollaborationEnabled(Boolean(playlist.isCollaborative)), [playlist.isCollaborative])
 
-  const invite = async (event) => {
-    event.preventDefault()
-    const result = await store.addCollaborator(playlist.id, email)
-    if (!result.ok) { setError(result.error); return }
-    store.toast(`${result.user.displayName} có thể cùng chỉnh sửa playlist này.`)
-    setEmail('')
+  const collaborators = playlist.collaboratorDetails?.length
+    ? playlist.collaboratorDetails
+    : (playlist.collaborators ?? []).map((id) => store.state.users.find((user) => user.id === id)).filter(Boolean)
+
+  const createInviteLink = async () => {
     setError('')
-    await onChanged()
+    setCreatingLink(true)
+    try {
+      const { token } = await playlistApi.createInviteLink(playlist.id)
+      setInviteLink(`${window.location.origin}/playlist-invitations?token=${encodeURIComponent(token)}`)
+    } catch (linkError) {
+      setError(linkError.message || 'Không tạo được liên kết mời.')
+    } finally {
+      setCreatingLink(false)
+    }
+  }
+
+  const copyInviteLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+      store.toast('Đã sao chép liên kết mời.')
+    } catch {
+      setError('Không sao chép được liên kết. Hãy chọn và sao chép nội dung bên dưới.')
+    }
   }
 
   return (
-    <Modal title="Playlist cộng tác" description="Người được mời có thể thêm, xóa và sắp xếp bài hát cùng bạn." onClose={onClose} labelledBy="collab-title">
+    <Modal title="Cộng tác playlist" description="Mời mọi người cùng thêm, xóa và sắp xếp bài hát trong playlist." onClose={onClose} labelledBy="collab-title">
       <label className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-200">
         Cho phép cộng tác
         <input type="checkbox" checked={collaborationEnabled} disabled={updatingCollaboration} onChange={async (event) => {
           const enabled = event.target.checked
+          if (!enabled && !window.confirm('Tắt cộng tác sẽ gỡ quyền truy cập của tất cả cộng tác viên khỏi playlist này. Bạn có muốn tiếp tục không?')) return
           setCollaborationEnabled(enabled)
           setUpdatingCollaboration(true)
           try { await store.updatePlaylist(playlist.id, { isCollaborative: enabled }); await onChanged() }
@@ -272,15 +368,29 @@ function CollaboratorsDialog({ playlist, onClose, onChanged }) {
           finally { setUpdatingCollaboration(false) }
         }} className="h-4 w-4 accent-violet-300 disabled:opacity-60" />
       </label>
-      <form onSubmit={invite} className="mt-4">
-        <label className="block text-xs font-semibold text-zinc-200">Mời bằng email
-          <div className="flex gap-2">
-            <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setError('') }} placeholder="minhanh@example.com" className={inputClass} />
-            <button type="submit" disabled={!email.trim()} className={`${primaryButton} mt-2 h-11`}>Mời</button>
-          </div>
-        </label>
-        {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
+      <form className="mt-3 flex gap-2" onSubmit={async (event) => {
+        event.preventDefault()
+        setError('')
+        setSendingInvite(true)
+        try {
+          const invited = await playlistApi.invite(playlist.id, inviteEmail)
+          setInviteEmail('')
+          store.toast(`Đã gửi lời mời cho ${invited.displayName || invited.email}.`)
+        } catch (inviteError) { setError(inviteError.message || 'Không gửi được lời mời.') }
+        finally { setSendingInvite(false) }
+      }}>
+        <input type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="Email tài khoản AuraTune" aria-label="Email người được mời" disabled={!collaborationEnabled || sendingInvite} className={`${inputClass} min-w-0 flex-1`} />
+        <button type="submit" disabled={!collaborationEnabled || sendingInvite} className={secondaryButton}>{sendingInvite ? 'Đang gửi…' : 'Mời'}</button>
       </form>
+      <div className="mt-3">
+        <button type="button" disabled={!collaborationEnabled || creatingLink} className={secondaryButton} onClick={createInviteLink}>{creatingLink ? 'Đang tạo liên kết…' : 'Tạo liên kết mời'}</button>
+        {inviteLink && <div className="mt-2 flex min-w-0 items-center gap-2">
+          <input readOnly value={inviteLink} aria-label="Liên kết mời cộng tác" className={`${inputClass} min-w-0 flex-1 text-xs`} />
+          <button type="button" onClick={copyInviteLink} aria-label="Sao chép liên kết mời" title="Sao chép liên kết" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/15 text-zinc-300 transition hover:border-violet-300/50 hover:text-white"><Copy size={16} /></button>
+        </div>}
+        {inviteLink && <p className="mt-1 text-[11px] text-zinc-500">Liên kết có hiệu lực trong 7 ngày.</p>}
+        {error && <p role="alert" className="mt-2 break-words text-xs text-rose-300">{error}</p>}
+      </div>
       <div className="mt-5 space-y-1.5">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Cộng tác viên</p>
         {collaborators.length ? collaborators.map((user) => (
@@ -289,7 +399,7 @@ function CollaboratorsDialog({ playlist, onClose, onChanged }) {
             <div className="min-w-0 flex-1"><p className="truncate text-[13px] text-white">{user.displayName || user.display_name}</p><p className="truncate text-[11px] text-zinc-500">{user.email}</p></div>
             <button type="button" onClick={async () => { const result = await store.removeCollaborator(playlist.id, user.id); if (result !== false) { store.toast(`Đã gỡ ${user.display_name || user.displayName} khỏi playlist.`); await onChanged() } }} aria-label={`Gỡ ${user.display_name || user.displayName}`} className="rounded p-1 text-zinc-500 hover:text-rose-300"><X size={15} /></button>
           </div>
-        )) : <p className="text-xs text-zinc-500">Chưa có ai. Thử mời minhanh@example.com hoặc linh@example.com.</p>}
+        )) : <p className="text-xs text-zinc-500">Chưa có cộng tác viên.</p>}
       </div>
     </Modal>
   )

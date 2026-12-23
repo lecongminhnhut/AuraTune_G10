@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BarChart3, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
+import { BarChart3, Bell, ChartNoAxesColumn, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
+import UserAvatar from './UserAvatar.jsx'
 import SemanticSearch from '../search/SemanticSearch.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { Link, navigate } from '../../utils/navigation.jsx'
 import { VisualSettingsButton } from '../visuals/VisualSettings.jsx'
+import { playlistApi } from '../../services/playlistApi.js'
 
 const roleLabel = { user: 'Người nghe', artist: 'Nghệ sĩ', admin: 'Quản trị viên' }
 
-export default function TopBar({ onOpenChat, chatOpen, onPlayTrack, onPlayPlaylist }) {
+export default function TopBar({ sidebarToggle, onOpenChat, chatOpen, onPlayTrack, onPlayPlaylist }) {
   const store = useStore()
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -18,6 +20,7 @@ export default function TopBar({ onOpenChat, chatOpen, onPlayTrack, onPlayPlayli
     <header className="aura-topbar sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3.5 sm:h-[80px] sm:flex-nowrap sm:gap-4 sm:px-6">
       <Link to="/" aria-label="AuraTune — Trang chủ" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:hidden"><Logo variant="compact" decorative /></Link>
       <div className="hidden items-center gap-2 lg:flex">
+        {sidebarToggle}
         <button aria-label="Quay lại" onClick={() => window.history.back()} className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-zinc-300 transition hover:bg-black/70 hover:text-white"><Icon name="arrowLeft" size={18} /></button>
         <button aria-label="Tiến tới" onClick={() => window.history.forward()} className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-zinc-300 transition hover:bg-black/70 hover:text-white"><Icon name="arrowRight" size={18} /></button>
       </div>
@@ -28,8 +31,8 @@ export default function TopBar({ onOpenChat, chatOpen, onPlayTrack, onPlayPlayli
 
       <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
         <button type="button" onClick={() => setSearchOpen(true)} aria-label="Mở tìm kiếm" aria-expanded={searchOpen} className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-zinc-200 transition hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 md:hidden"><Search size={18} aria-hidden="true" /></button>
-        {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" className="flex h-9 items-center gap-2 rounded-full border border-sky-300/20 bg-gradient-to-r from-sky-300/10 to-violet-300/10 px-3 text-xs font-semibold text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
-          <Sparkles size={16} aria-hidden="true" /> <span>AI Host</span><span className={`h-1.5 w-1.5 rounded-full ${store.aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+        {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" title="AuraTune AI Host" className="relative grid h-9 w-9 place-items-center rounded-full border border-sky-300/20 bg-gradient-to-r from-sky-300/10 to-violet-300/10 text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
+          <Sparkles size={16} aria-hidden="true" /><span aria-hidden="true" className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${store.aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
         </button>}
         <VisualSettingsButton />
         {store.currentUser ? <UserMenu /> : (
@@ -64,6 +67,7 @@ function UserMenu() {
   const store = useStore()
   const user = store.currentUser
   const [open, setOpen] = useState(false)
+  const [invitations, setInvitations] = useState([])
   const ref = useRef(null)
 
   useEffect(() => {
@@ -75,12 +79,19 @@ function UserMenu() {
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', onKey) }
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    playlistApi.invitations().then(setInvitations).catch(() => setInvitations([]))
+  }, [open])
+
   const links = [
+    { label: 'Thông báo', icon: Bell, href: '/notifications', badge: invitations.length },
     { label: 'Thư viện', icon: Library, href: '/library' },
     { label: 'Bài hát đã thích', icon: Heart, href: '/playlist/liked' },
     { label: 'Nghệ sĩ đang theo dõi', icon: Users, href: '/following' },
     { label: 'Lịch sử & thống kê', icon: BarChart3, href: '/history' },
     { label: 'Cài đặt tài khoản', icon: Settings, href: '/settings/account' },
+    user.role === 'artist' && { label: 'Bảng điều khiển nghệ sĩ', icon: ChartNoAxesColumn, href: '/studio/dashboard' },
     user.role === 'artist' && { label: 'Artist Studio', icon: Mic2, href: '/studio' },
     user.role === 'admin' && { label: 'Quản trị', icon: LayoutDashboard, href: '/admin' },
   ].filter(Boolean)
@@ -94,8 +105,13 @@ function UserMenu() {
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} aria-label={`Tài khoản: ${user.displayName}`} className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-violet-300 to-sky-300 text-sm font-bold text-zinc-950 ring-2 ring-transparent transition hover:ring-white/30">
-        {user.displayName.slice(0, 1).toUpperCase()}
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-haspopup="menu" aria-expanded={open} aria-label={`Tài khoản: ${user.displayName}`} className="grid h-9 w-9 place-items-center overflow-hidden rounded-full ring-2 ring-transparent transition hover:ring-white/30">
+        <UserAvatar
+          name={user.displayName}
+          avatarUrl={user.avatarUrl}
+          className="h-9 w-9 rounded-full"
+          fallbackClassName="bg-gradient-to-br from-violet-300 to-sky-300 text-sm text-zinc-950"
+        />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-white/10 bg-[#1c1c22] p-1.5 shadow-2xl shadow-black/60">
@@ -105,8 +121,8 @@ function UserMenu() {
             <span className="mt-2 inline-flex rounded-full bg-violet-300/10 px-2 py-0.5 text-[10px] font-semibold text-violet-200">{roleLabel[user.role]}</span>
           </div>
           <div className="py-1">
-            {links.map(({ label, icon: IconComponent, href }) => (
-              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={15} className="text-zinc-400" /> {label}</Link>
+            {links.map(({ label, icon: IconComponent, href, badge }) => (
+              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={15} className="text-zinc-400" /> <span className="flex-1">{label}</span>{badge > 0 && <span className="rounded-full bg-violet-400 px-1.5 text-[10px] font-bold text-zinc-950">{badge}</span>}</Link>
             ))}
           </div>
           <button type="button" role="menuitem" onClick={logout} className="flex w-full items-center gap-3 rounded-lg border-t border-white/[0.06] px-3 py-2.5 text-left text-[13px] text-rose-200 transition hover:bg-white/[0.08]"><LogOut size={15} /> Đăng xuất</button>

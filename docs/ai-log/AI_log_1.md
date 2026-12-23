@@ -70,6 +70,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 64  | 2026-12-20 | Triển khai nền 3D và hiệu ứng tương tác cho AuraTune                                                                                      | 01–04, 06, 08–09                                  |
 | 65  | 2026-12-20 | Chuẩn hóa ảnh bìa và thẻ thể loại                                                                                                         | 02–04, 06, 08–10                                  |
 | 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                  |
+| 67  | 2026-12-23 | Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119                                                                                       | 02, 04, 06–07, 09                                 |
 
 ---
 
@@ -8261,3 +8262,67 @@ Yêu cầu kỹ thuật:
 - [x] Kiểm tra logo trên Chromium desktop và mobile mô phỏng. Giả lập mất WebGL rồi khôi phục. Nhạc tiếp tục phát khi mở Khám phá từ Trang chủ trên desktop. Ở chế độ Thấp, phép đo ngắn trên Chrome với GPU Intel Iris Xe ghi khoảng 60 fps ở khung mobile mô phỏng khi bật và khi dừng logo.
 - [x] Build Vite thành công. 270 ca frontend và 13 ca Playwright đạt, gồm ca hàng đợi sau khi sửa menu. Vite cảnh báo hai gói JavaScript vượt 500 kB sau khi thu gọn mã. [Bộ kiểm thử trình duyệt](../../src/frontend/e2e/qa-regressions.spec.js)
 - [ ] Ca playlist với hai tài khoản được bỏ qua do thiếu cấu hình QA cho API thật.
+
+---
+
+## Mục 67: Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119
+
+| Trường                   | Nội dung                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-23                                                                                                             |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                      |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 04 – Music Player, 06 – Playlist Management, 07 – Listening History, 09 – Artist Profile & Studio |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                             |
+| Mục đích                 | Tái hiện các lỗi trên năm nhánh PR, sửa những ca còn lỗi và kiểm tra dữ liệu trước khi đẩy bản sửa.                    |
+
+### Prompt đã dùng
+
+```text
+Sửa các lỗi còn lại trên 5 PR của repo lecongminhnhut/AuraTune_G10.
+
+Fetch main và HEAD mới nhất của từng PR. Dùng worktree riêng cho từng nhánh để tách phần sửa khỏi nhánh fix-user-bugs của PR #120. Nếu commit mới đã xử lý một lỗi bên dưới, chạy lại ca tái hiện trước khi quyết định sửa tiếp.
+
+- #100 · fix/070
+  Sửa migration 022_public_play_count_events.sql. Lượt nghe ghi sau bước backfill và trước khi gắn trigger hiện bị bỏ sót. Khóa ghi vào listening_history trước khi backfill và giữ khóa đến khi gắn trigger xong trong cùng transaction. Test bằng hai kết nối PostgreSQL với hai lượt cũ và một lượt ghi trong lúc migrate. Bảng sự kiện cuối cùng phải có đủ ba lượt. Với DB đã chạy 022, chuẩn bị bước bù các event còn trong lịch sử, chạy lặp an toàn và tương thích với listener_id của 025.
+
+- #114 · claude/fix-charts-genres-8e9be2
+  Dùng chung bản sửa migration 022 từ #100. Giữ bộ lọc thể loại và cách xếp hạng của PR này khi ghép với bảng xếp hạng nghệ sĩ của #100. Chạy lại ca 50.001 và 50.000 lượt qua cả RPC lẫn nhánh dự phòng khi RPC chưa có.
+
+- #117 · fix/playlist-reorder-dedupe-suggestions
+  Sửa createInSteps trong playlistRepository.js. Ca lỗi là DB đã commit requestKey, phản hồi bị mất, lần thử lại trả playlist thành công rồi catch của lần đầu xóa playlist. Ưu tiên dùng giao dịch của RPC trong migration 030 và trả 503 trước khi ghi nếu RPC chưa sẵn sàng. Test mất phản hồi sau commit rồi gửi lại cùng requestKey. Hai lần gọi phải dẫn tới cùng một playlist và các bài trong đó vẫn còn. Khi xử lý conflict ở SongTable.jsx, giữ kéo thả của #117 và phần gỡ nút tải xuống đã merge từ #121.
+
+- #118 · feat/artist-page-dashboard
+  Dùng chung bản sửa 022 và ghi rõ dashboard cần bộ đếm 029 của #119 khi triển khai. Test qua API với một bài mới có một lượt nghe trong 7 ngày. Kết quả phải là windowPlays = 1 và totalPlays = 1.
+
+- #119 · fix/playback-resume-total-plays
+  Dùng chung bản sửa 022 và kiểm tra cả chuỗi 022 → 029. Hai lượt có sẵn và một lượt ghi trong lúc chạy 022 phải cho total_plays = 3. Chạy lại migration, gửi lại cùng event và xóa lịch sử cá nhân để xác nhận tổng vẫn là 3.
+
+Chạy regression bằng dữ liệu cục bộ. Sau khi test đạt, commit và push vào đúng nhánh PR đang mở. Kiểm tra CI rồi báo lại link PR, commit SHA, kết quả test và thứ tự áp dụng migration để tôi review lại.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex lấy `main` tại `0f58c94` và đối chiếu HEAD của từng PR. Mỗi nhánh có một worktree riêng. Ca đếm lượt của #114 đã qua trên HEAD ban đầu, cả khi có RPC lẫn khi phải đọc từng trang.
+- Trên bản cũ của 022, lượt ghi giữa backfill và lúc gắn trigger bị thiếu trong bảng sự kiện. Ở #117, lần gửi lại đã đọc được playlist trước khi lần gọi đầu xóa nó. Dashboard #118 trả tổng lượt nghe bằng 0 cho bài mới có một lượt trong kỳ khi DB chưa chạy 029.
+- Sau khi chạy kiểm thử cục bộ, Codex đẩy các commit lên năm nhánh PR đang mở. #114 ghép #100 để giữ cả bảng bài hát theo thể loại và bảng nghệ sĩ.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                               | Quyết định                       | Lý do                                                                                                                                                                                           |
+| ---------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `022_public_play_count_events.sql` | Chỉnh sửa                        | Giữ khóa `SHARE ROW EXCLUSIVE` trên `listening_history` từ trước bước backfill đến lúc commit transaction gắn trigger. Dùng cùng bản 022 cho #100, #114, #118 và #119.                          |
+| Event thiếu trên DB đã chạy 022 cũ | Bổ sung bước bù                  | Chạy `recover_public_play_events.sql` để chép event còn trong lịch sử. Script bỏ qua `event_id` đã có và điền `listener_id` nếu 025 đã thêm cột.                                                |
+| Bảng xếp hạng của #114             | Ghép với #100                    | Giữ bộ lọc thể loại, xếp theo lượt nghe trong kỳ và dùng tổng lượt nghe để phân hạng khi bằng nhau. Bản ghép cũng có bảng nghệ sĩ và số người nghe duy nhất của #100.                           |
+| Lưu playlist ở #117                | Dùng RPC 030, bỏ `createInSteps` | RPC ghi playlist, bài hát và `requestKey` trong cùng transaction. Gặp RPC chưa sẵn sàng thì trả `503` trước khi ghi.                                                                            |
+| `SongTable.jsx` ở #117             | Xử lý xung đột khi ghép `main`   | Giữ kéo thả và sắp xếp bằng bàn phím của #117, đồng thời áp dụng phần gỡ mục tải xuống từ #121.                                                                                                 |
+| Migration lượt nghe và dashboard   | Ghi thứ tự triển khai            | Áp dụng `021_listening_history_event_idempotency.sql`, 022, 023, 024, 025, 027, 028 rồi 029. Với DB đã chạy 022 cũ, chèn bước bù sau 025 và trước 029. Dashboard #118 dùng bộ đếm 029 của #119. |
+| Migration lưu playlist             | Áp dụng trước backend #117       | Chạy `008_playlist_schema_alignment.sql` và `016_playlist_rpc_text_ids.sql`, sau đó đến `021_playlist_idempotent_saves.sql` và `030_playlist_save_with_songs.sql`.                              |
+
+### Cách kiểm chứng
+
+- [x] #100 dùng hai kết nối PostgreSQL với hai lượt có sẵn. Ở bản sửa, lượt thứ ba chờ khóa rồi được trigger ghi nhận, đủ ba sự kiện. Chạy bước bù hai lần trên từng DB thử nghiệm trước và sau 025 đều khôi phục đủ ba event. [PR #100](https://github.com/lecongminhnhut/AuraTune_G10/pull/100) · [dd74be142f86](https://github.com/lecongminhnhut/AuraTune_G10/commit/dd74be142f86e7fcdf0e05dcf5006700e7e1ca47) · [CI #100](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51334996469)
+- [x] #114 trả đúng 50.001 và 50.000 lượt cho hai bài khi gọi RPC và khi bỏ các hàm đếm để chạy nhánh dự phòng. Kiểm tra bộ lọc thể loại và thứ tự bài hát. Đối chiếu số lượt nghe và số người nghe trên bảng nghệ sĩ. Bản ghép qua 58 ca backend cục bộ. [PR #114](https://github.com/lecongminhnhut/AuraTune_G10/pull/114) · [ba4fc6d36a05](https://github.com/lecongminhnhut/AuraTune_G10/commit/ba4fc6d36a0551e12c6d8fb61c5a16dba7cdf907) · [CI #114](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51335557876)
+- [x] #117 giả lập mất phản hồi sau khi RPC commit. Lần gửi lại cùng `requestKey` trả cùng ID và playlist vẫn có đủ hai bài. Ca thiếu RPC trả `503` và hai bảng `playlists`, `playlist_songs` vẫn trống. Chromium kiểm tra kéo thả, phím mũi tên và menu bài hát sau khi ghép. [PR #117](https://github.com/lecongminhnhut/AuraTune_G10/pull/117) · [2b621d86d6b0](https://github.com/lecongminhnhut/AuraTune_G10/commit/2b621d86d6b03b77bebac9301565eb3aee1738a7) · [CI #117](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51334836919)
+- [x] #118 gọi `GET /studio/me/dashboard?days=7` với một bài mới có một lượt nghe. API trả `windowPlays = 1` và `totalPlays = 1` sau khi áp dụng 029. [PR #118](https://github.com/lecongminhnhut/AuraTune_G10/pull/118) · [f808a4f39487](https://github.com/lecongminhnhut/AuraTune_G10/commit/f808a4f39487c5eaa9342579107f019b53b45742) · [CI #118](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51334842994)
+- [x] #119 cho `total_plays = 3` sau chuỗi 022 đến 029 với hai lượt cũ và một lượt ghi lúc migrate. Tổng vẫn là 3 khi chạy lại hai migration, gửi lại cùng event và xóa lịch sử cá nhân. [PR #119](https://github.com/lecongminhnhut/AuraTune_G10/pull/119) · [39ccb2c34c73](https://github.com/lecongminhnhut/AuraTune_G10/commit/39ccb2c34c73870983133c2e580e4e48598fce2c) · [CI #119](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51335008221)
+- [x] Build frontend thành công trên năm nhánh. Đối chiếu SHA cuối với GitHub Actions, mỗi PR đạt 4/4 job.

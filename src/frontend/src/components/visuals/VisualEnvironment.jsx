@@ -134,7 +134,7 @@ function AtmosphereCanvas({ quality, adaptive, compact, palette, playing, pointe
   return <canvas ref={canvasRef} className="aura-canvas" data-engine="fallback" />
 }
 
-export default function VisualEnvironment({ artwork, playing, suspendBrand, children }) {
+export default function VisualEnvironment({ artwork, playing, suspendBrand, children, style, ...shellAttributes }) {
   const { preference, quality, setPreference, compact, reducedMotion, limitedBrandMotion } = useVisualPreferenceState()
   const [hasPlayed, setHasPlayed] = useState(false)
   useEffect(() => { if (playing) setHasPlayed(true) }, [playing])
@@ -149,7 +149,7 @@ export default function VisualEnvironment({ artwork, playing, suspendBrand, chil
   return (
     <VisualContext.Provider value={preferences}>
       <BrandMotionContext.Provider value={animateLogo ? brandTargets : null}>
-        <div className="aura-shell h-dvh overflow-hidden text-white" ref={shell} data-aura-quality={quality} data-aura-pan style={{ '--aura-primary': palette.primary, '--aura-secondary': palette.secondary }}>
+        <div {...shellAttributes} className="aura-shell h-dvh overflow-hidden text-white" ref={shell} data-aura-quality={quality} data-aura-pan style={{ ...style, '--aura-primary': palette.primary, '--aura-secondary': palette.secondary }}>
           <Global3DBackground quality={quality} adaptive={preference === 'auto'} compact={compact} palette={palette} playing={playing} pointer={pointer} brandTargets={brandTargets} />
           {children}
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { isCardTrackCurrent, playCardTrackInBar, stopCardClick } from '../../utils/cardPlayback.js'
 import { GripVertical } from 'lucide-react'
 import Icon from '../common/Icon.jsx'
 import TrackCover from './TrackCover.jsx'
@@ -32,16 +32,20 @@ const formatDuration = (duration, padMinutes) => {
 // Các nút phụ chỉ ẩn khi thiết bị có hover (chuột); trên màn hình cảm ứng luôn hiển thị.
 const hoverReveal = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'
 
-export default function SongRow({ track, index, onPlay, onDownloadTrack, compact = false, showPlays = false, onRemove, removeLabel, menuItems, dragHandleProps, rowProps, disabled = false, disabledReason = 'Chưa thể phát', layout }) {
-  const [hovered, setHovered] = useState(false)
+export default function SongRow({ track, index, onPlay, compact = false, showPlays = false, onRemove, removeLabel, menuItems, dragHandleProps, rowProps, disabled = false, disabledReason = 'Chưa thể phát', layout }) {
   const store = useStore()
   const player = usePlayer()
   const liked = store.isLiked(track.id)
-  const isCurrent = player.track.id === track.id
+  const isCurrent = isCardTrackCurrent(player, track.id)
+  const isActive = isCurrent && player.isPlaying
+  const playInBar = (event) => {
+    stopCardClick(event)
+    playCardTrackInBar(player, track, onPlay)
+  }
   const artistLayout = layout === 'artist'
-  const isPlaying = artistLayout && isCurrent && player.isPlaying
+  const isPlaying = isActive
   const action = isPlaying ? 'Tạm dừng' : 'Phát'
-  const actionLabel = disabled ? `${track.title}: ${disabledReason}` : artistLayout ? `${action} ${track.title}` : `Play ${track.title}`
+  const actionLabel = disabled ? `${track.title}: ${disabledReason}` : artistLayout ? `${action} ${track.title}` : `${isActive ? 'Pause' : 'Play'} ${track.title}`
   const rank = String(index + 1).padStart(2, '0')
   const highlighted = artistLayout && isCurrent ? 'bg-violet-400/[0.13] ring-1 ring-inset ring-violet-300/25' : ''
 
@@ -51,8 +55,6 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
 
   return (
     <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       {...rowProps}
       aria-disabled={artistLayout ? undefined : disabled && !onRemove}
       aria-current={artistLayout && isCurrent ? 'true' : undefined}
@@ -64,9 +66,10 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
         {dragHandleProps ? (
           <span {...dragHandleProps} className="grid h-7 w-7 cursor-grab place-items-center text-zinc-500 hover:text-white active:cursor-grabbing" title="Kéo để sắp xếp"><GripVertical size={16} aria-hidden="true" /></span>
         ) : (
-          <button type="button" disabled={disabled} onClick={() => onPlay(track)} aria-label={actionLabel} className={`grid w-full place-items-center text-xs tabular-nums transition group-hover:text-white disabled:cursor-not-allowed ${artistLayout ? 'h-10' : 'h-7'} ${isCurrent ? 'text-violet-300' : 'text-zinc-500'}`}>
+          <button type="button" disabled={disabled} onClick={playInBar} aria-label={actionLabel} className={`grid w-full place-items-center text-xs tabular-nums transition group-hover:text-white disabled:cursor-not-allowed ${artistLayout ? 'h-10' : 'h-7'} ${isCurrent ? 'text-violet-300' : 'text-zinc-500'}`}>
             <span className={artistLayout ? 'hidden md:inline-flex' : undefined}>
-              {(hovered || isPlaying) && !disabled ? <Icon name={isPlaying ? 'pause' : 'play'} size={15} /> : rank}
+              {!disabled && <span className={isPlaying ? '' : 'hidden group-hover:inline-flex group-focus-within:inline-flex'}><Icon name={isPlaying ? 'pause' : 'play'} size={15} /></span>}
+              {!isPlaying && <span className={disabled ? '' : 'group-hover:hidden group-focus-within:hidden'}>{rank}</span>}
             </span>
             {artistLayout && <span className="grid place-items-center gap-0.5 md:hidden">
               <span className="text-[10px]">{rank}</span>
@@ -97,7 +100,6 @@ export default function SongRow({ track, index, onPlay, onDownloadTrack, compact
         : !compact && <span className="hidden truncate text-xs text-zinc-500 md:block">{showPlays ? `${formatPlays(track.playCount)} lượt nghe` : track.added}</span>}
       <div className="flex items-center justify-end gap-1.5 text-xs text-zinc-400 sm:gap-2">
         <button type="button" onClick={toggleLike} aria-label={liked ? `Bỏ thích ${track.title}` : `Thích ${track.title}`} aria-pressed={liked} className={`inline-flex transition ${liked ? 'text-violet-300' : `text-zinc-500 hover:text-violet-300 ${artistLayout ? '' : hoverReveal}`}`}><Icon name="heart" size={15} className={liked ? 'fill-current' : ''} /></button>
-        {!disabled && onDownloadTrack && <button onClick={() => onDownloadTrack(track)} aria-label={`Tải xuống ${track.title}`} title="Tải xuống" className={`hidden text-zinc-400 transition hover:text-violet-200 sm:inline-flex ${hoverReveal}`}><Icon name="download" size={15} /></button>}
         <span className={`${artistLayout ? 'w-9' : 'w-12'} text-right tabular-nums`}>{formatDuration(track.duration, artistLayout)}</span>
         {(!disabled || onRemove || artistLayout) && <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} extraItems={menuItems} showPlayback={!disabled} className={artistLayout ? 'text-zinc-500' : hoverReveal} />}
       </div>

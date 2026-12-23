@@ -1,7 +1,7 @@
 # Data Model: Top Artists and Genres
 
 **Feature**: [073 Top Artists and Genres](./spec.md)  
-**Status**: Logical response model only; aggregate persistence is not selected.
+**Status**: Backend response models are produced by `listeningAnalysisService.js` from live history and catalog rows.
 
 ## Logical Entities
 
@@ -22,24 +22,24 @@ Each genre tag has a name, qualifying play count, and percentage of all counted 
 
 ### Track Play Rank
 
+For the current endpoint, the genre response contains counts only, returns eight named tags, and combines the remainder into Other. Catalog text values separated by commas, semicolons, or vertical bars are parsed as separate tags.
+
 Stable song identity and approved display/playback fields plus qualifying play count, ordered by count descending with an approved deterministic tie-breaker. Return no more than ten tracks.
 
 ## Calculation Rules
 
 - Use qualifying events (>=30 seconds) within the selected 7-day, 30-day, or 365-day range.
-- Exclude hidden/cleared history immediately after re-aggregation.
+- Exclude deleted/cleared history on each aggregation.
 - All time is bounded by the 365-day retention window.
 - Artists use duration-first ordering, then play count; genres use play count; tracks use play count.
-- Genre percentages use the sum of counted genre-tag assignments as denominator. Confirm whether UI needs percentages or counts only.
-- The UC defines fewer than five qualifying events as the not-enough-data state. Confirm whether this gates all components or only the aggregate view.
+- The current UI displays genre counts; genre percentages are not part of the response.
+- Return available aggregates whenever qualifying events exist; show the empty state only when there are no qualifying events.
 
-## Persistence Decision
+## Operational Follow-up
 
-No stored aggregate, cache, schema, or database query is proposed. Use the approved 071 source of truth or a derived aggregate with an approved refresh/invalidation policy.
+- Verify catalog tag encoding and statistical accuracy against controlled multi-tag fixtures.
+- Performance and responsive acceptance checks remain open.
 
 ## Open Decisions
 
-- Approved catalog source for multiple genre tags and stable metadata identities.
-- API route and response schema, timezone boundaries, missing artist/genre behavior.
-- Artist/song tie-breakers and scope of the five-event threshold.
-- Cache/refresh freshness and how immediate hidden-state changes invalidate aggregates.
+- Confirm multi-tag catalog values and missing artist/genre behavior against controlled catalog fixtures.

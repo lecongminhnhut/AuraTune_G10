@@ -76,7 +76,7 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
-/* Điện thoại: AI Host và Danh sách chờ mở dạng bottom sheet trượt từ dưới lên. */
+/* Điện thoại: AI Host mở dạng bottom sheet trượt từ dưới lên. */
 @media (max-width: 767px) {
   .ai-host-panel {
     animation-name: sheet-slide-up;
@@ -116,6 +116,79 @@ button {
   background: transparent;
 }
 
+[data-queue] {
+  --queue-height: min(38dvh, 340px);
+  --queue-width: clamp(310px, 27vw, 380px);
+  --queue-bottom: 124px;
+}
+.playback-queue {
+  z-index: 45;
+  inset: auto 8px var(--queue-bottom);
+  height: var(--queue-height);
+}
+[data-queue="page"] .page-shell { padding-bottom: calc(var(--queue-height) + 8px); }
+[data-queue="player"] .playback-queue { bottom: 8px; z-index: 65; }
+[data-queue="player"] .fullscreen-player { bottom: calc(var(--queue-height) + 16px); }
+@media (min-width: 768px) {
+  [data-queue] { --queue-bottom: 152px; }
+}
+@media (max-height: 540px) and (max-width: 679px) {
+  .playback-queue { overflow-y: auto; }
+  .playback-queue > div { flex: none; overflow: visible; }
+  .playback-queue > header { position: sticky; top: 0; z-index: 1; background: #14151c; }
+}
+@media (min-width: 1024px), (min-width: 680px) and (max-height: 540px) {
+  [data-queue="page"] .page-shell { padding-bottom: 0; padding-right: calc(var(--queue-width) + 16px); }
+  [data-queue="player"] .fullscreen-player { bottom: 0; right: calc(var(--queue-width) + 8px); }
+  .playback-queue { top: 8px; left: auto; width: var(--queue-width); height: auto; }
+}
+@media (min-width: 1024px) {
+  [data-queue] { --queue-bottom: 96px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  [data-queue="player"] .now-playing-layout { gap: 24px; grid-template-columns: 1fr minmax(340px, 1fr); }
+  [data-queue="player"] .now-playing-shell { padding-inline: 20px; }
+}
+
+@media (min-width: 1024px) {
+  [data-playing-view] .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 61;
+    padding: 12px;
+    gap: 12px;
+    background: linear-gradient(110deg, #0a10205c, #0a10202b),
+      linear-gradient(165deg, var(--player-top), var(--player-middle) 48%, var(--player-bottom));
+    border-right: 1px solid #ffffff24;
+  }
+  [data-playing-view] .sidebar-sections > div {
+    background: #080d202b;
+    box-shadow: inset 0 0 0 1px #ffffff14;
+    border-radius: 16px;
+  }
+  [data-playing-view] .sidebar-sections { gap: 12px; }
+  [data-playing-view] .sidebar-sections > div:last-child { flex-grow: 1; }
+  [data-playing-view] .app-sidebar :is(.text-zinc-400, .text-zinc-300, .text-violet-300) { color: #ffffffda; }
+  [data-playing-view] .app-sidebar .text-zinc-500 { color: #ffffffb8; }
+  [data-playing-view] .app-sidebar :is(nav a:hover, a[aria-current="page"]) {
+    color: white;
+    background: #ffffff24;
+  }
+  .fullscreen-player { left: 248px; container-type: inline-size; }
+  [data-sidebar-hidden] .app-sidebar { display: none; }
+  [data-sidebar-hidden] .fullscreen-player { left: 0; }
+}
+@container (max-width: 960px) {
+  .fullscreen-player .now-playing-shell { padding-inline: 24px; }
+  .fullscreen-player .now-playing-layout { grid-template-columns: 1fr minmax(340px, 1fr); gap: 24px; }
+}
+@container (max-width: 705px) {
+  .fullscreen-player .now-playing-layout { display: flex; max-width: 400px; gap: 28px; padding: 12px 0; }
+  .fullscreen-player .now-playing-details { width: 100%; }
+  .fullscreen-player .now-playing-record-section { width: min(100%, 290px); }
+  .fullscreen-player .now-playing-lyrics { margin-bottom: 22px; }
+}
+
 .fullscreen-player {
   overflow-x: hidden;
   background:
@@ -144,6 +217,52 @@ button {
 .now-playing-metadata { margin-top: 22px; }
 .now-playing-lyrics { margin: 34px 0 32px; }
 .now-playing-controls { width: 100%; margin-top: auto; }
+
+/* Feature 044 — lời đồng bộ: cả bài trong một khung cuộn, dòng đang hát luôn ở giữa khung. */
+.synced-lyrics {
+  --lyrics-height: min(40vh, 340px);
+  height: var(--lyrics-height);
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+}
+.synced-lyrics::-webkit-scrollbar { display: none; }
+/* Khoảng đệm đầu/cuối để dòng đầu tiên và dòng cuối cùng cũng đưa được về giữa khung. */
+.synced-lyrics-spacer { height: calc(var(--lyrics-height) / 2 - 1.25rem); }
+.synced-lyrics-line {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  color: rgb(255 255 255 / 0.55);
+  transition: color 0.3s ease, opacity 0.3s ease, background-color 0.2s ease;
+}
+.synced-lyrics-line[data-state='past'] { color: rgb(255 255 255 / 0.38); }
+.synced-lyrics-line[data-state='current'] {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 0 18px rgb(255 255 255 / 0.18);
+}
+.synced-lyrics-line:hover { color: rgb(255 255 255 / 0.85); background-color: rgb(255 255 255 / 0.06); }
+.synced-lyrics-line[data-state='current']:hover { color: #fff; }
+.synced-lyrics-line:focus-visible { outline: 2px solid rgb(255 255 255 / 0.6); outline-offset: -2px; }
+
+@media (min-width: 640px) {
+  .synced-lyrics-line { font-size: 19px; }
+  .synced-lyrics-line[data-state='current'] { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .synced-lyrics-line { transition: none; }
+}
 
 .player-icon-button {
   display: grid;
@@ -266,6 +385,9 @@ button {
   .record-stage { max-width: 480px; }
   .now-playing-metadata { margin-top: 34px; }
   .now-playing-lyrics { margin: 0 0 54px; }
+  .synced-lyrics { --lyrics-height: min(46vh, 460px); }
+  .synced-lyrics-line { font-size: 21px; }
+  .synced-lyrics-line[data-state='current'] { font-size: 28px; }
 }
 
 @media (max-width: 1023px) and (max-height: 700px) {
@@ -274,4 +396,5 @@ button {
   .record-stage { max-width: 270px; }
   .now-playing-metadata { margin-top: 14px; }
   .now-playing-lyrics { margin: 20px 0; }
+  .synced-lyrics { --lyrics-height: 28vh; }
 }

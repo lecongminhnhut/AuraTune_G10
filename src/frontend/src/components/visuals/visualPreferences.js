@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 const STORAGE_KEY = 'auratune:visual-effects'
 export const visualOptions = { auto: 'Tự động', off: 'Tắt', low: 'Thấp', high: 'Cao' }
@@ -26,12 +26,13 @@ function readDevice() {
 }
 
 export function useVisualPreferenceState() {
-  const [preference, setPreference] = useState(storedPreference)
+  const [preference, setCurrentPreference] = useState(storedPreference)
   const [device, setDevice] = useState(readDevice)
 
-  useEffect(() => {
-    try { window.localStorage.setItem(STORAGE_KEY, preference) } catch { /* Cài đặt vẫn có hiệu lực trong phiên hiện tại. */ }
-  }, [preference])
+  const setPreference = useCallback((next) => {
+    try { window.localStorage.setItem(STORAGE_KEY, next) } catch { /* Cài đặt vẫn có hiệu lực trong phiên hiện tại. */ }
+    setCurrentPreference(next)
+  }, [])
 
   useEffect(() => {
     const queries = ['(prefers-reduced-motion: reduce)', '(pointer: coarse), (max-width: 767px)']

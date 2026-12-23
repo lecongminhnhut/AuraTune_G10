@@ -23,6 +23,17 @@ export const PLAYLIST_CHILD_TABLES = ['playlist_bookmarks', 'playlist_shared_use
 
 export const fromPlaylistRow = (row) => (row ? { ...row, id: String(row.id ?? row.playlist_id), title: row.name ?? '' } : row);
 
+// PostgREST reports an unknown column as PGRST204 (insert payload) or Postgres 42703.
+export const isMissingColumn = (error, column) => ['PGRST204', '42703'].includes(error?.code) && String(error?.message ?? '').includes(column);
+
+// A function is missing until its migration is applied and PostgREST reloads its schema.
+const isMissingFunction = (error) => ['PGRST202', '42883'].includes(error?.code);
+
+const newPlaylistRow = (userId, payload) => ({
+  user_id_creator: userId, name: payload.title.trim(), description: payload.description?.trim() || '', cover_url: payload.coverUrl || null,
+  cover_key: payload.cover || 'aurora', status: 'Private', is_official: false, is_collaborative: false,
+});
+
 const toColumns = (patch) => {
   const { title, ...rest } = patch;
   return title === undefined ? rest : { ...rest, name: title };
@@ -99,11 +110,39 @@ export function createPlaylistRepository(client = supabase) {
         })
         .filter(Boolean);
     },
-    async create(userId, payload) {
-      const row = { user_id_creator: userId, name: payload.title.trim(), description: payload.description?.trim() || '', cover_url: payload.coverUrl || null, cover_key: payload.cover || 'aurora', status: 'Private', is_official: false, is_collaborative: false };
-      const { data, error } = await requireDb().from('playlists').insert(row).select(PLAYLIST_SELECT).single();
+    // Every member id in playlist order, including songs hidden from listeners (inactive in the
+    // catalog). Reordering must keep those rows, since reorder_playlist_songs needs the full set.
+    async getMemberIds(id) {
+      const { data, error } = await requireDb().from('playlist_songs').select('song_id:song_id::text').eq('playlist_id', id).order('sort_order').order('added_at');
+      if (error) throw error;
+      return (data || []).map((row) => String(row.song_id));
+    },
+    // The playlist a finished save stored under this key, or null. The key is only ever stored
+    // together with the complete playlist (see createWithSongs).
+    async findByRequestKey(userId, requestKey) {
+      const { data, error } = await requireDb().from('playlists').select(PLAYLIST_SELECT).eq('user_id_creator', userId).eq('client_request_key', requestKey).maybeSingle();
+      if (error && isMissingColumn(error, 'client_request_key')) return null; // before migration 021
       if (error) throw error;
       return fromPlaylistRow(data);
+    },
+    // Stores a playlist, its songs and its request key in one transaction (migration 030). When the
+    // key belongs to a finished save, that playlist is returned with `deduplicated` and nothing is
+    // written. `songIds` must already be validated.
+    async createWithSongs(userId, payload, songIds = []) {
+      const row = newPlaylistRow(userId, payload);
+      const { data, error } = await requireDb().rpc('create_playlist_with_songs', {
+        p_user_id: userId, p_request_key: payload.requestKey ?? null, p_name: row.name, p_description: row.description,
+        p_cover_url: row.cover_url, p_cover_key: row.cover_key, p_song_ids: songIds.map(String),
+      });
+      if (isMissingFunction(error)) {
+        throw Object.assign(new Error('Apply migration 030_playlist_save_with_songs.sql to enable playlist saves.'), {
+          status: 503, code: 'PLAYLIST_NOT_SAVED',
+        });
+      }
+      if (error) throw error;
+      const saved = await this.findById(data?.id);
+      if (!saved) throw new Error('The saved playlist could not be read back.');
+      return data.created ? saved : { ...saved, deduplicated: true };
     },
     async update(id, patch) {
       const { data, error } = await requireDb().from('playlists').update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq('playlist_id', id).select(PLAYLIST_SELECT).single();
@@ -140,20 +179,33 @@ export function createPlaylistRepository(client = supabase) {
     },
     // Appends catalog songs that are not in the playlist yet. Ids outside the database catalog
     // (for example the demo ids `t1`…`t10`) are reported as `invalid` instead of being stored.
-    async addSongs(id, userId, songIds) {
+    // Songs already in the playlist are skipped by the RPC and reported as `duplicateIds`.
+    // Splits requested ids into active catalog songs and the rest, without writing anything.
+    async validateSongs(songIds) {
       const requested = [...new Set(songIds.map(String))];
       const catalog = await findSongsByIds(requested.filter(isCatalogSongId));
       const valid = requested.filter((songId) => isCatalogSongId(songId) && catalog.get(songId)?.source === 'database' && catalog.get(songId).is_active !== false);
-      const invalid = requested.length - valid.length;
-      if (!valid.length) return { added: 0, invalid, songIds: [] };
+      return { valid, invalid: requested.length - valid.length };
+    },
+    // Appends songs that are not in the playlist yet (append_playlist_songs skips existing ones),
+    // so repeating the call after a lost response changes nothing.
+    async appendSongs(id, userId, validIds) {
+      if (!validIds.length) return { added: 0, songIds: [], duplicateIds: [] };
       const { data, error } = await requireDb().rpc('append_playlist_songs', {
         p_playlist_id: String(id),
-        p_song_ids: valid.map(String),
+        p_song_ids: validIds.map(String),
         p_user_id: userId,
       });
+      // A concurrent insert of the same song loses on the (playlist_id, song_id) key.
+      if (error?.code === '23505') return { added: 0, songIds: [], duplicateIds: validIds };
       if (error) throw error;
       const addedIds = (data || []).map(String);
-      return { added: addedIds.length, invalid, songIds: addedIds };
+      const added = new Set(addedIds);
+      return { added: addedIds.length, songIds: addedIds, duplicateIds: validIds.filter((songId) => !added.has(songId)) };
+    },
+    async addSongs(id, userId, songIds) {
+      const { valid, invalid } = await this.validateSongs(songIds);
+      return { ...(await this.appendSongs(id, userId, valid)), invalid };
     },
     async removeSong(id, songId) {
       if (!isCatalogSongId(songId)) return;

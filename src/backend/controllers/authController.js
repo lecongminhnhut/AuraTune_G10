@@ -493,6 +493,57 @@ export async function getMe(req, res) {
   }
 }
 
+export const DISPLAY_NAME_MAX_LENGTH = 50;
+
+// Trim, collapse inner whitespace and reject empty, overlong or control-character names.
+export function validateDisplayName(value) {
+  if (typeof value !== 'string') return { ok: false, message: 'Tên hiển thị không hợp lệ.' };
+  const displayName = value.replace(/\s+/g, ' ').trim();
+  if (!displayName) return { ok: false, message: 'Tên hiển thị không được để trống.' };
+  if ([...displayName].length > DISPLAY_NAME_MAX_LENGTH) {
+    return { ok: false, message: `Tên hiển thị tối đa ${DISPLAY_NAME_MAX_LENGTH} ký tự.` };
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(displayName)) return { ok: false, message: 'Tên hiển thị chứa ký tự không hợp lệ.' };
+  return { ok: true, displayName };
+}
+
+// PATCH /api/v1/auth/me: update the signed-in user's own profile (display name).
+export async function updateMe(req, res) {
+  try {
+    const userId = req.user?.user_id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+    const validation = validateDisplayName(req.body?.display_name);
+    if (!validation.ok) {
+      return res.status(400).json({ success: false, code: 'INVALID_DISPLAY_NAME', message: validation.message });
+    }
+    const user = await db.findUserById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    // `name` mirrors display_name for legacy users tables (see 001_auth_tables.sql).
+    const updated = await db.updateUser(user.id || user.user_id, {
+      display_name: validation.displayName,
+      name: validation.displayName,
+    });
+    // updateUser() resolves to null when no row was written (e.g. the account was
+    // deleted after the lookup); never confirm a rename the database did not store.
+    if (!updated || updated.display_name !== validation.displayName) {
+      return res.status(404).json({ success: false, code: 'PROFILE_NOT_UPDATED', message: 'Không tìm thấy tài khoản để cập nhật. Hãy đăng nhập lại.' });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Đã cập nhật tên hiển thị.',
+      data: await formatUserResponse(updated)
+    });
+  } catch (error) {
+    console.error('Profile update failed:', error.code || 'INTERNAL_ERROR');
+    return res.status(500).json({ success: false, message: 'Không thể cập nhật hồ sơ lúc này.' });
+  }
+}
+
 // POST /api/v1/auth/forgot-password (Spec 011)
 export async function forgotPassword(req, res) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';

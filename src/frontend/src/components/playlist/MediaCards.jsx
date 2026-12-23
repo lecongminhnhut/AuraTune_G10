@@ -5,6 +5,8 @@ import { Link } from '../../utils/navigation.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 import { firstArtworkUrl } from './artworkDesign.js'
+import { genres as taxonomy } from '../../config/genres.js'
+import { genreExplorePath } from '../../utils/catalogGenres.js'
 
 export const releaseYear = (date) => typeof date === 'number' ? String(date) : date?.slice(0, 4) ?? ''
 
@@ -60,12 +62,18 @@ export function ArtistCard({ artist, subtitle = 'Nghệ sĩ' }) {
   )
 }
 
+const fallbackCovers = ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet']
+const fallbackCover = (id) => fallbackCovers[[...String(id)].reduce((sum, char) => sum + char.charCodeAt(0), 0) % fallbackCovers.length]
+
 export function GenreTile({ genre }) {
-  const srcSet = genre.artwork && `${genre.artwork.replace(/\.webp$/, '-480.webp')} 480w, ${genre.artwork} 960w`
+  const featured = taxonomy.find((item) => item.id === genre.id)
+  const artwork = genre.artwork ?? featured?.artwork
+  const accent = genre.accent ?? featured?.accent
+  const srcSet = artwork && `${artwork.replace(/\.webp$/, '-480.webp')} 480w, ${artwork} 960w`
   return (
-    <Link to={`/explore?genre=${genre.id}`} data-aura-tilt="card" className="artwork-genre-tile focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+    <Link to={genreExplorePath(genre)} data-aura-tilt="card" className="artwork-genre-tile focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
       <CoverArt
-        kind="genre" entityId={genre.id} variant={genre.cover} coverArt={genre.artwork} accent={genre.accent} alt=""
+        kind="genre" entityId={genre.id} variant={genre.cover || fallbackCover(genre.id)} coverArt={artwork} accent={accent} alt=""
         srcSet={srcSet} sizes="(min-width: 1024px) calc((100vw - 360px) / 3), (min-width: 720px) 29vw, 45vw"
         className="!absolute inset-0"
       />

@@ -2,17 +2,17 @@
 
 **Branch**: `071-listening-history` | **Date**: 2026-11-09 | **Spec**: [spec.md](./spec.md)
 
-**Status**: Draft; implementation is gated on the storage and API decisions in Phase 1.
+**Status**: Core implementation present; database rollout and acceptance validation remain.
 
 ## Summary
 
-Deliver private, chronological listening history with qualified play capture, paginated browsing, replay, confirmed clear-all, and 365-day retention. Reuse the existing History page and player experience, but replace demo-only local history behavior with an approved authenticated backend contract. No production history persistence currently exists in the codebase.
+Deliver private, chronological listening history with qualified play capture, idempotent retries, paginated browsing, replay, per-entry deletion, confirmed clear-all, and 365-day retention.
 
 ## Technical Context
 
 **Language/Version**: Frontend JavaScript ES modules, React 18.3.1 and Vite 5.4.11; backend JavaScript ES modules, Node.js and Express 4.21.2.  
 **Primary Dependencies**: Existing frontend state/player, Express routes and shared API envelope.  
-**Storage**: Unconfirmed; docs describe PostgreSQL-style tables but explicitly leave database selection open. No schema is proposed.  
+**Storage**: Supabase/PostgreSQL `public.listening_history`, with migrations 007, 010, and 021.  
 **Testing**: Existing root `test:backend` is an auth smoke test; no feature test runner convention is established. Select focused unit/contract/integration tooling before implementation.  
 **Target Platform**: Responsive AuraTune web application and authenticated backend.  
 **Project Type**: React frontend plus Express backend.  
@@ -34,7 +34,7 @@ Deliver private, chronological listening history with qualified play capture, pa
 
 ## Existing Baseline and Planned Work
 
-`HistoryPage.jsx` and `AppStore.jsx` implement local demo data. `recordPlay` currently records immediately and `clearHistory` clears local state. The backend has no history route/service. Use these as UI/playback references, not as evidence of production persistence, threshold enforcement, pagination, privacy, or retention.
+The history API and repository provide authenticated owner-scoped persistence; the player applies qualification and sends a stable event UUID. The History page supports pagination, replay, per-entry deletion, and clear-all.
 
 ## Technical Approach
 
