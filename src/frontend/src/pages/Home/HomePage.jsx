@@ -69,10 +69,10 @@ export default function HomePage() {
   const playPlaylist = (playlist) => {
     const tracks = selectAlbumTracks(playlist, { findTrack, isPlayable })
     if (!tracks.length) { store.toast(`Playlist “${playlist.title}” chưa có bài nào phát được.`, 'error'); return }
-    player.playCollection(tracks, { playlistId: playlist.id })
+    player.playCollection(tracks, { playlistId: playlist.id, openPlayer: false })
   }
 
-  const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [])
+  const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [], { openPlayer: false })
   const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
 
   const shortcutPlaylists = playlists.slice(0, 3)

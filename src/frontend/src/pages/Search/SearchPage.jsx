@@ -38,7 +38,7 @@ export default function SearchPage() {
     setParam({ q: value, mode: semanticMode ? 'semantic' : '' })
   }
   const submit = (event) => { event.preventDefault(); setSuggestionsOpen(false); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) runSearch(value) }
-  const playAlbum = (album) => player.playCollection(store.publicTracks.filter((track) => track.albumId === album.id))
+  const playAlbum = (album) => player.playCollection(store.publicTracks.filter((track) => track.albumId === album.id), { openPlayer: false })
   const show = (id) => tab === 'all' || tab === id
   const total = Object.values(metadataState.results).reduce((sum, items) => sum + items.length, 0)
   const tracks = useMemo(() => metadataState.results.tracks.map((item) => ({ ...item, duration: item.duration_seconds, playCount: item.play_count, artistId: item.artist_id, albumId: item.album_id, coverArt: item.cover_url })), [metadataState.results.tracks])
