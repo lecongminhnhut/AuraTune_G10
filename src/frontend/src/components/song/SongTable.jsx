@@ -4,7 +4,7 @@ import Icon from '../common/Icon.jsx'
 import SongRow from './SongRow.jsx'
 
 // editable: cho phép kéo thả / dùng phím mũi tên trên tay nắm để sắp xếp và xóa bài khỏi danh sách.
-export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPlays = false, onRemove, removeLabel, onMove }) {
+export default function SongTable({ songs, onPlayTrack, showPlays = false, onRemove, removeLabel, onMove }) {
   const [dragIndex, setDragIndex] = useState(null)
   const [overIndex, setOverIndex] = useState(null)
 
@@ -25,7 +25,6 @@ export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPla
             track={track}
             index={index}
             onPlay={onPlayTrack}
-            onDownloadTrack={onDownloadTrack}
             showPlays={showPlays}
             onRemove={onRemove ? () => onRemove(track) : undefined}
             removeLabel={removeLabel}

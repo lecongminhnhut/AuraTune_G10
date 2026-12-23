@@ -50,10 +50,6 @@ export async function shareLink(path, title, { origin, nav, doc } = browser()) {
   }
 }
 
-export async function copyLink(path, { origin, nav, doc } = browser()) {
-  return copyText({ nav, doc }, new URL(path, origin).toString())
-}
-
 export const shareMessage = (result) => ({
   shared: 'Đã mở hộp thoại chia sẻ.',
   copied: 'Đã sao chép liên kết vào bộ nhớ tạm.',
