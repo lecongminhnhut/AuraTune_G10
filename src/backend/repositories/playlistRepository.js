@@ -134,35 +134,15 @@ export function createPlaylistRepository(client = supabase) {
         p_user_id: userId, p_request_key: payload.requestKey ?? null, p_name: row.name, p_description: row.description,
         p_cover_url: row.cover_url, p_cover_key: row.cover_key, p_song_ids: songIds.map(String),
       });
-      if (error && isMissingFunction(error)) return this.createInSteps(userId, payload, songIds);
+      if (isMissingFunction(error)) {
+        throw Object.assign(new Error('Apply migration 030_playlist_save_with_songs.sql to enable playlist saves.'), {
+          status: 503, code: 'PLAYLIST_NOT_SAVED',
+        });
+      }
       if (error) throw error;
       const saved = await this.findById(data?.id);
       if (!saved) throw new Error('The saved playlist could not be read back.');
       return data.created ? saved : { ...saved, deduplicated: true };
-    },
-    // Used until migration 030 is applied. The request key is written last, so here too a stored key
-    // means the songs were saved. A save that fails half way removes its own playlist, which no
-    // client has seen yet.
-    async createInSteps(userId, payload, songIds) {
-      const db = requireDb();
-      const finished = payload.requestKey ? await this.findByRequestKey(userId, payload.requestKey) : null;
-      if (finished) return { ...finished, deduplicated: true };
-      const { data, error } = await db.from('playlists').insert(newPlaylistRow(userId, payload)).select(PLAYLIST_SELECT).single();
-      if (error) throw error;
-      const saved = fromPlaylistRow(data);
-      try {
-        await this.appendSongs(saved.id, userId, songIds);
-        if (!payload.requestKey) return saved;
-        const keyed = await db.from('playlists').update({ client_request_key: payload.requestKey }).eq('playlist_id', saved.id);
-        if (keyed.error && !isMissingColumn(keyed.error, 'client_request_key')) throw keyed.error;
-        return saved;
-      } catch (failure) {
-        await this.delete(saved.id).catch((cleanup) => console.error('Unfinished playlist was not removed:', cleanup.message));
-        // Another request with the same key finished first: its playlist is the result.
-        const winner = failure.code === '23505' && payload.requestKey ? await this.findByRequestKey(userId, payload.requestKey) : null;
-        if (winner) return { ...winner, deduplicated: true };
-        throw failure;
-      }
     },
     async update(id, patch) {
       const { data, error } = await requireDb().from('playlists').update({ ...toColumns(patch), updated_at: new Date().toISOString() }).eq('playlist_id', id).select(PLAYLIST_SELECT).single();
