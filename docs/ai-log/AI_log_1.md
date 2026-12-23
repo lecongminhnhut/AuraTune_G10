@@ -71,6 +71,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 65  | 2026-12-20 | Chuẩn hóa ảnh bìa và thẻ thể loại                                                                                                         | 02–04, 06, 08–10                                  |
 | 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                  |
 | 67  | 2026-12-23 | Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119                                                                                       | 02, 04, 06–07, 09                                 |
+| 68  | 2026-12-23 | Xử lý xung đột khi ghép PR #120 với main                                                                                                  | 02–10                                             |
 
 ---
 
@@ -8326,3 +8327,46 @@ Chạy regression bằng dữ liệu cục bộ. Sau khi test đạt, commit và
 - [x] #118 gọi `GET /studio/me/dashboard?days=7` với một bài mới có một lượt nghe. API trả `windowPlays = 1` và `totalPlays = 1` sau khi áp dụng 029. [PR #118](https://github.com/lecongminhnhut/AuraTune_G10/pull/118) · [f808a4f39487](https://github.com/lecongminhnhut/AuraTune_G10/commit/f808a4f39487c5eaa9342579107f019b53b45742) · [CI #118](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51334842994)
 - [x] #119 cho `total_plays = 3` sau chuỗi 022 đến 029 với hai lượt cũ và một lượt ghi lúc migrate. Tổng vẫn là 3 khi chạy lại hai migration, gửi lại cùng event và xóa lịch sử cá nhân. [PR #119](https://github.com/lecongminhnhut/AuraTune_G10/pull/119) · [39ccb2c34c73](https://github.com/lecongminhnhut/AuraTune_G10/commit/39ccb2c34c73870983133c2e580e4e48598fce2c) · [CI #119](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/51335008221)
 - [x] Build frontend thành công trên năm nhánh. Đối chiếu SHA cuối với GitHub Actions, mỗi PR đạt 4/4 job.
+
+---
+
+## Mục 68: Xử lý xung đột khi ghép PR #120 với main
+
+| Trường                   | Nội dung                                                                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-23                                                                                                                                                                                                  |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                                                                                           |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 05 – Queue Management, 06 – Playlist Management, 07 – Listening History, 08 – Album Interaction, 09 – Artist Profile & Studio, 10 – AI Recommendations |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                                                                                                                  |
+| Mục đích                 | Ghép `main` vào nhánh `fix-user-bugs`, xử lý các phần chồng nhau và chạy lại kiểm thử trước khi cập nhật PR #120.                                                                                           |
+
+### Prompt đã dùng
+
+```text
+resolve conflict cho PR 120
+
+cap nhat AI_log_1 va push len, tuan thu tuyet doi cau truc file $humanizer:humanizer
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex lấy HEAD `8de7859` của PR #120 và `main` tại `641a85d`, sau khi #100 và #114 đã merge. Git báo 27 file xung đột. Việc ghép và kiểm thử diễn ra trong một worktree riêng.
+- Phần chồng nhau tập trung ở trình phát, playlist, ảnh bìa và trang nghệ sĩ. Sau khi ghép, cài đặt tắt hiệu ứng được kiểm tra cả lúc đổi lựa chọn lẫn sau khi tải lại trang.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                           | Quyết định                         | Lý do                                                                                                                                                    |
+| ------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hiệu ứng, ảnh bìa và thanh bên | Ghép thay đổi hai nhánh            | Giữ nền 3D, logo AT và ảnh do PR #120 bổ sung. Dùng bố cục hàng chờ và thao tác thu gọn thanh bên của `main`.                                            |
+| Trang playlist và trình phát   | Dùng luồng đã ghép trên `main`     | Giữ kéo thả, lưu thứ tự có `If-Match`, gửi lại theo `requestKey` và phát album ở trình phát dưới.                                                        |
+| Trang nghệ sĩ                  | Nối danh sách đầy đủ vào trang mới | Danh sách xếp hạng của #120 hiển thị cả bài chưa phát được. Trang vẫn cập nhật số người theo dõi và lọc album, đĩa đơn.                                  |
+| Thể loại và bảng xếp hạng      | Dùng chung quy tắc lọc             | Giữ tên gọi thay thế của thể loại và thứ tự xếp hạng trên `main`. Các thẻ dùng artwork WebP của #120.                                                    |
+| Lưu cài đặt hiệu ứng           | Ghi ngay khi đổi lựa chọn          | Lượt Playwright đầu có lần tải lại trước khi hiệu ứng lưu cài đặt chạy. Ghi `localStorage` trong lúc đổi lựa chọn để trang mới đọc được giá trị vừa lưu. |
+
+### Cách kiểm chứng
+
+- [x] Chạy bộ test cục bộ. Backend đạt 550 ca và bỏ qua 30 ca theo cấu hình cục bộ. Frontend đạt 408 ca. Build Vite thành công.
+- [x] Bộ QA trình duyệt có 13 ca đạt ở lượt đầu. Ca hiệu ứng đạt khi chạy riêng sau khi sửa cách lưu cài đặt. Ca này kiểm tra giữ canvas khi đổi trang, khôi phục vị trí cuộn và tắt chuyển động.
+- [x] Dùng dữ liệu giả lập trên trình duyệt để kiểm tra trang nghệ sĩ. Danh sách mở rộng từ năm lên sáu bài, bài chưa phát được vẫn hiện, số người theo dõi cập nhật, bộ lọc đĩa đơn đúng và nút phát bài giữ trang hiện tại.
+- [ ] Ca QA-26 kiểm tra playlist qua API thật với hai tài khoản được bỏ qua vì thiếu cấu hình kiểm thử cục bộ.
+- [x] Kiểm tra các file đã ghép bằng `git diff --check` và đối chiếu bảng tổng hợp của nhật ký đến Mục 68. [Commit ghép](https://github.com/lecongminhnhut/AuraTune_G10/commit/2555c09a8e2416c3cdf1a5062135b18bdc9820dd) · [PR #120](https://github.com/lecongminhnhut/AuraTune_G10/pull/120)
