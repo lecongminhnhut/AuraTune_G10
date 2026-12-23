@@ -15,6 +15,7 @@ import LibraryPage from '../pages/Library/LibraryPage.jsx'
 import HistoryPage from '../pages/History/HistoryPage.jsx'
 import AIPlaylistPage from '../pages/AIPlaylist/AIPlaylistPage.jsx'
 import StudioPage from '../pages/Studio/StudioPage.jsx'
+import ArtistDashboardPage from '../pages/Studio/ArtistDashboardPage.jsx'
 import AdminPage from '../pages/Admin/AdminPage.jsx'
 import NewAlbumsPage from '../pages/Collections/NewAlbumsPage.jsx'
 import ForYouPlaylistsPage from '../pages/Collections/ForYouPlaylistsPage.jsx'
@@ -43,6 +44,7 @@ const routes = [
   { pattern: /^\/history$/, render: () => <HistoryPage /> },
   { pattern: /^\/ai-playlist$/, render: () => <AIPlaylistPage /> },
   { pattern: /^\/studio$/, render: () => <StudioPage /> },
+  { pattern: /^\/studio\/dashboard$/, render: () => <ArtistDashboardPage /> },
   { pattern: /^\/admin$/, render: () => <AdminPage /> },
   { pattern: /^\/playlist\/([^/]+)$/, render: ([id]) => <PlaylistDetailPage key={id} playlistId={decodeURIComponent(id)} /> },
   { pattern: /^\/album\/([^/]+)$/, render: ([id]) => <AlbumPage key={id} albumId={decodeURIComponent(id)} /> },

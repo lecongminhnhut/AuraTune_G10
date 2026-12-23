@@ -6,12 +6,28 @@ import {createArtistTrackController} from '../controllers/artistTrackController.
 import {validateMetadataPatch} from '../utils/artistTrackValidation.js';
 import {isArtistId} from '../repositories/artistRepository.js';
 import {receiveMedia} from '../middleware/mediaUploadMiddleware.js';
-export function createStudioRouter(repository=createArtistTrackRepository(),{lifecycleEnabled=process.env.NODE_ENV!=='production' && process.env.STUDIO_LIFECYCLE_ENABLED==='true',uploadService=null}={}) {
+import {StudioError} from '../repositories/artistTrackRepository.js';
+import {createArtistDashboardRepository} from '../repositories/artistDashboardRepository.js';
+export function createStudioRouter(repository=createArtistTrackRepository(),{lifecycleEnabled=process.env.NODE_ENV!=='production' && process.env.STUDIO_LIFECYCLE_ENABLED==='true',uploadService=null,dashboardRepository=createArtistDashboardRepository({trackRepository:repository})}={}) {
   const router=Router();const service=createArtistTrackService(repository);
   const metadataEnabled=process.env.NODE_ENV!=='production';
   router.get('/me',authenticateStudioToken,createArtistTrackController(service,'identity'));
   router.get('/me/tracks',authenticateStudioToken,createArtistTrackController(service,'catalog',{editMetadata:metadataEnabled}));
   router.get('/me/stats',authenticateStudioToken,createArtistTrackController(service,'stats'));
+  // Artist dashboard: only the signed-in account's linked artist; no owner selector is accepted.
+  router.get('/me/dashboard',authenticateStudioToken,async(req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    try {
+      const keys=Object.keys(req.query);
+      if(keys.some(key=>key!=='days') || req.query.days!==undefined && !['7','30'].includes(req.query.days))throw new StudioError(400,'VALIDATION_ERROR');
+      const data=await dashboardRepository.read(req.studioPrincipal,Number(req.query.days ?? 30));
+      return res.json({success:true,message:'Dashboard loaded',data,error:null});
+    } catch(error) {
+      const status=error instanceof StudioError?error.status:500;
+      const code=error instanceof StudioError?error.code:'INTERNAL_ERROR';
+      return res.status(status).json({success:false,message:status===400?'Invalid request':status===401?'Authentication required':status===403?'Artist Studio unavailable':'Dashboard temporarily unavailable',data:null,error:{code,details:[]}});
+    }
+  });
   // No default upload service is configured: activation requires reviewed persistence and media adapters.
   router.post('/me/tracks',authenticateStudioToken,(req,res,next)=>uploadService?next():res.status(503).json({success:false,message:'Upload unavailable',data:null,error:{code:'FEATURE_UNAVAILABLE',details:[]}}),receiveMedia,async(req,res)=>{
     res.set('Cache-Control','private, no-store');

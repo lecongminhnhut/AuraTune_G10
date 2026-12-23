@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Heart, History, LayoutDashboard, Mic2, Sparkles } from 'lucide-react'
+import { ChartNoAxesColumn, Heart, History, LayoutDashboard, Mic2, Sparkles } from 'lucide-react'
 import Icon from './Icon.jsx'
 import CoverArt from '../playlist/CoverArt.jsx'
 import { ArtistAvatar } from '../playlist/MediaCards.jsx'
@@ -41,6 +41,7 @@ export default function Sidebar({ onNavigate }) {
   const accountLinks = [
     user && { label: 'Lịch sử & thống kê', icon: History, href: '/history' },
     user && { label: 'AI Playlist', icon: Sparkles, href: '/ai-playlist' },
+    user?.role === 'artist' && { label: 'Bảng điều khiển nghệ sĩ', icon: ChartNoAxesColumn, href: '/studio/dashboard' },
     user?.role === 'artist' && { label: 'Artist Studio', icon: Mic2, href: '/studio' },
     user?.role === 'admin' && { label: 'Quản trị', icon: LayoutDashboard, href: '/admin' },
   ].filter(Boolean)

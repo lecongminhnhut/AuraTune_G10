@@ -41,8 +41,46 @@ export async function loadArtistSection(id, section, {signal, fetchImpl = global
     const seen=new Set();
     return body.data.map(item=>{
       if (typeof item?.id!=='string' || (section==='playlists'?!/^[A-Za-z0-9_-]{1,128}$/.test(item.id):!validArtistId(item.id)) || seen.has(item.id) || typeof item.title!=='string' || !item.title.trim()) throw new ArtistProfileError('unavailable');
-      seen.add(item.id);return {id:item.id,title:item.title};
+      seen.add(item.id);return {id:item.id,title:item.title,...sectionDetails(section,item)};
     });
+  } catch(error) {
+    if(error?.name==='AbortError' || error instanceof ArtistProfileError)throw error;
+    throw new ArtistProfileError('unavailable');
+  }
+}
+
+const countOrNull=value=>Number.isSafeInteger(value) && value>=0?value:null;
+function imageOrNull(value) {
+  try {const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:null;} catch {return null;}
+}
+
+// Optional presentation fields: a missing or malformed value is dropped, never trusted.
+function sectionDetails(section,item) {
+  if(section==='songs') {
+    const details={};
+    if('plays' in item)details.plays=countOrNull(item.plays);
+    if('durationSeconds' in item)details.durationSeconds=countOrNull(item.durationSeconds);
+    if('coverUrl' in item)details.coverUrl=imageOrNull(item.coverUrl);
+    if('album' in item)details.album=validArtistId(item.album?.id) && typeof item.album.title==='string' && item.album.title.trim()?{id:item.album.id,title:item.album.title}:null;
+    return details;
+  }
+  if(section==='albums') {
+    const details={};
+    if('coverUrl' in item)details.coverUrl=imageOrNull(item.coverUrl);
+    if('releaseYear' in item)details.releaseYear=Number.isInteger(item.releaseYear) && item.releaseYear>=1000 && item.releaseYear<=9999?item.releaseYear:null;
+    if('trackCount' in item)details.trackCount=countOrNull(item.trackCount);
+    return details;
+  }
+  return {};
+}
+
+export async function loadArtistStats(id,{signal,fetchImpl=globalThis.fetch}={}) {
+  if(!validArtistId(id))throw new ArtistProfileError('unavailable');
+  try {
+    const response=await fetchImpl(`${API_BASE_URL}/artists/${encodeURIComponent(id)}/stats`,{signal,credentials:'omit',cache:'no-store'});
+    const body=await response.json();
+    if(!response.ok || body.success!==true || body.error!==null || countOrNull(body.data?.followerCount)===null)throw new ArtistProfileError('unavailable');
+    return {followerCount:body.data.followerCount};
   } catch(error) {
     if(error?.name==='AbortError' || error instanceof ArtistProfileError)throw error;
     throw new ArtistProfileError('unavailable');
