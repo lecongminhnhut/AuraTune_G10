@@ -52,7 +52,7 @@ test('featured song requires fresh active metadata before it can enter the playe
   }), null);
 });
 
-test('featured song waits for catalog then releases an unplayable selection', () => {
+test('featured song waits for its metadata then releases an unplayable selection', () => {
   assert.equal(pendingArtistSongOutcome(false, null, false), 'waiting');
   assert.equal(pendingArtistSongOutcome(true, null, false), 'unavailable');
   assert.equal(pendingArtistSongOutcome(true, { id: '17' }, false), 'unavailable');

@@ -66,7 +66,7 @@ export default function LibraryPage() {
           <div className="flex gap-2" role="tablist" aria-label="Lọc thư viện">
             {[['all', 'Tất cả'], ['playlists', 'Playlist'], ['albums', 'Album'], ['artists', 'Nghệ sĩ']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={chipClass(filter === id)}>{label}</button>)}
           </div>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm trong thư viện" aria-label="Tìm trong thư viện" className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none focus:border-violet-300/50 sm:w-56" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm trong thư viện" aria-label="Tìm trong thư viện" className="aura-focus h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none focus:border-violet-300/50 sm:w-56" />
         </div>
 
         {(filter === 'all' || filter === 'playlists') && (

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Disc3, ListMusic, Loader2, Music2, Play, Share2 } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Disc3, ListMusic, Loader2, Music2, Play, Share2 } from 'lucide-react'
 import { EmptyState, ErrorState, NotFound, SectionHeading } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import FollowButton from '../../components/artist/FollowButton.jsx'
@@ -10,7 +10,9 @@ import { Link } from '../../utils/navigation.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { loadPlayableArtistSong, pendingArtistSongOutcome } from '../../utils/artistPlayback.js'
 import TrackCover from '../../components/song/TrackCover.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
+import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
+import SongTable from '../../components/song/SongTable.jsx'
+import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
@@ -64,12 +66,12 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, playContr
   const displayCount = Number.isSafeInteger(followerCount) && followerCount >= 0 ? followerCount : profileCount
   return (
     <div className="pb-12">
-      <section className="relative isolate overflow-hidden px-5 pb-8 pt-10 sm:px-8 sm:pb-10 sm:pt-14">
+      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-8 sm:px-8 sm:pb-9 sm:pt-10">
         {image && <img src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover opacity-30 blur-2xl" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-violet-900/60 via-[#111113]/70 to-[#111113]" />
         <div className="pointer-events-none absolute -right-20 -top-24 -z-10 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[100px]" />
-        <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:gap-8 sm:text-left">
-          <div className="h-40 w-40 shrink-0 overflow-hidden rounded-full shadow-2xl shadow-black/50 ring-4 ring-white/10 sm:h-52 sm:w-52 lg:h-56 lg:w-56">
+        <div className="relative flex items-end gap-4 sm:gap-7">
+          <div data-aura-tilt="portrait" className="aura-portrait h-24 w-24 shrink-0 overflow-hidden rounded-full sm:h-40 sm:w-40 lg:h-44 lg:w-44">
             <ArtistImage key={`${artist.id}/${artist.imageUrl}`} name={artist.name} imageUrl={artist.imageUrl} />
           </div>
           <div className="min-w-0 max-w-full pb-1">
@@ -89,14 +91,10 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, playContr
       {children}
       <section className="px-5 pt-10 sm:px-8" aria-label="Giới thiệu">
         <SectionHeading title="Giới thiệu" />
-        <div className="mt-4 overflow-hidden rounded-2xl bg-white/[0.04] sm:grid sm:grid-cols-[minmax(0,15rem)_1fr]">
-          <div className="hidden aspect-square sm:block"><ArtistImage name={artist.name} imageUrl={artist.imageUrl} /></div>
-          <div className="space-y-4 p-5 sm:p-6">
-            {displayCount !== null && <p className="text-sm text-zinc-400"><span className="text-2xl font-bold text-white">{formatCount(displayCount)}</span> người theo dõi</p>}
-            {artist.biography?.trim()
-              ? <Biography text={artist.biography} />
-              : <p className="text-sm italic text-zinc-500">Nghệ sĩ chưa cung cấp tiểu sử.</p>}
-          </div>
+        <div className="mt-4 rounded-2xl bg-white/[0.04] p-5 sm:p-6">
+          {artist.biography?.trim()
+            ? <Biography text={artist.biography} />
+            : <p className="text-sm italic text-zinc-500">Nghệ sĩ chưa cung cấp tiểu sử.</p>}
         </div>
       </section>
     </div>
@@ -128,14 +126,18 @@ export function watchFollowerCount({ artistId, onCount, target, load = loadArtis
   }
 }
 
-export function useArtistSection(artistId, section, onUnavailable) {
+export function useArtistSection(artistId, section, onUnavailable, { allSongs = false, details = false } = {}) {
   const [state, setState] = useState({ status: 'loading', items: [] })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     setState({ status: 'loading', items: [] })
     if (!artistId) return undefined
     const controller = new AbortController()
-    loadArtistSection(artistId, section, { signal: controller.signal })
+    loadArtistSection(artistId, section, { signal: controller.signal, allSongs, details })
+      .catch((error) => {
+        if (!allSongs || controller.signal.aborted || error.kind !== 'unavailable') throw error
+        return loadArtistSection(artistId, section, { signal: controller.signal })
+      })
       .then((items) => { if (!controller.signal.aborted) setState({ status: 'ready', items }) })
       .catch((error) => {
         if (controller.signal.aborted || error.name === 'AbortError') return
@@ -143,23 +145,41 @@ export function useArtistSection(artistId, section, onUnavailable) {
         setState({ status: 'error', items: [] })
       })
     return () => controller.abort()
-  }, [artistId, section, attempt])
+  }, [artistId, section, attempt, allSongs, details, onUnavailable])
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
   return { ...state, retry }
 }
 
 function SectionError({ label, onRetry }) {
-  return <div className="mt-4"><ErrorState compact title={`Không tải được ${label}`} onRetry={onRetry} /></div>
+  return <div className="mt-4" role="alert"><ErrorState compact title={`Không tải được ${label}`} onRetry={onRetry} /></div>
 }
 
-export function PopularSongs({ state, onPlay, pendingId = null, currentId = null }) {
+function ArtistTrackList({ songs, onPlay }) {
+  const listId = useId()
+  const [showAll, setShowAll] = useState(false)
+
   return (
-    <section className="px-5 pt-8 sm:px-8" aria-label="Phổ biến">
-      <SectionHeading title="Phổ biến" />
+    <>
+      <SongTable songs={showAll ? songs : songs.slice(0, 5)} layout="artist" listId={listId} onPlayTrack={onPlay} />
+      {songs.length > 5 && (
+        <button type="button" aria-controls={listId} aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-violet-200/20 px-4 py-2 text-xs font-semibold text-violet-100 transition hover:border-violet-200/50 hover:bg-violet-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+          {showAll ? 'Thu gọn' : 'Xem thêm'} <ChevronDown size={15} aria-hidden="true" className={showAll ? 'rotate-180' : ''} />
+        </button>
+      )}
+    </>
+  )
+}
+
+export function PopularSongs({ state, onPlay, title = 'Phổ biến', pendingId = null, currentId = null }) {
+  const detailed = state.items.some((item) => typeof item.isPlayable === 'boolean')
+  return (
+    <section className="px-5 pt-8 sm:px-8" aria-label={title}>
+      <SectionHeading title={title} />
       {state.status === 'loading' && <ol role="status" aria-label="Đang tải bài hát phổ biến" className="mt-4 space-y-2">{[0, 1, 2, 3, 4].map((index) => <li key={index} className="h-14 animate-pulse rounded-lg bg-white/[0.04]" />)}</ol>}
       {state.status === 'error' && <SectionError label="bài hát phổ biến" onRetry={state.retry} />}
       {state.status === 'ready' && (state.items.length === 0
         ? <div className="mt-4"><EmptyState compact icon={Music2} title="Chưa có bài hát công khai" description="Bài hát của nghệ sĩ sẽ xuất hiện ở đây khi được phát hành." /></div>
+        : detailed ? <ArtistTrackList songs={state.items} onPlay={onPlay} />
         : <ol className="mt-3">{state.items.map((item, index) => {
           const active = currentId === item.id
           const pending = pendingId === item.id
@@ -207,7 +227,7 @@ export function Discography({ state }) {
         : <>
           {kinds.size > 1 && <div className="mt-4 flex gap-2" role="group" aria-label="Lọc loại phát hành">{[['all', 'Tất cả'], ['album', 'Album'], ['single', 'Đĩa đơn']].map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${filter === key ? 'bg-white text-zinc-950' : 'bg-white/[0.08] text-zinc-200 hover:bg-white/[0.14]'}`}>{label}</button>)}</div>}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {visible.map((album) => <AlbumCard key={album.id} album={{ id: album.id, title: album.title, coverArt: album.coverUrl ?? null, releaseDate: album.releaseYear ? String(album.releaseYear) : undefined }} artistName={releaseKind(album) === 'single' ? 'Đĩa đơn' : 'Album'} />)}
+            {visible.map((album) => <AlbumCard key={album.id} album={{ id: album.id, title: album.title, coverArt: album.coverUrl ?? null, releaseDate: album.releaseYear ? String(album.releaseYear) : undefined }} artistName={releaseKind(album) === 'single' ? 'Đĩa đơn' : 'Album'} showCoverLabel={false} />)}
           </div>
         </>)}
     </section>
@@ -226,7 +246,7 @@ export function FeaturedPlaylists({ state }) {
       {state.status === 'ready' && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {state.items.map((playlist, index) => (
           <Link key={playlist.id} to={'/playlist/' + encodeURIComponent(playlist.id)} className="group min-w-0 rounded-xl bg-white/[0.035] p-3 transition hover:bg-white/[0.085] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
-            <CoverArt variant={playlistVariants[index % playlistVariants.length]} title={playlist.title} className="aspect-square w-full rounded-lg" />
+            <PlaylistArtwork playlist={{ ...playlist, cover: playlistVariants[index % playlistVariants.length] }} className="aspect-square w-full rounded-lg" />
             <p className="mt-3 flex items-center gap-1.5 truncate text-sm font-semibold text-white group-hover:underline"><ListMusic size={14} className="shrink-0 text-zinc-400" aria-hidden="true" />{playlist.title}</p>
           </Link>
         ))}
@@ -259,9 +279,9 @@ export default function ArtistPage({ artistId }) {
   const ready = status === 'ready'
   // Sections wait for the public profile so an unknown artist never fans out requests.
   const sectionId = ready ? artistId : null
-  const songs = useArtistSection(sectionId, 'songs', retry)
+  const songs = useArtistSection(sectionId, 'songs', retry, { allSongs: true })
   const albums = useArtistSection(sectionId, 'albums', retry)
-  const playlists = useArtistSection(sectionId, 'playlists', retry)
+  const playlists = useArtistSection(sectionId, 'playlists', retry, { details: true })
 
   useEffect(() => {
     setFollowerCount(null)
@@ -271,7 +291,7 @@ export default function ArtistPage({ artistId }) {
 
   const unavailable = useCallback(() => store.toast('Bài hát này hiện không khả dụng.', 'error'), [store.toast])
 
-  const startPlayback = async (items, single, key) => {
+  const startPlayback = async (items, single, key, options) => {
     if (pendingRef.current) return
     pendingRef.current = key
     setLoadingId(key)
@@ -285,10 +305,14 @@ export default function ArtistPage({ artistId }) {
       return
     }
     store.rememberTracks(playable)
-    setPending({ ids: playable.map((metadata) => String(metadata.id ?? metadata.song_id)), single })
+    setPending({ ids: playable.map((metadata) => String(metadata.id ?? metadata.song_id)), single, options })
   }
-  const playSong = (item) => startPlayback([item], true, item.id)
-  const playAll = () => startPlayback(songs.items, false, 'all')
+  const playableSongs = useMemo(() => songs.items.filter((item) => item.isPlayable !== false), [songs.items])
+  const playSong = (item, options) => {
+    if (player.track?.id === item.id && store.isPlayable(item.id)) return player.togglePlayback()
+    return startPlayback([item], true, item.id, options)
+  }
+  const playAll = () => startPlayback(playableSongs.slice(0, MAX_QUEUE_ITEMS), false, 'all')
 
   useEffect(() => {
     if (!pending) return
@@ -296,8 +320,10 @@ export default function ArtistPage({ artistId }) {
     if (pending.single) {
       const outcome = pendingArtistSongOutcome(player.catalogReadyForPlayback, tracks[0], store.isPlayable(pending.ids[0]))
       if (outcome === 'waiting') return
-      if (outcome === 'play') player.playTrack(tracks[0])
-      else unavailable()
+      if (outcome === 'play') {
+        const queue = playableSongs.map((song) => store.findTrack(song.id)).filter(Boolean)
+        player.playTrack(tracks[0], queue, null, pending.options)
+      } else unavailable()
     } else {
       if (!player.catalogReadyForPlayback) return
       const playable = tracks.filter((track, index) => track && store.isPlayable(pending.ids[index]))
@@ -307,13 +333,20 @@ export default function ArtistPage({ artistId }) {
     pendingRef.current = null
     setLoadingId(null)
     setPending(null)
-  }, [pending, player.catalogReadyForPlayback, store.findTrack, store.isPlayable, unavailable, player.playTrack, player.playCollection])
+  }, [pending, playableSongs, player.catalogReadyForPlayback, store.findTrack, store.isPlayable, unavailable, player.playTrack, player.playCollection])
 
   useEffect(() => {
     pendingRef.current = null
     setLoadingId(null)
     setPending(null)
   }, [artistId])
+
+  useEffect(() => {
+    if (!artist?.name) return undefined
+    const previousTitle = document.title
+    document.title = `${artist.name} | AuraTune`
+    return () => { document.title = previousTitle }
+  }, [artist?.name])
 
   const copy = async () => {
     try {
@@ -326,7 +359,7 @@ export default function ArtistPage({ artistId }) {
   if (status === 'loading') return <ArtistSkeleton />
   if (status === 'error') return <div className="px-5 py-10 sm:px-8"><ErrorState title="Không tải được hồ sơ nghệ sĩ" description="Dữ liệu tạm thời chưa tải được. Vui lòng thử lại." onRetry={retry} /></div>
   if (status === 'not-found') return <NotFound title="Không tìm thấy nghệ sĩ" description="Nghệ sĩ bạn tìm không có trên AuraTune." />
-  const canPlay = songs.status === 'ready' && songs.items.length > 0
+  const canPlay = songs.status === 'ready' && playableSongs.length > 0
   const playControl = (
     <button type="button" onClick={playAll} disabled={!canPlay || loadingId !== null} aria-label={`Phát nhạc của ${artist.name}`} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100">
       {loadingId === 'all' ? <Loader2 size={22} className="animate-spin" aria-hidden="true" /> : <Play size={24} className="ml-0.5 fill-current" aria-hidden="true" />}
@@ -334,7 +367,7 @@ export default function ArtistPage({ artistId }) {
   )
   return (
     <ArtistIdentity artist={artist} onCopy={copy} followerCount={followerCount} playControl={playControl} followControl={<FollowButton artistId={artist.id} onUnavailable={retry} />}>
-      <PopularSongs state={songs} onPlay={playSong} pendingId={loadingId} currentId={player.track?.id ?? null} />
+      <PopularSongs state={songs} title="Bài hát nổi bật" onPlay={playSong} pendingId={loadingId} currentId={player.track?.id ?? null} />
       <Discography state={albums} />
       <FeaturedPlaylists state={playlists} />
     </ArtistIdentity>

@@ -4,7 +4,7 @@ import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
 import { EmptyState, PageHeader, SectionHeading, chipClass } from '../../components/common/ui.jsx'
-import { useStore } from '../../context/AppStore.jsx'
+import { fromApiPlaylist, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
 import { addSearchHistory, clearSearchHistory, getSearchHistory, removeSearchHistory } from '../../utils/searchHistory.js'
@@ -12,6 +12,7 @@ import useMetadataSearch from './useMetadataSearch.js'
 import useLyricsSearch from './useLyricsSearch.js'
 import useSemanticSearch from '../../hooks/useSemanticSearch.js'
 import { validateSemanticQuery } from '../../utils/semanticQuery.js'
+import { playlistApi } from '../../services/playlistApi.js'
 
 const tabs = [{ id: 'all', label: 'All' }, { id: 'tracks', label: 'Tracks' }, { id: 'artists', label: 'Artists' }, { id: 'albums', label: 'Albums' }, { id: 'playlists', label: 'Playlists' }, { id: 'lyrics', label: 'AI Lyrics' }]
 const grid = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
@@ -38,7 +39,19 @@ export default function SearchPage() {
     setParam({ q: value, mode: semanticMode ? 'semantic' : '' })
   }
   const submit = (event) => { event.preventDefault(); setSuggestionsOpen(false); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) runSearch(value) }
-  const playAlbum = (album) => player.playCollection(store.publicTracks.filter((track) => track.albumId === album.id), { openPlayer: false })
+  const playAlbum = (album) => {
+    const tracks = store.publicTracks.filter((track) => track.albumId === album.id)
+    tracks.sort((a, b) => (a.trackNumber ?? Number.MAX_SAFE_INTEGER) - (b.trackNumber ?? Number.MAX_SAFE_INTEGER))
+    player.playAlbum(tracks)
+  }
+  const playPlaylist = async (playlist) => {
+    try {
+      const detail = await playlistApi.get(playlist.id, { cache: 'no-store' })
+      player.playPlaylist(fromApiPlaylist(detail))
+    } catch {
+      store.toast('Không tải được playlist. Vui lòng thử lại.', 'error')
+    }
+  }
   const show = (id) => tab === 'all' || tab === id
   const total = Object.values(metadataState.results).reduce((sum, items) => sum + items.length, 0)
   const tracks = useMemo(() => metadataState.results.tracks.map((item) => ({ ...item, duration: item.duration_seconds, playCount: item.play_count, artistId: item.artist_id, albumId: item.album_id, coverArt: item.cover_url })), [metadataState.results.tracks])
@@ -52,7 +65,7 @@ export default function SearchPage() {
         queryField.current?.focus()
         setSuggestionsOpen(false)
       }}>
-      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
+      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
       <button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>
       {suggestionsOpen && history.length > 0 && <div role="group" aria-label="Search history" className="basis-full rounded-xl border border-white/10 bg-zinc-900 p-2">
         {history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1">
@@ -65,10 +78,10 @@ export default function SearchPage() {
     {!query ? <div className="mt-8"><EmptyState icon={SearchX} title={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Enter at least 3 words' : 'Enter at least 2 characters'} description={semanticMode ? 'Try a natural-language description such as music for a rainy night.' : tab === 'lyrics' ? 'Search the catalog by a remembered lyric fragment.' : 'Search the public catalog by metadata.'} /></div> : <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2 overflow-x-auto pb-1" role="tablist">{tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setParam({ type: item.id === 'all' ? '' : item.id })} className={chipClass(tab === item.id)}>{item.label}</button>)}</div>{visibleFilters && <div className="flex flex-wrap gap-2"><input aria-label="Genre filter" value={constraints.genre} onChange={(event) => setParam({ genre: event.target.value })} placeholder="Genre" className="w-24 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white" /><input aria-label="Release year filter" value={constraints.release_year} onChange={(event) => setParam({ release_year: event.target.value })} placeholder="Year" className="w-20 rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white" /><select aria-label="Sort results" value={constraints.sort} onChange={(event) => setParam({ sort: event.target.value })} className="rounded-lg border border-white/10 bg-zinc-900 px-2 py-1.5 text-xs text-white"><option value="relevance">Relevance</option><option value="plays">Most played</option><option value="newest">Newest</option><option value="title">Title</option></select></div>}</div>
       {semanticMode ? <SemanticResults state={semanticState} onPlay={(track, options) => player.playTrack(track, semanticState.results, null, options)} /> : tab === 'lyrics' ? <LyricsResults state={lyricsState} onPlay={(track, options) => player.playTrack(track, lyricsState.results, null, options)} /> : metadataState.loading && total === 0 ? <p role="status" className="mt-8 text-sm text-zinc-400">Loading results…</p> : metadataState.error ? <ErrorState error={metadataState.error} retry={metadataState.retry} /> : total === 0 ? <div className="mt-8"><EmptyState icon={SearchX} title={`No results for “${query}”`} description="Try another title, artist, album, or playlist." /></div> : <>
-        {show('tracks') && tracks.length > 0 && <section className="mt-8"><SectionHeading title="Tracks" /><div className="mt-3 rounded-xl bg-white/[0.025] p-1 sm:p-2">{tracks.map((track, index) => <SongRow key={track.id} track={track} index={index} showPlays onPlay={(item, options) => player.playTrack(item, tracks, null, options)} />)}</div></section>}
-        {show('artists') && metadataState.results.artists.length > 0 && <section className="mt-8"><SectionHeading title="Artists" /><div className={grid}>{metadataState.results.artists.map((artist) => <ArtistCard key={artist.id} artist={{ ...artist, cover: artist.avatar_url }} />)}</div></section>}
+        {show('tracks') && tracks.length > 0 && <section className="mt-8"><SectionHeading title="Tracks" /><div className="mt-3 rounded-xl bg-white/[0.025] p-1 sm:p-2">{tracks.map((track, index) => <SongRow key={track.id} track={track} index={index} showPlays disabled={store.findTrack(track.id)?.isPlayable === false} onPlay={(item, options) => player.playTrack(item, tracks, null, options)} />)}</div></section>}
+        {show('artists') && metadataState.results.artists.length > 0 && <section className="mt-8"><SectionHeading title="Artists" /><div className={grid}>{metadataState.results.artists.map((artist) => <ArtistCard key={artist.id} artist={{ ...artist, imageUrl: artist.avatar_url }} />)}</div></section>}
         {show('albums') && metadataState.results.albums.length > 0 && <section className="mt-8"><SectionHeading title="Albums" /><div className={grid}>{metadataState.results.albums.map((album) => <AlbumCard key={album.id} album={{ ...album, artistId: album.artist_id, releaseDate: album.release_date, coverArt: album.cover_url }} artistName={album.artist} onPlay={playAlbum} />)}</div></section>}
-        {show('playlists') && metadataState.results.playlists.length > 0 && <section className="mt-8"><SectionHeading title="Playlists" /><div className={grid}>{metadataState.results.playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={{ ...playlist, cover: 'aurora', count: playlist.track_count }} onPlayPlaylist={() => player.playPlaylist(playlist)} />)}</div></section>}
+        {show('playlists') && metadataState.results.playlists.length > 0 && <section className="mt-8"><SectionHeading title="Playlists" /><div className={grid}>{metadataState.results.playlists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={store.catalogLoaded && !store.catalogError ? playPlaylist : undefined} />)}</div></section>}
         {metadataState.pagination.has_more && <button type="button" onClick={metadataState.loadMore} disabled={metadataState.loading} className="mx-auto mt-8 block rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{metadataState.loading ? 'Loading…' : 'Load More'}</button>}
       </>}
     </>}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Check, Heart, Plus } from 'lucide-react'
 import CoverArt from './CoverArt.jsx'
+import PlaylistArtwork from './PlaylistArtwork.jsx'
 import { Modal, inputClass, primaryButton, secondaryButton } from '../common/ui.jsx'
 import { LIKED_PLAYLIST_ID, useStore } from '../../context/AppStore.jsx'
 import { navigate } from '../../utils/navigation.jsx'
@@ -81,12 +82,12 @@ export function PlaylistFormDialog() {
           <input type="checkbox" checked={status === 'Public'} onChange={(event) => setStatus(event.target.checked ? 'Public' : 'Private')} className="h-4 w-4 accent-violet-300" aria-label="Công khai playlist" />
         </label>}
         <fieldset>
-          <legend className="text-xs font-semibold text-zinc-200">Ảnh bìa</legend>
+          <legend className="text-xs font-semibold text-zinc-200">Tông màu ảnh dự phòng</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {coverOptions.map((option) => (
               <button key={option} type="button" onClick={() => setCover(option)} aria-label={`Chọn ảnh bìa ${option}`} aria-pressed={cover === option} className={`relative overflow-hidden rounded-lg ring-2 transition ${cover === option ? 'ring-violet-300' : 'ring-transparent hover:ring-white/30'}`}>
-                <CoverArt variant={option} className="h-11 w-11 [&_span]:text-2xl" />
-                {cover === option && <span className="absolute inset-0 grid place-items-center bg-black/30"><Check size={16} /></span>}
+                <CoverArt kind="playlist" entityId={editing?.id} variant={option} title={title} description={description} className="h-11 w-11" />
+                {cover === option && <span className="absolute bottom-0.5 right-0.5 grid h-4 w-4 place-items-center rounded-full bg-zinc-950/80" aria-hidden="true"><Check size={11} /></span>}
               </button>
             ))}
           </div>
@@ -142,7 +143,7 @@ export function AddToPlaylistDialog() {
           const contains = playlist.trackIds.includes(track.id)
           return (
             <button key={playlist.id} type="button" disabled={Boolean(pendingId)} aria-busy={pendingId === playlist.id || undefined} onClick={() => add(playlist)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition hover:bg-white/[0.06]">
-              <CoverArt variant={playlist.cover} className="h-11 w-11 shrink-0 rounded-md [&_span]:text-2xl" />
+              <PlaylistArtwork playlist={playlist} className="h-11 w-11 shrink-0 rounded-md" />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{playlist.title}</span><span className="text-[11px] text-zinc-500">{playlist.trackIds.length} bài hát{playlist.isCollaborative ? ' · Cộng tác' : ''}</span></span>
               {contains && <Check size={16} className="text-violet-300" aria-label="Đã có" />}
             </button>

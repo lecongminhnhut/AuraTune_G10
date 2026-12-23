@@ -34,7 +34,7 @@ const createInitialState = () => ({
   comments: {},
   studioTracks: [],
   trackStatus: {},
-  // Bài trong danh mục Supabase (phát từ Tìm kiếm, đọc lại từ lịch sử) để trình phát và Lịch sử nhận ra sau khi tải lại trang.
+  // Metadata bài hát được giữ trong bộ nhớ và tải lại từ API khi mở ứng dụng.
   knownTracks: {},
   aiAvailable: true,
 })
@@ -62,12 +62,13 @@ export const toCatalogTrack = (song) => {
     albumId: song.albumId ?? song.album_id ?? null,
     genre: song.genre ?? null,
     trackNumber: song.trackNumber ?? song.track_number ?? null,
+    isPlayable: song.isPlayable ?? song.is_playable ?? song.is_active ?? true,
     duration: typeof seconds === 'number' ? formatTime(seconds) : (seconds ?? '0:00'),
     cover: song.cover ?? fallbackCoverFor(id),
     coverUrl: song.coverUrl ?? song.cover_url ?? null,
     releaseDate: song.releaseDate ?? song.release_date ?? null,
     ...((song.audioUrl ?? song.audio_url) ? { audioUrl: song.audioUrl ?? song.audio_url } : {}),
-    playCount: song.play_count ?? song.total_plays ?? 0,
+    playCount: song.playCount ?? song.play_count ?? song.total_plays ?? 0,
   }
 }
 
@@ -95,7 +96,10 @@ export const formatAddedAt = (iso, now = new Date()) => {
 const loadState = () => {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
-    if (saved?.version === 1) return { ...createInitialState(), ...saved }
+    if (saved?.version === 1) {
+      delete saved.knownTracks
+      return { ...createInitialState(), ...saved }
+    }
   } catch {
     // Bỏ qua dữ liệu hỏng hoặc localStorage bị chặn.
   }
@@ -107,7 +111,8 @@ export const fromApiPlaylist = (playlist) => ({
   ...playlist,
   id: String(playlist.id),
   title: playlist.title || playlist.name || '',
-  cover: playlist.cover || 'aurora',
+  cover: playlist.cover || playlist.cover_key || 'aurora',
+  coverUrl: playlist.coverUrl ?? playlist.cover_url ?? null,
   songs: (playlist.songs || []).map((song) => ({ ...song, id: String(song.song_id ?? song.id), artist: song.artist || song.artist_name || '', cover: song.cover || 'aurora', duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), added: song.added_at ? formatAddedAt(song.added_at) : (song.added ?? ''), addedByName: song.added_by?.display_name || (song.added_by_user_id ? 'Thành viên trước đây' : null) })),
   trackIds: playlist.trackIds || playlist.songs?.map((song) => String(song.song_id ?? song.id)) || [],
   collaborators: (playlist.collaborators || []).map((user) => typeof user === 'string' ? user : user.id),
@@ -174,20 +179,15 @@ export const formatTotalDuration = (seconds) => {
     useEffect(() => {
       try {
         const persistedState = {
-    ...state,
-    session: state.session?.source === 'backend'
-      ? null
-      : state.session
-  }
-
-  window.localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(persistedState)
-  )
-    } catch {
-      // localStorage có thể bị chặn ở chế độ riêng tư; ứng dụng vẫn chạy trong bộ nhớ.
-    }
-  }, [state])
+          ...state,
+          session: state.session?.source === 'backend' ? null : state.session,
+        }
+        delete persistedState.knownTracks
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedState))
+      } catch {
+        // localStorage có thể bị chặn ở chế độ riêng tư; ứng dụng vẫn chạy trong bộ nhớ.
+      }
+    }, [state])
 
     useEffect(() => {
       configureAuthContext({
@@ -419,7 +419,7 @@ export const formatTotalDuration = (seconds) => {
     const controller = new AbortController()
     const generation = catalogGeneration.current
     const isCurrent = () => !controller.signal.aborted && generation === catalogGeneration.current
-    fetchCatalogSongs({ signal: controller.signal })
+    fetchCatalogSongs({ signal: controller.signal, includeUnavailable: true })
       .then((songs) => {
         if (!isCurrent()) return
         setCatalogTracks(songs.map(toCatalogTrack).filter(Boolean))
@@ -588,9 +588,9 @@ export const formatTotalDuration = (seconds) => {
   const getArtist = useCallback((id) => artists.find((artist) => artist.id === String(id)) ?? null, [artists])
   const getAlbum = useCallback((id) => albums.find((album) => album.id === String(id)) ?? null, [albums])
   const trackStatus = useCallback((trackId) => state.trackStatus[trackId] ?? 'active', [state.trackStatus])
-  const publicTracks = useMemo(() => allTracks.filter((track) => trackStatus(track.id) === 'active'), [allTracks, trackStatus])
+  const publicTracks = useMemo(() => allTracks.filter((track) => track.isPlayable && trackStatus(track.id) === 'active'), [allTracks, trackStatus])
   const findTrack = useCallback((id) => allTracks.find((track) => track.id === String(id)) ?? (isCatalogSongId(id) ? state.knownTracks?.[id] : null) ?? null, [allTracks, state.knownTracks])
-  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && trackStatus(trackId) === 'active' && Boolean(findTrack(trackId)), [trackStatus, findTrack])
+  const isPlayable = useCallback((trackId) => isCatalogSongId(trackId) && trackStatus(trackId) === 'active' && Boolean(findTrack(trackId)?.isPlayable), [trackStatus, findTrack])
 
   const loadAlbumDetails = useCallback(async (albumId) => {
     const requestId = ++albumRequestSequence.current
@@ -652,16 +652,16 @@ export const formatTotalDuration = (seconds) => {
   }) : null, [currentUser, library.likedIds, remoteLikedIds])
 
   // Catalog metadata comes from findTrack; the membership (date added, contributor) from the playlist itself.
-  const getPlaylistTracks = useCallback((playlist) => (playlist?.trackIds ?? []).map((id) => {
+  const getPlaylistTracks = useCallback((playlist, { includeUnavailable = false } = {}) => (playlist?.trackIds ?? []).map((id) => {
     const member = playlist?.songs?.find((song) => String(song.id ?? song.song_id) === String(id))
     const known = findTrack(id)
     if (!known) return member
     return member ? { ...known, added: member.added || known.added, addedByName: member.addedByName ?? known.addedByName } : known
-  }).filter((track) => track && isPlayable(track.id)), [findTrack, isPlayable])
+  }).filter((track) => track && (isPlayable(track.id) || (includeUnavailable && track.isPlayable === false && trackStatus(track.id) === 'active'))), [findTrack, isPlayable, trackStatus])
 
   const describePlaylist = useCallback((playlist) => {
     if (!playlist) return null
-    const playlistTracks = getPlaylistTracks(playlist)
+    const playlistTracks = getPlaylistTracks(playlist, { includeUnavailable: true })
     if (playlist.official || playlist.count) return playlist
     const seconds = playlistTracks.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)
     return { ...playlist, count: playlistTracks.length, duration: formatTotalDuration(seconds) }

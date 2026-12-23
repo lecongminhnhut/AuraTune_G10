@@ -50,10 +50,12 @@ export function mapLyricTrack(row, matchedLyric = null) {
   const artist = Array.isArray(row.artists) ? row.artists[0] : row.artists
   const albumArtist = album && (Array.isArray(album.artists) ? album.artists[0] : album.artists)
   const resolvedArtist = artist || albumArtist
+  const artistId = row.artist_id ?? resolvedArtist?.artist_id
   return {
     id: String(row.song_id), type: 'track', title: row.title ?? '',
-    artist: resolvedArtist?.name ?? 'Unknown Artist',
-    artist_id: resolvedArtist?.artist_id ? String(resolvedArtist.artist_id) : null,
+    artist: row.artist ?? resolvedArtist?.name ?? 'Unknown Artist',
+    artist_id: artistId == null ? null : String(artistId),
+    ...(row.artist_credits?.length ? { artist_credits: row.artist_credits } : {}),
     album: album?.title ?? null, album_id: row.album_id ? String(row.album_id) : null,
     genre: row.genre ?? null,
     release_date: album?.release_date ? String(album.release_date).slice(0, 10) : null,

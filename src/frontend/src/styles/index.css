@@ -191,7 +191,10 @@ button {
 
 .fullscreen-player {
   overflow-x: hidden;
-  background: radial-gradient(ellipse at 8% 18%, #ffffff09, transparent 60%), linear-gradient(165deg, var(--player-top) 0%, var(--player-middle) 48%, var(--player-bottom) 100%);
+  background:
+    radial-gradient(ellipse at 23% 34%, color-mix(in srgb, var(--aura-primary, #a477fa) 20%, transparent), transparent 64%),
+    radial-gradient(ellipse at 76% 72%, color-mix(in srgb, var(--aura-secondary, #5cbff5) 9%, transparent), transparent 62%),
+    linear-gradient(165deg, #150e2459, #0a0715cf 87%);
 }
 
 .now-playing-shell {
@@ -284,10 +287,6 @@ button {
 
 .vinyl-disc[data-spinning="true"] { animation-play-state: running !important; }
 .vinyl-disc[data-spinning="false"] { animation-play-state: paused !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  .vinyl-disc { animation: vinyl-spin 12s linear infinite !important; }
-}
 
 .vinyl-disc::after {
   position: absolute;

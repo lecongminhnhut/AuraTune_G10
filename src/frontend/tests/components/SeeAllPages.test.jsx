@@ -154,8 +154,10 @@ describe('Genres page', () => {
     assert.match(html, />Jazz</)
     assert.match(html, /2 bài hát/)
     assert.match(html, /<ul[^>]*aria-label="Tất cả thể loại"/)
-    // Only taxonomy genres have a photo; Jazz and Vinahouse get a gradient cover.
-    assert.deepEqual([...html.matchAll(/\/images\/genres\/([a-z]+)\.webp/g)].map((match) => match[1]), ['vpop', 'rnb'])
+    // Taxonomy genres use responsive artwork; other catalog genres use a generated fallback.
+    assert.deepEqual([...html.matchAll(/\bsrc="\/artwork\/genres\/([a-z]+)\.webp"/g)].map((match) => match[1]), ['vpop', 'rnb'])
+    assert.match(html, /\/artwork\/genres\/vpop-480\.webp 480w/)
+    assert.equal([...html.matchAll(/data-artwork-kind="genre" data-artwork-state="fallback"/g)].length, 2)
   })
 
   test('has loading, error and empty states', () => {

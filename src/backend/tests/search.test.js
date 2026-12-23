@@ -26,6 +26,32 @@ test('search excludes unavailable songs before pagination using public catalog v
   assert.deepEqual(next.data.map(item=>item.id),['9'])
   assert.equal(next.pagination.has_more,false)
 })
+
+test('playlist search preserves saved cover URLs and uses visible member artwork for collages', async () => {
+  const cover = 'https://covers.example/playlist.png?v=4'
+  const first = 'https://covers.example/first.png'
+  const second = 'https://covers.example/second.png'
+  const playlists = [
+    { playlist_id: '12', name: 'Chill set', status: 'Public', cover_url: cover },
+    { playlist_id: '13', name: 'Chill blend', status: 'Public', playlist_songs: [
+      { song_id: '2', sort_order: 3 }, { song_id: '3', sort_order: 2 }, { song_id: '1', sort_order: 1 },
+    ] },
+    { playlist_id: '14', name: 'Chill private', status: 'Private', cover_url: 'https://covers.example/private.png' },
+  ]
+  const songs = [
+    { song_id: '1', image_url: first, is_active: true },
+    { song_id: '2', image_url: second, is_active: true },
+    { song_id: '3', image_url: 'https://covers.example/hidden.png', is_active: false },
+  ]
+  const client = { from: table => ({ select: () => table === 'playlists'
+    ? Promise.resolve({ data: playlists, error: null })
+    : { in: (_column, ids) => Promise.resolve({ data: songs.filter(song => ids.includes(song.song_id)), error: null }) } }) }
+  const { data } = await createSearchRepository(client).search({ q: 'chill', type: 'playlists' })
+
+  assert.deepEqual(data.map(item => item.id), ['12', '13'])
+  assert.equal(data[0].cover_url, cover)
+  assert.deepEqual(data[1].artwork_sources, [first, second])
+})
 const invoke = async (controller, query) => {
   const response = { statusCode: 200, body: null, status(code) { this.statusCode = code; return this }, json(body) { this.body = body; return this } }
   await controller({ query }, response)

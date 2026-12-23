@@ -3,10 +3,10 @@ import { AlertTriangle, CheckCircle2, Info, Lock, X } from 'lucide-react'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 
-export function PageHeader({ eyebrow, title, description, children }) {
+export function PageHeader({ eyebrow, title, description, artwork, children }) {
   return (
-    <section className="relative overflow-hidden px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
-      <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-violet-500/15 blur-[100px]" />
+    <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+      {artwork}
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{eyebrow}</p>}

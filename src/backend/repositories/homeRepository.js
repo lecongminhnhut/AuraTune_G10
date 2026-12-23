@@ -120,7 +120,7 @@ export function createHomeRepository({ client = defaultClient } = {}) {
     async listAlbums({ limit = 5 } = {}) {
       const { data, error, count } = await requireClient()
         .from('albums')
-        .select('album_id,title,artist_id,release_date,image_url,artists(artist_id,name)', { count: 'exact' })
+        .select('album_id,title,artist_id,release_date,image_url,artists(artist_id,name),songs!inner()', { count: 'exact' })
         .order('release_date', { ascending: false, nullsFirst: false })
         .order('album_id', { ascending: false })
         .range(0, limit - 1);

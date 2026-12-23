@@ -66,7 +66,7 @@ export default function ChartsPage() {
           {chart.status === 'error' && <SectionError message="Không tải được bảng xếp hạng." onRetry={chart.retry} />}
           {chart.status === 'ready' && rankedBy === 'total' && ranked.length > 0 && <p className="mt-4 text-xs text-zinc-400">Chưa có lượt nghe nào {periodInfo.phrase}{genre ? ` cho ${genreLabel}` : ''}, nên bảng đang xếp theo tổng lượt nghe.</p>}
           {chart.status === 'ready' && (ranked.length
-            ? <SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} />
+            ? <div className="aura-chart-update"><SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} /></div>
             : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
         </div>
       </div>

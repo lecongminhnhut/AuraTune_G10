@@ -32,18 +32,45 @@ export async function loadArtistProfile(id, { signal, fetchImpl = globalThis.fet
   }
 }
 
+function mapTrack(item) {
+  if (typeof item.is_playable !== 'boolean' || (item.play_count != null && !/^\d+$/.test(item.play_count)) ||
+    (item.album_id != null && !validArtistId(item.album_id)) ||
+    (item.duration != null && (!Number.isFinite(item.duration) || item.duration <= 0)) ||
+    (item.artist_credits != null && !Array.isArray(item.artist_credits))) throw new ArtistProfileError('unavailable');
+
+  const credits = (item.artist_credits ?? []).map(credit => {
+    if (!validArtistId(credit?.id) || typeof credit.name !== 'string' || !credit.name.trim()) throw new ArtistProfileError('unavailable');
+    return { id: credit.id, name: credit.name, is_public: credit.is_public === true, is_featured: credit.is_featured === true };
+  });
+  return {
+    id: item.id, title: item.title, isPlayable: item.is_playable,
+    artist: item.artist ?? null, artistId: item.artist_id ?? null, artistCredits: credits,
+    album: item.album ?? null, albumId: item.album_id ?? null,
+    coverUrl: item.cover_url ?? null, playCount: item.play_count ?? null, duration: item.duration ?? null,
+  };
+}
+
 // Sections are independent: an unavailable source must never look like an empty catalog.
-export async function loadArtistSection(id, section, {signal, fetchImpl = globalThis.fetch} = {}) {
+export async function loadArtistSection(id, section, { signal, allSongs = false, details = false, fetchImpl = globalThis.fetch } = {}) {
   if (!validArtistId(id) || !['songs','albums','playlists'].includes(section)) throw new ArtistProfileError('unavailable');
   try {
-    const response=await fetchImpl(`${API_BASE_URL}/artists/${encodeURIComponent(id)}/${section}`,{signal,credentials:'omit',cache:'no-store'});
+    const trackList = allSongs && section === 'songs';
+    const cardDetails = details && section !== 'songs';
+    const query = trackList ? '?all=1' : cardDetails ? '?details=1' : '';
+    const response=await fetchImpl(`${API_BASE_URL}/artists/${encodeURIComponent(id)}/${section}${query}`,{signal,credentials:'omit',cache:'no-store'});
     const body=await response.json();
     if(response.status===404 && body.success===false && body.error?.code==='NOT_FOUND')throw new ArtistProfileError('not-found');
     if (!response.ok || body.success!==true || body.error!==null || !Array.isArray(body.data)) throw new ArtistProfileError('unavailable');
     const seen=new Set();
     return body.data.map(item=>{
       if (typeof item?.id!=='string' || (section==='playlists'?!/^[A-Za-z0-9_-]{1,128}$/.test(item.id):!validArtistId(item.id)) || seen.has(item.id) || typeof item.title!=='string' || !item.title.trim()) throw new ArtistProfileError('unavailable');
-      seen.add(item.id);return {id:item.id,title:item.title,...sectionDetails(section,item)};
+      seen.add(item.id);
+      if (trackList) return mapTrack(item);
+      const card = { id: item.id, title: item.title };
+      if (!cardDetails) return { ...card, ...sectionDetails(section, item) };
+      return section === 'albums'
+        ? { ...card, coverArt: item.cover_url ?? null, releaseDate: item.release_date ?? null }
+        : { ...card, coverUrl: item.cover_url ?? null, description: item.description ?? null };
     });
   } catch(error) {
     if(error?.name==='AbortError' || error instanceof ArtistProfileError)throw error;

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { ChartNoAxesColumn, Heart, History, LayoutDashboard, Mic2, Sparkles } from 'lucide-react'
 import Icon from './Icon.jsx'
-import CoverArt from '../playlist/CoverArt.jsx'
-import { ArtistAvatar } from '../playlist/MediaCards.jsx'
+import Logo from './Logo.jsx'
+import PlaylistArtwork from '../playlist/PlaylistArtwork.jsx'
+import { AlbumArtwork, ArtistAvatar } from '../playlist/MediaCards.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { normalizeText } from '../../utils/textNormalization.js'
@@ -33,9 +34,9 @@ export default function Sidebar({ onNavigate }) {
 
   const createPlaylist = () => (user ? store.openCreatePlaylist() : player.requireLogin('Đăng nhập để tạo playlist.'))
   const items = !user ? [] : filter === 'playlists'
-    ? [store.likedPlaylist, ...store.userPlaylists].filter((playlist) => playlist && matches(playlist.title)).map((playlist) => ({ id: playlist.id, href: `/playlist/${playlist.id}`, title: playlist.title, subtitle: playlist.id === 'liked' ? `${playlist.trackIds.length} bài hát` : `Playlist · ${playlist.isCollaborative ? 'Cộng tác' : playlist.owner}`, cover: playlist.cover, liked: playlist.id === 'liked' }))
+    ? [store.likedPlaylist, ...store.userPlaylists].filter((playlist) => playlist && matches(playlist.title)).map((playlist) => ({ id: playlist.id, href: `/playlist/${playlist.id}`, title: playlist.title, subtitle: playlist.id === 'liked' ? `${playlist.trackIds.length} bài hát` : `Playlist · ${playlist.isCollaborative ? 'Cộng tác' : playlist.owner}`, playlist }))
     : filter === 'albums'
-      ? store.library.savedAlbums.filter((album) => matches(album.title)).map((album) => ({ id: album.id, href: `/album/${album.id}`, title: album.title, subtitle: `Album · ${album.artist?.name ?? store.getArtist(album.artistId)?.name ?? ''}`, cover: album.cover }))
+      ? store.library.savedAlbums.filter((album) => matches(album.title)).map((album) => ({ id: album.id, href: `/album/${album.id}`, title: album.title, subtitle: `Album · ${album.artist?.name ?? store.getArtist(album.artistId)?.name ?? ''}`, album }))
       : store.followingList.artists.filter((artist) => matches(artist.name)).map((artist) => ({ id: artist.id, href: `/artist/${artist.id}`, title: artist.name, subtitle: 'Nghệ sĩ', artist }))
 
   const accountLinks = [
@@ -48,8 +49,14 @@ export default function Sidebar({ onNavigate }) {
 
   return (
     <aside id="desktop-sidebar" className="app-sidebar hidden h-full min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-hidden lg:flex">
+      <div className="aura-sidebar-panel shrink-0 rounded-xl px-5 py-3">
+        <Link to="/" onClick={handleNavigation} className="flex justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">
+          <Logo />
+        </Link>
+      </div>
+
       <div className="sidebar-sections flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin">
-        <div className="shrink-0 rounded-lg bg-[#111113] px-4 py-3">
+        <div className="aura-sidebar-panel shrink-0 rounded-xl px-4 py-3">
         <nav aria-label="Điều hướng chính" className="space-y-1">
           {primaryLinks.map((item) => {
             const active = pathname === item.href
@@ -63,7 +70,7 @@ export default function Sidebar({ onNavigate }) {
         </nav>
         </div>
 
-      <div className="flex shrink-0 flex-col rounded-lg bg-[#111113] px-4 py-3">
+      <div className="aura-sidebar-panel flex shrink-0 flex-col rounded-xl px-4 py-3">
         <div className="flex items-center justify-between">
           <button onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex items-center gap-3 text-sm font-semibold text-zinc-300 transition hover:text-white">
             <Icon name="library" size={20} />
@@ -94,8 +101,9 @@ export default function Sidebar({ onNavigate }) {
               {items.map((item) => (
                 <Link onClick={handleNavigation} key={item.id} to={item.href} aria-current={pathname === item.href ? 'page' : undefined} className={`group flex min-w-0 items-center gap-3 rounded-md px-2 py-2 transition hover:bg-white/[0.06] ${pathname === item.href ? 'bg-white/[0.06]' : ''}`}>
                   {item.liked ? <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-violet-500 to-fuchsia-800"><Heart size={16} className="fill-current" /></span>
-                    : item.artist ? <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><ArtistAvatar artist={item.artist} /></span>
-                      : <CoverArt albumId={filter === 'albums' ? item.id : undefined} variant={item.cover} className="h-10 w-10 shrink-0 rounded-md [&_span]:text-xl" />}
+                  : item.artist ? <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><ArtistAvatar artist={item.artist} /></span>
+                    : item.album ? <AlbumArtwork album={item.album} className="h-10 w-10 shrink-0 rounded-md" />
+                      : <PlaylistArtwork playlist={item.playlist} tracks={item.playlist.songs?.length ? item.playlist.songs : store.getPlaylistTracks(item.playlist, { includeUnavailable: true })} className="h-10 w-10 shrink-0 rounded-md" />}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-zinc-200 group-hover:text-white">{item.title}</p>
                     <p className="mt-0.5 truncate text-[11px] text-zinc-500">{item.subtitle}</p>

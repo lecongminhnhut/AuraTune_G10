@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react'
 
-const currentLocation = () => ({ pathname: window.location.pathname, search: window.location.search })
+let navigationSequence = 0
+
+const currentLocation = () => ({
+  pathname: window.location.pathname,
+  search: window.location.search,
+  entryKey: window.history.state?.auraEntry ?? window.location.pathname + window.location.search,
+})
 
 export function navigate(path, { replace = false } = {}) {
   if (path === window.location.pathname + window.location.search) return
-  window.history[replace ? 'replaceState' : 'pushState']({}, '', path)
+  const state = replace ? { ...window.history.state } : {}
+  state.auraEntry = replace && new URL(path, window.location.href).pathname === window.location.pathname
+    ? currentLocation().entryKey
+    : Date.now() + '-' + ++navigationSequence
+  window.history[replace ? 'replaceState' : 'pushState'](state, '', path)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 

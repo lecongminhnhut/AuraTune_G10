@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Music2, Pause, Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
+import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, ErrorState, LoadingState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
@@ -78,11 +78,7 @@ export default function PlaylistDetailPage({ playlistId }) {
   // Library mutations such as editing the title refresh the detail view as well.
   const libraryUpdate = libraryPlaylist?.updatedAt
   useEffect(() => { if (libraryUpdate) loadDetail() }, [libraryUpdate, loadDetail])
-  // Catalog metadata from findTrack, membership details (date added, contributor) from the playlist row.
-  const storedTracks = useMemo(() => playlist?.songs?.length ? playlist.songs.map((track) => {
-    const known = store.findTrack(track.id)
-    return known ? { ...known, added: track.added || known.added, addedByName: track.addedByName ?? known.addedByName } : track
-  }).filter((track) => store.isPlayable(track.id)) : store.getPlaylistTracks(playlist), [store, playlist])
+  const storedTracks = useMemo(() => store.getPlaylistTracks(playlist, { includeUnavailable: true }), [store, playlist])
   const tracks = useMemo(() => {
     if (!orderOverride || orderOverride.playlistId !== playlist?.id) return storedTracks
     const byId = new Map(storedTracks.map((track) => [track.id, track]))
@@ -90,6 +86,7 @@ export default function PlaylistDetailPage({ playlistId }) {
     // Tracks that appeared meanwhile (polling) stay at the end until the save finishes.
     return [...ordered, ...storedTracks.filter((track) => !orderOverride.ids.includes(track.id))]
   }, [storedTracks, orderOverride, playlist?.id])
+  const playableTracks = tracks.filter((track) => store.isPlayable(track.id))
 
   if (!playlist) {
     if (playlistId === LIKED_PLAYLIST_ID && !store.currentUser) return <LoginRequired description="Đăng nhập để xem những bài hát bạn đã thích." />
@@ -145,14 +142,11 @@ export default function PlaylistDetailPage({ playlistId }) {
 
   return (
     <div className="pb-12">
-      <section className="relative overflow-hidden bg-gradient-to-b from-violet-900/50 via-violet-950/20 to-transparent px-5 pb-7 pt-6 sm:px-8 sm:pb-9 sm:pt-8">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[100px]" />
+      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-7">
-          {isLiked ? (
-            <div className="grid h-48 w-48 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-700 to-indigo-950 shadow-2xl shadow-black/40 sm:h-56 sm:w-56"><Icon name="heart" size={72} className="fill-current text-white/90" /></div>
-          ) : (
-            <CoverArt variant={playlist.cover} title={playlist.title} showLabel className="h-48 w-48 shrink-0 rounded-xl shadow-2xl shadow-black/40 sm:h-56 sm:w-56" />
-          )}
+          <div data-aura-tilt="media" className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
+            <PlaylistArtwork playlist={playlist} tracks={playlist.songs?.length ? playlist.songs : tracks} loading="eager" showLabel className="h-full w-full rounded-xl shadow-2xl shadow-black/40" />
+          </div>
           <div className="min-w-0 pb-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">{playlist.isCollaborative ? 'PLAYLIST CỘNG TÁC' : (playlist.label ?? 'PLAYLIST')}</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{playlist.title}</h1>
@@ -168,15 +162,15 @@ export default function PlaylistDetailPage({ playlistId }) {
 
       <section className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => playlistIsPlaying ? player.togglePlayback() : player.playPlaylist(playlist)} disabled={!tracks.length} aria-label={playlistIsPlaying ? 'Tạm dừng playlist' : 'Phát playlist'} aria-pressed={playlistIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{playlistIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
-          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!tracks.length} aria-label="Phát ngẫu nhiên" aria-pressed={playlistShuffleActive} title="Phát ngẫu nhiên" className={`rounded-full p-2 transition disabled:opacity-40 ${playlistShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
+          <button onClick={() => playlistIsPlaying ? player.togglePlayback() : player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label={playlistIsPlaying ? 'Tạm dừng playlist' : 'Phát playlist'} aria-pressed={playlistIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{playlistIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!playableTracks.length} aria-label="Phát ngẫu nhiên" aria-pressed={playlistShuffleActive} title="Phát ngẫu nhiên" className={`rounded-full p-2 transition disabled:opacity-40 ${playlistShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } if (savingPlaylistRef.current || following || playlist.saved) return; savingPlaylistRef.current = true; setSavingPlaylist(true); try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } finally { savingPlaylistRef.current = false; setSavingPlaylist(false) } }} disabled={savingPlaylist || following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savingPlaylist ? 'Đang lưu…' : following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
           {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white"><Plus size={15} /> Thêm bài hát</button>}
           {isOwner && <button onClick={() => store.openEditPlaylist(playlist)} aria-label="Chỉnh sửa playlist" title="Chỉnh sửa" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Pencil size={18} /></button>}
           {isOwner && <button onClick={() => setCollabOpen(true)} aria-label="Quản lý cộng tác" title="Cộng tác" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Users size={19} /></button>}
           {!isLiked && <button onClick={() => player.share(`/playlist/${playlist.id}${isGenerated ? `?${params.toString()}` : ''}`, playlist.title)} aria-label="Chia sẻ playlist" title="Chia sẻ" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={18} /></button>}
           {isOwner && <button onClick={() => setConfirmDelete(true)} aria-label="Xóa playlist" title="Xóa playlist" className="rounded-full p-2 text-zinc-400 transition hover:bg-rose-400/10 hover:text-rose-300"><Trash2 size={18} /></button>}
-          {tracks.length > 0 && <button onClick={() => player.addManyToQueue(tracks)} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white">Thêm vào danh sách chờ</button>}
+          {playableTracks.length > 0 && <button onClick={() => player.addManyToQueue(playableTracks)} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white">Thêm vào danh sách chờ</button>}
         </div>
 
         {tracks.length ? (

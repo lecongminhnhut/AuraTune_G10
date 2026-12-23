@@ -1,5 +1,6 @@
 const missingSchema = new Set(['PGRST202', '42883', 'PGRST205', '42P01']);
 const numericId = (value) => /^-?\d{1,19}$/.test(String(value ?? ''));
+const legacyCreditsRpc = 'catalog_song_artist_credits';
 
 export async function readPublicArtistIds(client, artistIds) {
   const ids = [...new Set(artistIds.filter(numericId).map(String))];
@@ -14,26 +15,42 @@ export async function readPublicArtistIds(client, artistIds) {
 
 export async function addSongCredits(client, songs) {
   const creditsBySong = new Map();
-  const ids = songs.filter((song) => song.is_active !== false && numericId(song.song_id)).map((song) => song.song_id);
+  const ids = [...new Set(songs.filter((song) => song.is_active !== false && numericId(song.song_id)).map((song) => String(song.song_id)))];
   if (typeof client?.rpc === 'function') {
+    let rpc = 'catalog_song_artist_credit_roles';
     for (let index = 0; index < ids.length; index += 200) {
-      const { data, error } = await client.rpc('catalog_song_artist_credits', { p_song_ids: ids.slice(index, index + 200) });
+      const params = { p_song_ids: ids.slice(index, index + 200) };
+      let result = await client.rpc(rpc, params);
+      if (rpc !== legacyCreditsRpc && missingSchema.has(result.error?.code)) {
+        rpc = legacyCreditsRpc;
+        result = await client.rpc(rpc, params);
+      }
+      const { data, error } = result;
       if (error && missingSchema.has(error.code)) break;
       if (error) throw error;
       for (const row of data ?? []) {
         if (!row.name?.trim()) continue;
-        if (!creditsBySong.has(row.song_id)) creditsBySong.set(row.song_id, []);
-        creditsBySong.get(row.song_id).push({ id: row.artist_id, name: row.name, is_public: row.is_public === true });
+        const songId = String(row.song_id);
+        if (!creditsBySong.has(songId)) creditsBySong.set(songId, []);
+        creditsBySong.get(songId).push({
+          id: String(row.artist_id), name: row.name, is_public: row.is_public === true,
+          ...(row.is_featured === true ? { is_featured: true } : {}),
+        });
       }
     }
   }
-  const fallback = songs.filter((song) => song.is_active !== false && song.artist && !creditsBySong.has(song.song_id));
+  const fallback = songs.filter((song) => song.is_active !== false && song.artist && !creditsBySong.has(String(song.song_id)));
   const visible = client ? await readPublicArtistIds(client, fallback.map((song) => song.artist_id)) : new Set();
   return songs.map((song) => {
-    const artist_credits = creditsBySong.get(song.song_id) ?? (song.is_active !== false && song.artist
-      ? [{ id: song.artist_id, name: song.artist, is_public: visible.has(song.artist_id) }]
+    const explicitCredits = creditsBySong.get(String(song.song_id));
+    const artist_credits = explicitCredits ?? (song.is_active !== false && song.artist
+      ? [{ id: song.artist_id, name: song.artist, is_public: visible.has(String(song.artist_id)) }]
       : []);
+    const mainCredits = explicitCredits?.filter((credit) => !credit.is_featured) ?? [];
+    const primary = mainCredits.length === 1 ? mainCredits[0]
+      : mainCredits.find((credit) => credit.id === String(song.artist_id));
     // Keep non-enumerable managed-source properties available to the stream handler.
+    if (primary) Object.assign(song, { artist: primary.name, artist_id: primary.id });
     return Object.assign(song, { artist_credits });
   });
 }

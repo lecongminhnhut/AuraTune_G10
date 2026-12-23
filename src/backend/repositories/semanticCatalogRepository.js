@@ -7,12 +7,14 @@ const relation = (value) => Array.isArray(value) ? value[0] ?? null : value ?? n
 const mapTrack = (row, aiReason = null) => {
   const album = relation(row.albums)
   const artist = relation(row.artists) || relation(album?.artists)
+  const artistId = row.artist_id ?? artist?.artist_id
   return {
     id: String(row.song_id),
     type: 'track',
     title: row.title ?? '',
-    artist: artist?.name ?? 'Unknown Artist',
-    artist_id: artist?.artist_id ? String(artist.artist_id) : null,
+    artist: row.artist ?? artist?.name ?? 'Unknown Artist',
+    artist_id: artistId == null ? null : String(artistId),
+    ...(row.artist_credits?.length ? { artist_credits: row.artist_credits } : {}),
     album: album?.title ?? null,
     album_id: row.album_id ? String(row.album_id) : null,
     genre: row.genre ?? null,
@@ -102,7 +104,7 @@ export function createSemanticCatalogRepository(client = defaultSupabase, { cach
         .filter((row) => {
           const album = relation(row.albums)
           const artist = relation(row.artists) || relation(album?.artists)
-          return `${row.title ?? ''} ${row.genre ?? ''} ${album?.title ?? ''} ${artist?.name ?? ''}`
+          return `${row.title ?? ''} ${row.genre ?? ''} ${album?.title ?? ''} ${row.artist ?? artist?.name ?? ''}`
             .toLocaleLowerCase('vi-VN')
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')

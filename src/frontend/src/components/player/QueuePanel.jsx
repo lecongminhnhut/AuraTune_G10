@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, GripVertical, ListMusic, ListPlus, Play, Save, X } from 'lucide-react'
 import TrackCover from '../song/TrackCover.jsx'
+import ArtistCredits from '../song/ArtistCredits.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 
@@ -31,7 +32,7 @@ export function QueueDialog({ player, onClose, onAddToPlaylist, onSaveAsPlaylist
           <TrackCover track={track} className="h-11 w-11 shrink-0 rounded-md" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-violet-100">{track.title}</p>
-            <p className="truncate text-[11px] text-zinc-400">{track.artist}</p>
+            <p className="truncate text-[11px] text-zinc-400"><ArtistCredits track={track} linkArtists={false} /></p>
           </div>
         </div>
 
@@ -122,7 +123,7 @@ function UpcomingList({ upcoming, player, onAddToPlaylist }) {
               </button>
               <div className="min-w-0 flex-1 pl-1">
                 <p className="truncate text-[13px] font-medium text-zinc-100">{item.title}</p>
-                <p className="truncate text-[11px] text-zinc-500">{item.artist}</p>
+                <p className="truncate text-[11px] text-zinc-500"><ArtistCredits track={item} linkArtists={false} /></p>
               </div>
               <div className="flex shrink-0 items-center">
                 <button type="button" data-step="up" onClick={() => move(item, index - 1, 'up')} disabled={index === 0} aria-label={`Đưa ${item.title} lên trên`} title="Lên trên" className="rounded p-1 text-zinc-500 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-zinc-500"><ChevronUp size={16} /></button>

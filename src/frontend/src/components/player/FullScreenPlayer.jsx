@@ -83,6 +83,7 @@ export default function FullScreenPlayer({ sidebarToggle, isOpen, tracks = [], o
     <section
       ref={panelRef}
       id="full-screen-player"
+      data-aura-pan
       role="dialog"
       aria-hidden={!isOpen}
       inert={!isOpen ? '' : undefined}
@@ -90,11 +91,7 @@ export default function FullScreenPlayer({ sidebarToggle, isOpen, tracks = [], o
       className={`fullscreen-player fixed inset-0 z-[60] overflow-y-auto overscroll-contain text-white transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'}`}
       style={playerThemeStyle(track)}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        {track.artwork && <img src={track.artwork} alt="" className="absolute left-1/2 top-[22%] w-[115%] max-w-none -translate-x-1/2 scale-125 opacity-[0.08] blur-[100px]" />}
-        <div className="absolute -left-1/4 top-[10%] h-[55%] w-[80%] rounded-full bg-sky-300/[0.07] blur-[100px]" />
-      </div>
-      <div className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
+      <div data-aura-pan className="now-playing-shell relative mx-auto flex min-h-full w-full max-w-[1140px] flex-col px-[22px] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             {sidebarToggle}

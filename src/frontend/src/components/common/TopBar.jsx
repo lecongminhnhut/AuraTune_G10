@@ -7,6 +7,7 @@ import UserAvatar from './UserAvatar.jsx'
 import SemanticSearch from '../search/SemanticSearch.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { Link, navigate } from '../../utils/navigation.jsx'
+import { VisualSettingsButton } from '../visuals/VisualSettings.jsx'
 import { playlistApi } from '../../services/playlistApi.js'
 
 const roleLabel = { user: 'Người nghe', artist: 'Nghệ sĩ', admin: 'Quản trị viên' }
@@ -16,8 +17,8 @@ export default function TopBar({ sidebarToggle, onOpenChat, chatOpen, onPlayTrac
   const [searchOpen, setSearchOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 border-b border-white/[0.04] bg-[#111113]/95 px-4 py-3.5 backdrop-blur-xl sm:h-[80px] sm:flex-nowrap sm:gap-4 sm:px-6">
-      <Link to="/" aria-label="AuraTune — Trang chủ" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:hidden"><Logo compact /></Link>
+    <header className="aura-topbar sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3.5 sm:h-[80px] sm:flex-nowrap sm:gap-4 sm:px-6">
+      <Link to="/" aria-label="AuraTune — Trang chủ" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:hidden"><Logo variant="compact" decorative /></Link>
       <div className="hidden items-center gap-2 lg:flex">
         {sidebarToggle}
         <button aria-label="Quay lại" onClick={() => window.history.back()} className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-zinc-300 transition hover:bg-black/70 hover:text-white"><Icon name="arrowLeft" size={18} /></button>
@@ -33,6 +34,7 @@ export default function TopBar({ sidebarToggle, onOpenChat, chatOpen, onPlayTrac
         {onOpenChat && <button type="button" onClick={onOpenChat} aria-label="Mở AuraTune AI Host" aria-expanded={chatOpen} aria-controls="ai-host-panel" title="AuraTune AI Host" className="relative grid h-9 w-9 place-items-center rounded-full border border-sky-300/20 bg-gradient-to-r from-sky-300/10 to-violet-300/10 text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
           <Sparkles size={16} aria-hidden="true" /><span aria-hidden="true" className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${store.aiAvailable ? 'bg-emerald-400' : 'bg-amber-400'}`} />
         </button>}
+        <VisualSettingsButton />
         {store.currentUser ? <UserMenu /> : (
           <>
             <Link to="/register" className="hidden h-9 items-center rounded-full px-3 text-xs font-semibold text-zinc-300 transition hover:text-white xl:flex">Đăng ký</Link>

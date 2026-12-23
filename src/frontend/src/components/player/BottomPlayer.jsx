@@ -3,6 +3,7 @@ import Icon from '../common/Icon.jsx'
 import WaveformSeekBar from './WaveformSeekBar.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import TrackCover from '../song/TrackCover.jsx'
+import ArtistCredits from '../song/ArtistCredits.jsx'
 
 export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
@@ -16,17 +17,17 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
       </button>
     )}
     <CompactPlayer onOpenQueue={onOpenQueue} queueOpen={queueOpen} track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={player.nextTrack} />
-    <footer aria-label="Trình phát nhạc" className="fixed inset-x-0 bottom-14 z-40 hidden h-[88px] border-t border-white/[0.08] bg-[#09090b]/95 px-3 backdrop-blur-2xl sm:px-5 md:block lg:bottom-0">
+    <footer aria-label="Trình phát nhạc" className="aura-player-bar fixed inset-x-0 bottom-14 z-40 hidden h-[88px] border-t border-white/[0.08] px-3 sm:px-5 md:block lg:bottom-0">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1.2fr)_minmax(0,1fr)] md:gap-6">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onExpand} aria-label={`Mở trình phát toàn màn hình: ${track.title}`} aria-expanded={fullScreenOpen} aria-controls="full-screen-player" title="Mở giao diện đang phát" className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
             <div className="relative shrink-0 overflow-hidden rounded-md">
-              <TrackCover track={track} className="h-10 w-10 shadow-lg sm:h-12 sm:w-12" />
+              <TrackCover track={track} loading="eager" className="h-10 w-10 shadow-lg sm:h-12 sm:w-12" />
               <span className="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100"><Maximize2 size={17} aria-hidden="true" /></span>
             </div>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-white sm:text-sm">{track.title}</p>
-              <p className="mt-1 truncate text-[11px] text-zinc-400">{track.artist}</p>
+              <p className="mt-1 truncate text-[11px] text-zinc-400"><ArtistCredits track={track} linkArtists={false} /></p>
               {playlistContext && <p className="truncate text-[10px] text-violet-200">{playlistContext}</p>}
             </div>
           </button>
@@ -69,16 +70,16 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
 // Trình phát thu gọn cho điện thoại (dưới md): nằm ngay trên thanh điều hướng, chạm vào để mở trình phát toàn màn hình.
 function CompactPlayer({ onOpenQueue, queueOpen, track, isPlaying, isBuffering, error, onRetry, onExpand, fullScreenOpen, onTogglePlayback, onNext }) {
   return (
-    <section aria-label="Trình phát thu gọn" className="fixed inset-x-2 bottom-[60px] z-40 flex h-14 items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1b1b22]/95 pl-2 pr-1 shadow-xl shadow-black/50 backdrop-blur-2xl md:hidden">
+    <section aria-label="Trình phát thu gọn" className="aura-player-bar fixed inset-x-2 bottom-[60px] z-40 flex h-14 items-center gap-1 rounded-xl border border-white/[0.08] pl-2 pr-1 shadow-xl shadow-black/50 md:hidden">
       <button type="button" onClick={onExpand} aria-label={`Mở trình phát toàn màn hình: ${track.title}`} aria-expanded={fullScreenOpen} aria-controls="full-screen-player" className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
         <span className="shrink-0 overflow-hidden rounded-md">
-          <TrackCover track={track} className="h-10 w-10" />
+          <TrackCover track={track} loading="eager" className="h-10 w-10" />
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[13px] font-semibold text-white">{track.title}</span>
           {error
             ? <span role="alert" className="mt-0.5 block truncate text-[11px] text-amber-300">{error}</span>
-            : <span className="mt-0.5 block truncate text-[11px] text-zinc-400">{track.artist}</span>}
+            : <span className="mt-0.5 block truncate text-[11px] text-zinc-400"><ArtistCredits track={track} linkArtists={false} /></span>}
         </span>
       </button>
       {error ? (

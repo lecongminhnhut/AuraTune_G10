@@ -68,7 +68,7 @@ export default function OAuthCallback() {
     <div className="flex min-h-full items-center justify-center px-5 py-10">
       <section className="w-full max-w-[420px] rounded-2xl border border-white/[0.08] bg-[#17171b]/90 p-8 text-center shadow-xl backdrop-blur-md">
         <div className="flex justify-center mb-6">
-          <Logo />
+          <Logo variant="hero" />
         </div>
 
         {status.loading && (

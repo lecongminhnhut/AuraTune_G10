@@ -16,7 +16,7 @@ export default function MobileNav({ onOpenChat, chatOpen }) {
   const { pathname } = useLocation()
   const { aiAvailable } = useStore()
   return (
-    <nav aria-label="Điều hướng chính" className={`fixed inset-x-0 bottom-0 z-30 grid h-14 border-t border-white/[0.06] bg-[#0c0c0f]/95 backdrop-blur-xl lg:hidden ${onOpenChat ? 'grid-cols-4' : 'grid-cols-3'}`}>
+    <nav aria-label="Điều hướng chính" className={`aura-topbar fixed inset-x-0 bottom-0 z-30 grid h-14 border-t border-white/[0.06] lg:hidden ${onOpenChat ? 'grid-cols-4' : 'grid-cols-3'}`}>
       {items.map((item) => {
         const active = !chatOpen && (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href))
         return (

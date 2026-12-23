@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import Icon from '../../components/common/Icon.jsx'
-import CoverArt from '../../components/playlist/CoverArt.jsx'
+import Logo from '../../components/common/Logo.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
-import { AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
+import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
+import { AlbumArtwork, AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
 import { SectionHeading } from '../../components/common/ui.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
-import { formatTotalDuration, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
+import { formatTotalDuration, fromApiPlaylist, toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSectionData from '../../hooks/useSectionData.js'
 import { fetchFeaturedArtists, fetchNewAlbums, fetchPopularSongs, fetchPublicPlaylists } from '../../services/homeApi.js'
@@ -22,7 +23,6 @@ import {
   selectRecentTracks,
   toAlbumCard,
   toArtistCard,
-  toPlaylistCard,
 } from '../../utils/homeSections.js'
 import RecommendationFeed from '../../components/recommendation/RecommendationFeed.jsx'
 import MoodDiscoverySection from '../../components/mood/MoodDiscoverySection.jsx'
@@ -51,7 +51,7 @@ export default function HomePage() {
   const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [popular.data, findTrack, isPlayable])
   const albums = useMemo(() => (newAlbums.data?.items ?? []).map(toAlbumCard), [newAlbums.data])
   const artists = useMemo(() => (featured.data?.items ?? []).map(toArtistCard), [featured.data])
-  const playlists = useMemo(() => (publicPlaylists.data ?? []).map(toPlaylistCard).slice(0, HOME_PREVIEW_LIMIT), [publicPlaylists.data])
+  const playlists = useMemo(() => (publicPlaylists.data ?? []).slice(0, HOME_PREVIEW_LIMIT).map(fromApiPlaylist), [publicPlaylists.data])
   const recentTracks = useMemo(() => selectRecentTracks(library.history, { findTrack, isPlayable }), [library.history, findTrack, isPlayable])
 
   const catalogStatus = catalogError ? 'error' : (catalogLoaded ? 'ready' : 'loading')
@@ -76,6 +76,8 @@ export default function HomePage() {
   const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
 
   const shortcutPlaylists = playlists.slice(0, 3)
+  const spotlightAlbum = albums.find(album => album.coverArt)
+  const likes = store.likedPlaylist ?? { id: 'liked', title: 'Bài hát đã thích', cover: 'rose' }
   // Guests get public playlists, or popular tracks when there are none (022-FR-003, FR-007).
   const recommendedTitle = currentUser
     ? (aiAvailable ? 'Có thể bạn sẽ thích' : 'Phổ biến trên AuraTune')
@@ -83,18 +85,19 @@ export default function HomePage() {
 
   return (
     <div className="pb-12">
-      <section className="relative overflow-hidden px-5 pb-8 pt-3 sm:px-8 sm:pt-6">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-80 w-80 rounded-full bg-violet-500/15 blur-[100px]" />
-        <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{currentUser ? `Chào ${currentUser.displayName}` : 'Thứ bạn muốn nghe, ở đây'}</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">Tối nay, nghe gì?</h1>
+      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-8 pt-5 sm:px-8 sm:pt-7">
+        <div className="relative flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{currentUser ? `Chào ${currentUser.displayName}` : 'Thứ bạn muốn nghe, ở đây'}</p>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.045em] text-white sm:text-5xl">Tối nay, nghe gì?</h1>
+          </div>
+          <Logo variant="feature" decorative />
         </div>
 
         <div className="mt-7 grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-          <button onClick={() => player.playCollection(publicTracks)} disabled={!publicTracks.length} className="group relative min-h-[220px] overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-violet-950 via-[#32214b] to-[#9b4c5d] p-6 text-left shadow-glow transition hover:border-violet-300/30 disabled:opacity-60 sm:min-h-[250px] sm:p-8">
-            <div className="absolute -right-4 -top-10 h-64 w-64 rounded-full bg-fuchsia-300/20 blur-3xl transition group-hover:scale-125" />
-            <div className="absolute -bottom-28 right-8 h-64 w-64 rounded-full border border-white/15 bg-white/[0.04]" />
-            <div className="relative flex h-full flex-col justify-between">
+          <button type="button" data-aura-tilt="banner" onClick={() => player.playCollection(publicTracks)} disabled={!publicTracks.length} className="aura-mix group relative min-h-[240px] overflow-hidden rounded-2xl border border-violet-200/20 p-6 text-left shadow-glow hover:border-violet-300/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-200 disabled:opacity-60 sm:min-h-[270px] sm:p-8">
+            <span aria-hidden="true" className="aura-mix-orbit"><span className="aura-mix-record" /></span>
+            <div className="aura-mix-copy flex h-full flex-col justify-between">
               <div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[0.18em] text-violet-100"><Icon name="spark" size={14} /> AURATUNE MIX</span>
                 <h2 className="mt-5 max-w-md text-2xl font-bold leading-tight sm:text-3xl">Giai điệu hợp với<br className="hidden sm:block" /> khoảnh khắc của bạn.</h2>
@@ -106,18 +109,27 @@ export default function HomePage() {
 
           <div className="grid grid-cols-2 content-start gap-2.5">
             {recentTracks.length > 0 ? recentTracks.map((track) => (
-              <button key={track.id} type="button" onClick={() => player.playTrack(track, recentTracks)} aria-label={`Phát ${track.title} và các bài nghe gần đây`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12]">
+              <button key={track.id} type="button" data-aura-tilt="card" onClick={() => player.playTrack(track, recentTracks)} aria-label={`Phát ${track.title} và các bài nghe gần đây`} className="aura-card group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-2 text-left">
                 <TrackCover track={track} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="min-w-0"><span className="line-clamp-1 text-xs font-semibold leading-4 text-zinc-100">{track.title}</span><span className="mt-0.5 line-clamp-1 text-[10px] text-zinc-500">{track.artist}</span></span>
               </button>
             )) : shortcutPlaylists.length ? shortcutPlaylists.map((item) => (
-              <Link key={item.id} to={`/playlist/${item.id}`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-2 text-left transition hover:bg-white/[0.12]">
-                <CoverArt variant={item.cover} className="h-14 w-14 shrink-0 rounded-l-lg" />
+              <Link key={item.id} to={`/playlist/${item.id}`} data-aura-tilt="card" className="aura-card group flex min-w-0 items-center gap-3 overflow-hidden rounded-lg pr-2 text-left">
+                <PlaylistArtwork playlist={item} className="h-14 w-14 shrink-0 rounded-l-lg" />
                 <span className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">{item.title}</span>
               </Link>
-            )) : <p className="col-span-2 rounded-lg bg-white/[0.04] p-3 text-xs text-zinc-500">Lịch sử nghe của bạn sẽ xuất hiện ở đây.</p>}
-            <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} className="flex items-center gap-3 overflow-hidden rounded-lg bg-white/[0.06] pr-3 transition hover:bg-white/[0.12]">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-l-lg bg-gradient-to-br from-sky-400 to-blue-900 text-xl">♫</div>
+            )) : spotlightAlbum ? (
+              <Link to={`/album/${spotlightAlbum.id}`} data-aura-tilt="card" className="aura-card col-span-2 flex min-w-0 items-center gap-4 rounded-xl p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+                <AlbumArtwork album={spotlightAlbum} className="aspect-square w-24 shrink-0 rounded-lg shadow-lg sm:w-32" />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-violet-200">Album mới</p>
+                  <p className="mt-1 line-clamp-2 text-lg font-semibold leading-tight text-white">{spotlightAlbum.title}</p>
+                  {spotlightAlbum.artistName && <p className="mt-1 truncate text-sm text-zinc-300">{spotlightAlbum.artistName}</p>}
+                </div>
+              </Link>
+            ) : currentUser && <p className="col-span-2 rounded-lg bg-white/[0.04] p-3 text-xs text-zinc-400">Lịch sử nghe của bạn sẽ xuất hiện ở đây.</p>}
+            <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} data-aura-tilt="card" className="aura-card flex items-center gap-3 overflow-hidden rounded-lg pr-3">
+              <PlaylistArtwork playlist={likes} tracks={store.getPlaylistTracks(likes, { includeUnavailable: true })} className="h-14 w-14 shrink-0 rounded-l-lg" />
               <p className="text-xs font-semibold leading-4 text-zinc-200">Những bản hit<br />bạn đã lưu</p>
             </Link>
           </div>
@@ -131,7 +143,7 @@ export default function HomePage() {
         </section>
       ) : (
         <>
-          <section className="px-5 pt-2 sm:px-8">
+          <section data-aura-reveal className="px-5 pt-5 sm:px-8">
             <SectionHeading title={recommendedTitle} action="Xem tất cả" actionTo="/explore" />
             {!currentUser && playlists.length > 0 ? (
               <div className={gridClass}>
@@ -148,7 +160,7 @@ export default function HomePage() {
             <MoodDiscoverySection initialTag="chill" />
           </section>
 
-          <section className="mt-10 px-5 sm:px-8" aria-busy={newAlbums.status === 'loading'}>
+          <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={newAlbums.status === 'loading'}>
             <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.newAlbums} />
             {newAlbums.status === 'loading' && <SectionSkeleton label="Đang tải album mới" />}
             {newAlbums.status === 'error' && <SectionError message="Không tải được album mới." onRetry={newAlbums.retry} />}
@@ -159,7 +171,7 @@ export default function HomePage() {
             ) : <SectionEmpty>Chưa có album mới.</SectionEmpty>)}
           </section>
 
-          <section className="mt-10 px-5 sm:px-8" aria-busy={popular.status === 'loading'}>
+          <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={popular.status === 'loading'}>
             <SectionHeading title="Đang được yêu thích" subtitle="Lượt nghe trên AuraTune trong 7 ngày qua" action="Bảng xếp hạng" actionTo="/charts" />
             {popular.status === 'loading' && <SectionSkeleton variant="rows" label="Đang tải bài hát phổ biến" />}
             {popular.status === 'error' && <SectionError message="Không tải được bài hát phổ biến." onRetry={popular.retry} />}
@@ -170,7 +182,7 @@ export default function HomePage() {
             ) : <SectionEmpty>Chưa có bài hát nào để xếp hạng.</SectionEmpty>)}
           </section>
 
-          <section className="mt-10 px-5 sm:px-8" aria-busy={featured.status === 'loading'}>
+          <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={featured.status === 'loading'}>
             <SectionHeading title="Nghệ sĩ nổi bật" subtitle="Nhiều lượt nghe nhất trên AuraTune" action={(featured.data?.total ?? 0) > artists.length ? 'Xem thêm' : undefined} actionTo="/search?type=artists" />
             {featured.status === 'loading' && <SectionSkeleton variant="avatars" label="Đang tải nghệ sĩ nổi bật" />}
             {featured.status === 'error' && <SectionError message="Không tải được nghệ sĩ nổi bật." onRetry={featured.retry} />}
@@ -181,7 +193,7 @@ export default function HomePage() {
             ) : <SectionEmpty>Chưa có nghệ sĩ nổi bật.</SectionEmpty>)}
           </section>
 
-          <section className="mt-10 px-5 sm:px-8" aria-busy={publicPlaylists.status === 'loading'}>
+          <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={publicPlaylists.status === 'loading'}>
             <SectionHeading title="Tuyển tập dành cho bạn" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.forYouPlaylists} />
             {publicPlaylists.status === 'loading' && <SectionSkeleton label="Đang tải tuyển tập" />}
             {publicPlaylists.status === 'error' && <SectionError message="Không tải được tuyển tập." onRetry={publicPlaylists.retry} />}
@@ -196,9 +208,9 @@ export default function HomePage() {
             ) : <SectionEmpty>Chưa có tuyển tập công khai. Hãy ghé trang Khám phá để tìm thêm nhạc.</SectionEmpty>)}
           </section>
 
-          <section className="mt-10 px-5 sm:px-8">
+          <section data-aura-reveal className="mt-10 px-5 sm:px-8">
             <SectionHeading title="Thể loại" action="Tất cả thể loại" actionTo={SEE_ALL_PATHS.genres} />
-            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="artwork-genre-grid mt-4">
               {genres.map((genre) => <GenreTile key={genre.id} genre={genre} />)}
             </div>
           </section>

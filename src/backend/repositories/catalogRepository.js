@@ -1,5 +1,6 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { normalizeSong } from './songRepository.js';
+import { addSongCredits } from './songCredits.js';
 import { fromPlaylistRow } from './playlistRepository.js';
 import { isCatalogItemAvailable as isAvailable } from '../utils/songPlayback.js';
 
@@ -118,7 +119,7 @@ export async function loadCatalog() {
 
   const publicArtistIds = new Set(artists.map((row) => row.id));
   const albumsById = new Map(albumRows.filter(isAvailable).map((row) => [row.catalog_id, row]));
-  const songs = songRows.filter((row) => isPublicSong(row, publicArtistIds))
+  const publicSongs = songRows.filter((row) => isPublicSong(row, publicArtistIds))
     .map((row) => {
       const album = albumsById.get(row.album_ref);
       const song = normalizeSong({
@@ -131,6 +132,7 @@ export async function loadCatalog() {
         total_plays: Number(row.total_plays) || 0, mood_tags: row.mood_tags,
       };
     }).filter((song) => song.is_active);
+  const songs = await addSongCredits(supabase, publicSongs);
   const songsById = new Map(songs.map((song) => [song.id, song]));
   const albumTracks = new Map();
   const artistTracks = new Map();

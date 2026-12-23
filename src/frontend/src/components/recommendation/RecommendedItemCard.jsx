@@ -1,9 +1,10 @@
 import React, { useContext } from 'react';
 import Icon from '../common/Icon.jsx';
-import CoverArt from '../playlist/CoverArt.jsx';
-import TrackCover from '../song/TrackCover.jsx';
+import PlaylistArtwork from '../playlist/PlaylistArtwork.jsx';
+import { artworkUrl } from '../playlist/artworkDesign.js';
+import TrackCover, { trackArtwork } from '../song/TrackCover.jsx';
 import MediaCardInfo from '../common/MediaCardInfo.jsx';
-import { ArtistAvatar } from '../playlist/MediaCards.jsx';
+import { AlbumArtwork, ArtistAvatar } from '../playlist/MediaCards.jsx';
 import { Link, navigate } from '../../utils/navigation.jsx';
 import { PlayerContext } from '../../context/PlayerContext.jsx';
 import { useStore } from '../../context/AppStore.jsx';
@@ -30,6 +31,8 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
 
   const { type, id, title, subtitle, image_url, badge, target_id, extra } = item;
   const targetId = target_id || id;
+  const knownPlaylist = type === 'playlist' ? store?.findPlaylistById?.(targetId) : null;
+  const knownTrack = type === 'song' ? store?.findTrack?.(targetId) : null;
   const isSong = type === 'song';
   const isCurrent = isSong && isCardTrackCurrent(player, targetId);
   const isActive = isCurrent && Boolean(player?.isPlaying);
@@ -77,26 +80,22 @@ export default function RecommendedItemCard({ item, onPlaySong }) {
 
   const cardContent = (
     <article
+      data-aura-tilt="card"
       data-testid={`recommended-card-${type}-${targetId}`}
-      className="group relative flex flex-col justify-between h-full min-w-0 rounded-xl bg-white/[0.035] p-3.5 transition duration-300 hover:bg-white/[0.085] cursor-pointer"
+      className="aura-card group relative flex h-full min-w-0 cursor-pointer flex-col justify-between rounded-xl p-3.5"
     >
       <div>
-        <div className="relative aspect-square w-full">
+        <div className="artwork-card-frame aspect-square w-full rounded-lg">
           {type === 'artist' ? (
             <div className="mx-auto h-full w-full overflow-hidden rounded-full shadow-xl">
-              <ArtistAvatar artist={{ cover: image_url, imageUrl: image_url, name: title }} />
+              <ArtistAvatar artist={{ id: targetId, imageUrl: image_url, name: title }} />
             </div>
-          ) : isSong ? (
-            <TrackCover track={{ id: targetId, title, coverUrl: image_url, cover: extra?.cover }} className="h-full w-full rounded-lg shadow-xl" />
+          ) : type === 'song' ? (
+            <TrackCover track={{ id: targetId, title, coverUrl: artworkUrl(image_url) ?? trackArtwork(knownTrack), cover: extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
+          ) : type === 'playlist' ? (
+            <PlaylistArtwork playlist={{ ...knownPlaylist, id: targetId, title, coverUrl: knownPlaylist?.coverUrl ?? artworkUrl(image_url), cover: knownPlaylist?.cover ?? extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
           ) : (
-            <CoverArt
-              albumId={type === 'album' ? targetId : undefined}
-              variant={image_url}
-              coverArt={/^https?:\/\//i.test(image_url || '') ? image_url : undefined}
-              title={title}
-              showLabel={type !== 'song'}
-              className="h-full w-full rounded-lg shadow-xl"
-            />
+            <AlbumArtwork album={{ id: targetId, title, coverArt: artworkUrl(image_url), cover: extra?.cover ?? image_url }} className="h-full w-full rounded-lg" />
           )}
 
           {badge && (
