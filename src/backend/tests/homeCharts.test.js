@@ -4,11 +4,13 @@ import express from 'express';
 import { createHomeRouter } from '../routes/homeRoutes.js';
 import { createHomeRepository } from '../repositories/homeRepository.js';
 import {
+  chartGenre,
   compareIds,
   countArtistListeners,
   mapArtistSongs,
   countPlays,
   genreKey,
+  listChartGenres,
   parseLimit,
   parsePeriod,
   periodStart,
@@ -106,6 +108,58 @@ describe('homeChartService', () => {
     assert.equal(result.total, 2);
     assert.deepEqual(result.items.map((item) => item.song_id), ['3']);
     assert.equal(rankSongs(songs, new Map(), { genre: 'vpop' }).total, 0);
+  });
+
+  test('chartGenre maps taxonomy ids and legacy spellings to one genre', () => {
+    for (const text of ['rnb', 'R&B / Soul', 'Soul-RnB', 'soul rnb', 'R&B', 'Soul']) {
+      assert.deepEqual(chartGenre(text), { id: 'rnb', name: 'R&B / Soul' }, text);
+    }
+    assert.deepEqual(chartGenre('V-Pop'), { id: 'vpop', name: 'V-Pop' });
+    assert.deepEqual(chartGenre('Indie Việt'), { id: 'indie', name: 'Indie Việt' });
+    assert.deepEqual(chartGenre('Lo-fi'), { id: 'lofi', name: 'Lofi' });
+    assert.deepEqual(chartGenre('Chill / Focus'), { id: 'chill', name: 'Chill / Focus' });
+    assert.deepEqual(chartGenre('  Progressive   House '), { id: 'progressivehouse', name: 'Progressive House' });
+    assert.equal(chartGenre('vinahouse').id, chartGenre('Vinahouse').id);
+    assert.equal(chartGenre(''), null);
+    assert.equal(chartGenre(null), null);
+  });
+
+  test('rankSongs matches a taxonomy id against legacy genre text, and the reverse', () => {
+    const songs = [song(1, { genre: 'Soul-RnB' }), song(2, { genre: 'rnb' }), song(3, { genre: 'R&B / Soul' }), song(4, { genre: 'V-Pop' }), song(5, { genre: 'Vinahouse' })];
+    assert.deepEqual(rankSongs(songs, new Map(), { genre: 'rnb' }).items.map((item) => item.song_id), ['1', '2', '3']);
+    assert.deepEqual(rankSongs(songs, new Map(), { genre: 'Soul-RnB' }).items.map((item) => item.song_id), ['1', '2', '3']);
+    assert.deepEqual(rankSongs(songs, new Map(), { genre: 'vpop' }).items.map((item) => item.song_id), ['4']);
+    assert.deepEqual(rankSongs(songs, new Map(), { genre: 'vinahouse' }).items.map((item) => item.song_id), ['5']);
+    assert.equal(rankSongs(songs, new Map(), { genre: '!!!' }).total, 0);
+  });
+
+  test('rankSongs ranks by period plays, then by all-time plays, and says when the period had none', () => {
+    const songs = [song(1, { genre: 'Jazz' }), song(2, { genre: 'Jazz' }), song(3, { genre: 'Jazz' }), song(4, { genre: 'Pop' })];
+    const totalPlays = new Map([['1', 1], ['2', 5], ['3', 3], ['4', 9]]);
+    const quiet = rankSongs(songs, new Map(), { genre: 'Jazz', totalPlays });
+    assert.equal(quiet.ranked_by, 'total');
+    assert.deepEqual(quiet.items.map((item) => [item.rank, item.song_id, item.play_count, item.total_play_count]), [
+      [1, '2', 0, 5], [2, '3', 0, 3], [3, '1', 0, 1],
+    ]);
+    const busy = rankSongs(songs, new Map([['1', 2]]), { genre: 'jazz', totalPlays });
+    assert.equal(busy.ranked_by, 'period');
+    assert.deepEqual(busy.items.map((item) => item.song_id), ['1', '2', '3']);
+  });
+
+  test('listChartGenres lists genres with available tracks once, taxonomy first', () => {
+    const songs = [
+      song(1, { genre: 'Soul-RnB' }), song(2, { genre: 'R&B / Soul' }), song(3, { genre: 'Vinahouse' }), song(4, { genre: 'vinahouse' }),
+      song(5, { genre: 'Ballad' }), song(6, { genre: 'Jazz' }), song(7, { genre: 'Bolero', audio_url: null }), song(8, { genre: null }),
+      song(9, { genre: 'Pop' }), song(10, { genre: 'Lofi', is_active: false }),
+    ];
+    assert.deepEqual(listChartGenres(songs), [
+      { id: 'rnb', name: 'R&B / Soul', song_count: 2 },
+      { id: 'ballad', name: 'Ballad', song_count: 1 },
+      { id: 'vinahouse', name: 'Vinahouse', song_count: 2 },
+      { id: 'jazz', name: 'Jazz', song_count: 1 },
+      { id: 'pop', name: 'Pop', song_count: 1 },
+    ]);
+    assert.ok(listChartGenres(songs, { managedMediaReady: true }).length >= 5);
   });
 
   test('rankArtists ranks only public profiles, by the plays of their available tracks', () => {
@@ -220,12 +274,15 @@ describe('Home routes', () => {
     assert.equal(body.success, true);
     assert.equal(body.data.period, 'week');
     assert.equal(body.data.since, '2026-11-25T12:00:00.000Z');
-    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count]), [[1, '2', 2], [2, '1', 0], [3, '3', 0]]);
+    // Song 3 has no play this week but 3 earlier ones, so it comes before song 1.
+    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count, item.total_play_count]), [[1, '2', 2, 2], [2, '3', 0, 3], [3, '1', 0, 0]]);
+    assert.equal(body.data.ranked_by, 'period');
+    assert.deepEqual(body.data.genres, [{ id: 'soundtrack', name: 'Soundtrack', song_count: 1 }]);
   });
 
   test('GET /charts/songs ranks by the selected period', async () => {
     const day = await get('/charts/songs?period=day');
-    assert.deepEqual(day.body.data.items.map((item) => [item.song_id, item.play_count]), [['2', 1], ['1', 0], ['3', 0]]);
+    assert.deepEqual(day.body.data.items.map((item) => [item.song_id, item.play_count]), [['2', 1], ['3', 0], ['1', 0]]);
     const month = await get('/charts/songs?period=month&limit=2');
     assert.deepEqual(month.body.data.items.map((item) => [item.song_id, item.play_count]), [['3', 3], ['2', 2]]);
     assert.equal(month.body.data.total, 3);
@@ -234,6 +291,9 @@ describe('Home routes', () => {
   test('GET /charts/songs filters by genre and returns an empty list when nothing matches', async () => {
     const soundtrack = await get('/charts/songs?genre=soundtrack');
     assert.deepEqual(soundtrack.body.data.items.map((item) => item.song_id), ['1']);
+    assert.equal(soundtrack.body.data.genre, 'soundtrack');
+    assert.equal(soundtrack.body.data.ranked_by, 'total');
+    assert.equal((await get('/charts/songs?genre=Soundtrack')).body.data.genre, 'soundtrack');
     const none = await get('/charts/songs?genre=vpop');
     assert.equal(none.status, 200);
     assert.deepEqual(none.body.data.items, []);
@@ -324,6 +384,43 @@ describe('Home routes over a large catalog', () => {
     const body = await (await fetch(`${base}/charts/songs?limit=3`)).json();
     assert.equal(body.data.total, 250);
     assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count]), [[1, '250', 2], [2, '7', 1], [3, '1', 0]]);
+  });
+});
+
+describe('Home routes with more than 50,000 plays', () => {
+  // All-time totals past the old 50,000-row read; nothing was played this week.
+  const songs = [song(1, { genre: 'Jazz' }), song(2, { genre: 'Jazz' }), song(3, { genre: 'Pop', artist_id: '3' })];
+  const sinceArgs = [];
+  const repository = {
+    async listSongs() { return songs; },
+    async listPlayCounts(since) {
+      sinceArgs.push(since);
+      return since ? new Map() : new Map([['1', 50000], ['2', 50001], ['3', 7]]);
+    },
+    async listArtistListenerCounts() { return null; },
+    async listPublicArtists() { return [{ id: '2', name: 'Artist A' }, { id: '3', name: 'B' }]; },
+  };
+  let server;
+  let base;
+
+  before(async () => {
+    const app = express();
+    app.use('/api/v1', createHomeRouter(repository, { now: () => new Date('2026-12-02T12:00:00.000Z') }));
+    server = await new Promise((resolve) => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  });
+  after(async () => { if (server) await new Promise((resolve) => server.close(resolve)); });
+
+  test('the chart falls back to the full all-time totals', async () => {
+    const body = await (await fetch(`${base}/charts/songs?genre=jazz`)).json();
+    assert.equal(body.data.ranked_by, 'total');
+    assert.deepEqual(body.data.items.map((item) => [item.rank, item.song_id, item.play_count, item.total_play_count]), [[1, '2', 0, 50001], [2, '1', 0, 50000]]);
+    assert.deepEqual(sinceArgs.map((since) => since && since.toISOString()), ['2026-11-25T12:00:00.000Z', null]);
+  });
+
+  test('featured artists add up the full all-time totals', async () => {
+    const body = await (await fetch(`${base}/artists/featured`)).json();
+    assert.deepEqual(body.data.items.map((artist) => [artist.id, artist.play_count]), [['2', 100001], ['3', 7]]);
   });
 });
 

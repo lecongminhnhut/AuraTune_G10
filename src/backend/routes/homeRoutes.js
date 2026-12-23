@@ -10,11 +10,14 @@ import {
   rankSongs,
   sortNewAlbums,
   withAlbumTracks,
+  chartGenre,
+  listChartGenres,
 } from '../services/homeChartService.js';
 
 // Group 020 (Home and Charts), API contract section 2.2:
 //   GET /songs/popular     top tracks of the week for Home (limit, default 5)
-//   GET /charts/songs      chart for period=day|week|month (default week), genre, limit (default 20)
+//   GET /charts/songs      chart for period=day|week|month (default week), genre, limit (default 20),
+//                          with the genres that have available tracks
 //   GET /charts/artists    public artists for period=day|week|month: plays and unique listeners
 //   GET /albums/new        newest albums with their available tracks (limit, default 5)
 //   GET /artists/featured  public artist profiles with the most plays (limit, default 5)
@@ -40,11 +43,14 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
   };
   const invalid = (res, message) => res.status(400).json(failure(message, 'VALIDATION_ERROR'));
 
-  async function chart(period, genre, limit) {
+  // `genre` in the answer is the chart genre id the filter resolved to (null for all genres);
+  // `genres` lists the genres that have available tracks, for the Charts page chips.
+  async function chart(period, genre, limit, { withGenres = false } = {}) {
     const since = periodStart(period, now());
-    const [songs, plays] = await Promise.all([repository.listSongs(), repository.listPlayCounts(since)]);
-    const { items, total } = rankSongs(songs, plays, { genre, limit, managedMediaReady });
-    return { period, since: since.toISOString(), genre: genre || null, total, items };
+    const [songs, plays, totalPlays] = await Promise.all([repository.listSongs(), repository.listPlayCounts(since), repository.listPlayCounts(null)]);
+    const { items, total, ranked_by } = rankSongs(songs, plays, { genre, limit, managedMediaReady, totalPlays });
+    const data = { period, since: since.toISOString(), genre: genre ? (chartGenre(genre)?.id ?? genre) : null, ranked_by, total, items };
+    return withGenres ? { ...data, genres: listChartGenres(songs, { managedMediaReady }) } : data;
   }
 
   // Public artists ranked by plays since `since` (all plays when null). Plays and listeners cover
@@ -73,7 +79,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const genre = typeof req.query.genre === 'string' ? req.query.genre.trim() : '';
     if (genre.length > 64) return invalid(res, 'genre quá dài.');
     try {
-      return send(res, 'Chart retrieved.', await chart(period, genre, limit));
+      return send(res, 'Chart retrieved.', await chart(period, genre, limit, { withGenres: true }));
     } catch (error) {
       return unavailable(res, 'Chart', error);
     }

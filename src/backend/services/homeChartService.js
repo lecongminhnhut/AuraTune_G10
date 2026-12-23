@@ -43,6 +43,50 @@ export function genreKey(value) {
   return String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+// The app genre taxonomy (frontend config/genres.js, Studio uploads store these ids). Legacy
+// catalog rows hold free text instead ("Soul-RnB", "Ballad"), so each taxonomy genre also
+// lists the spellings that mean it. Database text is not rewritten.
+export const GENRE_TAXONOMY = Object.freeze([
+  { id: 'vpop', name: 'V-Pop', aliases: ['V-Pop', 'VPop', 'Viet Pop', 'Vietnamese Pop', 'Nhạc Trẻ'] },
+  { id: 'indie', name: 'Indie Việt', aliases: ['Indie', 'Indie Việt', 'Vietnamese Indie'] },
+  { id: 'rnb', name: 'R&B / Soul', aliases: ['R&B', 'RnB', 'R&B / Soul', 'RnB / Soul', 'Soul', 'Soul-RnB', 'Soul / R&B', 'Rhythm and Blues'] },
+  { id: 'lofi', name: 'Lofi', aliases: ['Lofi', 'Lo-fi', 'Lo fi'] },
+  { id: 'ballad', name: 'Ballad', aliases: ['Ballad'] },
+  { id: 'chill', name: 'Chill / Focus', aliases: ['Chill', 'Chill / Focus', 'Focus'] },
+]);
+
+const TAXONOMY_BY_KEY = new Map();
+for (const genre of GENRE_TAXONOMY) {
+  for (const spelling of [genre.id, genre.name, ...genre.aliases]) TAXONOMY_BY_KEY.set(genreKey(spelling), genre);
+}
+
+// The chart genre a text belongs to: a taxonomy genre when the text is one of its spellings,
+// otherwise the text itself, keyed by genreKey (so "Vinahouse" and "vinahouse" are one genre).
+// Null for empty text.
+export function chartGenre(value) {
+  const key = genreKey(value);
+  if (!key) return null;
+  const known = TAXONOMY_BY_KEY.get(key);
+  if (known) return { id: known.id, name: known.name };
+  return { id: key, name: String(value).trim().replace(/\s+/g, ' ') };
+}
+
+// Chip list for the Charts page: every genre with at least one available track, taxonomy
+// genres first in taxonomy order, then the others by track count (most first) and name.
+export function listChartGenres(songs, { managedMediaReady = false } = {}) {
+  const found = new Map();
+  for (const song of (songs ?? []).filter((item) => isAvailableSong(item, managedMediaReady))) {
+    const genre = chartGenre(song.genre);
+    if (!genre) continue;
+    const entry = found.get(genre.id) ?? { ...genre, song_count: 0 };
+    entry.song_count += 1;
+    found.set(genre.id, entry);
+  }
+  const order = new Map(GENRE_TAXONOMY.map((genre, index) => [genre.id, index]));
+  return [...found.values()].sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)
+    || b.song_count - a.song_count || a.name.localeCompare(b.name, 'vi'));
+}
+
 export function countPlays(rows) {
   const plays = new Map();
   for (const row of rows ?? []) {
@@ -84,16 +128,27 @@ export function compareAlbumTracks(a, b) {
   return position(a) - position(b) || compareIds(a.song_id ?? a.id, b.song_id ?? b.id);
 }
 
-// Tracks ranked by plays in the period, highest first; ties keep song id order (024-FR-003, FR-004).
-// Every available track is ranked, so a chart shorter than `limit` means the catalog is shorter.
-export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaReady = false } = {}) {
-  const wanted = genreKey(genre);
+// Tracks ranked by plays in the period, highest first (024-FR-003, FR-004). Tracks with the same
+// period plays are ordered by all-time plays (`totalPlays`), then by song id, so a period
+// without plays still lists the genre's tracks, by total plays. `ranked_by` is 'total' when no
+// listed track has a play in the period. Every available track is ranked, so a chart shorter
+// than `limit` means the catalog is shorter. `genre` is any spelling of a chart genre.
+export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaReady = false, totalPlays = plays } = {}) {
+  const wanted = genre ? (chartGenre(genre)?.id ?? null) : '';
   const ranked = (songs ?? [])
     .filter((song) => isAvailableSong(song, managedMediaReady))
-    .filter((song) => !wanted || genreKey(song.genre) === wanted)
-    .map((song) => ({ ...song, play_count: plays.get(String(song.song_id)) ?? 0 }))
-    .sort((a, b) => b.play_count - a.play_count || compareIds(a.song_id, b.song_id));
-  return { total: ranked.length, items: ranked.slice(0, limit).map((song, index) => ({ rank: index + 1, ...song })) };
+    .filter((song) => wanted === '' || (wanted !== null && chartGenre(song.genre)?.id === wanted))
+    .map((song) => ({
+      ...song,
+      play_count: plays.get(String(song.song_id)) ?? 0,
+      total_play_count: totalPlays.get(String(song.song_id)) ?? 0,
+    }))
+    .sort((a, b) => b.play_count - a.play_count || b.total_play_count - a.total_play_count || compareIds(a.song_id, b.song_id));
+  return {
+    total: ranked.length,
+    ranked_by: ranked.some((song) => song.play_count > 0) ? 'period' : 'total',
+    items: ranked.slice(0, limit).map((song, index) => ({ rank: index + 1, ...song })),
+  };
 }
 
 // Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
