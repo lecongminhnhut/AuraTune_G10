@@ -56,7 +56,6 @@ async function open(t, { browserType = chromium, viewport = { width: 1366, heigh
   const token = `test.${Buffer.from(JSON.stringify({ user_id: 'artist-fixture', session_id: 'studio-fixture' })).toString('base64url')}.test`
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
-    if (url.hostname === 'www.facebook.com') return route.fulfill({ body: 'Fixture share destination', contentType: 'text/plain' })
     if (apiSession && url.hostname === 'example.invalid') return route.fulfill({ body: wave, contentType: 'audio/wav' })
     if (url.origin !== origin) return route.abort()
     if (!url.pathname.startsWith('/api/v1/')) return route.continue()
@@ -409,8 +408,8 @@ test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) =
   await player.getByText('Lời mới cho bài từng bỏ trống').waitFor()
 })
 
-test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 popup isolates its opener', async (t) => {
-  const { page, context, goto } = await open(t)
+test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 album sharing uses the single Share button', async (t) => {
+  const { page, goto } = await open(t)
   await goto('/search')
   const query = page.getByRole('searchbox', { name: 'Search query' })
   await query.fill('Mua Cuoi Ha')
@@ -427,17 +426,13 @@ test('QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-2
   await page.keyboard.press('Escape')
   await historyPanel.waitFor({ state: 'hidden' })
   await goto('/album/13')
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
-    value: { writeText: async url => { window.qaCopied = url } } }))
-  const [popup] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Chia sẻ album qua Facebook' }).click()])
-  await popup.getByText('Fixture share destination').waitFor()
-  assert.equal(await popup.evaluate(() => window.opener === null), true)
-  await popup.close()
-  await page.getByText(/Nếu cửa sổ chia sẻ không mở/).waitFor()
-  await page.evaluate(() => document.querySelector('a[aria-label="Chia sẻ album qua X"]').addEventListener('click', event => event.preventDefault(), { once: true }))
-  await page.getByRole('link', { name: 'Chia sẻ album qua X' }).click()
-  assert.equal(context.pages().length, 1)
-  await page.getByRole('button', { name: 'Sao chép liên kết', exact: true }).click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async url => { window.qaCopied = url } } })
+  })
+  for (const provider of ['Facebook', 'X', 'Zalo', 'Instagram']) assert.equal(await page.getByRole('link', { name: `Chia sẻ album qua ${provider}` }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Sao chép liên kết', exact: true }).count(), 0)
+  await page.getByRole('button', { name: 'Chia sẻ album', exact: true }).click()
   await page.getByText('Đã sao chép liên kết vào bộ nhớ tạm.').waitFor()
   assert.equal(await page.evaluate(() => window.qaCopied), `${origin}/album/13`)
 })

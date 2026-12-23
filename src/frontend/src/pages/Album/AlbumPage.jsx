@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState, NotFound, SectionHeading } from '
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
-import { copyLink, shareLink, shareMessage } from '../../utils/share.js'
+import { shareLink, shareMessage } from '../../utils/share.js'
 import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 
 const formatDuration = (seconds) => {
@@ -119,22 +119,11 @@ export default function AlbumPage({ albumId }) {
     setSavePending(false)
   }
 
-  const canonicalAlbumUrl = new URL(`/album/${encodeURIComponent(album.id)}`, window.location.origin).toString()
-  const copyAlbumLink = async ({ instagram = false } = {}) => {
-    const result = await copyLink(`/album/${encodeURIComponent(album.id)}`)
-    if (result === 'copied') setShareFeedback({ tone: 'success', message: instagram ? 'Đã sao chép liên kết để dán vào Instagram.' : shareMessage(result) })
-    else setShareFeedback({ tone: 'error', message: 'Không thể sao chép liên kết. Hãy thử sao chép từ thanh địa chỉ.' })
-  }
   const shareAlbum = async () => {
     const result = await shareLink(`/album/${encodeURIComponent(album.id)}`, `${album.title} · ${album.artist.name}`)
     if (result === 'cancelled') setShareFeedback({ tone: 'info', message: 'Đã hủy chia sẻ album.' })
     else if (result === 'failed') setShareFeedback({ tone: 'error', message: shareMessage(result) })
     else setShareFeedback({ tone: 'success', message: shareMessage(result) })
-  }
-  const shareUrls = {
-    Facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(canonicalAlbumUrl)}`,
-    X: `https://twitter.com/intent/tweet?url=${encodeURIComponent(canonicalAlbumUrl)}`,
-    Zalo: `https://share.zalo.me/?url=${encodeURIComponent(canonicalAlbumUrl)}`,
   }
 
   return (
@@ -166,18 +155,13 @@ export default function AlbumPage({ albumId }) {
           <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>
-          <button onClick={() => copyAlbumLink()} className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">Sao chép liên kết</button>
-          {Object.entries(shareUrls).map(([provider, url]) => (
-            <a key={provider} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Chia sẻ album qua ${provider}`} onClick={() => setShareFeedback({ tone: 'info', message: 'Nếu cửa sổ chia sẻ không mở, hãy chọn Sao chép liên kết.' })} className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">{provider}</a>
-          ))}
-          <button onClick={() => copyAlbumLink({ instagram: true })} aria-label="Sao chép liên kết để chia sẻ qua Instagram" className="rounded-full px-2 text-xs text-zinc-400 transition hover:text-white">Instagram</button>
           <button onClick={() => player.addManyToQueue(playableAlbumTracks)} disabled={!playableAlbumTracks.length} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white disabled:opacity-40">Thêm tất cả vào danh sách chờ</button>
         </div>
         {saveError && <p role="alert" className="mt-1 text-xs text-rose-300">{saveError}</p>}
         {shareFeedback && <p role="status" className={`mt-1 text-xs ${shareFeedback.tone === 'error' ? 'text-rose-300' : shareFeedback.tone === 'success' ? 'text-emerald-300' : 'text-zinc-300'}`}>{shareFeedback.message}</p>}
 
         {albumTracks.length ? <>
-          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={(track, options) => player.playSelectedTrack(track, albumTracks, options)} onDownloadTrack={player.downloadTrack} />
+          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={(track, options) => player.playSelectedTrack(track, albumTracks, options)} />
           {hasMoreTracks && <button type="button" onClick={loadMoreTracks} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-violet-300/50 hover:text-white">Hiện thêm bài hát</button>}
           {pendingTracks.length > 0 && <button type="button" onClick={() => queuePage(pendingTracks)} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300">Thêm {pendingTracks.length} bài còn lại vào danh sách chờ</button>}
         </> : <EmptyState title="Album chưa có bài hát" />}
