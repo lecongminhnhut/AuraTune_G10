@@ -2,8 +2,7 @@ import { Router } from 'express';
 import { homeRepository } from '../repositories/homeRepository.js';
 import { hasManagedMediaAdapter } from '../utils/songPlayback.js';
 import {
-  chartGenre,
-  listChartGenres,
+  mapArtistSongs,
   parseLimit,
   parsePeriod,
   periodStart,
@@ -11,12 +10,15 @@ import {
   rankSongs,
   sortNewAlbums,
   withAlbumTracks,
+  chartGenre,
+  listChartGenres,
 } from '../services/homeChartService.js';
 
 // Group 020 (Home and Charts), API contract section 2.2:
 //   GET /songs/popular     top tracks of the week for Home (limit, default 5)
 //   GET /charts/songs      chart for period=day|week|month (default week), genre, limit (default 20),
 //                          with the genres that have available tracks
+//   GET /charts/artists    public artists for period=day|week|month: plays and unique listeners
 //   GET /albums/new        newest albums with their available tracks (limit, default 5)
 //   GET /artists/featured  public artist profiles with the most plays (limit, default 5)
 // Charts and featured artists rank every active catalog track before the limit is applied.
@@ -51,6 +53,14 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     return withGenres ? { ...data, genres: listChartGenres(songs, { managedMediaReady }) } : data;
   }
 
+  // Public artists ranked by plays since `since` (all plays when null). Plays and listeners cover
+  // the whole period; a listener counts once per artist however many of their songs they played.
+  async function artistRanking(since, limit) {
+    const [songs, plays, artists] = await Promise.all([repository.listSongs(), repository.listPlayCounts(since), repository.listPublicArtists()]);
+    const listenerCounts = await repository.listArtistListenerCounts(since, mapArtistSongs(songs, artists, { managedMediaReady }));
+    return rankArtists(songs, plays, artists, { limit, managedMediaReady, listenerCounts });
+  }
+
   router.get('/songs/popular', async (req, res) => {
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
@@ -75,6 +85,19 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     }
   });
 
+  router.get('/charts/artists', async (req, res) => {
+    const period = parsePeriod(req.query.period);
+    if (!period) return invalid(res, 'period phải là day, week hoặc month.');
+    const limit = parseLimit(req.query.limit, 20, MAX_LIMIT);
+    if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
+    try {
+      const since = periodStart(period, now());
+      return send(res, 'Artist chart retrieved.', { period, since: since.toISOString(), ...await artistRanking(since, limit) });
+    } catch (error) {
+      return unavailable(res, 'Artist chart', error);
+    }
+  });
+
   router.get('/albums/new', async (req, res) => {
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
@@ -92,8 +115,7 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
     const limit = parseLimit(req.query.limit, 5, MAX_LIMIT);
     if (limit === null) return invalid(res, `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
     try {
-      const [songs, plays, artists] = await Promise.all([repository.listSongs(), repository.listPlayCounts(null), repository.listPublicArtists()]);
-      return send(res, 'Featured artists retrieved.', rankArtists(songs, plays, artists, { limit, managedMediaReady }), { cache: 'no-store' });
+      return send(res, 'Featured artists retrieved.', await artistRanking(null, limit), { cache: 'no-store' });
     } catch (error) {
       return unavailable(res, 'Featured artists', error);
     }

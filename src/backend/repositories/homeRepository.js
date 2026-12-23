@@ -1,6 +1,6 @@
 import { supabase as defaultClient } from '../../database/supabaseClient.js';
 import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
-import { countPlays } from '../services/homeChartService.js';
+import { countArtistListeners, countPlays } from '../services/homeChartService.js';
 
 // Group 020 (Home and Charts): reads for the Home sections and the Charts page.
 // Public play events are separate from user-managed listening history, so deleting personal
@@ -90,6 +90,28 @@ export function createHomeRepository({ client = defaultClient } = {}) {
       const rows = await callCounter('chart_song_play_counts', { p_since: since ? since.toISOString() : null }, 'song_id');
       if (rows) return new Map(rows.map((row) => [String(row.song_id), Number(row.play_count) || 0]));
       return countPlays(await listPlayRows(since));
+    },
+
+    // Unique listeners per artist since `since`, as a Map of artist id -> count. `artistBySong`
+    // (song id -> artist id) names the songs that count for each artist. Counted by the database
+    // (chart_artist_listener_counts, migration 028), or from every play row without it. Null when
+    // the database does not record listeners yet.
+    async listArtistListenerCounts(since, artistBySong) {
+      const pairs = [...artistBySong].filter(([songId]) => /^\d{1,18}$/.test(songId));
+      if (!pairs.length) return new Map();
+      const rows = await callCounter('chart_artist_listener_counts', {
+        p_song_ids: pairs.map(([songId]) => songId),
+        p_artist_ids: pairs.map(([, artistId]) => artistId),
+        p_since: since ? since.toISOString() : null,
+      }, 'artist_id');
+      if (rows) return new Map(rows.map((row) => [String(row.artist_id), Number(row.listener_count) || 0]));
+      try {
+        return countArtistListeners(await listPlayRows(since, 'song_id,listener_id'), artistBySong);
+      } catch (error) {
+        // Before migration 025 plays have no listener: the plays are known, their listeners are not.
+        if (error.cause?.code === '42703') return null;
+        throw error;
+      }
     },
 
     // The newest `limit` albums: release date first (albums without one last), then the higher

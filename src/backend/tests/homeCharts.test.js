@@ -225,6 +225,7 @@ describe('Home routes', () => {
       return [...songs, song(40, { album_id: '9' })].filter((item) => ids.includes(item.album_id));
     },
     async listPlayCounts(since) { return countPlays(history.filter((row) => !since || new Date(row.played_at) >= since)); },
+    async listArtistListenerCounts() { return null; },
     // Newest first and limited, as the query does it.
     async listAlbums({ limit }) {
       albumLimits.push(limit);
@@ -365,6 +366,7 @@ describe('Home routes with more than 50,000 plays', () => {
       sinceArgs.push(since);
       return since ? new Map() : new Map([['1', 50000], ['2', 50001], ['3', 7]]);
     },
+    async listArtistListenerCounts() { return null; },
     async listPublicArtists() { return [{ id: '2', name: 'Artist A' }, { id: '3', name: 'B' }]; },
   };
   let server;
