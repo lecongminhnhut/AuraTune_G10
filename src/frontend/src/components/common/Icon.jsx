@@ -26,7 +26,6 @@ const paths = {
   headphones: <><path d="M3 13v-1a9 9 0 0 1 18 0v1" /><path d="M5 12h2a2 2 0 0 1 2 2v4H7a4 4 0 0 1-4-4v-1a1 1 0 0 1 1-1ZM19 12h-2a2 2 0 0 0-2 2v4h2a4 4 0 0 0 4-4v-1a1 1 0 0 0-1-1Z" /></>,
   close: <><path d="m6 6 12 12M18 6 6 18" /></>,
   user: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
-  download: <><path d="M12 3v11" /><path d="m7 10 5 5 5-5M4 20h16" /></>,
 }
 
 export default function Icon({ name, size = 20, className = '', strokeWidth = 1.8 }) {
