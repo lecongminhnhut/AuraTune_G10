@@ -2,6 +2,9 @@
 -- A history deletion must not erase an already counted public play.
 BEGIN;
 
+-- Block history writes until both the backfill and capture trigger are committed.
+LOCK TABLE public.listening_history IN SHARE ROW EXCLUSIVE MODE;
+
 CREATE TABLE IF NOT EXISTS public.public_play_events (
   event_id uuid PRIMARY KEY,
   song_id bigint NOT NULL REFERENCES public.songs(song_id) ON DELETE CASCADE,
@@ -32,8 +35,7 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS listening_history_capture_public_play ON public.listening_history;
-CREATE TRIGGER listening_history_capture_public_play
+CREATE OR REPLACE TRIGGER listening_history_capture_public_play
 AFTER INSERT ON public.listening_history
 FOR EACH ROW EXECUTE FUNCTION public.capture_public_play_event();
 

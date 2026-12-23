@@ -9,6 +9,10 @@
 - Apply migrations 007, 010, and 021 to the controlled Supabase test database; prepare authenticated test accounts and safe catalog fixtures.
 - Do not use production user history for validation.
 
+Apply [022 public play events](../../../src/database/migrations/022_public_play_count_events.sql) after 021.
+For a database that already applied the original 022, run the [event recovery script](../../../src/database/rollouts/recover_public_play_events.sql) to copy missing events that are still in personal history.
+The recovery script can run before or after [025 public listener counts](../../../src/database/migrations/025_public_listener_and_follower_counts.sql) and can be repeated safely.
+
 ## Start Applications
 
 ```sh
