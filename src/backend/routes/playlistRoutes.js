@@ -36,6 +36,7 @@ router.post('/playlists/:id/songs', conditionalAuth, run(operations.addSongs));
 router.delete('/playlists/:id/songs', authenticateWorkflowToken, run(operations.removeSongs));
 router.delete('/playlists/:id/songs/:songId', conditionalAuth, run(operations.removeSong));
 router.put('/playlists/:id/songs/order', conditionalAuth, run(operations.reorderSongs));
+router.get('/playlists/:id/suggestions', (req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, auth, run(operations.suggestions));
 router.put('/songs/:songId/like', auth, run(operations.like));
 router.delete('/songs/:songId/like', auth, run(operations.unlike));
 router.put('/playlists/:id/bookmark', auth, run(operations.bookmark));

@@ -48,6 +48,7 @@ export const operations = {
   reorderSongs: (req) => req.playlistConditional
     ? service.mutateWorkflowPlaylist(req.user, req.params.id, 'reorder', req.get('If-Match'), req.body || {})
     : service.reorderSongs(req.params.id, req.user.id, req.body?.songIds),
+  suggestions: (req) => service.getSuggestions(req.params.id, req.user.id, req.query.limit),
   liked: (req) => service.listLiked(req.user.id),
   like: (req) => service.setLiked(req.user.id, req.params.songId, true),
   unlike: (req) => service.setLiked(req.user.id, req.params.songId, false),

@@ -40,6 +40,7 @@ export const playlistApi = {
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
   reorder: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs/order`, { method: 'PUT', body: JSON.stringify({ songIds }) }),
+  suggestions: (id, options = {}) => request(`/playlists/${encodeURIComponent(id)}/suggestions${options.limit ? `?limit=${encodeURIComponent(options.limit)}` : ''}`, { signal: options.signal, cache: 'no-store' }),
   liked: (options) => request('/users/me/liked-songs', options),
   setLiked: (songId, liked, options) => request(`/songs/${encodeURIComponent(songId)}/like`, { ...options, method: liked ? 'PUT' : 'DELETE' }),
   bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),
