@@ -153,7 +153,6 @@ export default function PlaylistDetailPage({ playlistId }) {
           <SongTable
             songs={tracks}
             onPlayTrack={(track, options) => player.playTrack(track, tracks, playlist.id, options)}
-            onDownloadTrack={player.downloadTrack}
             onRemove={canEdit ? removeTrack : undefined}
             removeLabel={isLiked ? 'Bỏ thích' : 'Xóa khỏi playlist'}
             onMove={canEdit && !isLiked ? moveTrack : undefined}
