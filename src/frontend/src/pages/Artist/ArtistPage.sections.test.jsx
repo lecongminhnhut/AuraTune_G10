@@ -24,6 +24,14 @@ test('hero shows the follower count only when it is known',()=>{
   assert.ok(html.includes('Phát'));
 });
 
+test('the identity count is visible before stats load and the latest stats take precedence', () => {
+  const identity = { ...artist, followerCount: '9007199254740993' };
+  assert.match(renderToStaticMarkup(<ArtistIdentity artist={identity} />), /9\.007\.199\.254\.740\.993/);
+  const html = renderToStaticMarkup(<ArtistIdentity artist={identity} followerCount={12345} />);
+  assert.match(html, /12\.345/);
+  assert.doesNotMatch(html, /9\.007\.199/);
+});
+
 test('popular songs list plays, duration and highlights the current track',()=>{
   const state={status:'ready',items:[{id:'1',title:'Lạc trôi',plays:1234567,durationSeconds:233,coverUrl:null,album:{id:'2',title:'m-tp M-TP'}},{id:'5',title:'No data'}]};
   const html=renderToStaticMarkup(<PopularSongs state={state} currentId="1" />);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadArtistProfile } from './artistProfileService.js';
 
-const dto = { id: '1', name: 'Artist', imageUrl: null, biography: null };
+const dto = { id: '1', name: 'Artist', imageUrl: null, biography: null, followerCount: '0' };
 const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
 test('public fetch omits credentials, bearer, refresh and persistent cache', async () => {

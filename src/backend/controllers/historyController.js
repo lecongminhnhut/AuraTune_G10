@@ -6,6 +6,7 @@ import { SongLookupError } from '../repositories/songRepository.js';
 
 const SONG_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const ENTRY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const EVENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_LISTENED_SECONDS = 24 * 3600;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -82,6 +83,8 @@ export function createHistoryController({ repository, findSong, findSongs }) {
       const userId = userIdOf(req);
       const songId = typeof req.body?.songId === 'string' ? req.body.songId.trim() : '';
       if (!SONG_ID_PATTERN.test(songId)) return sendError(res, 400, 'invalid_song_id', 'Mã bài hát không hợp lệ.');
+      const eventId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim() : null;
+      if (eventId !== null && !EVENT_ID_PATTERN.test(eventId)) return sendError(res, 400, 'invalid_event_id', 'Mã phiên nghe không hợp lệ.');
       const listenedSeconds = parseListened(req.body?.listenedSeconds);
       if (listenedSeconds === null) return sendError(res, 400, 'invalid_listened_seconds', 'Thời lượng nghe không hợp lệ.');
 
@@ -89,7 +92,8 @@ export function createHistoryController({ repository, findSong, findSongs }) {
         const song = await findSong(songId);
         if (!song) return sendError(res, 404, 'song_not_found', 'Không tìm thấy bài hát.');
         if (song.is_active === false) return sendError(res, 410, 'song_unavailable', 'Bài hát này hiện không khả dụng.');
-        const row = await repository.insert({ userId, songId, listenedSeconds });
+        const row = await repository.insert({ userId, songId, listenedSeconds, eventId });
+        if (!row) return res.status(200).json({ success: true, data: null });
         return res.status(201).json({ success: true, data: toEntry(row, songSummary(song)) });
       } catch (error) {
         if (NOT_IN_CATALOG_CODES.has(error?.code)) {
@@ -147,6 +151,19 @@ export function createHistoryController({ repository, findSong, findSongs }) {
         const removed = await repository.clear(userIdOf(req));
         return res.json({ success: true, data: { removed } });
       } catch (error) {
+        return fail(res, error);
+      }
+    },
+
+    async remove(req, res) {
+      const entryId = req.params.entryId;
+      if (!ENTRY_ID_PATTERN.test(entryId)) return sendError(res, 400, 'invalid_entry_id', 'Mã lượt nghe không hợp lệ.');
+      try {
+        const removed = await repository.remove({ userId: userIdOf(req), id: entryId });
+        if (!removed) return sendError(res, 404, 'history_entry_not_found', 'Không tìm thấy lượt nghe.');
+        return res.json({ success: true, data: { removed: true } });
+      } catch (error) {
+        if (error?.code === '22P02') return sendError(res, 404, 'history_entry_not_found', 'Không tìm thấy lượt nghe.');
         return fail(res, error);
       }
     },

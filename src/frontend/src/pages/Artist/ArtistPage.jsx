@@ -59,7 +59,9 @@ function Biography({ text }) {
 // Pure public presentation is also exercised independently of auth/player state.
 export function ArtistIdentity({ artist, onCopy, followControl = null, playControl = null, followerCount = null, children = null }) {
   const image = safeImage(artist.imageUrl)
-  const hasFollowers = Number.isSafeInteger(followerCount) && followerCount >= 0
+  const profileCount = typeof artist.followerCount === 'string' && /^\d+$/.test(artist.followerCount)
+    ? BigInt(artist.followerCount) : null
+  const displayCount = Number.isSafeInteger(followerCount) && followerCount >= 0 ? followerCount : profileCount
   return (
     <div className="pb-12">
       <section className="relative isolate overflow-hidden px-5 pb-8 pt-10 sm:px-8 sm:pb-10 sm:pt-14">
@@ -73,7 +75,7 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, playContr
           <div className="min-w-0 max-w-full pb-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-violet-200">Nghệ sĩ</p>
             <h1 className="mt-2 break-words text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">{artist.name}</h1>
-            {hasFollowers && <p className="mt-3 text-sm text-zinc-300"><span className="font-semibold text-white">{formatCount(followerCount)}</span> người theo dõi</p>}
+            {displayCount !== null && <p className="mt-3 text-sm text-zinc-300"><span className="font-semibold text-white">{formatCount(displayCount)}</span> người theo dõi</p>}
           </div>
         </div>
       </section>
@@ -90,7 +92,7 @@ export function ArtistIdentity({ artist, onCopy, followControl = null, playContr
         <div className="mt-4 overflow-hidden rounded-2xl bg-white/[0.04] sm:grid sm:grid-cols-[minmax(0,15rem)_1fr]">
           <div className="hidden aspect-square sm:block"><ArtistImage name={artist.name} imageUrl={artist.imageUrl} /></div>
           <div className="space-y-4 p-5 sm:p-6">
-            {hasFollowers && <p className="text-sm text-zinc-400"><span className="text-2xl font-bold text-white">{formatCount(followerCount)}</span> người theo dõi</p>}
+            {displayCount !== null && <p className="text-sm text-zinc-400"><span className="text-2xl font-bold text-white">{formatCount(displayCount)}</span> người theo dõi</p>}
             {artist.biography?.trim()
               ? <Biography text={artist.biography} />
               : <p className="text-sm italic text-zinc-500">Nghệ sĩ chưa cung cấp tiểu sử.</p>}

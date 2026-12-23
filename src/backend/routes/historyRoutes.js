@@ -18,6 +18,7 @@ export function createHistoryRouter({
   router.get('/', controller.list);
   router.post('/', controller.record);
   router.patch('/:entryId', controller.updateListened);
+  router.delete('/:entryId', controller.remove);
   router.delete('/', controller.clear);
   return router;
 }

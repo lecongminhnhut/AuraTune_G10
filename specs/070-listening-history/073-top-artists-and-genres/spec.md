@@ -23,7 +23,7 @@ As a listener, I want to see my most-listened-to artists for a selected time ran
 
 1. **Given** qualifying history exists in the selected range, **When** the listener opens the Top Artists section, **Then** up to ten artists are ordered by total listened duration descending and then qualifying play count descending.
 2. **Given** two artists tie on both measures, **When** results are displayed, **Then** their order is stable and follows the approved deterministic tie-breaker.
-3. **Given** an event is shorter than 30 seconds or hidden/cleared, **When** statistics are calculated, **Then** it does not affect artist counts or duration.
+3. **Given** an event is shorter than 30 seconds or has been deleted/cleared, **When** statistics are calculated, **Then** it does not affect artist counts or duration.
 
 ---
 
@@ -61,16 +61,16 @@ As a listener, I want to see and replay my most-played tracks so that I can quic
 
 ### User Story 4 - Understand Sparse Data (Priority: P3)
 
-As a new listener, I want a clear explanation when my history is too small for useful statistics so that the page does not look broken.
+As a listener, I want a clear empty state when I have no qualifying history or the catalog lacks ranking metadata so that the page does not look broken.
 
 **Why this priority**: Clear empty states help new users understand how statistics become available.
 
-**Independent Test**: Use accounts with zero to four qualifying events and one with at least five; verify the state follows the resolved threshold.
+**Independent Test**: Verify zero qualifying events show the empty state and that available rankings are returned for one or more qualifying events.
 
 **Acceptance Scenarios**:
 
-1. **Given** fewer than five qualifying events are available, **When** the listener opens these statistics, **Then** the page shows “Not enough data yet”.
-2. **Given** at least five qualifying events are available, **When** the listener opens the page, **Then** available rankings are shown, including appropriate empty states for missing artist or genre metadata.
+1. **Given** no qualifying events are available, **When** the listener opens these statistics, **Then** the page shows the existing empty state.
+2. **Given** one or more qualifying events are available, **When** the listener opens the page, **Then** available rankings are shown, including appropriate empty states for missing artist or genre metadata.
 
 ### Edge Cases
 
@@ -88,10 +88,10 @@ As a new listener, I want a clear explanation when my history is too small for u
 - **FR-001**: System MUST rank up to ten artists by total listened duration descending, then by qualifying play count descending. A qualifying play is at least 30 seconds.
 - **FR-002**: System MUST rank genres by the number of qualifying plays associated with each genre tag. A multi-tag song MUST increment every associated tag once per qualifying event.
 - **FR-003**: System MUST provide 7-day, 30-day, and All Time ranges; All Time MUST be limited to the 365-day history retention window.
-- **FR-004**: System MUST exclude hidden or cleared listening history from every statistic and MUST reflect a visibility change upon re-aggregation.
+- **FR-004**: System MUST exclude deleted or cleared listening history from every statistic on the next aggregation.
 - **FR-005**: System MUST aggregate statistics on the backend.
 - **FR-006**: System MUST integrate the statistics into the existing History experience.
-- **FR-007**: System MUST show a “Not enough data yet” state when fewer than five qualifying play events are available, as defined by UC-070-006.
+- **FR-007**: System MUST show the empty state when no qualifying play events are available and MUST show available statistics whenever qualifying events exist, without a minimum event-count gate.
 - **FR-008**: System MUST support responsive mobile and desktop layouts.
 - **FR-009**: The genre visualization MUST show the top five to ten genres and group all remaining genres into Other.
 - **FR-010**: System MUST rank up to ten tracks by qualifying play count within the selected range and allow the listener to start playback from a ranked track.
@@ -114,8 +114,7 @@ As a new listener, I want a clear explanation when my history is too small for u
 
 ## Assumptions
 
-- 071 is the source of truth for qualifying events, hidden/cleared state, and 365-day retention.
+- 071 is the source of truth for qualifying events, deletion/clear behavior, and 365-day retention.
 - The canonical catalog provides stable artist/song identities and genre tags; a song may have more than one tag.
-- The five-event empty-state threshold is applied to this statistics view per UC-070-006.
 - Aggregation uses the listener's local timezone after the timezone source and window boundaries are approved.
 - Statistics are private to the authenticated listener.

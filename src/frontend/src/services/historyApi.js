@@ -31,10 +31,20 @@ export const historyApi = {
     const payload = await request(`?${query}`, { cache: 'no-store', signal })
     return { entries: payload?.data || [], nextCursor: payload?.nextCursor || null }
   },
-  record: async (songId, listenedSeconds = 0) => (await request('', {
-    method: 'POST',
-    body: JSON.stringify({ songId: String(songId), listenedSeconds: Math.max(0, Math.round(listenedSeconds)) }),
-  }))?.data,
+  record: async (songId, listenedSeconds = 0, eventId) => {
+    const options = {
+      method: 'POST',
+      body: JSON.stringify({ songId: String(songId), listenedSeconds: Math.max(0, Math.round(listenedSeconds)), eventId }),
+    }
+    for (let attempt = 0; ; attempt += 1) {
+      try { return (await request('', options))?.data }
+      catch (error) {
+        const retryable = !error.status || error.status >= 500
+        if (attempt > 0 || !retryable) throw error
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+    }
+  },
   // keepalive lets the last update finish when it is sent from `pagehide`.
   updateListened: async (entryId, listenedSeconds) => (await request(`/${encodeURIComponent(entryId)}`, {
     method: 'PATCH',
@@ -42,6 +52,7 @@ export const historyApi = {
     body: JSON.stringify({ listenedSeconds: Math.max(0, Math.round(listenedSeconds)) }),
   }))?.data,
   clear: async () => (await request('', { method: 'DELETE' }))?.data,
+  remove: async (entryId) => (await request(`/${encodeURIComponent(entryId)}`, { method: 'DELETE' }))?.data,
 }
 
 // Maps an API entry to the shape the History, Home and Recommendation views already use.

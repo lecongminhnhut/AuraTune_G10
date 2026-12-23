@@ -65,7 +65,7 @@ As a listener, I want to see a chart of my daily listening time over the last 7 
 
 ### User Story 4 - Privacy & Respecting Hidden Items (Priority: P2)
 
-As a listener, I want my stats to accurately reflect only the history I haven't hidden or deleted, ensuring my analytics match my privacy choices.
+As a listener, I want my stats to accurately reflect only history that has not been deleted or cleared, ensuring my analytics match my privacy choices.
 
 **Why this priority**: Critical for user trust and privacy compliance.
 
@@ -73,8 +73,8 @@ As a listener, I want my stats to accurately reflect only the history I haven't 
 
 **Acceptance Scenarios**:
 
-1. **Given** I have "soft-deleted" or hidden history items, **When** stats are generated, **Then** these items are excluded from all duration calculations.
-2. **Given** I am viewing my dashboard, **When** I hide a recent play, **Then** the "Today" total updates to exclude that track's duration.
+1. **Given** I have deleted a history item or cleared my history, **When** stats are generated, **Then** these events are excluded from all duration calculations.
+2. **Given** I delete a recent play, **When** the dashboard aggregates again, **Then** the "Today" total excludes that event's duration.
 
 ---
 
@@ -91,7 +91,7 @@ As a listener, I want my stats to accurately reflect only the history I haven't 
 - **FR-001**: System MUST calculate cumulative listening duration for "7 ngày" (7 days), "30 ngày" (30 days), and "Toàn bộ" (All Time, max 365 days), only including playback sessions that meet the >= 30s threshold.
 - **FR-002**: System MUST generate a ranking of top 5 artists based on total duration listened, filtering out sessions shorter than 30 seconds.
 - **FR-003**: System MUST provide daily listening totals for the previous 7 days (sum of 30s+ sessions) for trend visualization, grouped by the listener's local time zone.
-- **FR-004**: System MUST exclude hidden or "soft-deleted" history items from all statistical calculations.
+- **FR-004**: System MUST exclude deleted or cleared history items from all statistical calculations.
 - **FR-005**: Analytics MUST be private and only accessible to the authenticated owner of the history.
 - **FR-006**: The UI MUST integrate a "Stats Summary" or "Insights" view into the History page (`src/frontend/src/pages/History/HistoryPage.jsx`), refreshing data only on page load or manual refresh.
 - **FR-007**: System MUST perform heavy data aggregation on the backend to minimize frontend computation, targeting a fixed window for the Daily Usage Trends (Last 7 Days) without historical pagination.
@@ -110,7 +110,7 @@ As a listener, I want my stats to accurately reflect only the history I haven't 
 - **SC-001**: Stats dashboard loads and renders in under 1.5 seconds for users with up to 10,000 history records.
 - **SC-002**: Total listening time is accurate within a 1-minute margin of error compared to the sum of raw `listening_history` durations.
 - **SC-003**: Visualizations (charts/lists) are fully responsive and functional on viewport widths from 320px (mobile) to 1920px+ (desktop).
-- **SC-004**: 100% of hidden history items are successfully excluded from aggregate calculations.
+- **SC-004**: 100% of deleted or cleared history items are excluded from aggregate calculations.
 
 ## Assumptions
 

@@ -42,6 +42,10 @@ router.delete('/songs/:songId/like', auth, run(operations.unlike));
 router.put('/playlists/:id/bookmark', auth, run(operations.bookmark));
 router.put('/playlists/:id/collaboration', auth, run(operations.collaboration));
 router.post('/playlists/:id/collaborators', auth, run(operations.invite, { status: 201 }));
+router.post('/playlists/:id/invite-links', auth, run(operations.inviteLink, { status: 201 }));
+router.get('/users/me/playlist-invitations', auth, run(operations.invitations));
+router.get('/playlist-invitations/:token', auth, run(operations.invitationPreview));
+router.post('/playlist-invitations/:token/respond', auth, run(operations.respondInvitation));
 router.delete('/playlists/:id/collaborators/:userId', auth, run(operations.removeCollaborator));
 router.post('/playlists/ai-generate', auth, run(operations.generate));
 

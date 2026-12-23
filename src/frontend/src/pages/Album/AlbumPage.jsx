@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, BookmarkCheck, Share2, Shuffle } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Pause, Share2, Shuffle } from 'lucide-react'
 import Icon from '../../components/common/Icon.jsx'
 import CoverArt from '../../components/playlist/CoverArt.jsx'
 import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
@@ -81,6 +81,9 @@ export default function AlbumPage({ albumId }) {
 
   const visibleAlbumTracks = useMemo(() => albumTracks.slice(0, visibleTrackCount), [albumTracks, visibleTrackCount])
   const playableAlbumTracks = useMemo(() => albumTracks.filter((track) => track.isPlayable), [albumTracks])
+  const albumIsActive = player.playlistId == null && albumTracks.some((track) => track.id === player.track?.id)
+  const albumIsPlaying = albumIsActive && player.isPlaying
+  const albumShuffleActive = albumIsActive && player.shuffle
   const hasMoreTracks = visibleTrackCount < albumTracks.length
   const queuedIds = useMemo(() => new Set([player.track, ...player.upcoming].map((track) => track.id)), [player.track, player.upcoming])
   useEffect(() => {
@@ -151,8 +154,8 @@ export default function AlbumPage({ albumId }) {
           ? <ErrorState compact title="Chưa xác minh được khả năng phát" onRetry={store.reloadCatalog} />
           : !store.catalogLoaded && <p role="status" className="pt-4 text-xs text-zinc-400">Đang xác minh khả năng phát…</p>)}
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label="Phát album" className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40"><Icon name="play" size={23} /></button>
-          <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><Shuffle size={21} /></button>
+          <button onClick={() => albumIsActive ? player.togglePlayback() : player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" aria-pressed={albumShuffleActive} className={`rounded-full p-2 transition disabled:opacity-40 ${albumShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>
           <button onClick={() => player.addManyToQueue(playableAlbumTracks)} disabled={!playableAlbumTracks.length} className="ml-auto text-xs font-semibold text-zinc-400 transition hover:text-white disabled:opacity-40">Thêm tất cả vào danh sách chờ</button>

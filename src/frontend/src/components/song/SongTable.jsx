@@ -11,6 +11,7 @@ export default function SongTable({ songs, onPlayTrack, showPlays = false, onRem
   const [dragIndex, setDragIndex] = useState(null)
   const [overIndex, setOverIndex] = useState(null)
   const [announcement, setAnnouncement] = useState('')
+  const dragIndexRef = useRef(null)
   const focusAfterMove = useRef(null)
   const container = useRef(null)
   const canMove = Boolean(onMove) && !reorderBusy
@@ -31,7 +32,11 @@ export default function SongTable({ songs, onPlayTrack, showPlays = false, onRem
     if (handle) { handle.focus(); focusAfterMove.current = null }
   }, [songs])
 
-  const resetDrag = () => { setDragIndex(null); setOverIndex(null) }
+  const resetDrag = () => {
+    dragIndexRef.current = null
+    setDragIndex(null)
+    setOverIndex(null)
+  }
 
   const moveItems = (index) => onMove ? [
     index > 0 && { label: 'Di chuyển lên', icon: ArrowUp, action: () => move(index, index - 1) },
@@ -68,23 +73,28 @@ export default function SongTable({ songs, onPlayTrack, showPlays = false, onRem
             rowProps={onMove ? {
               draggable: canMove,
               onDragStart: (event) => {
+                dragIndexRef.current = index
                 setDragIndex(index)
+                setOverIndex(null)
                 event.dataTransfer.effectAllowed = 'move'
                 // Firefox chỉ bắt đầu kéo khi dataTransfer có dữ liệu.
                 event.dataTransfer.setData(DRAG_TYPE, String(track.id))
                 event.dataTransfer.setData('text/plain', track.title ?? String(track.id))
               },
+              onDragEnter: () => {
+                if (dragIndexRef.current !== null) setOverIndex(index)
+              },
               onDragOver: (event) => {
-                if (dragIndex === null) return
+                if (dragIndexRef.current === null) return
                 event.preventDefault()
                 event.dataTransfer.dropEffect = 'move'
-                if (overIndex !== index) setOverIndex(index)
               },
               onDragEnd: resetDrag,
               onDrop: (event) => {
-                if (dragIndex === null) return
+                const from = dragIndexRef.current
+                if (from === null) return
                 event.preventDefault()
-                if (dragIndex !== index) move(dragIndex, index)
+                move(from, index)
                 resetDrag()
               },
               className: `${dragIndex === index ? 'opacity-40' : ''} ${overIndex === index && dragIndex !== null && dragIndex !== index ? (dragIndex < index ? 'shadow-[inset_0_-2px_0_0_rgb(196_181_253)]' : 'shadow-[inset_0_2px_0_0_rgb(196_181_253)]') : ''} ${reorderBusy ? 'cursor-progress' : ''}`,

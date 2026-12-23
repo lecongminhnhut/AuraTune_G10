@@ -123,8 +123,13 @@ export function createArtistRepository({ getClient = async () => (await import('
       if (!client) throw new Error('Artist storage unavailable');
       // A single SQL view applies parent/account policy and casts int8 to text
       // before PostgREST JSON. No raw rows, second account query or demo fallback.
-      const { data, error } = await client.from('artist_profile_public')
-        .select('id,name,image_url,biography').eq('id', id).maybeSingle();
+      let { data, error } = await client.from('artist_profile_public')
+        .select('id,name,image_url,biography,follower_count').eq('id', id).maybeSingle();
+      // Allow a rolling deployment while migration 025 is being applied.
+      if (error?.code === 'PGRST204' || error?.code === '42703') {
+        ({ data, error } = await client.from('artist_profile_public')
+          .select('id,name,image_url,biography').eq('id', id).maybeSingle());
+      }
       if (error) throw new Error('Artist storage unavailable');
       if (!data) return null;
       if (typeof data.id !== 'string' || data.id !== id || typeof data.name !== 'string' || !data.name.trim()) {
@@ -135,6 +140,8 @@ export function createArtistRepository({ getClient = async () => (await import('
         name: data.name.trim(),
         imageUrl: imageUrl(data.image_url),
         biography: typeof data.biography === 'string' && data.biography.trim() ? data.biography : null,
+        ...(typeof data.follower_count === 'string' && /^\d+$/.test(data.follower_count)
+          ? { followerCount: data.follower_count } : {}),
       };
     },
   };

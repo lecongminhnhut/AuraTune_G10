@@ -27,13 +27,24 @@ export function createListeningHistoryRepository(client = defaultClient) {
   };
 
   return {
-    async insert({ userId, songId, listenedSeconds, playedAt = new Date() }) {
-      const { data, error } = await table()
-        .insert({ user_id: userId, song_id: songId, duration_listened: listenedSeconds, played_at: playedAt.toISOString() })
-        .select(COLUMNS)
-        .single();
+    async insert({ userId, songId, listenedSeconds, eventId, playedAt = new Date() }) {
+      const payload = { user_id: userId, song_id: songId, duration_listened: listenedSeconds, played_at: playedAt.toISOString() };
+      if (eventId) payload.event_id = eventId;
+      if (!eventId) {
+        const { data, error } = await table().insert(payload).select(COLUMNS).single();
+        if (error) throw error;
+        return data;
+      }
+      const { data, error } = await client.rpc('record_listening_history_event', {
+        p_user_id: userId, p_song_id: songId, p_duration_listened: listenedSeconds,
+        p_played_at: playedAt.toISOString(), p_event_id: eventId,
+      });
       if (error) throw error;
-      return data;
+      const row = Array.isArray(data) ? data[0] : data;
+      return row ? {
+        id: row.history_id, user_id: row.user_id, song_id: row.song_id,
+        listened_duration: row.duration_listened, played_at: row.played_at,
+      } : null;
     },
 
     // Listened time only grows within a session; the row must belong to the user.
@@ -66,6 +77,12 @@ export function createListeningHistoryRepository(client = defaultClient) {
       const { error, count } = await table().delete({ count: 'exact' }).eq('user_id', userId);
       if (error) throw error;
       return count ?? 0;
+    },
+
+    async remove({ userId, id }) {
+      const { data, error } = await table().delete().eq('history_id', id).eq('user_id', userId).select('history_id').maybeSingle();
+      if (error) throw error;
+      return data;
     },
   };
 }

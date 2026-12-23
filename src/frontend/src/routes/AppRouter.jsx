@@ -17,6 +17,7 @@ import AIPlaylistPage from '../pages/AIPlaylist/AIPlaylistPage.jsx'
 import StudioPage from '../pages/Studio/StudioPage.jsx'
 import ArtistDashboardPage from '../pages/Studio/ArtistDashboardPage.jsx'
 import AdminPage from '../pages/Admin/AdminPage.jsx'
+import PlaylistInvitationsPage from '../pages/PlaylistInvitations/PlaylistInvitationsPage.jsx'
 import NewAlbumsPage from '../pages/Collections/NewAlbumsPage.jsx'
 import ForYouPlaylistsPage from '../pages/Collections/ForYouPlaylistsPage.jsx'
 import GenresPage from '../pages/Collections/GenresPage.jsx'
@@ -42,6 +43,7 @@ const routes = [
   { pattern: /^\/library$/, render: () => <LibraryPage /> },
   { pattern: /^\/following$/, render: () => <FollowingPage /> },
   { pattern: /^\/history$/, render: () => <HistoryPage /> },
+  { pattern: /^\/(?:notifications|playlist-invitations)$/, render: () => <PlaylistInvitationsPage /> },
   { pattern: /^\/ai-playlist$/, render: () => <AIPlaylistPage /> },
   { pattern: /^\/studio$/, render: () => <StudioPage /> },
   { pattern: /^\/studio\/dashboard$/, render: () => <ArtistDashboardPage /> },

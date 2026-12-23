@@ -19,11 +19,13 @@ export async function loadArtistProfile(id, { signal, fetchImpl = globalThis.fet
     }
     const data = body.data;
     if (!response.ok || body.success !== true || body.error !== null || !data || data.id !== id || typeof data.name !== 'string' || !data.name.trim()
-      || !(data.imageUrl === null || typeof data.imageUrl === 'string') || !(data.biography === null || typeof data.biography === 'string')) {
+      || !(data.imageUrl === null || typeof data.imageUrl === 'string') || !(data.biography === null || typeof data.biography === 'string')
+      || data.followerCount !== undefined && (typeof data.followerCount !== 'string' || !/^\d+$/.test(data.followerCount))) {
       throw new ArtistProfileError('unavailable');
     }
     // Safe projection; do not propagate extra response fields to UI/cache.
-    return { id: data.id, name: data.name, imageUrl: data.imageUrl, biography: data.biography };
+    return { id: data.id, name: data.name, imageUrl: data.imageUrl, biography: data.biography,
+      ...(data.followerCount === undefined ? {} : { followerCount: data.followerCount }) };
   } catch (error) {
     if (error?.name === 'AbortError' || error instanceof ArtistProfileError) throw error;
     throw new ArtistProfileError('unavailable');
