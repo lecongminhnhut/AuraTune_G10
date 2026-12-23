@@ -57,7 +57,7 @@ test('new database: totals start from existing plays in the transaction that tur
   // Two old plays, one new play that is counted and then deleted from the history: still 3.
   await remove(await listen(1));
   assert.equal((await totals())['1'], 3);
-  await apply(TOTALS);
+  await apply('022_public_play_count_events.sql', TOTALS);
   assert.deepEqual(await totals(), { 1: 3, 2: 3, 3: 500, 4: null, 5: 0 }, 'running it again adds nothing');
 });
 
