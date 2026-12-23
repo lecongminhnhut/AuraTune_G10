@@ -7,7 +7,7 @@ const DRAG_TYPE = 'application/x-auratune-track'
 
 // onMove(from, to): cho phép kéo thả hàng, dùng phím mũi tên trên tay nắm hoặc menu "…" để sắp xếp.
 // reorderBusy: đang lưu thứ tự trước đó, tạm khóa thao tác sắp xếp để không gửi chồng yêu cầu.
-export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPlays = false, onRemove, removeLabel, onMove, reorderBusy = false }) {
+export default function SongTable({ songs, onPlayTrack, showPlays = false, onRemove, removeLabel, onMove, reorderBusy = false }) {
   const [dragIndex, setDragIndex] = useState(null)
   const [overIndex, setOverIndex] = useState(null)
   const [announcement, setAnnouncement] = useState('')
@@ -50,7 +50,6 @@ export default function SongTable({ songs, onPlayTrack, onDownloadTrack, showPla
             track={track}
             index={index}
             onPlay={onPlayTrack}
-            onDownloadTrack={onDownloadTrack}
             showPlays={showPlays}
             onRemove={onRemove ? () => onRemove(track) : undefined}
             removeLabel={removeLabel}
