@@ -161,3 +161,24 @@ test('window buckets use Vietnam calendar days',()=>{
   assert.equal(start.toISOString(),'2026-12-14T17:00:00.000Z');
   assert.deepEqual([dates[0],dates.at(-1)],['2026-12-15','2026-12-21']);
 });
+
+test('a new song displays one play in the seven-day window and in its lifetime total', async () => {
+  await db.exec(await migration('029_song_total_plays.sql'));
+  await db.exec(`
+    INSERT INTO users (user_id, id, role) VALUES ('account-d', 'legacy-d', 'artist');
+    INSERT INTO user_sessions (session_id, user_id, expires_at, inactive_at)
+    VALUES ('session-d', 'legacy-d', now() + interval '1 day', now() + interval '1 day');
+    INSERT INTO artists (artist_id, user_id, name, artist_visibility)
+    VALUES (8, 'account-d', 'New Artist', 'public');
+    INSERT INTO songs (title, duration, audio_url, total_plays, management_artist_id, artist_preference)
+    VALUES ('New song', 180, 'https://example.test/new.mp3', 0, 8, 'active');
+    INSERT INTO listening_history (user_id, song_id, played_at)
+    SELECT 'fan-1', song_id, now() FROM songs WHERE title = 'New song';
+  `);
+
+  const { status, body } = await get('/studio/me/dashboard?days=7', token('account-d', 'session-d'));
+  assert.equal(status, 200);
+  assert.deepEqual(body.data.songs.map(({ title, windowPlays, totalPlays }) => [title, windowPlays, totalPlays]), [['New song', 1, 1]]);
+  assert.equal(body.data.totals.windowPlays, 1);
+  assert.equal(body.data.totals.totalPlays, 1);
+});

@@ -24,6 +24,7 @@ export function dashboardWindow(days,now=new Date()) {
 //   Plays: every event. Unique listeners: distinct listener ids, so one person counts once
 //   however often they played; an event whose history was deleted before 025 has no listener id
 //   and counts as a play only. Listener ids are counted here and never returned.
+// Lifetime plays come from songs.total_plays, maintained by migration 029.
 // Ordered by time, so plays recorded meanwhile land on the last page and shift nothing.
 async function readWindow(client,columns,songIds,start) {
   const rows=[];
