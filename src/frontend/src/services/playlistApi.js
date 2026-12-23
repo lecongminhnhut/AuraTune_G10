@@ -1,4 +1,5 @@
 import { apiFetch } from './sessionApiClient.js';
+import { mergeVisibleOrder } from '../utils/playlistEditing.js';
 
 async function requestWithHeaders(path, options = {}) {
   const response = await apiFetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
@@ -52,8 +53,9 @@ export const playlistApi = {
         // GET ?view=workflow returns the playlist detail itself as `data`.
         const latest = await playlistApi.workflowGet(id)
         const liveIds = latest?.data?.trackIds
-        if (Array.isArray(liveIds) && liveIds.length === songIds.length &&
-            liveIds.every((songId, index) => String(songId) === String(songIds[index]))) {
+        const expected = mergeVisibleOrder(current.data?.trackIds, songIds)
+        if (expected && Array.isArray(liveIds) && liveIds.length === expected.length &&
+            liveIds.every((songId, index) => String(songId) === expected[index])) {
           return latest.data
         }
       } catch {
@@ -62,6 +64,7 @@ export const playlistApi = {
       throw error
     }
   },
+  suggestions: (id, options = {}) => request(`/playlists/${encodeURIComponent(id)}/suggestions${options.limit ? `?limit=${encodeURIComponent(options.limit)}` : ''}`, { signal: options.signal, cache: 'no-store' }),
   liked: (options) => request('/users/me/liked-songs', options),
   setLiked: (songId, liked, options) => request(`/songs/${encodeURIComponent(songId)}/like`, { ...options, method: liked ? 'PUT' : 'DELETE' }),
   bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),

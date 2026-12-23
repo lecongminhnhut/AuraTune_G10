@@ -3,6 +3,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import { isCatalogSongId, playlistRepository as repo } from '../repositories/playlistRepository.js';
 import { getPlaylistGeneration } from '../clients/aiServiceClient.js';
 import { normalizeAiPlaylistResponse } from './aiPlaylistService.js';
+import { homeRepository } from '../repositories/homeRepository.js';
+import { countPlays } from './homeChartService.js';
+import { MAX_SUGGESTION_LIMIT, parseSuggestionLimit, rankPlaylistSuggestions } from './playlistSuggestionService.js';
+
+const SUGGESTION_POPULARITY_DAYS = 30;
 
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const invalidWorkflowInput = () => fail(400, 'VALIDATION_ERROR', 'Invalid playlist workflow input.');
@@ -135,9 +140,40 @@ export async function getPlaylist(id, userId = null) {
   };
 }
 
+// One idempotent operation for "create a playlist with these songs" (create dialog, save queue,
+// AI playlist). The client sends one `requestKey` per save and repeats it when it does not know
+// whether the save arrived. The database stores the playlist, its songs and the key together
+// (migration 030), so a known key means a finished save: sending it again returns that playlist as
+// it is now, and never brings back a song the listener has removed since.
+const REQUEST_KEY = /^[A-Za-z0-9:_-]{8,120}$/u;
+
 export async function createPlaylist(userId, input) {
   if (!input || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 80 || (input.description ?? '').length > 300) throw fail(400, 'VALIDATION_ERROR', 'Playlist name and description are invalid.');
-  return normalize(await repo.create(userId, input), [], await loadOwner(userId));
+  if (input.requestKey !== undefined && (typeof input.requestKey !== 'string' || !REQUEST_KEY.test(input.requestKey))) throw fail(400, 'VALIDATION_ERROR', 'requestKey is invalid.');
+  if (input.songIds !== undefined && (!Array.isArray(input.songIds) || input.songIds.length > 100 || input.songIds.some((songId) => !['string', 'number'].includes(typeof songId)))) {
+    throw fail(400, 'VALIDATION_ERROR', 'songIds must list at most 100 song IDs.');
+  }
+  // Looked up before the songs are checked: a finished save stays finished even if one of its songs
+  // has left the catalog since.
+  const finished = input.requestKey ? await repo.findByRequestKey(userId, input.requestKey) : null;
+  let row = finished && { ...finished, deduplicated: true };
+  if (!row) {
+    let valid = [];
+    if (input.songIds?.length) {
+      ({ valid } = await repo.validateSongs(input.songIds));
+      if (!valid.length) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
+    }
+    try {
+      row = await repo.createWithSongs(userId, input, valid);
+    } catch (error) {
+      if (!valid.length) throw error;
+      console.error('Playlist was not saved:', error.message);
+      throw fail(503, 'PLAYLIST_NOT_SAVED', 'Chưa lưu được playlist cùng các bài hát. Hãy lưu lại; playlist sẽ không bị tạo trùng.');
+    }
+  }
+  const songs = input.songIds?.length || row.deduplicated ? await repo.getSongs(row.id) : [];
+  const playlist = normalize(row, songs, await loadOwner(userId));
+  return row.deduplicated ? { ...playlist, deduplicated: true } : playlist;
 }
 
 async function owned(id, userId) {
@@ -179,9 +215,24 @@ export async function authorizeTrackEdit(id, userId) {
 export async function addSongs(id, userId, ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 100) throw fail(400, 'VALIDATION_ERROR', 'Provide between 1 and 100 song IDs.');
   await authorizeTrackEdit(id, userId);
-  const { added, invalid, songIds } = await repo.addSongs(id, userId, ids);
-  if (!added && invalid) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
-  return { id: String(id), added, songIds };
+  const { added, invalid, songIds, duplicateIds = [] } = await repo.addSongs(id, userId, ids);
+  if (!added && !duplicateIds.length && invalid) throw fail(422, 'SONG_NOT_IN_CATALOG', 'These songs are not in the AuraTune catalog, so they cannot be added to a playlist.');
+  // Adding a song that is already there is not an error: the request is idempotent and the
+  // client shows "Bài hát đã có trong playlist" from `duplicates`.
+  return { id: String(id), added, songIds, duplicates: duplicateIds.length, duplicateIds };
+}
+
+// Applies a new order of the songs the client can see. Members hidden from the client (inactive
+// in the catalog, or added by a collaborator after the client loaded the page) keep their slots,
+// so the database still receives every member exactly once.
+export function mergeVisibleOrder(memberIds, visibleOrder) {
+  const members = memberIds.map(String);
+  const requested = visibleOrder.map(String);
+  const memberSet = new Set(members);
+  if (new Set(requested).size !== requested.length || requested.some((songId) => !memberSet.has(songId))) return null;
+  const moving = new Set(requested);
+  let next = 0;
+  return members.map((songId) => (moving.has(songId) ? requested[next++] : songId));
 }
 export async function removeSong(id, userId, songId) {
   await authorizeTrackEdit(id, userId);
@@ -190,14 +241,29 @@ export async function removeSong(id, userId, songId) {
 }
 export async function reorderSongs(id, userId, ids) {
   await authorizeTrackEdit(id, userId);
-  if (!Array.isArray(ids)) throw fail(400, 'VALIDATION_ERROR', 'songIds must be an array.');
+  if (!Array.isArray(ids) || ids.some((songId) => !isCatalogSongId(songId))) throw fail(400, 'VALIDATION_ERROR', 'songIds must be an array of catalog song IDs.');
+  const order = mergeVisibleOrder(await repo.getMemberIds(id), ids);
+  if (!order) throw fail(409, 'PLAYLIST_CHANGED', 'The playlist changed. Reload it and try again.');
   try {
-    await repo.reorder(id, ids);
+    await repo.reorder(id, order);
   } catch (error) {
-    if (error.code === '22023') throw fail(400, 'VALIDATION_ERROR', 'The new order must list every song in the playlist exactly once.');
+    if (error.code === '22023') throw fail(409, 'PLAYLIST_CHANGED', 'The playlist changed. Reload it and try again.');
     throw error;
   }
   return getPlaylist(id, userId);
+}
+
+// Owner-only "Gợi ý cho playlist này" (catalog songs not in the playlist, see playlistSuggestionService).
+export async function getSuggestions(id, userId, limitInput, { catalog = homeRepository, now = () => new Date() } = {}) {
+  const limit = parseSuggestionLimit(limitInput);
+  if (limit === null) throw fail(400, 'VALIDATION_ERROR', `limit must be an integer between 1 and ${MAX_SUGGESTION_LIMIT}.`);
+  await owned(id, userId);
+  const since = new Date(now().getTime() - SUGGESTION_POPULARITY_DAYS * 24 * 60 * 60 * 1000);
+  const [songs, memberIds, allSongs, playRows] = await Promise.all([
+    repo.getSongs(id), repo.getMemberIds(id), catalog.listSongs(), catalog.listPlayRows(since),
+  ]);
+  const items = rankPlaylistSuggestions(songs, allSongs, countPlays(playRows), { memberIds, limit });
+  return { id: String(id), items };
 }
 
 export async function setLiked(userId, songId, liked) {

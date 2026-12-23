@@ -12,6 +12,7 @@ import { logoutFirebase } from '../services/firebaseAuth.js'
 import { validateDisplayName } from '../utils/profile.js'
 import { formatTime, getDurationSeconds } from '../utils/playback.js'
 import { playlistApi } from '../services/playlistApi.js'
+import { DUPLICATE_SONG_MESSAGE, SAVE_UNCERTAIN_MESSAGE, createPendingGuard, describeAddResult, isUncertainFailure, mergeVisibleOrder, moveItem, newRequestKey, saveNewPlaylist } from '../utils/playlistEditing.js'
 import { fromApiHistoryEntry, historyApi } from '../services/historyApi.js'
 import { fetchCatalogSongs, fetchSongMetadata, isCatalogSongId } from '../services/songApi.js'
 
@@ -968,18 +969,27 @@ export const formatTotalDuration = (seconds) => {
     return true
   }, [updateLibrary, remoteLikedIds, toast, ensureTrackMetadata])
 
-  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false }) => {
+  const addGuard = useRef(createPendingGuard())
+
+  // `requestKey` identifies one save, songs included: sending it again returns the playlist it
+  // stored and changes nothing (backend createPlaylist).
+  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey }) => {
     if (stateRef.current.session?.source === 'backend') {
-      const playlist = fromApiPlaylist(await playlistApi.create({ title, description, cover }))
+      // One request creates the playlist with its songs; it is never rolled back with DELETE,
+      // because a lost response does not mean the save failed (see saveNewPlaylist).
+      const body = { title, description, cover, requestKey: requestKey || newRequestKey('create'), ...(trackIds.length ? { songIds: trackIds.map(String) } : {}) }
+      let playlist
       try {
-        if (trackIds.length) await playlistApi.addSongs(playlist.id, trackIds)
+        playlist = fromApiPlaylist(await saveNewPlaylist(playlistApi.create, body))
       } catch (error) {
-        await playlistApi.remove(playlist.id).catch(() => {})
-        throw error
+        if (!isUncertainFailure(error)) throw error
+        // Show whatever the server stored, then let the user save again with the same key.
+        await refreshRemoteLibrary()
+        throw Object.assign(new Error(SAVE_UNCERTAIN_MESSAGE), { status: error.status, code: error.code ?? 'SAVE_UNCERTAIN', cause: error })
       }
       // Keep the new playlist visible immediately, even if the follow-up library refresh fails.
-      // The create response has no songs, so carry the added track ids (051-FR-012 saves a whole queue).
-      const created = trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
+      // Carry the requested track ids if the response lists no songs (051-FR-012 saves a whole queue).
+      const created = trackIds.length && !playlist.trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
       setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.
@@ -1049,18 +1059,22 @@ export const formatTotalDuration = (seconds) => {
       return true
     }
     if (stateRef.current.session?.source === 'backend') {
-      return playlistApi.addSongs(playlistId, [trackId]).then((result) => {
-        if (result?.added) {
+      // A second click while the first request is running joins it instead of sending another.
+      return addGuard.current.run(`${playlistId}:${trackId}`, () => playlistApi.addSongs(playlistId, [trackId]).then((result) => {
+        const outcome = describeAddResult(result)
+        if (outcome === 'added') {
           const track = stateRef.current.knownTracks?.[trackId]
-          setRemotePlaylists((items) => items?.map((playlist) => playlist.id === String(playlistId)
-            ? { ...playlist, trackIds: [...new Set([...playlist.trackIds, String(trackId)])], songs: track ? [...(playlist.songs || []), track] : playlist.songs, count: (playlist.count || playlist.trackIds.length) + 1 }
+          setRemotePlaylists((items) => items?.map((playlist) => playlist.id === String(playlistId) && !playlist.trackIds.includes(String(trackId))
+            ? { ...playlist, trackIds: [...playlist.trackIds, String(trackId)], songs: track ? [...(playlist.songs || []), track] : playlist.songs, count: (playlist.count || playlist.trackIds.length) + 1 }
             : playlist))
         }
-        return Boolean(result?.added)
-      }).catch((error) => { toast(error.message, 'error'); return false })
+        if (outcome === 'duplicate') toast(DUPLICATE_SONG_MESSAGE)
+        return outcome === 'added'
+      }).catch((error) => { toast(error.message, 'error'); return false }))
     }
     const existing = Object.values(stateRef.current.libraries).flatMap((ownerLibrary) => ownerLibrary.playlists).find((playlist) => playlist.id === playlistId)
-    if (!existing || existing.trackIds.includes(trackId)) return false
+    if (!existing) return false
+    if (existing.trackIds.includes(trackId)) { toast(DUPLICATE_SONG_MESSAGE); return false }
     updateOwnedPlaylist(playlistId, (playlist) => playlist.trackIds.includes(trackId) ? playlist : { ...playlist, trackIds: [...playlist.trackIds, trackId] })
     return true
   }, [updateOwnedPlaylist, toggleLike, refreshRemoteLibrary, toast, remoteLikedIds])
@@ -1077,28 +1091,40 @@ export const formatTotalDuration = (seconds) => {
     return true
   }, [updateOwnedPlaylist, toggleLike, refreshRemoteLibrary, toast])
 
-  const moveTrackInPlaylist = useCallback((playlistId, from, to, detail) => {
+  // Saves a new order of the tracks the page shows (`visibleIds`). Throws when the order cannot be
+  // saved, so the caller can restore the previous order (see utils/playlistEditing persistReorder).
+  // Members the page does not show keep their slots, on the server and in the local library.
+  const reorderPlaylistTracks = useCallback(async (playlistId, visibleIds) => {
+    const ids = visibleIds.map(String)
     if (stateRef.current.session?.source === 'backend') {
-      const playlist = detail ?? remotePlaylists?.find((item) => item.id === playlistId)
-      if (!playlist) return false
-      const trackIds = [...playlist.trackIds]
-      const [moved] = trackIds.splice(from, 1)
-      trackIds.splice(to, 0, moved)
-      // The detail page renders `songs`, so reorder them together with `trackIds` for an immediate update.
-      setRemotePlaylists((items) => items?.map((item) => item.id === playlistId ? { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs } : item))
-      return playlistApi.reorder(playlistId, trackIds).then(() => true).catch((error) => {
-        const disconnected = !error?.status && error?.name !== 'AbortError'
-        toast(disconnected ? 'Chưa lưu được thứ tự do mất kết nối. Thứ tự mới vẫn được giữ trên trang.' : error.message, 'error')
-        return false
-      })
+      await playlistApi.reorder(playlistId, ids)
+      setRemotePlaylists((items) => items?.map((item) => {
+        if (item.id !== String(playlistId)) return item
+        const trackIds = mergeVisibleOrder(item.trackIds, ids.filter((id) => item.trackIds.includes(id))) ?? item.trackIds
+        return { ...item, trackIds, songs: item.songs ? trackIds.map((id) => item.songs.find((song) => song.id === id)).filter(Boolean) : item.songs }
+      }))
+      refreshRemoteLibrary()?.catch?.(() => {})
+      return true
     }
-    return updateOwnedPlaylist(playlistId, (playlist) => {
-    const trackIds = [...playlist.trackIds]
-    const [moved] = trackIds.splice(from, 1)
-    trackIds.splice(to, 0, moved)
-    return { ...playlist, trackIds }
-    })
-  }, [updateOwnedPlaylist, remotePlaylists, toast])
+    const existing = Object.values(stateRef.current.libraries).flatMap((ownerLibrary) => ownerLibrary.playlists).find((playlist) => playlist.id === playlistId)
+    const trackIds = existing && mergeVisibleOrder(existing.trackIds, ids)
+    if (!trackIds) throw Object.assign(new Error('Playlist đã thay đổi. Hãy tải lại và thử lại.'), { code: 'PLAYLIST_CHANGED' })
+    updateOwnedPlaylist(playlistId, (playlist) => ({ ...playlist, trackIds }))
+    return true
+  }, [updateOwnedPlaylist, refreshRemoteLibrary])
+
+  const moveTrackInPlaylist = useCallback(async (playlistId, from, to, detail) => {
+    const playlist = detail ?? (stateRef.current.session?.source === 'backend'
+      ? remotePlaylists?.find((item) => item.id === playlistId)
+      : Object.values(stateRef.current.libraries).flatMap((ownerLibrary) => ownerLibrary.playlists).find((item) => item.id === playlistId))
+    if (!playlist) return false
+    try {
+      return await reorderPlaylistTracks(playlistId, moveItem(playlist.trackIds, from, to))
+    } catch (error) {
+      toast(error.message, 'error')
+      return false
+    }
+  }, [remotePlaylists, reorderPlaylistTracks, toast])
 
   const addCollaborator = useCallback((playlistId, email) => {
     if (stateRef.current.session?.source === 'backend') return (async () => {
@@ -1328,7 +1354,7 @@ export const formatTotalDuration = (seconds) => {
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider, updateDisplayName,
-    isLiked, toggleLike, createPlaylist, updatePlaylist, deletePlaylist, bookmarkPlaylist, addTrackToPlaylist, removeTrackFromPlaylist, moveTrackInPlaylist, addCollaborator, removeCollaborator,
+    isLiked, toggleLike, createPlaylist, updatePlaylist, deletePlaylist, bookmarkPlaylist, addTrackToPlaylist, removeTrackFromPlaylist, moveTrackInPlaylist, reorderPlaylistTracks, addCollaborator, removeCollaborator,
     saveAlbum, removeSavedAlbum, savedAlbumsLoading, savedAlbumsError, refreshSavedAlbums, isAlbumSaved, getAlbum,
     setFollow, isFollowing, followingList,
     recordPlay, updateListened, deleteHistoryEntry, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,

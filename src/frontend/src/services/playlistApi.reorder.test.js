@@ -20,6 +20,19 @@ test('a lost response counts as saved when the server already has the requested 
   assert.deepEqual(result.trackIds, ['3', '1', '2'])
 })
 
+test('readback accepts a committed partial reorder with unselected members in their original slots', async t => {
+  let live = ['1', '2', '3']
+  const requested = ['3', '1']
+  stub(t, { live: () => live, reorder: async (_id, revision, songIds) => {
+    assert.equal(revision, '"playlist-4"')
+    assert.deepEqual(songIds, requested)
+    live = ['3', '2', '1']
+    throw lostResponse()
+  } })
+  const result = await playlistApi.reorder('7', requested)
+  assert.deepEqual(result.trackIds, ['3', '2', '1'])
+})
+
 test('a lost response still fails when the server order differs, and the old order is never replayed', async t => {
   const writes = []
   stub(t, { live: () => ['1', '2', '3'], reorder: async (...args) => { writes.push(args); throw lostResponse() } })

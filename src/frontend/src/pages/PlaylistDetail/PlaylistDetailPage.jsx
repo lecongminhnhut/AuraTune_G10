@@ -13,6 +13,8 @@ import { playlistApi } from '../../services/playlistApi.js'
 import { searchMetadata } from '../../services/searchApi.js'
 import { getDurationSeconds } from '../../utils/playback.js'
 import { getPersonalizedRecommendations } from '../../services/recommendationService.js'
+import { REORDER_CONFLICT_MESSAGE, REORDER_FAILED_MESSAGE, moveItem, persistReorder } from '../../utils/playlistEditing.js'
+import PlaylistSuggestions from './PlaylistSuggestions.jsx'
 
 export default function PlaylistDetailPage({ playlistId }) {
   const store = useStore()
@@ -36,6 +38,9 @@ export default function PlaylistDetailPage({ playlistId }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [collabOpen, setCollabOpen] = useState(false)
   const [remote, setRemote] = useState(null)
+  // Optimistic order shown while a drag or move is being saved; null shows the stored order.
+  const [orderOverride, setOrderOverride] = useState(null)
+  const [reordering, setReordering] = useState(false)
   const request = useRef(null)
   const backend = store.state.session?.source === 'backend'
   const viewer = store.currentUser?.id ?? null
@@ -74,10 +79,17 @@ export default function PlaylistDetailPage({ playlistId }) {
   const libraryUpdate = libraryPlaylist?.updatedAt
   useEffect(() => { if (libraryUpdate) loadDetail() }, [libraryUpdate, loadDetail])
   // Catalog metadata from findTrack, membership details (date added, contributor) from the playlist row.
-  const tracks = useMemo(() => playlist?.songs?.length ? playlist.songs.map((track) => {
+  const storedTracks = useMemo(() => playlist?.songs?.length ? playlist.songs.map((track) => {
     const known = store.findTrack(track.id)
     return known ? { ...known, added: track.added || known.added, addedByName: track.addedByName ?? known.addedByName } : track
   }).filter((track) => store.isPlayable(track.id)) : store.getPlaylistTracks(playlist), [store, playlist])
+  const tracks = useMemo(() => {
+    if (!orderOverride || orderOverride.playlistId !== playlist?.id) return storedTracks
+    const byId = new Map(storedTracks.map((track) => [track.id, track]))
+    const ordered = orderOverride.ids.map((id) => byId.get(id)).filter(Boolean)
+    // Tracks that appeared meanwhile (polling) stay at the end until the save finishes.
+    return [...ordered, ...storedTracks.filter((track) => !orderOverride.ids.includes(track.id))]
+  }, [storedTracks, orderOverride, playlist?.id])
 
   if (!playlist) {
     if (playlistId === LIKED_PLAYLIST_ID && !store.currentUser) return <LoginRequired description="Đăng nhập để xem những bài hát bạn đã thích." />
@@ -102,21 +114,25 @@ export default function PlaylistDetailPage({ playlistId }) {
     await loadDetail()
   }
 
+  // Drag and drop, arrow keys and the "…" menu all land here. The new order shows at once, is
+  // saved through PUT /playlists/:id/songs/order and is rolled back with a message if saving fails.
   const moveTrack = async (from, to) => {
-    const orderedIds = playlist.trackIds.map(String)
-    const fromIndex = orderedIds.indexOf(String(tracks[from]?.id))
-    const toIndex = orderedIds.indexOf(String(tracks[to]?.id))
-    if (fromIndex < 0 || toIndex < 0) return
-    const nextIds = [...orderedIds]
-    const [movedId] = nextIds.splice(fromIndex, 1)
-    nextIds.splice(toIndex, 0, movedId)
-    const songsById = new Map((playlist.songs || []).map(song => [String(song.id ?? song.song_id), song]))
-    setRemote(current => current?.viewer === viewer && current.playlist
-      ? { ...current, playlist: { ...current.playlist, trackIds: nextIds, songs: nextIds.map(id => songsById.get(id)).filter(Boolean) } }
-      : current)
-    const saved = await store.moveTrackInPlaylist(playlist.id, fromIndex, toIndex, playlist)
-    if (saved === false) return
-    await loadDetail()
+    if (reordering) return
+    const previous = tracks.map((track) => track.id)
+    const next = moveItem(previous, from, to)
+    if (next === previous) return
+    setReordering(true)
+    const saved = await persistReorder({
+      previous,
+      next,
+      apply: (ids) => setOrderOverride({ playlistId: playlist.id, ids }),
+      save: (ids) => store.reorderPlaylistTracks(playlist.id, ids),
+      onError: (error) => store.toast([409, 412].includes(error?.status) || error?.code === 'PLAYLIST_CHANGED' ? REORDER_CONFLICT_MESSAGE : REORDER_FAILED_MESSAGE, 'error'),
+    })
+    if (useRemote) await loadDetail()
+    setOrderOverride(null)
+    setReordering(false)
+    return saved
   }
 
   const deletePlaylist = async () => {
@@ -170,16 +186,19 @@ export default function PlaylistDetailPage({ playlistId }) {
             onRemove={canEdit ? removeTrack : undefined}
             removeLabel={isLiked ? 'Bỏ thích' : 'Xóa khỏi playlist'}
             onMove={canEdit && !isLiked ? moveTrack : undefined}
+            reorderBusy={reordering}
           />
         ) : (
           <EmptyState title={isLiked ? 'Bạn chưa thích bài hát nào' : 'Playlist chưa có bài hát'} description={isLiked ? 'Thả tim một bài hát để lưu vào đây.' : 'Thêm bài hát từ tìm kiếm, album hoặc nút “Thêm bài hát”.'}>
             {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className={primaryButton}><Plus size={15} /> Thêm bài hát</button>}
           </EmptyState>
         )}
-        {canEdit && !isLiked && <PlaylistSuggestions playlist={playlist} onChanged={loadDetail} />}
+        {canEdit && !isOwner && !isLiked && <CollaboratorSuggestions playlist={playlist} onChanged={loadDetail} />}
         {canEdit && !isLiked && tracks.length > 1 && <p className="mt-4 text-[11px] text-zinc-500">Mẹo: kéo biểu tượng ⋮⋮ để sắp xếp, hoặc dùng menu “…” để di chuyển lên/xuống.</p>}
         {playlist.official && <p className="mt-7 text-xs text-zinc-500">Cập nhật gần đây · {tracks.length} bài hát trong bản xem trước</p>}
       </section>
+
+      {isOwner && !isLiked && !isGenerated && <PlaylistSuggestions playlist={playlist} tracks={tracks} remote={useRemote} onAdded={loadDetail} />}
 
       {canEdit && addOpen && <AddSongsDialog playlist={playlist} onClose={() => setAddOpen(false)} onChanged={loadDetail} />}
       {isOwner && collabOpen && <CollaboratorsDialog playlist={playlist} onClose={() => setCollabOpen(false)} onChanged={loadDetail} />}
@@ -195,7 +214,7 @@ export default function PlaylistDetailPage({ playlistId }) {
   )
 }
 
-function PlaylistSuggestions({ playlist, onChanged }) {
+function CollaboratorSuggestions({ playlist, onChanged }) {
   const store = useStore()
   const player = usePlayer()
   const [suggestions, setSuggestions] = useState([])
@@ -259,11 +278,23 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
   const results = backend
     ? (query.trim().length < 2 ? recentCatalog : catalog.tracks)
     : store.publicTracks.filter((track) => !needle || normalizeText(`${track.title} ${track.artist} ${track.album}`).includes(needle)).slice(0, 30)
+  // Buttons stay disabled while their request runs, so a double click adds the song once.
+  const [pending, setPending] = useState(() => new Set())
+  const [addedIds, setAddedIds] = useState(() => new Set())
   const add = async (track) => {
-    if (backend) store.rememberTracks([track])
-    const success = await store.addTrackToPlaylist(playlist.id, track.id)
-    if (success) store.toast(`Đã thêm “${track.title}” vào playlist.`)
-    await onChanged()
+    if (pending.has(track.id)) return
+    setPending((current) => new Set(current).add(track.id))
+    try {
+      if (backend) store.rememberTracks([track])
+      const success = await store.addTrackToPlaylist(playlist.id, track.id)
+      if (success) {
+        store.toast(`Đã thêm “${track.title}” vào playlist.`)
+        setAddedIds((current) => new Set(current).add(track.id))
+      }
+      await onChanged()
+    } finally {
+      setPending((current) => { const next = new Set(current); next.delete(track.id); return next })
+    }
   }
 
   return (
@@ -274,12 +305,13 @@ function AddSongsDialog({ playlist, onClose, onChanged }) {
       </label>
       <div className="mt-3 max-h-[50dvh] space-y-1 overflow-y-auto scrollbar-thin">
         {results.map((track) => {
-          const added = playlist.trackIds.includes(track.id)
+          const added = playlist.trackIds.includes(track.id) || addedIds.has(track.id)
+          const busy = pending.has(track.id)
           return (
             <div key={track.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-white/[0.05]">
               <TrackCover track={track} className="h-10 w-10 shrink-0 rounded-md" />
               <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-medium text-white">{track.title}</p><p className="truncate text-[11px] text-zinc-500">{track.artist}</p></div>
-              <button type="button" disabled={added} onClick={() => add(track)} className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-white/50 disabled:border-transparent disabled:text-violet-300">{added ? 'Đã thêm' : 'Thêm'}</button>
+              <button type="button" disabled={added || busy} aria-busy={busy || undefined} onClick={() => add(track)} className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-white/50 disabled:border-transparent disabled:text-violet-300">{busy ? 'Đang thêm…' : added ? 'Đã thêm' : 'Thêm'}</button>
             </div>
           )
         })}
