@@ -1,12 +1,12 @@
 # Quickstart: Top Artists and Genres Validation
 
 **Feature**: [073 Top Artists and Genres](./spec.md)  
-**Status**: Outline pending approved analytics endpoint and multi-genre catalog source.
+**Status**: Acceptance outline for the implemented analytics endpoint; scenario execution remains.
 
 ## Prerequisites
 
-- Approved event, catalog, and analytics response contracts.
-- Authenticated test account and controlled fixtures for multi-genre songs, tied ranks, hidden/cleared events, and range boundaries.
+- Apply migrations 007, 010, and 021 to the controlled Supabase test database.
+- Authenticated test account and controlled fixtures for multi-genre songs, tied ranks, deleted/cleared events, and range boundaries.
 - Feature test tooling selected.
 
 ## Start Applications
@@ -23,9 +23,11 @@ npm run dev:frontend
 3. Verify every tag on a multi-genre song receives one count per qualifying event.
 4. Verify top 5–10 genres appear and the rest sum into Other without losing counts.
 5. Verify top ten tracks sort by qualifying play count and selection starts existing playback.
-6. Verify hidden/cleared, <30-second, and expired events are excluded.
-7. Verify the not-enough-data state below five events per the resolved UC interpretation.
+6. Verify deleted/cleared, <30-second, and expired events are excluded.
+7. Verify zero qualifying events show the empty state and one qualifying event can produce available rankings.
 8. Verify owner-only responses, responsive layout at 320px and 1920px+, and range updates within 500 ms after fetch.
 9. Measure load/render under 1.5 seconds with representative data.
 
 Existing demo page calculations are not evidence of backend aggregation behavior.
+
+Focused backend analytics coverage can be run with `node --test src/backend/tests/services/listeningAnalysisService.test.js src/backend/tests/contracts/listeningAnalysisContract.test.js`.

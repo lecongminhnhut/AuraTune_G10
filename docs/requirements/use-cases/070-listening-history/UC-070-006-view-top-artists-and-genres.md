@@ -30,14 +30,14 @@ The listener wants to see a ranked summary of their favorite creators and musica
 
 ## 3. Description
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
-This use case provides a duration-first ranking of top artists, a play-count distribution of genres, and a play-count ranking of tracks. It uses the selected time range and excludes hidden or cleared history.
+This use case provides a duration-first ranking of top artists, a play-count distribution of genres, and a play-count ranking of tracks. It uses the selected time range and excludes deleted or cleared history.
 
 ---
 
 ## 4. Preconditions
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - The Listener is authenticated.
-- The listener is authenticated. Sparse history is handled by the specified empty state.
+- The listener is authenticated. An empty history is handled by the statistics empty state; any available qualifying plays can contribute to rankings.
 
 ---
 
@@ -51,7 +51,7 @@ The Listener navigates to the "Thống kê" tab on the History page.
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 1. **Actor:** Selects the "Thống kê" tab on the History page.
-2. **System:** Aggregates qualifying, non-hidden events on the backend for the selected range (`073-FR-004`, `073-FR-005`, `072-FR-004`).
+2. **System:** Aggregates qualifying events on the backend for the selected range, excluding deleted or cleared events (`073-FR-004`, `073-FR-005`, `072-FR-004`).
 3. **System:** Ranks up to ten artists primarily by total listening duration, then play count (`073-FR-001`).
 4. **System:** Ranks genres by qualifying play count, counting each associated genre tag, and shows the top 5–10 with remaining genres grouped as Other (`073-FR-002`, `073-FR-009`).
 5. **System:** Ranks up to ten tracks by play count and allows a track to start playback immediately (`073-FR-010`).
@@ -92,11 +92,11 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ## 8. Exception Flows
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-### EF-01 – Not Enough Data
+### EF-01 – No Qualifying Data
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - **Starting step:** 2
-- **Condition:** Fewer than five qualifying play events are available, per the 073 specification's minimal-data assumption.
-1. **System:** Displays a "Not enough data yet" empty state illustration (`073-FR-007`).
+- **Condition:** No qualifying play events are available in the selected range.
+1. **System:** Displays the statistics empty state (`073-FR-007`).
 - **Outcome:** Use case ends successfully (empty state).
 
 ---
@@ -161,7 +161,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 | Source Type | ID / File | Relevant Section |
 |---|---|---|
-| Functional Requirement | 073-FR-001..010, 071-FR-013, 072-FR-004 | Ranking, filters, privacy, integration, empty-state, responsive, and hidden-history requirements. |
+| Functional Requirement | 073-FR-001..010, 071-FR-013, 072-FR-004 | Ranking, filters, privacy, integration, empty-state, responsive, and deleted-history requirements. |
 | Spec Kit Specification | specs/070-listening-history/073-top-artists-and-genres/spec.md | Section 2 |
 
 ---

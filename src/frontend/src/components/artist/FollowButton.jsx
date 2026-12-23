@@ -26,6 +26,7 @@ export default function FollowButton({artistId,onUnavailable}) {
     const confirmed=await state.change(follow);
     if(currentAuthIdentity()!==origin)return;
     window.dispatchEvent(new Event('auratune-following-changed'));
+    if(confirmed)window.dispatchEvent(new Event('auratune-artist-followers-changed'));
     if(confirmed)store.toast('Đã tải lại trạng thái theo dõi.');
   }} />;
 }

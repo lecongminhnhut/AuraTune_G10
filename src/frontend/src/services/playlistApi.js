@@ -39,12 +39,38 @@ export const playlistApi = {
   remove: (id) => request(`/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
-  reorder: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs/order`, { method: 'PUT', body: JSON.stringify({ songIds }) }),
+  reorder: async (id, songIds) => {
+    const current = await playlistApi.workflowGet(id)
+    try {
+      return await playlistApi.workflowReorder(id, current.etag, songIds)
+    } catch (error) {
+      // A transport error can arrive after the server committed. Read the current
+      // revision and only treat the request as successful if that exact order is live.
+      // Never replay an old order against a newer revision.
+      if (error?.name === 'AbortError' || error?.status || !/failed to fetch|networkerror/i.test(error?.message || '')) throw error
+      try {
+        // GET ?view=workflow returns the playlist detail itself as `data`.
+        const latest = await playlistApi.workflowGet(id)
+        const liveIds = latest?.data?.trackIds
+        if (Array.isArray(liveIds) && liveIds.length === songIds.length &&
+            liveIds.every((songId, index) => String(songId) === String(songIds[index]))) {
+          return latest.data
+        }
+      } catch {
+        // Keep the original ambiguous write error when readback is unavailable.
+      }
+      throw error
+    }
+  },
   liked: (options) => request('/users/me/liked-songs', options),
   setLiked: (songId, liked, options) => request(`/songs/${encodeURIComponent(songId)}/like`, { ...options, method: liked ? 'PUT' : 'DELETE' }),
   bookmark: (id, options) => request(`/playlists/${encodeURIComponent(id)}/bookmark`, { ...options, method: 'PUT' }),
   setCollaboration: (id, enabled) => request(`/playlists/${encodeURIComponent(id)}/collaboration`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
   invite: (id, email) => request(`/playlists/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: JSON.stringify({ email }) }),
+  createInviteLink: (id) => request(`/playlists/${encodeURIComponent(id)}/invite-links`, { method: 'POST' }),
+  invitations: () => request('/users/me/playlist-invitations', { cache: 'no-store' }),
+  invitationPreview: (token) => request(`/playlist-invitations/${encodeURIComponent(token)}`, { cache: 'no-store' }),
+  respondInvitation: (token, accept) => request(`/playlist-invitations/${encodeURIComponent(token)}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
   removeCollaborator: (id, userId) => request(`/playlists/${encodeURIComponent(id)}/collaborators/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   generate: (prompt) => request('/playlists/ai-generate', { method: 'POST', body: JSON.stringify({ prompt }) }),
 };

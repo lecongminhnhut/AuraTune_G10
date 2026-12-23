@@ -7,7 +7,7 @@ import { createArtistDatabase, postgresArtistClient } from './fixtures/artistDat
 
 let db, server, base;
 before(async () => {
-  db = await createArtistDatabase();
+  db = await createArtistDatabase({ publicMetrics: true });
   const repository = createArtistRepository({ getClient: async () => postgresArtistClient(db) });
   const app = express();
   app.use('/api/v1/artists', createArtistRouter(repository));
@@ -17,13 +17,13 @@ before(async () => {
 });
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await db?.close(); });
 
-test('anonymous identity uses exact bigint text and only the four approved fields', async () => {
+test('anonymous identity uses exact bigint text and includes the public follower count only', async () => {
   const response = await fetch(`${base}/9007199254740993`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const body = await response.json();
   assert.deepEqual(body, { success: true, message: 'Artist profile loaded', data: {
-    id: '9007199254740993', name: 'Public Artist', imageUrl: null, biography: 'Public biography',
+    id: '9007199254740993', name: 'Public Artist', imageUrl: null, biography: 'Public biography', followerCount: '0',
   }, error: null });
 });
 
@@ -72,7 +72,16 @@ test('ban persists hidden and unban does not republish; explicit active-account 
 test('view does not grant direct access to anon/authenticated and exposes no account columns', async () => {
   const acl = await db.query("SELECT has_table_privilege('anon', 'public.artist_profile_public', 'SELECT') AS anon, has_table_privilege('authenticated', 'public.artist_profile_public', 'SELECT') AS authenticated, has_table_privilege('service_role', 'public.artist_profile_public', 'SELECT') AS service");
   assert.deepEqual(acl.rows[0], { anon: false, authenticated: false, service: true });
-  assert.deepEqual((await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'artist_profile_public' ORDER BY ordinal_position")).rows.map(row => row.column_name), ['id', 'name', 'image_url', 'biography']);
+  assert.deepEqual((await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'artist_profile_public' ORDER BY ordinal_position")).rows.map(row => row.column_name), ['id', 'name', 'image_url', 'biography', 'follower_count']);
+});
+
+test('public play and listener record survive personal-history deletion', async () => {
+  const eventId = '00000000-0000-4000-8000-000000000025';
+  await db.query("INSERT INTO songs(song_id) VALUES (25)");
+  await db.query("INSERT INTO listening_history(event_id,user_id,song_id,played_at) VALUES ($1,'account-a',25,now())", [eventId]);
+  await db.query('DELETE FROM listening_history WHERE event_id=$1', [eventId]);
+  const retained = await db.query('SELECT song_id,listener_id FROM public_play_events WHERE event_id=$1', [eventId]);
+  assert.deepEqual(retained.rows, [{ song_id: 25, listener_id: 'account-a' }]);
 });
 
 test('missing storage/configuration and source failures are retryable 500, never mock or empty success', async () => {

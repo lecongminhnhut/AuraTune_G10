@@ -171,7 +171,6 @@ function AppShell() {
       store.toast('Album chưa có bài hát phát được.', 'error')
       return 0
     }
-    openFullScreen()
     return count
   }
 
@@ -196,10 +195,9 @@ function AppShell() {
   const playPlaylist = (playlist, { shuffle = false } = {}) => {
     if (player.playlistId === playlist.id && !shuffle) {
       if (!player.isPlaying) player.togglePlayback()
-      openFullScreen()
       return
     }
-    playCollection(store.getPlaylistTracks(playlist), { playlistId: playlist.id, shuffle })
+    playCollection(store.getPlaylistTracks(playlist), { playlistId: playlist.id, shuffle, openPlayer: false })
   }
 
   const toggleFromBottomPlayer = () => {

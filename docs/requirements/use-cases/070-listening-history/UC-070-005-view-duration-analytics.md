@@ -51,7 +51,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 1. **Actor:** Navigates to the History page (`/history`).
 2. **Actor:** Clicks on the "Thống kê" tab.
-3. **System:** Fetches private, backend-aggregated data for the default period, excluding hidden history and sessions below the 30-second threshold (`072-FR-004`, `072-FR-005`, `072-FR-007`, `072-FR-008`, `071-FR-013`).
+3. **System:** Fetches private, backend-aggregated data for the default period, excluding deleted history and sessions below the 30-second threshold (`072-FR-004`, `072-FR-005`, `072-FR-007`, `072-FR-008`, `071-FR-013`).
 4. **System:** Displays cumulative listening duration for the selected period (`072-FR-001`).
 5. **System:** Displays the top five artists ranked by listening duration (`072-FR-002`).
 6. **System:** Displays daily listening totals for the previous seven days (`072-FR-003`).

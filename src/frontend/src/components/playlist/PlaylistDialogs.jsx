@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, Heart, Plus } from 'lucide-react'
 import CoverArt from './CoverArt.jsx'
 import { Modal, inputClass, primaryButton, secondaryButton } from '../common/ui.jsx'
@@ -20,16 +20,19 @@ export function PlaylistFormDialog() {
   const [status, setStatus] = useState(editing?.status ?? 'Private')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
 
   const submit = async (event) => {
     event.preventDefault()
-    if (submitting) return
+    if (submitLock.current) return
     if (!title.trim()) { setError('Vui lòng đặt tên cho playlist.'); return }
     if (title.trim().length > 80) { setError('Tên playlist tối đa 80 ký tự.'); return }
+    submitLock.current = true
     setSubmitting(true)
     try {
       await save()
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }

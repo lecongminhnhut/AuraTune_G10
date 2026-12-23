@@ -155,7 +155,8 @@ function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }
 }
 
 function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
-  const genres = Array.isArray(song?.genres) ? song.genres : [song?.genre];
+  const genres = (Array.isArray(song?.genres) ? song.genres : [song?.genre])
+    .flatMap((genre) => typeof genre === 'string' ? genre.split(/\s*[,;|]\s*/u) : [genre]);
   for (const genre of genres) {
     if (typeof genre !== 'string' || !genre.trim()) continue;
     const genreName = genre.trim();
@@ -168,10 +169,10 @@ function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
   const album = Array.isArray(song?.albums) ? song.albums[0] : song?.albums;
   const artist = relations?.[0] ?? relations ?? (Array.isArray(album?.artists) ? album.artists[0] : album?.artists);
   const artistName = artist?.name ?? song?.artist;
-  const artistId = artist?.artist_id ?? song?.artist_id ?? artistName;
+  const artistId = artist?.artist_id ?? song?.artist_id ?? null;
   if (artistName) {
-    const key = String(artistId);
-    const item = artistMap.get(key) || { artistId: key, artistName, accumulatedSeconds: 0, playsCount: 0 };
+    const key = String(artistId ?? artistName);
+    const item = artistMap.get(key) || { artistId: artistId == null ? null : String(artistId), artistKey: key, artistName, accumulatedSeconds: 0, playsCount: 0 };
     item.accumulatedSeconds += duration;
     item.playsCount += 1;
     artistMap.set(key, item);
