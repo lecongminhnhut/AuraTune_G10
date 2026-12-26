@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<rect width="1440" height="900" fill="#101014"/><rect x="0" y="0" width="250" height="900" fill="#17171b"/>
+<text x="42" y="70" fill="#a7a2b5" font-family="Arial" font-size="16">AuraTune · Thư viện</text><text x="42" y="130" fill="#fff" font-family="Arial" font-size="23" font-weight="bold">Playlist</text>
+<rect x="290" y="76" width="1110" height="52" rx="16" fill="#1c1c22"/><text x="320" y="109" fill="#aaa6b3" font-family="Arial" font-size="17">Tìm kiếm playlist công khai…</text>
+<rect x="300" y="168" width="1080" height="570" rx="24" fill="#20162e"/><rect x="340" y="215" width="240" height="240" rx="16" fill="#9160d8"/><text x="395" y="350" fill="#fff" font-family="Arial" font-size="54">♫</text>
+<text x="625" y="250" fill="#c3a4ff" font-family="Arial" font-size="14" letter-spacing="3">PLAYLIST CÔNG KHAI</text><text x="625" y="315" fill="#fff" font-family="Arial" font-size="38" font-weight="bold">Indie Việt thư giãn</text><text x="625" y="355" fill="#c9c4d2" font-family="Arial" font-size="18">Tạo bởi Minh Anh · 24 bài hát</text>
+<rect x="625" y="390" width="180" height="50" rx="25" fill="#c7a2ff"/><text x="656" y="422" fill="#21152f" font-family="Arial" font-size="16" font-weight="bold">✓ Đã lưu</text>
+<text x="842" y="422" fill="#c9c4d2" font-family="Arial" font-size="15">Đã thêm vào Thư viện của bạn</text>
+<rect x="300" y="490" width="1080" height="190" rx="14" fill="#19191e"/><text x="340" y="535" fill="#aaa6b3" font-family="Arial" font-size="14">#     TIÊU ĐỀ                              NGHỆ SĨ</text><text x="340" y="592" fill="#fff" font-family="Arial" font-size="18">1     Bước qua mùa cô đơn                 Vũ.</text><text x="340" y="642" fill="#fff" font-family="Arial" font-size="18">2     Nàng thơ                              Hoàng Dũng</text>
+<rect x="1010" y="770" width="350" height="54" rx="14" fill="#202126" stroke="#3b3942"/><text x="1040" y="804" fill="#ddd" font-family="Arial" font-size="16">Prototype · trạng thái sau khi lưu</text>
+</svg>

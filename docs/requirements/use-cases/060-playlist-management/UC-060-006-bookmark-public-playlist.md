@@ -90,11 +90,11 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ### 12.1 Basic Flow
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-![Basic Flow – Bookmark Public Playlist](../../../../specs/060-playlist-management/061-playlist-crud/ui/03-playlist-details.png)
+![Prototype: public playlist after saving, with the saved state and library confirmation](../../../../specs/060-playlist-management/061-playlist-crud/ui/06-bookmark-public-playlist-prototype.svg)
 
-**Covered steps:** 1 (The "Save" button is typically in the action toolbar)
+**Covered steps:** 1 (resulting state), 3 (button changes to “Đã lưu”), 4 (success confirmation), and 5 (playlist is represented in the Library). Step 2 is a backend operation and is not directly visible in a screenshot.
 
-**Prototype type:** Implemented UI
+**Prototype type:** Mockup prototype; no implemented bookmark UI screenshot is available.
 
 ## 13. Related Use Cases
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

@@ -83,7 +83,9 @@ Required behavior follows the cited sources and recorded PA4 decisions. Success 
 ## 10. Prototype evidence
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-No matching flow prototype was found. A prototype and review of the relevant states remain pending; no implementation screenshot is fabricated.
+![Prototype: selecting and deleting one history record while preserving unrelated entries](../../../../specs/070-listening-history/071-listening-history/ui/05-delete-one-history-entry-prototype.svg)
+
+**Covered steps:** 1–2 (identify and request removal) and 4–5 (the selected item disappears, other entries remain, and completion is confirmed). This is a mockup prototype, not implementation evidence; ownership verification and persistence are not visible in the image. It does not prescribe a confirmation dialog.
 
 ## 11. Open questions and implementation boundary
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

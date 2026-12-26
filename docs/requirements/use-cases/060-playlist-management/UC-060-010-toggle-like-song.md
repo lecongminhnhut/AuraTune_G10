@@ -98,11 +98,11 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ### 12.1 Basic Flow
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-![Basic Flow – Toggle Like Song](../../../../specs/060-playlist-management/062-playlist-song-management/ui/01-playlist-tracklist.png)
+![Prototype: the same song before and after toggling Like](../../../../specs/060-playlist-management/062-playlist-song-management/ui/04-toggle-like-song-prototype.svg)
 
-**Covered steps:** 1 (Heart icons are visible in the song table)
+**Covered steps:** Basic steps 1, 3, and 4. The mockup shows the same song in its inactive and active states; for AF-01 it establishes the active and returned inactive states, while the removal operation itself is inferred from the state change. The original tracklist showed those heart states on different songs.
 
-**Prototype type:** Implemented UI
+**Prototype type:** Mockup prototype; the transition and success notice are not claimed as implemented UI evidence.
 
 ## 13. Related Use Cases
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
