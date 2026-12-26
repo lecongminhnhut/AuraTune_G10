@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal } from '../icons/index.jsx'
 import { useVisualPreferences, visualOptions } from './visualPreferences.js'
+import { Link } from '../../utils/navigation.jsx'
+import AuraIcon from '../icons/AuraIcon.jsx'
 
 export function VisualSettings() {
   const { preference, reducedMotion, setPreference } = useVisualPreferences()
@@ -46,6 +48,9 @@ export function VisualSettingsButton() {
       {open && (
         <div id="visual-settings-panel" className="absolute right-0 top-full z-40 mt-2 w-48 rounded-xl border border-violet-300/20 bg-[#151221] p-3.5 shadow-xl shadow-black/60">
           <VisualSettings />
+          <Link to="/icon-gallery" onClick={() => setOpen(false)} className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs font-semibold text-violet-200 hover:text-white">
+            Icon Gallery <AuraIcon name="arrowUpRight" size={15} />
+          </Link>
         </div>
       )}
     </div>
