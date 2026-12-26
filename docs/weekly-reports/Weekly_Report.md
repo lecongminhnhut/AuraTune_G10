@@ -1,9 +1,9 @@
 # Weekly Report – Sprint 2 (PA2)
 
 **AuraTune · Group 10 · 12–25 October 2026 (UTC+7)**  
-**Meeting secretary:** Thái Hoàng · **Original reviewer:** Lê Công Minh Nhựt · **Correction review:** pending team confirmation
+**Meeting secretary:** Thái Hoàng · **Original reviewer:** Lê Công Minh Nhựt · **Correction review:** attendance and presentation confirmed by secretary; acceptance estimate pending team confirmation
 
-> Retrospective correction draft (26 December 2026). The team confirms a regular Sunday meeting schedule. Meeting dates below are reconstructed from that schedule and the original PA2 report; attendance, actual discussion, presentation and acceptance are not independently verified. Jira records, submitted artifacts and Git activity are recorded separately from meeting recollections.
+> Retrospective correction started 26 December 2026; updated 27 December after PR #127 review. Thái Hoàng, the meeting secretary, confirms retrospectively that all five members attended both Sunday meetings (18 and 25 October) and the team presented its PA2 work at the closing review. Original minutes are unavailable. The detailed discussion, individual presenters and historical acceptance decision remain unverified; the 90%/10% split in §4 is a proposed retrospective estimate, not a recorded vote or measured result.
 
 ## 1. Sprint overview
 
@@ -30,18 +30,18 @@ The original report dates the Sprint Planning baseline to Monday 12 October, the
 
 The twenty Project Plan tasks had due dates between 14 and 22 October. Seven Vision Document tasks were due on 21 October, with final integration (SCRUM-187) due on 23 October. The Project Plan also assigns the Spec Kit setup to Nhựt and Đăng, training to all five members, and the reporting and packaging work (D-11 to D-13) to Hoàng.
 
-**Planning follow-up:** use the assigned deliverables and dependencies to coordinate document preparation, peer review and submission. The exact meeting attendance, chair, decisions and any changes to these baseline assignments remain for participants to confirm.
+**Planning follow-up:** use the assigned deliverables and dependencies to coordinate document preparation, peer review and submission. The chair, actual decisions and any changes to the baseline assignments remain unverified; attendance at the two Sunday checkpoints is confirmed in §3.
 
 ## 3. Scrum meetings – reconstructed weekly checkpoints
 
 ### 3.1 Sunday, 18 October 2026 (week 1)
 
-**Scheduled time/channel:** 09:00, Discord. **Attendance:** not confirmed. The original PA2 report includes a heading for this date mentioning Spec Kit, tasks and Jira.
+**Scheduled time/channel:** 09:00, Discord. **Attendance:** 5/5 - Lê Công Minh Nhựt, Mai Đăng Khoa, Nguyễn Khánh Đăng, Thái Hoàng and Nguyễn Thanh Huy (secretary confirmation, 27 Dec). The original PA2 report includes a heading for this date mentioning Spec Kit, tasks and Jira.
 
 | Topic | Evidence-based progress / issue |
 |---|---|
 | Development workflow | Commits `bcbd600`, `7428c9e` and `c4fed2a` (16 Oct) record workflow documentation, branch conventions and templates. |
-| Project Plan | Twenty work items were assigned. The current Jira resolution dates for these items fall on 19–20 Oct; no resolution timestamp is recorded by 18 Oct. This does not establish the actual status on every task at that meeting. |
+| Project Plan | Twenty work items were assigned. Jira comments on SCRUM-167 and SCRUM-173 (16 Oct) report the assumptions/constraints and build/test-plan sections completed and sent for peer review. Recorded resolution dates for the 20 items fall on 19–20 Oct; this is evidence of individual progress, not a replay of the meeting. |
 | Vision Document | VD-01 through VD-07 had a 21 Oct deadline; VD-08 integration had a 23 Oct deadline. |
 | Spec Kit and reporting | Initialization and training evidence are required; an initial constitution, AI log, and weekly evidence must be checked before packaging. |
 
@@ -51,7 +51,7 @@ The twenty Project Plan tasks had due dates between 14 and 22 October. Seven Vis
 
 ### 3.2 Sunday, 25 October 2026 (week 2)
 
-**Scheduled time/channel:** 09:00, Discord; regular Scrum checkpoint and Sprint Review. **Attendance:** not confirmed. The original report also contains a Friday 23 Oct review-task heading without minutes. It is preserved as an unverified historical reference, not treated as an additional confirmed meeting.
+**Scheduled time/channel:** 09:00, Discord; regular Scrum checkpoint and Sprint Review. **Attendance:** 5/5 - the same five team members (secretary confirmation, 27 Dec). Hoàng confirms that the team presented the PA2 work in full. The Friday 23 Oct review-task heading has no minutes; it is not counted as a separate confirmed meeting.
 
 | Topic | Progress supported by evidence at close |
 |---|---|
@@ -60,32 +60,36 @@ The twenty Project Plan tasks had due dates between 14 and 22 October. Seven Vis
 | Spec Kit | Git records work on Listening History Analysis (spec 101, `dc20de8`, merge `cfd9f74`) and Local Authentication (spec 011, `4432e86`, merges `e1a3965` and `445888c`). The submitted initialization folder and training evidence exist. |
 | Report / package | The PA2 package contains both initial documents in Markdown/PDF, five member training-evidence folders, two AI-use reports, three Jira images and a Git log. The original Weekly Report lacks meeting details and a PDF. |
 
-**Open issues:** the Git log contains activity after the stated 24 Oct 12:00 PR cut-off; the package contains an uncustomized constitution template, and the review acceptance of each deliverable is undocumented. The reasons for any delays and the actual obstacles discussed on 25 Oct require confirmation.
+**Open issues:** the Git log contains activity after the stated 24 Oct 12:00 PR cut-off; the submitted constitution retains template placeholders; the actual per-deliverable acceptance decision was not recorded. The proposed review outcome is in §4. The reasons for delays and the exact obstacles discussed on 25 Oct remain unverified.
 
 **Next actions:** reconcile late Jira resolutions against the integrated Vision Document; confirm the constitution customization (Nhựt/Đăng, D-09); complete meeting notes and report export (Hoàng, D-12); carry forward verified requirements and use-case planning for Sprint 3.
 
 ## 4. Sprint Review – Sunday, 25 October 2026
 
-The following is a retrospective evidence register for the scheduled review, not a claim of live demonstration or formal team acceptance. The actual presenters, content demonstrated and accepted deliverables must be confirmed by participants.
+**Attendance and presentation:** all five members attended; the team presented all PA2 work (retrospective confirmation by Thái Hoàng, 27 Dec 2026). No separate demo recording or original review minutes were available. The table maps the presented work to the submitted artifacts and plan owners; it does not identify individual presenters.
 
-| Deliverable / plan owner | Evidence in original PA2 package | Acceptance / open item |
+**Proposed retrospective assessment (not a confirmed historical acceptance decision):** approximately **90% accepted for the purpose of this reconstruction; 10% requires further work**. This is an illustrative weighting requested by the secretary, not a calculated completion score, recorded vote, or verified acceptance rate. Team confirmation is required before describing it as the original review decision.
+
+| Deliverable / plan owner | Evidence in original PA2 package | Proposed outcome / documented gap |
 |---|---|---|
-| D-06 Project Plan — Nhựt, team | `project_plan.md` and `.pdf` | Delivered in archive; acceptance not recorded. |
-| D-07 Vision — Khoa, team | `Auratune_Vision_Document.md` and `.pdf` | Delivered in archive; acceptance and remaining Jira closure needs confirmation. |
-| D-08 Survey — Huy | Conditional update specified in Project Plan; no standalone survey in this package. | Confirm whether an update was needed. |
-| D-09 Spec Kit — Nhựt, Đăng | `src/.specify/` generated files and `memory/constitution.md`. | Initialization evidence present; constitution still contains template placeholders. |
-| D-10 Training — all members | Evidence in `training-evidence/member-a/` through `member-e/`. | All five folders present; training completion/acceptance not independently verified. |
-| D-11 AI usage — Hoàng consolidates, all log | Two Markdown AI-use reports in `reports/`, covering Vision review and Spec Kit activities. | Reports present; completeness for all members requires confirmation. |
-| D-12 Weekly Report — Hoàng | Original Markdown, 3 Jira screenshots and Git log. | Original Scrum minutes and Sprint Review incomplete; no PDF in original submission. This draft addresses the documentation gap. |
-| D-13 Package — Hoàng | `PA2-Group10.zip` supplied for this correction. | Archive readable; formal acceptance not recorded. |
+| D-06 Project Plan — Nhựt, team | `project_plan.md` and `.pdf` | Included in proposed accepted scope; actual approval not recorded. |
+| D-07 Vision — Khoa, team | `Auratune_Vision_Document.md` and `.pdf` | Included in proposed accepted scope; seven Jira resolutions were recorded after sprint close. |
+| D-08 Survey — Huy | Conditional update in Project Plan; no standalone survey in package. | No separate update assumed; confirm whether needed. |
+| D-09 Spec Kit — Nhựt, Đăng | `src/.specify/` generated files and `memory/constitution.md`. | Initialization included in proposed accepted scope; constitution customization is the proposed 10% open item. |
+| D-10 Training — all members | Five `training-evidence/` member folders. | Included in proposed accepted scope; evidence presence verified. |
+| D-11 AI usage — Hoàng consolidates, all log | Two Markdown AI-use reports covering Vision review and Spec Kit activities. | Included in proposed accepted scope; completeness for all members not independently verified. |
+| D-12 Weekly Report — Hoàng | Original Markdown, three Jira screenshots and Git log. | Included in proposed accepted scope as submitted; retrospective QA found incomplete Scrum/Review and missing PDF. This correction addresses that defect. |
+| D-13 Package — Hoàng | `PA2-Group10.zip` supplied for this correction. | Included in proposed accepted scope; archive readable. |
 
-**Review outcome:** deliverable presence can be verified; formal acceptance and actual demonstration cannot. The meeting secretary should obtain confirmation from attendees before stating acceptance. The known document defects above are retrospective QA findings, not asserted to have been discovered in the original meeting.
+**Proposed open item (10%) - complete the project-specific Spec Kit constitution (D-09).** Owners: Lê Công Minh Nhựt and Nguyễn Khánh Đăng (Spec Kit owners in Project Plan). This is a suitable candidate because the submitted constitution contains template placeholders, consistent with the PA2 grader feedback. Next action: replace placeholders with AuraTune-specific engineering principles and governance, verify consistency with the Project Plan and Vision Document, and obtain peer review. Acceptance criterion: no unresolved template placeholders and a reviewed, project-specific constitution. This is a proposed corrective action, not a claim that the original team assigned or closed it on 25 October.
+
+The 90%/10% estimate does not override known retrospective defects or the actual Jira resolution dates. Formal historical approval, any detailed demo sequence and the original review's exact decisions remain for the group to verify.
 
 ## 5. Jira status and supporting evidence
 
 The historical screenshots from 22 October show the Sprint 2 backlog (28 work items), assignments and statuses, including Vision tasks still open in the displayed view. They are reproduced unaltered in the appendix. They are not screenshots of the 25 Oct Sprint Review.
 
-A read-only Jira query on 26 December (`project = SCRUM AND sprint = 'SCRUM Sprint 2'`) returned all 28 items marked Done today. Current recorded resolution dates show 20 Project Plan items on 19–20 October, VD-01 on 22 October, VD-03 on 26 October, and six remaining Vision items on 7 November. Therefore 21 items have recorded resolution dates within the planned sprint, and seven after it. This is not a historical status replay; Jira status or resolution dates can change after a sprint. The December result must not be described as the status seen on the review date.
+A read-only Jira query on 26 December (`project = SCRUM AND sprint = 'SCRUM Sprint 2'`) returned all 28 items marked Done at the time of that query. Current recorded resolution dates show 20 Project Plan items on 19–20 October, VD-01 on 22 October, VD-03 on 26 October, and six remaining Vision items on 7 November. Therefore 21 items have recorded resolution dates within the planned sprint, and seven after it. This is not a historical status replay; Jira status or resolution dates can change after a sprint. The December result must not be described as the status seen on the review date. A follow-up read of all 28 issue discussions found two comments on 16 Oct (SCRUM-167 and SCRUM-173), reporting work completed and peer-review requests. No discussion records the meeting attendance or Sprint Review acceptance. The PR numbers mentioned in those Jira comments do not match the corresponding PRs in the current repository, so they are not treated as verified GitHub review links.
 
 ## 6. Git activity
 
@@ -110,13 +114,14 @@ The Project Plan §3.3 documents the following open risks. Discussion or closure
 ## 8. Sprint 3 handover and confirmation register
 
 - Sprint 3 plan (26 Oct–8 Nov): revise the Project Plan and Vision Document, record changes, produce the use-case model and specifications with prototype references, and implement one functional group end-to-end with a narrated demo.
-- Hoàng and participants: confirm actual Sunday meeting attendance, time and any blockers, decisions or follow-up not supported by Jira/Git; clarify whether the Friday 23 Oct heading denotes an actual separate check-in.
-- Review participants: confirm what was shown on 25 Oct, what was accepted, what remained open and owners of those open items.
-- Nhựt: review this reconstruction before any submission or repository integration. Correct only verified historical facts; the subsequent correction does not retrospectively change Jira dates or the original archive.
+- Confirmed by Hoàng on 27 Dec: all 5/5 members attended both Sunday checkpoints; the team presented all PA2 work on 25 Oct.
+- Remaining verification: exact times, detailed blockers/decisions, individual presenters, whether Friday 23 Oct was a separate check-in, and actual historical acceptance.
+- Nhựt and Đăng: review the proposed open item (D-09 constitution); Nhựt and participants should confirm or correct the illustrative 90%/10% split. Do not treat the proposed assessment as original minutes.
+- Hoàng: preserve evidence and regenerate the matching PDF. Correct only verified historical facts; this later correction does not change Jira dates or the original archive.
 
 ## 9. Source register
 
-Basis: original `PA2-Group10.zip` (`reports/weekly-report.md`, `project_plan.md` §2.4.2 and §3.3, Vision Document, Spec Kit, training and AI-use files); `evidence/git-log.md`; three Jira screenshots; read-only Sprint 2 Jira issue query dated 26 Dec 2026; the secretary's confirmation of the regular Sunday meeting schedule. No original archive files or Jira issues were changed.
+Basis: original `PA2-Group10.zip` (`reports/weekly-report.md`, `project_plan.md` §2.4.2 and §3.3, Vision Document, Spec Kit, training and AI-use files); `evidence/git-log.md`; three Jira screenshots; read-only Sprint 2 Jira issue query dated 26 Dec 2026; the secretary's confirmation of the regular Sunday meeting schedule and retrospective attendance/presentation confirmation (27 Dec 2026); Jira issue discussion evidence (SCRUM-167, SCRUM-173); Nhựt's review of PR #127 (26 Dec). Acceptance weighting is a proposed reconstruction, not a source fact. No original archive files or Jira issues were changed.
 
 Repository evidence accompanying this report: `evidence/sprint-2/jira-sprint2-2026-12-26.csv` (current recorded Jira status and resolution timestamps), `evidence/sprint-2/git-log-sprint-2.md` (Sprint 2 excerpt from the submitted log), and the three original screenshots below. Sprint 1 is retained separately in `Weekly_Report_Sprint_1.md` and `Weekly_Report_Sprint_1.pdf`.
 
