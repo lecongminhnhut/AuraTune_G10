@@ -113,10 +113,10 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 ## 12. Prototype and Screenshots
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
-![Duration Analytics](../../../../specs/070-listening-history/072-listening-duration-analytics/ui/01-listening-analytics-overview.png)
-*Figure 1: Metric cards for duration and play counts.*
+![Duration analytics summary with the five artists ranked by listening duration](../../../../specs/070-listening-history/072-listening-duration-analytics/ui/02-listening-duration-summary.png)
+*Figure 1: Implemented UI showing duration and play-count metrics with five ranked artists.*
 
-**Prototype coverage gap:** The 072 UI assets do not show the top-five artist ranking required by 072-FR-002. This UC includes the FR-required ranking; add a corresponding prototype state before review.
+**Covered steps:** 3–7, including the top-five ranking required by 072-FR-002. The screenshot shows five artist rows ranked with duration and play counts.
 
 ---
 
