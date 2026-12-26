@@ -21,13 +21,22 @@ anonymously and that each linked file and Markdown heading exists at the chosen 
 select a different published commit, pass its SHA after `run export --`.
 
 To export only selected use-case groups without overwriting the model or any other
-PDFs, supply their three-digit IDs. The exporter still validates use-case coverage
+PDFs, supply their three-digit IDs. Targeted groups include nested prototype inventories. The exporter still validates use-case coverage
 against the model. With no group argument, the original model + 100/120 behavior
 is unchanged. For the 090/110 submission correction:
 
 ```sh
 npm --prefix docs/requirements/pdf-export run export -- "$(git rev-parse origin/main)" --groups=090,110
 ```
+
+Use a public commit containing the reviewed Markdown and assets. The supplement exports
+the shared UC guide, Changes, Weekly Report and the two metadata search references from PR 125.
+
+~~~sh
+npm --prefix docs/requirements/pdf-export run export -- origin/main --groups=010,060,070
+npm --prefix docs/requirements/pdf-export run export -- origin/main --groups=030,080
+npm --prefix docs/requirements/pdf-export run export -- origin/main --supplement
+~~~
 
 Add `--check` to validate the links, local images and model catalog without launching
 Chromium or writing PDFs. If the Playwright-managed browser cannot be installed,

@@ -126,6 +126,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flow – AF-01 and Exception Flows
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Administrator view with delete controls on all comments, and the not-authorized and error messages.*
 

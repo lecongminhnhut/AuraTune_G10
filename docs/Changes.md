@@ -33,7 +33,7 @@ Review status: independent team review and live demo verification remain pending
 ## docs/management/pa4-readiness-checklist.md (D-26, 2026-11-22)
 Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-Document: [Markdown](management/pa4-readiness-checklist.md), Part D and the D row in Overall status, with matching PDF.
+Document: internal checklist (excluded from version control), Part D and the D row in Overall status, with matching PDF.
 
 Before: Part D reported no infrastructure mapping and listed unverified development port examples.
 
@@ -1841,7 +1841,7 @@ Review status: source verification completed; team review remains required.
 ## docs/management/pa4-readiness-checklist.md
 Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-Document: [Markdown](management/pa4-readiness-checklist.md).
+Document: internal checklist (excluded from version control).
 
 Before: existing document in the PA3 comparison set; SHA-256 `6e8c07bee00871a371008ffc9a4045031b1b3a16aeeae4fb94f3a139fa33770d`.
 

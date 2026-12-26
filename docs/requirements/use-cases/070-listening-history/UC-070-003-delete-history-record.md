@@ -9,7 +9,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 | Use Case ID | UC-070-003 |
 | Use Case Name | Delete History Record |
 | Primary Actor | Listener |
-| Related FR IDs | FR-070-003 (Vision); PA4-D04 |
+| Related FR IDs | FR-070-003 (Vision), 071-FR-014, PA4-D04 |
 | Status | Draft; pending team review |
 | Writer | Lê Công Minh Nhựt |
 | Reviewer | Group 10 team |
@@ -18,7 +18,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ## 2. Goal and source
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-Remove one selected entry from the listener's personal history. The owner confirmed retaining this Vision goal on 2026-11-20; it was absent from the current Feature 071 detail.
+Remove one selected entry from the listener's personal history. The owner confirmed retaining this Vision goal on 2026-11-20; the current [Feature 071](../../../../specs/070-listening-history/071-listening-history/spec.md) includes it as FR-014.
 
 Source: [docs/proposal/Auratune_Vision_Document.md](../../../../docs/proposal/Auratune_Vision_Document.md). Feature-qualified IDs identify local FR numbers; Vision FR IDs keep their original namespace.
 
@@ -83,14 +83,31 @@ Required behavior follows the cited sources and recorded PA4 decisions. Success 
 ## 10. Prototype evidence
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-No matching flow prototype was found. A prototype and review of the relevant states remain pending; no implementation screenshot is fabricated.
+![Prototype: selecting and deleting one history record while preserving unrelated entries](../../../../specs/070-listening-history/071-listening-history/ui/05-delete-one-history-entry-prototype.svg)
+*Mockup prototype. This illustrates the intended interaction with sample data.*
+
+**Captured UI with fixture data** · Frontend revision 1aadfd5. Step 3, EX-01 and persistent deletion need separate service tests.
+
+![Steps 1–2. Select the 10:05 play of Midnight Coffee. Another play of that song appears at 08:20.](./prototypes/UC-070-003-basic-flow-select-entry.jpg)
+*Steps 1–2. Select the 10:05 play of Midnight Coffee. Another play of that song appears at 08:20.*
+
+![Steps 4–5 and AF-01. Only the 10:05 entry disappears. The 08:20 entry stays in place and the toast confirms the deletion.](./prototypes/UC-070-003-basic-flow-entry-removed.jpg)
+*Steps 4–5 and AF-01. Only the 10:05 entry disappears. The 08:20 entry stays in place and the toast confirms the deletion.*
+
+![AF-02. Removing the final entry leaves an empty view with a link to explore music.](./prototypes/UC-070-003-AF-02-no-entries-remain.jpg)
+*AF-02. Removing the final entry leaves an empty view with a link to explore music.*
+
+![EX-02. A failed write keeps the 10:05 row and shows an error. The missing-target case remains unverified.](./prototypes/UC-070-003-EX-02-failed-write.jpg)
+*EX-02. A failed write keeps the 10:05 row and shows an error. The missing-target case remains unverified.*
+
+---
 
 ## 11. Open questions and implementation boundary
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-Feature 071 and the API contract need a separately authorized alignment. Confirmation/cancel interaction, repeated deletion, hard versus soft deletion, and effects on aggregates/AI inputs for individual deletion remain undecided. The Clear All policy is not silently extended to this goal.
+Feature 071 FR-014 limits deletion to the authenticated owner. It removes the entry from personal aggregates and recommendation inputs while preserving public plays. Confirm the interaction for cancellation and repeat deletion with the owner.
 
-`AppStore.jsx` records and clears browser-side history. Backend analysis readers exist, but the integrated history write/delete/retention path is not established. Clearing local state does not prove removal from database statistics or recommendation inputs. The history-recording threshold also needs alignment across source features.
+The history router exposes DELETE /api/v1/users/me/history/:entryId. The captured UI uses fixture responses. Verify ownership, persistence and aggregate changes independently.
 
 ## 12. Acceptance checks
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

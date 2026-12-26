@@ -153,8 +153,8 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Track placed first](prototypes/UC-050-003-basic-flow-position.png)
 *Figure 3: The chosen track at the top of the upcoming list (Step 5).*
 
-![Chosen track playing](prototypes/UC-050-003-basic-flow-transition.png)
-*Figure 4: The chosen track playing after the current one ended (Step 9).*
+![The toast confirms the Play Next request](prototypes/UC-050-003-basic-flow-transition.png)
+*Figure 4. The toast confirms the Play Next request. The original track remains selected. Observe the next track starting separately to verify step 9.*
 
 ### Alternative Flow – AF-02 (Already Playing)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
@@ -164,6 +164,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flows – EF-01 and EF-02
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Notices for an unavailable track and for a full queue.*
 

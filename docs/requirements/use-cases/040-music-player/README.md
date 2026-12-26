@@ -22,10 +22,12 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### 5.2.1 Purpose and Objectives
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 Functional Group 040 lets guests and listeners listen continuously while they browse AuraTune. A persistent mini player stays on every page, the full player shows lyrics and comments, and each completed play of at least 30 seconds is reported to the listener's history.
 
 ### 5.2.2 In-Scope Capabilities
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 The verified capabilities within Group 040 comprise six subfeatures:
 
 1. **Playback Controls (Feature 041)**:
@@ -141,10 +143,10 @@ flowchart LR
     %% Relationships
     UC040_1 -.->|"Streams audio"| CDN
     UC040_3 -.->|"Range requests"| CDN
-    UC040_1 -.->|"<<include>> Record play after 30 s"| History
-    UC040_5 -.->|"<<include>> Click-to-seek"| UC040_3
-    UC040_9 -.->|"<<extend>>"| UC040_8
-    UC040_10 -.->|"<<extend>>"| UC040_8
+    UC040_1 -.->|"«include» Record play after 30 s"| History
+    UC040_5 -.->|"«include» Click-to-seek"| UC040_3
+    UC040_9 -.->|"«extend»"| UC040_8
+    UC040_10 -.->|"«extend»"| UC040_8
 
     %% Styling
     classDef actor fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b;

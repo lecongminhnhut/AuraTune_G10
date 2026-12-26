@@ -166,6 +166,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flow – EF-01 (History Cannot Be Loaded)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Quick access area falling back to suggested shortcuts when history cannot be retrieved. The prototype stores history locally, so this failure cannot occur yet.*
 
