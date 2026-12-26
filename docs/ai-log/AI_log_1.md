@@ -2,81 +2,82 @@
 
 _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự thực hiện._
 
-| #   | Ngày       | Nội dung                                                                                                                                  | Nhóm                                              |
-| --- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1   | 2026-10-20 | Viết spec 101 – Listening History Analysis bằng `$speckit-specify`                                                                        | 10                                                |
-| 2   | 2026-10-20 | Làm rõ spec 101 bằng `$speckit-clarify` – insight, nguồn dữ liệu và lịch sử hợp lệ                                                        | 10                                                |
-| 3   | 2026-10-20 | Tiếp tục làm rõ spec 101 bằng `$speckit-clarify` – cách hiển thị, thời gian và xếp hạng thể loại                                          | 10                                                |
-| 4   | 2026-10-24 | Hoàn thiện metadata Performed by / Reviewed by / Edited by cho Project Plan theo phân công DL4 và bằng chứng Git                          | Project Plan / DL4 (không thuộc functional group) |
-| 5   | 2026-10-30 | Viết spec 102 – Personalized Recommendations bằng `/speckit-specify` và tích hợp làm rõ                                                   | 10                                                |
-| 6   | 2026-10-30 | Viết spec 103 – Mood and Context Recommendations bằng `/speckit-specify`                                                                  | 10                                                |
-| 7   | 2026-10-30 | Làm rõ spec 103 bằng `/speckit-clarify` – phương thức nhập, nội dung đề xuất và fallback                                                  | 10                                                |
-| 8   | 2026-10-30 | Viết spec 121 – Conversational Interface bằng `/speckit-specify`                                                                          | 12                                                |
-| 9   | 2026-10-30 | Làm rõ spec 121 bằng `/speckit-clarify` – vòng đời hội thoại, định dạng tin nhắn và xử lý lỗi                                             | 12                                                |
-| 10  | 2026-10-30 | Viết spec 122 – Music Intent Understanding bằng `/speckit-specify`                                                                        | 12                                                |
-| 11  | 2026-10-30 | Làm rõ spec 122 bằng `/speckit-clarify` – danh mục ý định, smart defaults và kiến trúc orchestrator                                       | 12                                                |
-| 12  | 2026-10-30 | Viết spec 123 – Real-Time Music Assistance bằng `/speckit-specify`                                                                        | 12                                                |
-| 13  | 2026-10-30 | Làm rõ spec 123 bằng `/speckit-clarify` – danh mục hành động, điều phối client và widget phản hồi                                         | 12                                                |
-| 14  | 2026-11-01 | Rà soát và làm rõ toàn diện 12 nhóm chức năng (010 – 120) và đồng bộ liên nhóm trước PA3                                                  | Toàn bộ 12 nhóm chức năng (010 – 120)             |
-| 15  | 2026-11-03 | Xây dựng Use-Case Model hệ thống, hướng dẫn đặc tả Use Case (README) và tạo khung thư mục 12 nhóm cho PA3                                 | Toàn bộ 12 nhóm chức năng (010 – 120)             |
-| 16  | 2026-11-03 | Xây dựng Use-Case Documentation cho Group 100 – AI Recommendations theo chuẩn PA3 và Spec Kit                                             | 10 – AI Recommendations                           |
-| 17  | 2026-11-03 | Xây dựng Use-Case Documentation cho Group 120 – AI Conversational Agent theo chuẩn PA3 và UI CLI vừa cập nhật                             | 12 – AI Conversational Agent                      |
-| 18  | 2026-11-03 | Lập Implementation Plan cho Feature 101 – Listening History Analysis bằng Spec Kit `/speckit.plan`                                        | 10 – AI Recommendations                           |
-| 19  | 2026-11-03 | Lập Implementation Plan cho Feature 102 – Personalized Recommendations bằng Spec Kit `/speckit.plan`                                      | 10 – AI Recommendations                           |
-| 20  | 2026-11-03 | Lập Implementation Plan cho Feature 103 – Mood and Context Recommendations bằng Spec Kit `/speckit.plan`                                  | 10 – AI Recommendations                           |
-| 21  | 2026-11-03 | Lập Implementation Plan cho Feature 121 – Conversational Interface bằng Spec Kit `/speckit.plan`                                          | 12 – AI Conversational Agent                      |
-| 22  | 2026-11-03 | Lập Implementation Plan cho Feature 122 – Music Intent Understanding bằng Spec Kit `/speckit.plan`                                        | 12 – AI Conversational Agent                      |
-| 23  | 2026-11-03 | Lập Implementation Plan cho Feature 123 – Real-Time Music Assistance bằng Spec Kit `/speckit.plan`                                        | 12 – AI Conversational Agent                      |
-| 24  | 2026-11-07 | Rà soát và cập nhật chi tiết Project Plan cho Sprint 3 (PA3), bổ sung WBS Jira và cập nhật BLD-02 Alpha Checkpoint                        | Project Plan / PA3 (Quản lý dự án)                |
-| 25  | 2026-11-07 | Rà soát và chuẩn hóa Vision Document cho PA3: Chi tiết hóa Functional Requirements gắn liền Use Case, mở rộng môi trường, đối thủ và NFRs | Vision Document / PA3                             |
-| 26  | 2026-11-07 | Biên soạn tài liệu Changes.md cho PA3 ghi nhận chi tiết thay đổi của Project Plan (Mục A) và Vision Document (Mục B)                      | PA3 (Changes Log)                                 |
-| 27  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 101 – Listening History Analysis bằng `/speckit.tasks`                             | 10 – AI Recommendations                           |
-| 28  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 102 – Personalized Recommendations bằng `/speckit.tasks`                           | 10 – AI Recommendations                           |
-| 29  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 103 – Mood and Context Recommendations bằng `/speckit.tasks`                       | 10 – AI Recommendations                           |
-| 30  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 121 – Conversational Interface bằng `/speckit.tasks`                               | 12 – AI Conversational Agent                      |
-| 31  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 122 – Music Intent Understanding bằng `/speckit.tasks`                             | 12 – AI Conversational Agent                      |
-| 32  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 123 – Real-Time Music Assistance bằng `/speckit.tasks`                             | 12 – AI Conversational Agent                      |
-| 33  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 121 – Conversational Interface bằng `/speckit-implement`                           | 12 – AI Conversational Agent                      |
-| 34  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 122 – Music Intent Understanding bằng `/speckit-implement`                         | 12 – AI Conversational Agent                      |
-| 35  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 123 – Real-Time Music Assistance bằng `/speckit-implement`                         | 12 – AI Conversational Agent                      |
-| 36  | 2026-11-11 | Tích hợp hoàn chỉnh Bộ não AI Agent Service (Python FastAPI + Google Gemini 2.5 Flash + Function Calling Tools)                           | 12 – AI Conversational Agent                      |
-| 37  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 101 – Listening History Analysis bằng `/speckit-implement`                         | 10 – AI Recommendations                           |
-| 38  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 102 – Personalized Recommendations bằng `/speckit-implement`                       | 10 – AI Recommendations                           |
-| 39  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 103 – Mood and Context Recommendations bằng `/speckit-implement`                   | 10 – AI Recommendations                           |
-| 40  | 2026-11-20 | Rà soát và hoàn thiện phần A PA4: sửa use-case model/specifications, ghi Changes.md, chuẩn hóa attribution và xuất PDF                    | PA4 / Toàn bộ 12 nhóm chức năng (010–120)         |
-| 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                           | PA4 / Deployment (D-26)                           |
-| 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                     |
-| 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                     |
-| 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                       | 10 – AI Recommendations                           |
-| 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                 | 12 – AI Conversational Agent                     |
-| 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                 | 12 – AI Conversational Agent                     |
-| 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                     |
-| 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                     |
-| 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                     |
-| 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                     |
-| 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                     |
-| 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                     |
-| 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                     |
-| 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                     |
-| 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent |
-| 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                             | 12 – AI Conversational Agent                     |
-| 57  | 2026-12-16 | Sửa lỗi còn mở ở PR #95 và #96                                                                                                            | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent |
-| 58  | 2026-12-16 | Sửa 26 mục QA và chạy lại hai ca kiểm thử tích hợp                                                                                        | 01–06, 08–09, 12                                  |
-| 59  | 2026-12-20 | Cập nhật ảnh bài hát, album và nghệ sĩ trên Supabase                                                                                      | 02 – Home Dashboard, 08 – Album Interaction, 09 – Artist Profile & Studio |
-| 60  | 2026-12-20 | Đối chiếu nghệ sĩ chính và feat cho 147 bài hát                                                                                           | 03 – Search, 04 – Music Player, 09 – Artist Profile & Studio |
-| 61  | 2026-12-20 | Sửa biểu tượng trắng chồng lên ảnh bìa                                                                                                    | 02 – Home Dashboard, 04 – Music Player, 08 – Album Interaction |
+| #   | Ngày       | Nội dung                                                                                                                                  | Nhóm                                                                                                      |
+| --- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | 2026-10-20 | Viết spec 101 – Listening History Analysis bằng `$speckit-specify`                                                                        | 10                                                                                                        |
+| 2   | 2026-10-20 | Làm rõ spec 101 bằng `$speckit-clarify` – insight, nguồn dữ liệu và lịch sử hợp lệ                                                        | 10                                                                                                        |
+| 3   | 2026-10-20 | Tiếp tục làm rõ spec 101 bằng `$speckit-clarify` – cách hiển thị, thời gian và xếp hạng thể loại                                          | 10                                                                                                        |
+| 4   | 2026-10-24 | Hoàn thiện metadata Performed by / Reviewed by / Edited by cho Project Plan theo phân công DL4 và bằng chứng Git                          | Project Plan / DL4 (không thuộc functional group)                                                         |
+| 5   | 2026-10-30 | Viết spec 102 – Personalized Recommendations bằng `/speckit-specify` và tích hợp làm rõ                                                   | 10                                                                                                        |
+| 6   | 2026-10-30 | Viết spec 103 – Mood and Context Recommendations bằng `/speckit-specify`                                                                  | 10                                                                                                        |
+| 7   | 2026-10-30 | Làm rõ spec 103 bằng `/speckit-clarify` – phương thức nhập, nội dung đề xuất và fallback                                                  | 10                                                                                                        |
+| 8   | 2026-10-30 | Viết spec 121 – Conversational Interface bằng `/speckit-specify`                                                                          | 12                                                                                                        |
+| 9   | 2026-10-30 | Làm rõ spec 121 bằng `/speckit-clarify` – vòng đời hội thoại, định dạng tin nhắn và xử lý lỗi                                             | 12                                                                                                        |
+| 10  | 2026-10-30 | Viết spec 122 – Music Intent Understanding bằng `/speckit-specify`                                                                        | 12                                                                                                        |
+| 11  | 2026-10-30 | Làm rõ spec 122 bằng `/speckit-clarify` – danh mục ý định, smart defaults và kiến trúc orchestrator                                       | 12                                                                                                        |
+| 12  | 2026-10-30 | Viết spec 123 – Real-Time Music Assistance bằng `/speckit-specify`                                                                        | 12                                                                                                        |
+| 13  | 2026-10-30 | Làm rõ spec 123 bằng `/speckit-clarify` – danh mục hành động, điều phối client và widget phản hồi                                         | 12                                                                                                        |
+| 14  | 2026-11-01 | Rà soát và làm rõ toàn diện 12 nhóm chức năng (010 – 120) và đồng bộ liên nhóm trước PA3                                                  | Toàn bộ 12 nhóm chức năng (010 – 120)                                                                     |
+| 15  | 2026-11-03 | Xây dựng Use-Case Model hệ thống, hướng dẫn đặc tả Use Case (README) và tạo khung thư mục 12 nhóm cho PA3                                 | Toàn bộ 12 nhóm chức năng (010 – 120)                                                                     |
+| 16  | 2026-11-03 | Xây dựng Use-Case Documentation cho Group 100 – AI Recommendations theo chuẩn PA3 và Spec Kit                                             | 10 – AI Recommendations                                                                                   |
+| 17  | 2026-11-03 | Xây dựng Use-Case Documentation cho Group 120 – AI Conversational Agent theo chuẩn PA3 và UI CLI vừa cập nhật                             | 12 – AI Conversational Agent                                                                              |
+| 18  | 2026-11-03 | Lập Implementation Plan cho Feature 101 – Listening History Analysis bằng Spec Kit `/speckit.plan`                                        | 10 – AI Recommendations                                                                                   |
+| 19  | 2026-11-03 | Lập Implementation Plan cho Feature 102 – Personalized Recommendations bằng Spec Kit `/speckit.plan`                                      | 10 – AI Recommendations                                                                                   |
+| 20  | 2026-11-03 | Lập Implementation Plan cho Feature 103 – Mood and Context Recommendations bằng Spec Kit `/speckit.plan`                                  | 10 – AI Recommendations                                                                                   |
+| 21  | 2026-11-03 | Lập Implementation Plan cho Feature 121 – Conversational Interface bằng Spec Kit `/speckit.plan`                                          | 12 – AI Conversational Agent                                                                              |
+| 22  | 2026-11-03 | Lập Implementation Plan cho Feature 122 – Music Intent Understanding bằng Spec Kit `/speckit.plan`                                        | 12 – AI Conversational Agent                                                                              |
+| 23  | 2026-11-03 | Lập Implementation Plan cho Feature 123 – Real-Time Music Assistance bằng Spec Kit `/speckit.plan`                                        | 12 – AI Conversational Agent                                                                              |
+| 24  | 2026-11-07 | Rà soát và cập nhật chi tiết Project Plan cho Sprint 3 (PA3), bổ sung WBS Jira và cập nhật BLD-02 Alpha Checkpoint                        | Project Plan / PA3 (Quản lý dự án)                                                                        |
+| 25  | 2026-11-07 | Rà soát và chuẩn hóa Vision Document cho PA3: Chi tiết hóa Functional Requirements gắn liền Use Case, mở rộng môi trường, đối thủ và NFRs | Vision Document / PA3                                                                                     |
+| 26  | 2026-11-07 | Biên soạn tài liệu Changes.md cho PA3 ghi nhận chi tiết thay đổi của Project Plan (Mục A) và Vision Document (Mục B)                      | PA3 (Changes Log)                                                                                         |
+| 27  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 101 – Listening History Analysis bằng `/speckit.tasks`                             | 10 – AI Recommendations                                                                                   |
+| 28  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 102 – Personalized Recommendations bằng `/speckit.tasks`                           | 10 – AI Recommendations                                                                                   |
+| 29  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 103 – Mood and Context Recommendations bằng `/speckit.tasks`                       | 10 – AI Recommendations                                                                                   |
+| 30  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 121 – Conversational Interface bằng `/speckit.tasks`                               | 12 – AI Conversational Agent                                                                              |
+| 31  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 122 – Music Intent Understanding bằng `/speckit.tasks`                             | 12 – AI Conversational Agent                                                                              |
+| 32  | 2026-11-08 | Tạo danh sách nhiệm vụ thực thi (tasks.md) cho Feature 123 – Real-Time Music Assistance bằng `/speckit.tasks`                             | 12 – AI Conversational Agent                                                                              |
+| 33  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 121 – Conversational Interface bằng `/speckit-implement`                           | 12 – AI Conversational Agent                                                                              |
+| 34  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 122 – Music Intent Understanding bằng `/speckit-implement`                         | 12 – AI Conversational Agent                                                                              |
+| 35  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 123 – Real-Time Music Assistance bằng `/speckit-implement`                         | 12 – AI Conversational Agent                                                                              |
+| 36  | 2026-11-11 | Tích hợp hoàn chỉnh Bộ não AI Agent Service (Python FastAPI + Google Gemini 2.5 Flash + Function Calling Tools)                           | 12 – AI Conversational Agent                                                                              |
+| 37  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 101 – Listening History Analysis bằng `/speckit-implement`                         | 10 – AI Recommendations                                                                                   |
+| 38  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 102 – Personalized Recommendations bằng `/speckit-implement`                       | 10 – AI Recommendations                                                                                   |
+| 39  | 2026-11-11 | Triển khai hoàn chỉnh mã nguồn và kiểm thử cho Feature 103 – Mood and Context Recommendations bằng `/speckit-implement`                   | 10 – AI Recommendations                                                                                   |
+| 40  | 2026-11-20 | Rà soát và hoàn thiện phần A PA4: sửa use-case model/specifications, ghi Changes.md, chuẩn hóa attribution và xuất PDF                    | PA4 / Toàn bộ 12 nhóm chức năng (010–120)                                                                 |
+| 41  | 2026-11-22 | Hoàn thiện phần D PA4 (D-26): đối chiếu Container và cấu hình chạy, viết Deployment, render Mermaid và xuất PDF                           | PA4 / Deployment (D-26)                                                                                   |
+| 42  | 2026-11-30 | Thêm CI bằng GitHub Actions và kiểm tra frontend, backend, AI service trên Linux                                                          | Hạ tầng dự án                                                                                             |
+| 43  | 2026-11-30 | Bổ sung kiểm thử Supabase, Firebase Auth Emulator và smoke test trên staging                                                              | Hạ tầng dự án                                                                                             |
+| 44  | 2026-11-30 | Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101 qua API, UI                                                                      | 10 – AI Recommendations                                                                                   |
+| 45  | 2026-11-30 | Sửa luồng chat Gemini và nghiệm thu 121–123 trên UI và API                                                                                | 12 – AI Conversational Agent                                                                              |
+| 46  | 2026-11-30 | Bổ sung đặc tả AI Host thao tác trong AuraTune bằng `$speckit-specify`                                                                    | 12 – AI Conversational Agent                                                                              |
+| 47  | 2026-11-30 | Làm rõ yêu cầu phát hành và xử lý lỗi của spec 123 bằng `$speckit-clarify`                                                                | 12 – AI Conversational Agent                                                                              |
+| 48  | 2026-11-30 | Lập kế hoạch kỹ thuật cho bản mở rộng AI Host bằng `$speckit-plan`                                                                        | 12 – AI Conversational Agent                                                                              |
+| 49  | 2026-11-30 | Lập danh sách task cho workflow v2 của AI Host bằng `$speckit-tasks`                                                                      | 12 – AI Conversational Agent                                                                              |
+| 50  | 2026-11-30 | Rà soát tính nhất quán của workflow v2 bằng `$speckit-analyze`                                                                            | 12 – AI Conversational Agent                                                                              |
+| 51  | 2026-11-30 | Chốt bảy lựa chọn và cập nhật tài liệu workflow v2                                                                                        | 12 – AI Conversational Agent                                                                              |
+| 52  | 2026-12-01 | Triển khai workflow v2 cho AI Host bằng `$speckit-implement`                                                                              | 12 – AI Conversational Agent                                                                              |
+| 53  | 2026-12-01 | Xác nhận và nối nguồn bằng chứng catalog cho T085                                                                                         | 12 – AI Conversational Agent                                                                              |
+| 54  | 2026-12-01 | Dựng Supabase cục bộ và kiểm tra môi trường T085                                                                                          | 12 – AI Conversational Agent                                                                              |
+| 55  | 2026-12-08 | Kiểm thử FE100 và FE120 trên giao diện và API                                                                                             | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
+| 56  | 2026-12-08 | Sửa ba ca AI Host v2 sau lượt kiểm thử FE120                                                                                              | 12 – AI Conversational Agent                                                                              |
+| 57  | 2026-12-16 | Sửa lỗi còn mở ở PR #95 và #96                                                                                                            | 03 – Search, 04 – Music Player, 11 – Admin Functions, 12 – AI Conversational Agent                        |
+| 58  | 2026-12-16 | Sửa 26 mục QA và chạy lại hai ca kiểm thử tích hợp                                                                                        | 01–06, 08–09, 12                                                                                          |
+| 59  | 2026-12-20 | Cập nhật ảnh bài hát, album và nghệ sĩ trên Supabase                                                                                      | 02 – Home Dashboard, 08 – Album Interaction, 09 – Artist Profile & Studio                                 |
+| 60  | 2026-12-20 | Đối chiếu nghệ sĩ chính và feat cho 147 bài hát                                                                                           | 03 – Search, 04 – Music Player, 09 – Artist Profile & Studio                                              |
+| 61  | 2026-12-20 | Sửa biểu tượng trắng chồng lên ảnh bìa                                                                                                    | 02 – Home Dashboard, 04 – Music Player, 08 – Album Interaction                                            |
 | 62  | 2026-12-20 | Đồng bộ nghệ danh và tách bài đơn khỏi album                                                                                              | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 08 – Album Interaction, 09 – Artist Profile & Studio |
-| 63  | 2026-12-20 | Hoàn thiện danh sách bài hát trên trang nghệ sĩ                                                                                           | 04 – Music Player, 05 – Queue Management, 08 – Album Interaction, 09 – Artist Profile & Studio |
-| 64  | 2026-12-20 | Triển khai nền 3D và hiệu ứng tương tác cho AuraTune                                                                                      | 01–04, 06, 08–09                                  |
-| 65  | 2026-12-20 | Chuẩn hóa ảnh bìa và thẻ thể loại                                                                                                         | 02–04, 06, 08–10                                  |
-| 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                  |
-| 67  | 2026-12-23 | Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119                                                                                       | 02, 04, 06–07, 09                                 |
-| 68  | 2026-12-23 | Xử lý xung đột khi ghép PR #120 với main                                                                                                  | 02–10                                             |
-| 69  | 2026-12-24 | Tính lượt nghe cho nghệ sĩ chính và nghệ sĩ feat                                                                                          | 02–03, 07, 09                                     |
-| 70  | 2026-12-24 | Tách Fullscreen Player khỏi lớp giao diện chính                                                                                           | 04–05                                             |
-| 71  | 2026-12-24 | Thiết kế lại Trang chủ và gom bộ lọc vào Xem thêm / Thu gọn                                                                               | 02–04, 06–07, 09–12                               |
-| 72  | 2026-12-25 | Đồng bộ camera, ánh sáng và chuyển cảnh 3D trên toàn website                                                                              | 02–06, 08–10                                      |
-| 73  | 2026-12-25 | Thiết kế bộ icon Dark Fantasy và trang Icon Gallery                                                                                       | 01–12                                             |
+| 63  | 2026-12-20 | Hoàn thiện danh sách bài hát trên trang nghệ sĩ                                                                                           | 04 – Music Player, 05 – Queue Management, 08 – Album Interaction, 09 – Artist Profile & Studio            |
+| 64  | 2026-12-20 | Triển khai nền 3D và hiệu ứng tương tác cho AuraTune                                                                                      | 01–04, 06, 08–09                                                                                          |
+| 65  | 2026-12-20 | Chuẩn hóa ảnh bìa và thẻ thể loại                                                                                                         | 02–04, 06, 08–10                                                                                          |
+| 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                                                                          |
+| 67  | 2026-12-23 | Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119                                                                                       | 02, 04, 06–07, 09                                                                                         |
+| 68  | 2026-12-23 | Xử lý xung đột khi ghép PR #120 với main                                                                                                  | 02–10                                                                                                     |
+| 69  | 2026-12-24 | Tính lượt nghe cho nghệ sĩ chính và nghệ sĩ feat                                                                                          | 02–03, 07, 09                                                                                             |
+| 70  | 2026-12-24 | Tách Fullscreen Player khỏi lớp giao diện chính                                                                                           | 04–05                                                                                                     |
+| 71  | 2026-12-24 | Thiết kế lại Trang chủ và gom bộ lọc vào Xem thêm / Thu gọn                                                                               | 02–04, 06–07, 09–12                                                                                       |
+| 72  | 2026-12-25 | Đồng bộ camera, ánh sáng và chuyển cảnh 3D trên toàn website                                                                              | 02–06, 08–10                                                                                              |
+| 73  | 2026-12-25 | Thiết kế bộ icon Dark Fantasy và trang Icon Gallery                                                                                       | 01–12                                                                                                     |
+| 74  | 2026-12-26 | Hoàn thiện constitution và sửa liên kết trong PDF Use-Case Model                                                                          | Quản lý dự án / Tài liệu yêu cầu (010–120)                                                                |
 
 ---
 
@@ -6676,11 +6677,11 @@ Bổ sung tất cả CI tôi đã yêu cầu.
 
 ## Mục 44: Kết nối catalog Supabase cho 102–103 và kiểm tra lại 101
 
-| Trường                   | Nội dung                                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| Ngày                     | 2026-11-30                                                                                      |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                               |
-| Nhóm tính năng liên quan | 10 – AI Recommendations, Feature 101, 102 và 103                                               |
+| Trường                   | Nội dung                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| Ngày                     | 2026-11-30                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                |
+| Nhóm tính năng liên quan | 10 – AI Recommendations, Feature 101, 102 và 103                                                 |
 | Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                       |
 | Mục đích                 | Đưa catalog Supabase vào luồng đề xuất và đối chiếu thống kê nghe với lịch sử của tài khoản thử. |
 
@@ -6709,12 +6710,12 @@ Chạy các test liên quan và ghi lại kết quả theo từng mã 101, 102, 
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                               | Quyết định | Lý do                                                                                              |
-| ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
-| Truy vấn và kiểm tra catalog       | Chỉnh sửa  | Dùng khóa của schema thật và kiểm tra trạng thái trước khi trả mục đề xuất.                        |
+| Phần                                | Quyết định | Lý do                                                                                              |
+| ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| Truy vấn và kiểm tra catalog        | Chỉnh sửa  | Dùng khóa của schema thật và kiểm tra trạng thái trước khi trả mục đề xuất.                        |
 | Danh sách ID demo ở hai endpoint AI | Bỏ         | Bộ xếp hạng dùng ID và metadata do backend đọc từ Supabase. Fixture demo vẫn dùng trong test mock. |
 | Khớp mood theo thể loại và playlist | Dùng       | Catalog dùng chung có thể loại bài hát. Thành phần playlist cho biết playlist khớp tag nào.        |
-| Fixture Supabase cục bộ            | Chỉnh sửa  | Bổ sung bảng bài đã thích và các cột metadata cần cho ca kiểm tra trang chi tiết.                  |
+| Fixture Supabase cục bộ             | Chỉnh sửa  | Bổ sung bảng bài đã thích và các cột metadata cần cho ca kiểm tra trang chi tiết.                  |
 
 ### Cách kiểm chứng
 
@@ -6728,11 +6729,11 @@ Chạy các test liên quan và ghi lại kết quả theo từng mã 101, 102, 
 
 ## Mục 45: Sửa luồng chat Gemini và nghiệm thu 121–123
 
-| Trường                   | Nội dung                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------ |
-| Ngày                     | 2026-11-30                                                                                       |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                                |
-| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                             |
+| Trường                   | Nội dung                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-11-30                                                                                         |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                  |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent, Feature 121, 122 và 123                                              |
 | Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                             |
 | Mục đích                 | Xác nhận chat và lệnh trên UI đi qua Gemini, kiểm tra nhận diện ý định và xử lý khi model gặp lỗi. |
 
@@ -6762,12 +6763,12 @@ Báo cáo model đã dùng, test đã chạy và kết quả từng ca. Ghi rõ 
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                            | Quyết định | Lý do                                                                                           |
-| ------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
-| Model mặc định và `GEMINI_MODEL` | Dùng       | `gemini-2.5-flash` trả function call với key đã thử. Biến môi trường vẫn dùng để chọn model khác. |
-| Lệnh phát, thêm hàng chờ và thích bài | Chỉnh sửa | Dùng ID thật từ Supabase để UI tìm đúng bài và lưu lượt thích qua API.                        |
-| Nguồn phản hồi SSE và xử lý lỗi  | Chỉnh sửa  | Phân biệt Gemini với fallback. Khi luồng lỗi sau khi đã thực thi lệnh, UI ẩn nút Thử lại.        |
-| Fallback sang mock trong trình duyệt | Bỏ     | Giữ mock trong chế độ test hoặc demo được bật rõ ràng. UI dùng fallback do backend gửi khi có.  |
+| Phần                                  | Quyết định | Lý do                                                                                             |
+| ------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| Model mặc định và `GEMINI_MODEL`      | Dùng       | `gemini-2.5-flash` trả function call với key đã thử. Biến môi trường vẫn dùng để chọn model khác. |
+| Lệnh phát, thêm hàng chờ và thích bài | Chỉnh sửa  | Dùng ID thật từ Supabase để UI tìm đúng bài và lưu lượt thích qua API.                            |
+| Nguồn phản hồi SSE và xử lý lỗi       | Chỉnh sửa  | Phân biệt Gemini với fallback. Khi luồng lỗi sau khi đã thực thi lệnh, UI ẩn nút Thử lại.         |
+| Fallback sang mock trong trình duyệt  | Bỏ         | Giữ mock trong chế độ test hoặc demo được bật rõ ràng. UI dùng fallback do backend gửi khi có.    |
 
 ### Cách kiểm chứng
 
@@ -7252,12 +7253,12 @@ chấp nhận đề xuất
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                       | Quyết định           | Lý do                                                                                                    |
-| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| Cột `is_instrumental`      | Dùng                 | `true` xác nhận bài không lời, `false` là có lời và `NULL` là chưa phân loại.                            |
-| Tag `indie-viet`           | Dùng                 | Bảng `song_catalog_tags` lưu `matches` theo `song_id`. Thiếu bản ghi nghĩa là chưa phân loại.            |
-| Đọc `filterEvidence`       | Dùng RPC của catalog | Backend đọc hai nguồn đã xác nhận. `genre`, lời bài hát trống và điểm xếp hạng chỉ là dữ liệu tham khảo. |
-| Bản ghi để nghiệm thu      | Đề xuất              | Cần bài đạt, bài không đạt, bài chưa phân loại, media phát được và playlist nguồn `Học bài`.             |
+| Phần                  | Quyết định           | Lý do                                                                                                    |
+| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Cột `is_instrumental` | Dùng                 | `true` xác nhận bài không lời, `false` là có lời và `NULL` là chưa phân loại.                            |
+| Tag `indie-viet`      | Dùng                 | Bảng `song_catalog_tags` lưu `matches` theo `song_id`. Thiếu bản ghi nghĩa là chưa phân loại.            |
+| Đọc `filterEvidence`  | Dùng RPC của catalog | Backend đọc hai nguồn đã xác nhận. `genre`, lời bài hát trống và điểm xếp hạng chỉ là dữ liệu tham khảo. |
+| Bản ghi để nghiệm thu | Đề xuất              | Cần bài đạt, bài không đạt, bài chưa phân loại, media phát được và playlist nguồn `Học bài`.             |
 
 ### Cách kiểm chứng
 
@@ -7321,12 +7322,12 @@ nếu thếu deploy thì bạn cứ deploy nha
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                       | Quyết định            | Lý do                                                                                                        |
-| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Stack Supabase riêng       | Dùng và giữ hoạt động | Stack cục bộ đã áp hai migration cần thiết và sẵn sàng nạp dữ liệu đã duyệt.                                 |
-| Baseline cục bộ            | Bổ sung hai phần      | Thêm `songs.lyrics` cho semantic search và identity cho `playlists.playlist_id` để API tạo playlist sinh ID. |
-| ID trong evidence          | Giữ làm đề xuất       | Cần ID thực tế, giá trị phân loại và media đã duyệt trước khi chạy các ca catalog.                           |
-| T085 và T086               | Giữ trạng thái mở     | T086 dùng kết quả nghiệm thu của T085 sau khi cả bốn ca đạt.                                                 |
+| Phần                 | Quyết định            | Lý do                                                                                                        |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Stack Supabase riêng | Dùng và giữ hoạt động | Stack cục bộ đã áp hai migration cần thiết và sẵn sàng nạp dữ liệu đã duyệt.                                 |
+| Baseline cục bộ      | Bổ sung hai phần      | Thêm `songs.lyrics` cho semantic search và identity cho `playlists.playlist_id` để API tạo playlist sinh ID. |
+| ID trong evidence    | Giữ làm đề xuất       | Cần ID thực tế, giá trị phân loại và media đã duyệt trước khi chạy các ca catalog.                           |
+| T085 và T086         | Giữ trạng thái mở     | T086 dùng kết quả nghiệm thu của T085 sau khi cả bốn ca đạt.                                                 |
 
 ### Cách kiểm chứng
 
@@ -7435,13 +7436,13 @@ Ca kiểm thử FE120 (docs/test/120_AI_Conversational_Agent_evidence.md) · Qui
 
 ## Mục 56: Sửa ba ca AI Host v2 sau lượt kiểm thử FE120
 
-| Trường                   | Nội dung                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| Ngày                     | 2026-12-08                                                                                     |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                               |
-| Nhóm tính năng liên quan | 12 – AI Conversational Agent (121–123)                                                         |
-| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                            |
-| Mục đích                 | Sửa luồng chat và hai lệnh theo tên bài, rồi chạy lại các ca FE120 trên API và Chromium.        |
+| Trường                   | Nội dung                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-08                                                                               |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                        |
+| Nhóm tính năng liên quan | 12 – AI Conversational Agent (121–123)                                                   |
+| Công cụ AI               | Codex (GPT-6), Gemini API, skill `humanizer:humanizer` khi ghi nhật ký                   |
+| Mục đích                 | Sửa luồng chat và hai lệnh theo tên bài, rồi chạy lại các ca FE120 trên API và Chromium. |
 
 ### Prompt đã dùng
 
@@ -7468,11 +7469,11 @@ Thêm test hồi quy với hai bài trùng tên của hai nghệ sĩ khác nhau.
 
 ### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Phần                        | Quyết định | Lý do                                                                                                      |
-| --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| Phản hồi chat v2            | Chỉnh sửa  | Gửi nhiều sự kiện `text` để UI hiện từng phần trước sự kiện `done` duy nhất.                                 |
-| Kiểm tra kế hoạch hiện có   | Dùng       | Giữ kiểm tra ý định, thứ tự bước và tham chiếu đến kết quả tìm kiếm. Test hợp đồng từ chối đề xuất sai nghệ sĩ. |
-| Tra cứu bài theo nghệ sĩ    | Chỉnh sửa  | So khớp tên bài và nghệ sĩ trên bản ghi phát được. Dấu tiếng Việt vẫn phân biệt hai tên Hoa và Hòa.           |
+| Phần                      | Quyết định | Lý do                                                                                                           |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
+| Phản hồi chat v2          | Chỉnh sửa  | Gửi nhiều sự kiện `text` để UI hiện từng phần trước sự kiện `done` duy nhất.                                    |
+| Kiểm tra kế hoạch hiện có | Dùng       | Giữ kiểm tra ý định, thứ tự bước và tham chiếu đến kết quả tìm kiếm. Test hợp đồng từ chối đề xuất sai nghệ sĩ. |
+| Tra cứu bài theo nghệ sĩ  | Chỉnh sửa  | So khớp tên bài và nghệ sĩ trên bản ghi phát được. Dấu tiếng Việt vẫn phân biệt hai tên Hoa và Hòa.             |
 
 ### Cách kiểm chứng
 
@@ -9723,3 +9724,49 @@ Không còn cảm giác icon mặc định hoặc giao diện bản demo.
 - [x] Chụp Icon Gallery, Khám phá, nhóm Tâm trạng & Ngữ cảnh và trình phát trên desktop 1440 × 1080 và mobile giả lập 390 × 844. Kiểm tra hover, focus bàn phím và disabled. Tỷ lệ tương phản thấp nhất đo được của viền icon trên các nền tối được lấy mẫu là 4,63:1.
 - [x] Mở Trang chủ, Khám phá, Yan, nhien, 7 SINS, Thư viện, Tìm kiếm, Aura Mix, Cài đặt và Thông báo. Kiểm tra Shuffle, Repeat One, phát/tạm dừng, chuyển bài và mở hàng đợi trong fullscreen. Ca trình duyệt mô phỏng phiên đăng nhập, dùng ảnh Cloudinary thật và âm thanh im lặng cục bộ.
 - [ ] QA-26 dùng API playlist thật được bỏ qua theo cấu hình chạy cục bộ.
+
+---
+
+## Mục 74: Hoàn thiện constitution và sửa liên kết trong PDF Use-Case Model
+
+| Trường                   | Nội dung                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-26                                                                                     |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                              |
+| Nhóm tính năng liên quan | Quản lý dự án, Use-Case Model toàn hệ thống và PDF nhóm 100, 120                               |
+| Công cụ AI               | Codex (GPT-6), skill `$speckit-constitution` khi soạn và `humanizer:humanizer` khi ghi nhật ký |
+| Mục đích                 | Hoàn thiện constitution của AuraTune và sửa các liên kết trong PDF trước khi gửi TA.           |
+
+### Prompt đã dùng
+
+```text
+Sửa constitution của AuraTune và xử lý link trong PDF Use-Case Model. Hiện `.specify/memory/constitution.md` còn nguyên template. PDF mô hình đã có sơ đồ, nhưng các link sang tài liệu khác đang trỏ về 127.0.0.1.
+
+1. Đọc `docs/management/team-contract.md`, `docs/management/speckit-workflow-guide.md` và `.github/workflows/ci.yml` trước khi viết constitution. Dựa trên cách nhóm thực sự làm việc để quy định khi nào cần cập nhật spec, plan và tasks, ai review thay đổi, cần chạy kiểm tra nào trước khi merge và nhóm duyệt sửa constitution ra sao.
+2. Điền tên dự án, phiên bản và trạng thái phê duyệt. Dọn các placeholder và ví dụ còn sót trong `.specify/memory/constitution.md`. Nếu nhóm chưa duyệt, ghi rõ trạng thái chờ duyệt.
+3. Đối chiếu danh sách ID trong các sơ đồ Mermaid của `docs/requirements/use-case-model.md` với tên file `UC-*.md` dưới `docs/requirements/use-cases/`. Kiểm tra ID thiếu, thừa hoặc trùng. Mốc hiện tại là 84 ID khớp, trong đó có `UC-110-001` đến `UC-110-008`.
+4. Chốt cách export PDF để cả nhóm dùng chung. Với liên kết giữa tài liệu, dùng đích trong PDF hoặc URL mà TA có quyền mở. Với ảnh cần xem trực tiếp, nhúng ảnh vào PDF. Áp dụng cho PDF mô hình và các PDF nhóm 100/120 có link lỗi.
+
+Gửi lại đường dẫn constitution, PDF mô hình và cách export để các bạn chạy lại. Mở PDF sau khi tắt server preview, kiểm tra sơ đồ đọc được và thử bấm các link sang đặc tả.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex đọc Team Contract, hướng dẫn Spec Kit và cấu hình CI rồi soạn constitution v1.0.0. Tài liệu ghi khi nào sửa `spec.md`, `plan.md`, `tasks.md`, ai review PR và cần chạy gì trước khi merge vào `develop` hoặc `main`.
+- Xuất lại PDF mô hình cùng 11 PDF của nhóm 100 và 120. Bốn đặc tả nhóm 120 có ảnh minh họa ngay trong phần UI References.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                   | Quyết định                        | Lý do                                                                                                                                                                                         |
+| ---------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phê duyệt constitution | Dùng ngưỡng 4/5 của Team Contract | Dùng cùng cách duyệt sửa quy định của nhóm. Sau khi người dùng xác nhận, ghi nhận 5/5 thành viên đã duyệt v1.0.0. [Constitution](../../.specify/memory/constitution.md)                       |
+| Liên kết PDF           | Đổi đích khi xuất                 | Liên kết đến các mục trong cùng file nhảy trong PDF. Tài liệu khác mở trên GitHub tại commit `1aadfd5`, xem được khi chưa đăng nhập. [Use-Case Model PDF](../requirements/use-case-model.pdf) |
+| Ảnh minh họa nhóm 120  | Nhúng PNG từ repo                 | Người đọc xem được trạng thái của AI Host ngay cạnh mô tả trong đặc tả.                                                                                                                       |
+| Cách xuất PDF          | Lưu bộ export trong repo          | Cả nhóm có thể chạy lại từ Markdown với cùng phiên bản Markdown-It, Mermaid và Chromium. [Hướng dẫn xuất PDF](../requirements/pdf-export/README.md)                                           |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu từng ID trong các sơ đồ nhóm với tên file `UC-*.md`. Cả 84 ID khớp một-một, gồm `UC-110-001` đến `UC-110-008`. Sơ đồ bàn giao dẫn lại `UC-040-001`, `UC-070-001`, `UC-120-001` và `UC-120-002`.
+- [x] Cài công cụ từ lockfile và chạy lại lệnh export. Kiểm tra 22 sơ đồ Mermaid trong PDF mô hình, 31 ảnh nhúng trong cả bộ và đích của 108 URL trên commit công khai.
+- [x] Mở PDF từ ổ đĩa khi hai cổng preview cũ đã đóng. Đọc hai sơ đồ Admin ở zoom 100% và bấm Review register để tới mục 11. Bốn link đến đặc tả `UC-010-001`, `UC-110-008`, Spec Kit 101 và 121 mở được khi chưa đăng nhập.
+- [x] Kiểm tra dòng `Ratified (5/5 members)` và ngày ghi nhận 2026-12-26 trong constitution.
