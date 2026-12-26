@@ -5,6 +5,7 @@ import { AuraIconMaterials } from './components/icons/AuraIcon.jsx'
 import './styles/index.css'
 import './styles/visuals.css'
 import './styles/artwork.css'
+import './styles/filters.css'
 import './styles/discovery.css'
 import './styles/icons.css'
 

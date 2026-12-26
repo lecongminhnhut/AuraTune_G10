@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, ArrowUpRight } from 'lucide-react';
+import { AlertCircle, ArrowUpRight } from '../icons/index.jsx';
 import { Link, navigate } from '../../utils/navigation.jsx';
 
 export default function MoodDegradedBanner({

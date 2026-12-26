@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ChartNoAxesColumn, Heart, History, LayoutDashboard, Mic2, Sparkles } from 'lucide-react'
+import { ChartNoAxesColumn, Heart, History, LayoutDashboard, Mic2, Sparkles } from '../icons/index.jsx'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
+import ExpandableChipList from './ExpandableChipList.jsx'
 import PlaylistArtwork from '../playlist/PlaylistArtwork.jsx'
 import { AlbumArtwork, ArtistAvatar } from '../playlist/MediaCards.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -12,9 +13,10 @@ import { Link, useLocation } from '../../utils/navigation.jsx'
 export const primaryLinks = [
   { label: 'Trang chủ', icon: 'home', href: '/' },
   { label: 'Tìm kiếm', icon: 'search', href: '/search' },
-  { label: 'Khám phá', icon: 'compass', href: '/explore' },
+  { label: 'Khám phá', icon: 'discover', href: '/explore' },
   { label: 'Bảng xếp hạng', icon: 'chart', href: '/charts' },
 ]
+const libraryFilters = [{ id: 'playlists', label: 'Playlist', icon: 'playlist' }, { id: 'artists', label: 'Nghệ sĩ', icon: 'artist' }, { id: 'albums', label: 'Album', icon: 'album' }]
 
 export default function Sidebar({ onNavigate }) {
   const store = useStore()
@@ -83,11 +85,7 @@ export default function Sidebar({ onNavigate }) {
 
         {expanded && (user ? (
           <>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {[['playlists', 'Playlist'], ['artists', 'Nghệ sĩ'], ['albums', 'Album']].map(([id, label]) => (
-                <button key={id} onClick={() => setFilter(id)} aria-pressed={filter === id} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${filter === id ? 'bg-white text-zinc-900' : 'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{label}</button>
-              ))}
-            </div>
+            <ExpandableChipList className="aura-sidebar-filters mt-3" label="Lọc thư viện ở thanh bên" items={libraryFilters} selected={filter} onSelect={setFilter} />
             {searching ? (
               <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onBlur={() => !query && setSearching(false)} onKeyDown={(event) => event.key === 'Escape' && (setQuery(''), setSearching(false))} placeholder="Tìm trong thư viện" aria-label="Tìm trong thư viện" className="mt-4 h-8 w-full min-w-0 rounded-md bg-white/[0.06] px-2.5 text-xs text-white outline-none placeholder:text-zinc-500" />
             ) : (

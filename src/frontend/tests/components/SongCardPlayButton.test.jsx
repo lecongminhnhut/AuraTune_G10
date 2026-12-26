@@ -42,5 +42,11 @@ for (const [name, Card] of [['RecommendedItemCard', RecommendedItemCard], ['Mood
       assert.match(render(Card, { track: { id: 26 }, isPlaying: false }), /aria-label="Phát ngay bài hát Midnight Signal"/)
       assert.match(render(Card, { track: { id: 7 }, isPlaying: true }), /aria-label="Phát ngay bài hát Midnight Signal"/)
     })
+
+    test('renders main and featured credits with their linked catalog identity', () => {
+      const credits = [{ id: '11', name: 'nhien', is_public: true }, { id: '10', name: 'Yan', is_public: true, is_featured: true }]
+      const html = renderToStaticMarkup(<Card item={{ ...song, extra: { artist_credits: credits } }} />)
+      assert.match(html, /href="\/artist\/11"[^>]*>nhien<\/a> feat\. <a href="\/artist\/10"[^>]*>Yan<\/a>/)
+    })
   })
 }

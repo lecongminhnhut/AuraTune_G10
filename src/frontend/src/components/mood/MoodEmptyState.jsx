@@ -1,9 +1,12 @@
 import React from 'react';
-import { Music, Sparkles } from 'lucide-react';
+import { Music, Sparkles } from '../icons/index.jsx';
+import { hasCategoryArt } from '../icons/AuraCategoryArt.jsx';
+import ExpandableChipList from '../common/ExpandableChipList.jsx';
 
 export default function MoodEmptyState({
   alternativeSuggestions = [],
   onSelectAlternative,
+  tags,
 }) {
   return (
     <div
@@ -18,33 +21,23 @@ export default function MoodEmptyState({
         Hiện chưa có bài hát phù hợp với tâm trạng này
       </h3>
       <p className="mt-1.5 max-w-md text-xs text-zinc-400 sm:text-sm">
-        Đội ngũ AuraTune đang tích cực tuyển chọn các giai điệu mới. Bạn có thể khám phá các gợi ý tương tự dưới đây:
+        Thử một chủ đề khác để tìm nhạc phù hợp.
       </p>
 
-      <MoodSuggestions suggestions={alternativeSuggestions} onSelect={onSelectAlternative} />
+      <MoodSuggestions suggestions={alternativeSuggestions} onSelect={onSelectAlternative} tags={tags} />
     </div>
   );
 }
 
-export function MoodSuggestions({ suggestions = [], onSelect }) {
+export function MoodSuggestions({ suggestions = [], onSelect, tags = [] }) {
   if (suggestions.length === 0) return null;
   return (
     <div className="mt-6 flex flex-col items-center gap-2">
       <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-        <Sparkles size={14} aria-hidden="true" /> Gợi ý thay thế dành cho bạn:
+        <Sparkles size={14} aria-hidden="true" /> Chủ đề tương tự
       </span>
-      <div className="flex flex-wrap justify-center gap-2 pt-1">
-        {suggestions.map((altTag) => (
-          <button
-            key={altTag}
-            type="button"
-            onClick={() => onSelect?.(altTag)}
-            className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1.5 text-xs font-semibold text-sky-200 transition-all hover:border-sky-400/60 hover:bg-sky-400/20 active:scale-95"
-          >
-            #{altTag}
-          </button>
-        ))}
-      </div>
+      <ExpandableChipList className="self-stretch" label="Chủ đề tương tự" onSelect={onSelect}
+        items={suggestions.map(id => ({ id, label: tags.find(tag => tag.id === id)?.label ?? `#${id}`, artwork: hasCategoryArt(id) ? id : undefined }))} />
     </div>
   );
 }

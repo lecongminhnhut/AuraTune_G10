@@ -24,11 +24,11 @@ export default function MoodDiscoverySection({ initialTag = 'chill' }) {
     getMoodContextTags().then((response) => {
       if (active && response?.data?.tags?.length) {
         setTags(response.data.tags);
-        if (!response.data.tags.some(({ id }) => id === selectedTag)) setSelectedTag(response.data.tags[0].id);
+        setSelectedTag(current => response.data.tags.some(({ id }) => id === current) ? current : response.data.tags[0].id);
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [identity, canLoad, selectedTag]);
+  }, [identity, canLoad]);
 
   useEffect(() => {
     if (!canLoad) return;
@@ -62,14 +62,14 @@ export default function MoodDiscoverySection({ initialTag = 'chill' }) {
   return (
     <section
       data-testid="mood-discovery-section"
-      className="my-8 rounded-3xl border border-white/[0.06] bg-gradient-to-b from-white/[0.03] to-transparent p-4 sm:p-6"
+      className="mood-discovery"
     >
-      <MoodChipBar tags={tags} selectedTag={selectedTag} onSelectTag={handleSelectTag} />
+      <MoodChipBar tags={canLoad ? tags : []} selectedTag={selectedTag} onSelectTag={handleSelectTag} />
       <div className="mt-5">
         {!canLoad ? (
           <LoginRequired description="Đăng nhập để nhận gợi ý theo tâm trạng và ngữ cảnh." />
         ) : !data ? (
-          <div data-testid="mood-loading-skeletons" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div data-testid="mood-loading-skeletons" className="recommendation-grid">
             {[1, 2, 3, 4, 5].map((slot) => (
               <div key={slot} className="aspect-square animate-pulse rounded-2xl bg-white/[0.04]" />
             ))}
@@ -83,14 +83,15 @@ export default function MoodDiscoverySection({ initialTag = 'chill' }) {
               <MoodEmptyState
                 alternativeSuggestions={data.alternative_suggestions}
                 onSelectAlternative={handleSelectTag}
+                tags={tags}
               />
             ) : (
-              <div data-testid="mood-cards-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div data-testid="mood-cards-grid" className="recommendation-grid">
                 {data.items.map((item) => <MoodItemCard key={`${item.type}:${item.id}`} item={item} />)}
               </div>
             )}
             {data.is_service_degraded && data.items.length > 0 && (
-              <MoodSuggestions suggestions={data.alternative_suggestions} onSelect={handleSelectTag} />
+              <MoodSuggestions suggestions={data.alternative_suggestions} onSelect={handleSelectTag} tags={tags} />
             )}
           </>
         )}
