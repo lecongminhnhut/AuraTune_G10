@@ -133,11 +133,25 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 
 - **Implementation Files**: `src/frontend/src/components/chat/agentTools.js` & `AIHostChat.jsx`
 - **Related Screenshots**:
-  - `prototypes/UC-120-003-basic-flow-current-track.png` (Active playback context snapshot)
-  - `prototypes/UC-120-003-basic-flow-assistance-dialog.png` (Live tool execution stream)
-  - `prototypes/UC-120-003-basic-flow-queue-add.png` (Tool call `queue_add` adding tracks)
-  - `prototypes/UC-120-003-queue-updated.png` (Side-by-side view with updated queue panel)
-  - `prototypes/UC-120-003-EF-01-host-unavailable.png` (Degraded fallback state)
+  - Active playback context snapshot
+
+    ![Active playback context snapshot](prototypes/UC-120-003-basic-flow-current-track.png)
+
+  - Live tool execution stream
+
+    ![Live tool execution stream](prototypes/UC-120-003-basic-flow-assistance-dialog.png)
+
+  - Tool call `queue_add` adding tracks
+
+    ![Tool call `queue_add` adding tracks](prototypes/UC-120-003-basic-flow-queue-add.png)
+
+  - Side-by-side view with updated queue panel
+
+    ![Side-by-side view with updated queue panel](prototypes/UC-120-003-queue-updated.png)
+
+  - Degraded fallback state
+
+    ![Degraded fallback state](prototypes/UC-120-003-EF-01-host-unavailable.png)
 
 ---
 
