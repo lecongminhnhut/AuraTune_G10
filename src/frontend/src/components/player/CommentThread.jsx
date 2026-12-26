@@ -133,7 +133,7 @@ export default function CommentThread({
   }
 
   return (
-    <div className="mb-6 flex max-h-[340px] min-h-[220px] flex-col rounded-2xl border border-white/10 bg-black/15 p-3 lg:mb-8">
+    <div className="now-playing-comments mb-6 flex max-h-[340px] min-h-[220px] flex-col rounded-2xl border border-white/10 bg-black/15 p-3 lg:mb-8">
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 scrollbar-thin" aria-label={`Bình luận về ${title}`} aria-busy={status === 'loading' || undefined}>
         {status === 'loading' && comments.length === 0 && (
           <p role="status" className="flex items-center justify-center gap-2 py-8 text-xs text-white/60"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Đang tải bình luận…</p>

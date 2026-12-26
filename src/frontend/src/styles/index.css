@@ -198,29 +198,44 @@ body:has(> .fullscreen-player-root[open]) {
 }
 
 .now-playing-layout {
-  --lyrics-height: clamp(140px, 22dvh, 270px);
+  --lyrics-height: clamp(150px, 24dvh, 260px);
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(14px, 2dvh, 22px);
+  gap: clamp(12px, 2dvh, 20px);
   width: 100%;
   max-width: 400px;
   margin: 0 auto;
   padding-block: 14px 0;
 }
 
-.record-stage { width: 100%; max-width: min(320px, 30dvh); }
-.now-playing-metadata { margin-top: clamp(14px, 2.5dvh, 28px); }
-.now-playing-tabs { margin-bottom: 8px; }
+.record-stage { width: 100%; max-width: min(560px, 60dvh, 90vw); }
+.now-playing-art-section { display: flex; min-width: 0; flex-direction: column; }
+.now-playing-metadata { margin-top: clamp(10px, 1.5dvh, 14px); text-align: center; }
+.now-playing-metadata h1,
+.now-playing-metadata p { overflow-wrap: anywhere; }
+.now-playing-tabs { justify-content: center; margin-bottom: 8px; }
 .now-playing-panel {
   display: flex;
+  flex: 0 0 var(--lyrics-height);
+  height: var(--lyrics-height);
   flex-direction: column;
   justify-content: center;
   min-height: var(--lyrics-height);
+  overflow: hidden;
   margin-bottom: clamp(12px, 2dvh, 24px);
 }
-.now-playing-controls { position: relative; width: 100%; margin-top: auto; }
+.now-playing-queue-panel { justify-content: stretch; }
+.now-playing-queue-content { flex: 1; min-height: 0; }
+.now-playing-controls {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: clamp(8px, 1.2dvh, 12px) auto 0;
+  padding: clamp(7px, 1dvh, 10px) 0 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
 .now-playing-actions .player-icon-button { width: clamp(32px, 9.75vw, 40px); }
 .plain-lyrics { max-height: var(--lyrics-height); overscroll-behavior: contain; }
 
@@ -391,15 +406,50 @@ body:has(> .fullscreen-player-root[open]) {
     padding-left: max(clamp(28px, 4vw, 48px), env(safe-area-inset-left));
   }
   .now-playing-layout {
-    --lyrics-height: clamp(180px, 39dvh, 440px);
+    --lyrics-height: 100%;
+    --player-art-width: min(700px, 68dvh, max(220px, calc(100dvh - 330px)));
     display: grid;
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-    align-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    flex: 0 0 auto;
+    height: calc(100dvh - 90px);
+    min-height: 0;
     max-width: none;
-    gap: clamp(26px, 5cqw, 80px);
-    padding-block: clamp(18px, 3.8dvh, 40px);
+    column-gap: clamp(8px, 1vw, 16px);
+    padding-block: clamp(8px, 1.4dvh, 14px);
   }
-  .record-stage { max-width: min(480px, 62dvh); }
+  .now-playing-art-section { width: min(100%, var(--player-art-width)); min-height: 0; justify-self: center; justify-content: center; }
+  .now-playing-tabs { justify-content: flex-start; }
+  .record-stage { width: 100%; max-width: min(700px, 68dvh, max(220px, calc(100dvh - 330px))); }
+  .now-playing-controls { width: 100%; max-width: none; }
+  .now-playing-details { min-height: 0; }
+  .now-playing-panel {
+    flex: 1 1 0%;
+    height: auto;
+    min-height: 0;
+    margin-bottom: 0;
+    --lyrics-height: 100%;
+  }
+  .now-playing-panel > .now-playing-lyrics { display: flex; width: 100%; height: 100%; min-height: 0; flex-direction: column; justify-content: center; }
+  .now-playing-panel .synced-lyrics { height: 100%; }
+  .now-playing-panel .plain-lyrics { flex: 1; max-height: 100%; }
+  .now-playing-panel .now-playing-comments { flex: 1; height: 100%; max-height: none; min-height: 0; margin-bottom: 0; }
+  .now-playing-queue-panel { height: auto; min-height: 0; }
+}
+
+@media (max-height: 720px) and (min-width: 720px) {
+  .now-playing-layout { --player-art-width: min(680px, 60dvh, max(220px, calc(100dvh - 310px))); padding-block: 4px; }
+  .now-playing-metadata { margin-top: 8px; }
+  .now-playing-controls { margin-top: 8px; padding-top: 6px; }
+  .now-playing-actions { margin-top: 5px; padding-top: 4px; }
+}
+
+.now-playing-transport .player-icon-button { width: 44px; height: 44px; }
+
+@container (min-width: 720px) {
+  .now-playing-transport .player-icon-button { width: 48px; height: 48px; }
+  .now-playing-actions .player-icon-button { width: 40px; height: 40px; }
 }
 
 @container (min-width: 980px) {
