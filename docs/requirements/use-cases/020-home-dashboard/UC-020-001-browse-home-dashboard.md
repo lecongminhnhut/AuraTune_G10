@@ -162,14 +162,14 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Home Dashboard for a signed-in listener](prototypes/UC-020-001-basic-flow-listener.png)
 *Figure 2: Personalized greeting and personal shortcuts for a signed-in listener (Step 5).*
 
-![Top sections](prototypes/UC-020-001-basic-flow-sections-top.png)
-*Figure 3: Hero, recommended content, and new albums in the defined order (Step 4).*
+![Home opens with the hero, quick access and recommended content (step 4)](prototypes/UC-020-001-basic-flow-sections-top.png)
+*Figure 3. Home opens with the hero, quick access and recommended content (step 4).*
 
-![Middle sections](prototypes/UC-020-001-basic-flow-sections-mid.png)
-*Figure 4: Popular tracks and featured artists (Steps 4 and 6).*
+![New albums appear beneath the recommendations](prototypes/UC-020-001-basic-flow-sections-mid.png)
+*Figure 4. New albums appear beneath the recommendations. The popular tracks heading is visible below (steps 4 and 6).*
 
-![Bottom sections](prototypes/UC-020-001-basic-flow-sections-bottom.png)
-*Figure 5: Curated playlists and the genre grid (Steps 4 and 6).*
+![Five ranked tracks appear above the featured artists section (steps 4 and 6)](prototypes/UC-020-001-basic-flow-sections-bottom.png)
+*Figure 5. Five ranked tracks appear above the featured artists section (steps 4 and 6).*
 
 ### Alternative Flow – AF-01 (Open the Full Destination)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

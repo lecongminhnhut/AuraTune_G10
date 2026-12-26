@@ -151,8 +151,8 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Active lyric line](prototypes/UC-040-005-basic-flow-active-line.png)
 *Figure 2: The current line emphasized (Step 3).*
 
-![Lyric progression](prototypes/UC-040-005-basic-flow-progression.png)
-*Figure 3: Emphasis moved to the next line as playback continues (Step 4).*
+![The full player highlights a lyric while playback is active](prototypes/UC-040-005-basic-flow-progression.png)
+*Figure 3. The full player highlights a lyric while playback is active. Verify the change of line in step 4 during playback.*
 
 ### Exception Flow – EF-01 (No Lyrics)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

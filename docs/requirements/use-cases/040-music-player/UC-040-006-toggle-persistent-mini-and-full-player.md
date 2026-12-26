@@ -137,8 +137,8 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Mini player on Home](prototypes/UC-040-006-basic-flow-home.png)
 *Figure 1: Mini player docked on Home (Step 1).*
 
-![Mini player on Search](prototypes/UC-040-006-basic-flow-search.png)
-*Figure 2: The same track still playing after navigating to Search (Steps 2–3).*
+![Search retains the mini player and selected track](prototypes/UC-040-006-basic-flow-search.png)
+*Figure 2. Search retains the mini player and selected track. The play control indicates paused playback in this capture.*
 
 ![Mini player on Charts](prototypes/UC-040-006-basic-flow-charts.png)
 *Figure 3: Uninterrupted playback on the Charts page (Step 3).*
@@ -152,8 +152,8 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ### Alternative Flow – AF-02 (Phone)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-![Mini player on a phone](prototypes/UC-040-006-AF-02-phone.png)
-*Figure 6: Compact mini player above the mobile navigation at 375 px wide.*
+![The compact mini player sits at the bottom of the mobile chart view](prototypes/UC-040-006-AF-02-phone.png)
+*Figure 6. The compact mini player sits at the bottom of the mobile chart view.*
 
 ### Alternative Flow – AF-01 (Restore After Reload)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
