@@ -113,10 +113,10 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 ## 12. Prototype and Screenshots
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
-![Duration analytics summary with the five artists ranked by listening duration](../../../../specs/070-listening-history/072-listening-duration-analytics/ui/02-listening-duration-summary.png)
-*Figure 1: Implemented UI showing duration and play-count metrics with five ranked artists.*
+![Five artists ranked by listening duration, with play counts and duration](../../../../specs/070-listening-history/073-top-artists-and-genres/ui/02-top-artists-ranking.png)
+*Figure 1: Implemented UI showing the five artists ranked by listening duration, with play counts and duration.*
 
-**Covered steps:** 3–7, including the top-five ranking required by 072-FR-002. The screenshot shows five artist rows ranked with duration and play counts.
+**Covered steps:** 3–7, including the top-five ranking required by 072-FR-002. The screenshot shows five artist rows ranked with duration and play counts. The metric-card overview in `072-listening-duration-analytics/ui/02-listening-duration-summary.png` only shows the first artist at its lower edge and does not establish the full ranking.
 
 ---
 

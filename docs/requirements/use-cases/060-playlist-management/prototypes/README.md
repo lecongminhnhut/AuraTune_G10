@@ -34,3 +34,8 @@ The actual UI components and screenshots are maintained in the following Spec Ki
 - `specs/060-playlist-management/065-collaborative-playlists/ui/`
 - `specs/060-playlist-management/063-playlist-playback/ui/`
 - `specs/060-playlist-management/064-ai-playlist-generation/ui/`
+
+## 3. Coverage Status for the Reviewed Flows
+
+- **UC-060-006:** The prototype shows the saved state, success notice, and Library result. The click itself has no separate interaction frame; database persistence is not visible in a UI image.
+- **UC-060-010:** The mockup shows the same song inactive and active, including the Like success notice. The unlike result is represented by the inactive state; the removal operation and an unlike-specific notice are not separately shown.
