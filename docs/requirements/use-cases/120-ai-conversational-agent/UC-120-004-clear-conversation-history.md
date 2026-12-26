@@ -128,9 +128,17 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 
 - **Implementation Component**: `src/frontend/src/components/chat/AIHostChat.jsx` (lines 163–168)
 - **Related Screenshots**:
-  - `prototypes/UC-120-001-basic-flow-open.png` (Initial welcome banner state re-established after clear)
-  - `prototypes/UC-120-001-basic-flow-conversation.png` (Terminal screen prior to executing `/clear`)
-  - `prototypes/UC-120-001-basic-flow-input.png` (Terminal prompt area where `/clear` is entered)
+  - Initial welcome banner state re-established after clear
+
+    ![Initial welcome banner state re-established after clear](prototypes/UC-120-001-basic-flow-open.png)
+
+  - Terminal screen prior to executing `/clear`
+
+    ![Terminal screen prior to executing `/clear`](prototypes/UC-120-001-basic-flow-conversation.png)
+
+  - Terminal prompt area where `/clear` is entered
+
+    ![Terminal prompt area where `/clear` is entered](prototypes/UC-120-001-basic-flow-input.png)
 
 ---
 

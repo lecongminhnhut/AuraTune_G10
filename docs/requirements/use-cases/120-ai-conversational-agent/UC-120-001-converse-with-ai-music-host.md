@@ -153,12 +153,29 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 
 - **Implementation Component**: `src/frontend/src/components/chat/AIHostChat.jsx`
 - **Related Screenshots**:
-  - `prototypes/UC-120-001-panel-closed.png` (Closed state on navigation bar)
-  - `prototypes/UC-120-001-basic-flow-open.png` (Open panel with welcome banner)
-  - `prototypes/UC-120-001-basic-flow-conversation.png` (Active conversation thread)
-  - `prototypes/UC-120-001-basic-flow-input.png` (Prompt input and suggestion chips)
-  - `prototypes/UC-120-001-basic-flow-thinking.png` (Spinner indicator with reasoning timer)
-  - `prototypes/UC-120-001-EF-01-service-unavailable.png` (Suspended status and alert)
+  - Closed state on navigation bar
+
+    ![Closed state on navigation bar](prototypes/UC-120-001-panel-closed.png)
+
+  - Open panel with welcome banner
+
+    ![Open panel with welcome banner](prototypes/UC-120-001-basic-flow-open.png)
+
+  - Active conversation thread
+
+    ![Active conversation thread](prototypes/UC-120-001-basic-flow-conversation.png)
+
+  - Prompt input and suggestion chips
+
+    ![Prompt input and suggestion chips](prototypes/UC-120-001-basic-flow-input.png)
+
+  - Spinner indicator with reasoning timer
+
+    ![Spinner indicator with reasoning timer](prototypes/UC-120-001-basic-flow-thinking.png)
+
+  - Suspended status and alert
+
+    ![Suspended status and alert](prototypes/UC-120-001-EF-01-service-unavailable.png)
 
 ---
 
