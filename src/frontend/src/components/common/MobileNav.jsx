@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { Sparkles } from '../icons/index.jsx'
 import Icon from './Icon.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { Link, useLocation } from '../../utils/navigation.jsx'

@@ -6,6 +6,7 @@ import { chromium, firefox, webkit } from 'playwright'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { mediaWave } from './fixtures/agentWorkflowV2.js'
+import { PRESET_TAGS } from '../../backend/constants/moodTaxonomy.js'
 
 const primary = { id: '7', name: 'Fixture Artist', is_public: true }
 const guest = { id: '11', name: 'Guest Artist', is_public: true }
@@ -24,7 +25,7 @@ const songs = [
   ...Array.from({ length: 55 }, (_, i) => song(String(100 + i), `Track ${i + 1}`, 'Ballad', '55')),
 ]
 const titles = { 12: 'Fixture Compilation', 13: 'AuraTune Original', 14: 'Empty Fixture', 55: '55-track Fixture' }
-const wave = Buffer.from(mediaWave(30))
+const wave = Buffer.from(mediaWave(30)).fill(0, 44)
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 let origin
@@ -80,16 +81,29 @@ async function open(t, { browserType = chromium, viewport = { width: 1366, heigh
       await state.pauseCatalog?.()
       return json(state.failCatalog ? null : result, state.failCatalog ? 503 : 200).catch(() => {})
     }
-    if (path === '/albums/new') return json({ items: [{ id: '13', title: titles[13], track_ids: ['45'], artist: primary }] })
+    if (path === '/albums/new') return json({ items: [{ id: '13', title: titles[13], track_ids: ['45'], artist: primary, cover_url: state.albumCover }] })
     if (/^\/albums\/\d+$/.test(path)) {
       await delay(180)
       const id = path.split('/').at(-1)
       if (!titles[id]) return json(null, 404)
       if (state.failAlbum) return json(null, 503)
-      return json({ id, title: titles[id], artist: primary, tracks: state.songs.filter(row => row.album_id === id && row.is_active)
+      return json({ id, title: titles[id], artist: primary, coverArt: state.albumCover, tracks: state.songs.filter(row => row.album_id === id && row.is_active)
         .map(row => ({ id: row.song_id, title: row.title, duration: row.duration, artist_credits: row.artist_credits })) })
     }
-    if (path === '/songs/popular' || path === '/artists/featured' || path === '/charts/songs') return json({ items: [] })
+    if (path === '/songs/popular') return json({ items: (state.popularIds ?? []).map(id => state.songs.find(row => row.song_id === id)) })
+    if (path === '/artists/featured' || path === '/charts/songs') return json({ items: [] })
+    if (state.moodPreview && path === '/recommendations/mood-context/tags') return json({ tags: [...PRESET_TAGS].reverse() })
+    if (state.moodPreview && path === '/recommendations/mood-context') {
+      const songId = url.searchParams.get('tag') === 'late_night' ? '45' : '22'
+      const track = state.songs.find(row => row.song_id === songId)
+      return json({ items: [{ id: songId, type: 'song', title: track.title, subtitle: track.artist }], alternative_suggestions: [], is_service_degraded: false })
+    }
+    if (state.artistProfile && path === '/artists/7') return json({ id: '7', name: primary.name, imageUrl: null, biography: null })
+    if (state.artistProfile && path === '/artists/7/songs') return json(state.songs.filter(row => ['22', '46'].includes(row.song_id)).map(row => ({
+      id: row.song_id, title: row.title, artist: row.artist, artist_id: row.artist_id, album_id: row.album_id,
+      duration: row.duration, artist_credits: row.artist_credits, play_count: '0', is_playable: true,
+    })))
+    if (state.artistProfile && path === '/artists/7/stats') return json({ followerCount: 0 })
     if (path.startsWith('/songs/')) {
       const [, , id, action] = path.split('/')
       const track = state.songs.find(row => row.song_id === id)
@@ -164,11 +178,14 @@ test('visual effects preserve the canvas and scroll through navigation and remai
   await stillLogo.waitFor()
   await page.waitForFunction(() => document.querySelector('[data-brand-variant="standard"] img').naturalWidth > 0)
   assert.equal(await brand.locator('[data-brand-frame]').count(), 0)
+  await canvas.evaluate(element => { element.dataset.instance = 'original' })
   await titleButton(page, 'Mưa Cuối Hạ').click()
   await fullPlayer(page).getByRole('heading', { name: 'Mưa Cuối Hạ' }).waitFor()
   await page.waitForFunction(() => document.querySelector('.aura-shell').style.getPropertyValue('--aura-primary') === '#3355ff')
+  assert.equal(await fullPlayer(page).locator('canvas.aura-canvas').getAttribute('data-instance'), 'original')
+  assert.equal(await fullPlayer(page).evaluate(node => node.style.getPropertyValue('--aura-primary')), '#3355ff')
   await minimize(page).click()
-  await canvas.evaluate(element => { element.dataset.instance = 'original' })
+  assert.equal(await page.locator('.aura-shell canvas.aura-canvas').getAttribute('data-instance'), 'original')
   const scroller = page.locator('#page-content')
   await scroller.evaluate(element => { element.scrollTop = 820 })
   await route('/charts')
@@ -201,6 +218,63 @@ test('visual effects preserve the canvas and scroll through navigation and remai
   assert.equal(await page.locator('#visual-settings-panel select').inputValue(), 'off')
 })
 
+test('cinematic scroll tracks native movement and artwork arrives without gating album navigation', async (t) => {
+  const { page, context, state, goto } = await open(t)
+  state.albumCover = '/fixtures/album-light.svg'
+  await context.route('**/fixtures/album-light.svg', request => request.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M0 0h20v40H0z" fill="#5278ee"/><path d="M20 0h20v40H20z" fill="#b44932"/></svg>',
+  }))
+  await context.addInitScript(() => {
+    localStorage.setItem('auratune:visual-effects', 'low')
+    // Exercise the DOM transition even when an animated WebGL backdrop is unavailable.
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+      return kind === 'webgl2' ? null : getContext.call(this, kind, ...options)
+    }
+    window.requestedFlights = []
+    new MutationObserver(records => {
+      for (const { addedNodes } of records) for (const node of addedNodes) {
+        if (node.classList?.contains('cinematic-cover-flight')) window.requestedFlights.push(node.firstElementChild.src)
+      }
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await goto('/')
+  const scroller = page.locator('#page-content')
+  const hero = page.getByTestId('home-hero')
+  await hero.waitFor()
+  await scroller.evaluate(node => { node.scrollTop = 207 })
+  await page.waitForFunction(() => {
+    const page = document.querySelector('#page-content > div')
+    return Number(page.style.getPropertyValue('--cinematic-opening')) > .25
+  })
+  assert.equal(await scroller.evaluate(node => node.scrollTop), 207)
+
+  const album = page.getByRole('link', { name: 'Xem album AuraTune Original' })
+  await album.scrollIntoViewIfNeeded()
+  await album.locator('img').evaluate(img => img.decode())
+  await album.evaluate(link => link.addEventListener('click', () => {
+    window.albumDepartureScroll = document.querySelector('#page-content').scrollTop
+  }, { once: true }))
+  await album.click()
+  const scrollBefore = await page.evaluate(() => window.albumDepartureScroll)
+  await page.getByRole('heading', { name: 'AuraTune Original', exact: true }).waitFor()
+  await page.waitForFunction(() => window.requestedFlights.length === 1)
+  assert.ok(await page.evaluate(() => window.requestedFlights[0].endsWith('/fixtures/album-light.svg')))
+  await page.locator('.cinematic-cover-flight').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('[data-cinematic-in-flight]').count(), 0)
+  await page.goBack()
+  await album.waitFor()
+  await page.waitForFunction(top => Math.abs(document.querySelector('#page-content').scrollTop - top) <= 1, scrollBefore)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('.aura-shell[data-aura-quality="static"]').waitFor()
+  await album.click()
+  await page.getByRole('heading', { name: 'AuraTune Original', exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => window.requestedFlights.length), 1)
+  assert.equal(await page.locator('canvas.aura-canvas').count(), 0)
+})
+
 test('genre artwork tiles fit two columns on a narrow screen', async (t) => {
   const { page, goto } = await open(t, { viewport: { width: 320, height: 568 } })
   await goto('/explore')
@@ -221,6 +295,89 @@ test('genre artwork tiles fit two columns on a narrow screen', async (t) => {
   for (let i = 0; i < layout.cards.length; i += 2) {
     assert.ok(layout.cards[i + 1].left - layout.cards[i].right >= 8)
   }
+})
+
+test('the icon gallery exposes sizes, states and distinct artwork on desktop and mobile', async (t) => {
+  const { page, goto, context } = await open(t)
+  await context.addInitScript(() => localStorage.setItem('auratune:visual-effects', 'off'))
+  await goto('/explore')
+  await page.getByRole('button', { name: 'Cài đặt hiệu ứng' }).click()
+  await page.getByRole('link', { name: 'Icon Gallery' }).click()
+  await page.getByRole('heading', { name: 'Icon Gallery' }).waitFor()
+
+  const play = page.getByRole('article', { name: 'Phát', exact: true })
+  const sizes = await play.locator('[aria-label="Kích thước"] svg').evaluateAll(nodes => nodes.map(node => node.getAttribute('width')))
+  assert.deepEqual(sizes, ['16', '20', '24', '32'])
+  assert.equal(await play.getByRole('button', { name: 'Phát bị vô hiệu hóa' }).isDisabled(), true)
+  const hover = play.locator('svg[data-icon-state="hover"]')
+  assert.notEqual(await hover.evaluate(node => getComputedStyle(node).filter), 'none')
+
+  await page.keyboard.press('Tab')
+  const sample = play.getByRole('button', { name: 'Thử Phát' })
+  await sample.focus()
+  assert.equal(await sample.evaluate(node => node.matches(':focus-visible') && getComputedStyle(node).outlineStyle === 'solid'), true)
+  await page.keyboard.press('Enter')
+  assert.equal(await sample.getAttribute('aria-pressed'), 'true')
+  assert.equal(await sample.locator('svg').getAttribute('aria-hidden'), 'true')
+
+  const art = page.locator('.aura-gallery-category-art')
+  const categories = await art.evaluateAll(nodes => nodes.map(node => ({
+    id: node.dataset.auraCategory,
+    shape: [...node.querySelectorAll('path')].slice(2, -1).map(path => path.getAttribute('d')).join(' '),
+  })))
+  assert.ok(['vpop', 'indie', 'rnb', 'lofi', 'ballad', 'chill', 'focus', 'late_night'].every(id => categories.some(category => category.id === id)))
+  assert.equal(new Set(categories.map(category => category.id)).size, categories.length)
+  assert.equal(new Set(categories.map(category => category.shape)).size, categories.length)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Thử artwork Đêm muộn' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Thử artwork Đêm muộn' }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('#page-content').evaluate(node => node.scrollWidth <= node.clientWidth + 1), true)
+})
+
+test('wrapped discovery filters keep late selections and never request results just to expand', async (t) => {
+  const { page, state, goto, route } = await open(t, { member: true, viewport: { width: 390, height: 844 } })
+  state.moodPreview = true
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await goto('/')
+  const tags = page.getByRole('group', { name: 'Danh sách nhãn tâm trạng và ngữ cảnh' })
+  const results = page.getByTestId('mood-cards-grid')
+  const expand = tags.getByRole('button', { name: 'Xem thêm', exact: true })
+  const night = tags.getByRole('button', { name: 'Đêm muộn', exact: true })
+  await results.getByText('Mưa Cuối Hạ', { exact: true }).waitFor()
+  assert.equal(await tags.locator('[data-chip-option]').count(), 3)
+  const requests = () => state.calls.filter(row => row.path === '/recommendations/mood-context').length
+  const initial = requests()
+  await expand.click()
+  await night.waitFor()
+  assert.equal(await tags.locator('[data-chip-option]').count(), 8)
+  assert.equal(requests(), initial)
+  assert.equal(await results.getByText('Mưa Cuối Hạ', { exact: true }).isVisible(), true)
+  await night.click()
+  await results.getByText('Mình Từng Là Bình Yên', { exact: true }).waitFor()
+  const afterSelect = requests()
+  await tags.getByRole('button', { name: 'Thu gọn', exact: true }).click()
+  assert.equal(await night.getAttribute('aria-pressed'), 'true')
+  assert.equal(await tags.locator('[data-chip-option]').count(), 4)
+  assert.equal(requests(), afterSelect)
+  await night.press('Home')
+  assert.equal(await tags.getByRole('button', { name: 'Chill / Thư giãn' }).evaluate(node => node === document.activeElement), true)
+  assert.equal(await night.getAttribute('aria-pressed'), 'true')
+  assert.equal(await tags.evaluate(node => node.scrollWidth <= node.clientWidth), true)
+
+  await route('/search?q=AuraTune&genre=Ballad&sort=plays')
+  const searchFilters = page.getByRole('tablist', { name: 'Loại kết quả tìm kiếm' }).locator('..')
+  await searchFilters.getByRole('button', { name: 'Xem thêm' }).click()
+  await searchFilters.getByRole('tab', { name: 'AI Lyrics' }).click()
+  await searchFilters.getByRole('button', { name: 'Thu gọn' }).click()
+  assert.equal(await searchFilters.getByRole('tab', { name: 'AI Lyrics' }).getAttribute('aria-selected'), 'true')
+  assert.equal(await searchFilters.evaluate(node => node.scrollWidth <= node.clientWidth), true)
+
+  await route('/library')
+  const libraryFilters = page.getByRole('tablist', { name: 'Lọc thư viện' }).locator('..')
+  await libraryFilters.getByRole('button', { name: 'Xem thêm' }).click()
+  await libraryFilters.getByRole('tab', { name: 'Nghệ sĩ' }).click()
+  await libraryFilters.getByRole('button', { name: 'Thu gọn' }).click()
+  assert.equal(await libraryFilters.getByRole('tab', { name: 'Nghệ sĩ' }).getAttribute('aria-selected'), 'true')
 })
 
 for (const browserType of [chromium, firefox, webkit]) {
@@ -357,10 +514,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1366, height: 768 
     await openSong.press('Enter')
     await minimize(page).waitFor()
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Thu nhỏ trình phát')
-    // Desktop Now Playing puts the navigation toggle before Minimize; on phones the focus trap wraps to Volume.
-    const desktop = viewport.width >= 1024
+    // The fullscreen dialog keeps focus on its own controls at every breakpoint.
     await page.keyboard.press('Shift+Tab')
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), desktop ? 'Ẩn thanh điều hướng' : 'Âm lượng')
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Âm lượng')
     assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#full-screen-player'))), true)
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Thu nhỏ trình phát')
@@ -385,7 +541,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1366, height: 768 
 }
 
 test('queue stays open across page interactions and song detail toggles', async (t) => {
-  const { page, goto } = await open(t)
+  const { page, goto } = await open(t, { member: true })
   await goto('/album/55')
   const queue = page.getByRole('dialog', { name: 'Danh sách chờ' })
   const toggle = page.getByRole('button', { name: 'Danh sách chờ', exact: true })
@@ -398,10 +554,17 @@ test('queue stays open across page interactions and song detail toggles', async 
   await page.getByRole('button', { name: 'Mở rộng trình phát' }).click()
   await minimize(page).waitFor()
   assert.ok(await queue.isVisible())
+  assert.equal(await fullPlayer(page).getByRole('dialog', { name: 'Danh sách chờ' }).count(), 1)
   await detailToggle.click()
   assert.equal(await queue.isVisible(), false)
   await detailToggle.click()
   assert.ok(await queue.isVisible())
+  await queue.getByRole('button', { name: 'Lưu thành playlist' }).click()
+  const save = fullPlayer(page).getByRole('dialog', { name: 'Lưu danh sách chờ thành playlist' })
+  await save.waitFor()
+  await page.keyboard.press('Escape')
+  await save.waitFor({ state: 'hidden' })
+  await queue.waitFor()
   assert.ok(await minimize(page).isVisible())
   assert.equal(page.url(), url)
   await minimize(page).click()
@@ -410,6 +573,92 @@ test('queue stays open across page interactions and song detail toggles', async 
   assert.ok(await queue.isVisible())
   await toggle.click()
   assert.equal(await queue.isVisible(), false)
+})
+
+test('fullscreen owns the viewport and keeps one playback surface while resizing, switching tracks and returning to the page', async (t) => {
+  const { page, state, goto, route } = await open(t, { viewport: { width: 1920, height: 1080 } })
+  page.setDefaultTimeout(20000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  state.popularIds = ['22', '45']
+  state.artistProfile = true
+  state.lyrics.set('22', { synced: [{ time: 0, text: 'Dòng kiểm thử đầu' }, { time: 10, text: 'Dòng kiểm thử tiếp theo' }], plain: null })
+  await page.addInitScript(() => {
+    const BrowserAudio = window.Audio
+    window.Audio = class extends BrowserAudio { constructor() { super(); this.volume = 0; window.qaAudio = this } }
+  })
+  await goto('/')
+  const home = page.locator('#page-content')
+  const trending = home.locator('section').filter({ has: page.getByRole('heading', { name: 'Đang được yêu thích', exact: true }) })
+  const homeSong = trending.getByRole('button', { name: 'Mưa Cuối Hạ', exact: true })
+  await homeSong.scrollIntoViewIfNeeded()
+  await homeSong.focus()
+  const originalScrollTop = await home.evaluate(node => node.scrollTop)
+  await homeSong.press('Enter')
+  const player = fullPlayer(page)
+  await player.getByRole('heading', { name: 'Mưa Cuối Hạ' }).waitFor()
+  await player.locator('[data-lyric-line][aria-current="true"]').waitFor()
+  const previous = () => player.getByRole('button', { name: 'Bài trước', exact: true })
+  await player.getByRole('button', { name: 'Bài tiếp theo', exact: true }).click()
+  await player.getByRole('heading', { name: 'Mình Từng Là Bình Yên' }).waitFor()
+  await previous().click()
+  await player.getByRole('heading', { name: 'Mưa Cuối Hạ' }).waitFor()
+  await player.getByRole('button', { name: 'Phát ngẫu nhiên', exact: true }).click()
+  assert.equal(await player.getByRole('button', { name: 'Phát ngẫu nhiên', exact: true }).getAttribute('aria-pressed'), 'true')
+  await player.getByRole('button', { name: 'Bật lặp lại' }).click()
+  await player.getByRole('button', { name: 'Lặp lại danh sách' }).click()
+  assert.equal(await player.getByRole('button', { name: 'Lặp lại một bài' }).getAttribute('aria-pressed'), 'true')
+  await player.getByRole('tab', { name: 'Bình luận' }).click()
+  assert.equal(await player.locator('[data-lyric-line]').count(), 0)
+  await player.getByRole('tab', { name: 'Lời bài hát' }).click()
+  await player.locator('[data-lyric-line][aria-current="true"]').waitFor()
+
+  const verifyViewport = async () => {
+    const geometry = await player.evaluate(dialog => {
+      const rect = dialog.getBoundingClientRect()
+      const lyrics = dialog.querySelector('#now-playing-panel').getBoundingClientRect()
+      const controls = dialog.querySelector('.now-playing-controls').getBoundingClientRect()
+      const edgePoints = [[1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2]]
+      return {
+        modal: dialog.parentElement === document.body && dialog.matches(':modal'),
+        coversViewport: rect.left === 0 && rect.top === 0 && rect.width === innerWidth && rect.height === innerHeight,
+        opaque: getComputedStyle(dialog).backgroundColor === 'rgb(14, 10, 27)',
+        hitsPlayer: edgePoints.every(([x, y]) => dialog.contains(document.elementFromPoint(x, y))),
+        separated: lyrics.bottom <= controls.top,
+        controlsFit: controls.bottom <= innerHeight && controls.right <= innerWidth,
+      }
+    })
+    assert.deepEqual(geometry, { modal: true, coversViewport: true, opaque: true, hitsPlayer: true, separated: true, controlsFit: true })
+    assert.equal(await page.locator('.aura-topbar:visible').count(), 0)
+    assert.equal(await page.locator('.app-sidebar').isVisible(), false)
+    assert.equal(await page.locator('.aura-player-bar:visible').count(), 0)
+  }
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await verifyViewport()
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await player.getByRole('button', { name: 'Tạm dừng', exact: true }).click()
+  assert.equal(await page.evaluate(() => window.qaAudio.paused), true)
+  await player.getByRole('button', { name: 'Phát', exact: true }).click()
+  await page.waitForFunction(() => !window.qaAudio.paused && window.qaAudio.currentTime > 0.2)
+  const beforeClose = await page.evaluate(() => {
+    window.fullscreenAudio = window.qaAudio
+    return window.qaAudio.currentTime
+  })
+  const beforeWheel = await home.evaluate(node => node.scrollTop)
+  await page.mouse.move(2, 2)
+  await page.mouse.wheel(0, 160)
+  assert.equal(await home.evaluate(node => node.scrollTop), beforeWheel)
+  await minimize(page).click()
+  await page.waitForFunction(top => document.getElementById('page-content').scrollTop === top, originalScrollTop)
+  await page.waitForFunction(time => window.qaAudio === window.fullscreenAudio && !window.qaAudio.paused && window.qaAudio.currentTime >= time, beforeClose)
+  assert.equal(await page.locator('.aura-player-bar:visible').count(), 1)
+
+  await route('/artist/7')
+  await page.getByRole('heading', { name: primary.name, exact: true }).waitFor()
+  await titleButton(page, 'Soundtrack Fixture').click()
+  await player.getByRole('heading', { name: 'Soundtrack Fixture' }).waitFor()
+  await verifyViewport()
 })
 
 test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay', async (t) => {

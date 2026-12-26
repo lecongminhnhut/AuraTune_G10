@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { usableAvatarUrl, userInitial } from '../../utils/profile.js'
 
 /**
- * Stateless avatar: the profile image, or the name's initial when there is no
- * usable image or it failed to load.
+ * Stateless avatar with an optional fallback for the account menu.
  */
-export function AvatarView({ name, avatarUrl, failed = false, onError, className = '', fallbackClassName = '', imageClassName = '' }) {
+export function AvatarView({ name, avatarUrl, failed = false, onError, className = '', fallbackClassName = '', imageClassName = '', fallback }) {
   const src = usableAvatarUrl(avatarUrl)
   if (src && !failed) {
     return (
@@ -23,7 +22,7 @@ export function AvatarView({ name, avatarUrl, failed = false, onError, className
   }
   return (
     <span aria-hidden="true" className={`${className} ${fallbackClassName} grid place-items-center font-bold`.trim()}>
-      {userInitial(name)}
+      {fallback ?? userInitial(name)}
     </span>
   )
 }

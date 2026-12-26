@@ -1,5 +1,5 @@
 import { memo, useRef } from 'react'
-import { ChevronLeft, ChevronRight, Play } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Play } from '../icons/index.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 
 export function otherAlbumSongs(track, tracks) {
@@ -40,7 +40,7 @@ function AlbumSongs({ track, tracks, onSelect }) {
               className="group/card block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
               <div className="relative overflow-hidden rounded-lg shadow-lg" aria-hidden="true">
                 <TrackCover track={song} className="aspect-square w-full transition-transform duration-300 group-hover/card:scale-105" />
-                <span className="absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-white text-slate-900 shadow-lg transition md:translate-y-2 md:opacity-0 md:group-hover/card:translate-y-0 md:group-hover/card:opacity-100 md:group-focus-visible/card:translate-y-0 md:group-focus-visible/card:opacity-100">
+                <span className="aura-play-button absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full transition md:translate-y-2 md:opacity-0 md:group-hover/card:translate-y-0 md:group-hover/card:opacity-100 md:group-focus-visible/card:translate-y-0 md:group-focus-visible/card:opacity-100">
                   <Play size={18} fill="currentColor" />
                 </span>
               </div>

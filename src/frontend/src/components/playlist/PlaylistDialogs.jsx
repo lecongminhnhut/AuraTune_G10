@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Check, Heart, Plus } from 'lucide-react'
+import { Check, Heart, Plus } from '../icons/index.jsx'
 import CoverArt from './CoverArt.jsx'
 import PlaylistArtwork from './PlaylistArtwork.jsx'
 import { Modal, inputClass, primaryButton, secondaryButton } from '../common/ui.jsx'

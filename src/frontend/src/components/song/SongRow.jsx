@@ -1,5 +1,5 @@
 import { isCardTrackCurrent, playCardTrackInBar, stopCardClick } from '../../utils/cardPlayback.js'
-import { GripVertical } from 'lucide-react'
+import { GripVertical } from '../icons/index.jsx'
 import Icon from '../common/Icon.jsx'
 import TrackCover from './TrackCover.jsx'
 import TrackMenu from './TrackMenu.jsx'

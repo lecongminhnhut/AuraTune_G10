@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Loader2, Plus } from 'lucide-react'
+import { Loader2, Plus } from '../../components/icons/index.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import ArtistCredits from '../../components/song/ArtistCredits.jsx'
 import { toCatalogTrack, useStore } from '../../context/AppStore.jsx'

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Disc3, ListEnd, ListPlus, ListStart, MoreHorizontal, Share2, Trash2, UserRound } from 'lucide-react'
+import { Disc3, ListEnd, ListPlus, ListStart, MoreHorizontal, Share2, Trash2, UserRound } from '../icons/index.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { navigate } from '../../utils/navigation.jsx'

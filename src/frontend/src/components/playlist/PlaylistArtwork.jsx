@@ -11,6 +11,7 @@ export default function PlaylistArtwork({ playlist, tracks, className = '', show
       variant={playlist.cover ?? playlist.cover_key}
       coverArt={firstArtworkUrl(playlist.coverUrl, playlist.cover_url, playlist.image_url)}
       companionCovers={playlistArtworkSources(playlist, tracks)}
+      artCategory={playlist.artCategory}
       className={className}
       showLabel={showLabel}
       loading={loading}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { AlertTriangle, Loader2, RefreshCw, Sparkles } from 'lucide-react'
+import { AlertTriangle, Loader2, RefreshCw, Sparkles } from '../../components/icons/index.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import { LoginRequired, PageHeader, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'

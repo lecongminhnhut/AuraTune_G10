@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CornerDownRight, Loader2, RotateCw, Send, Trash2, X } from 'lucide-react'
+import { CornerDownRight, Loader2, RotateCw, Send, Trash2, X } from '../icons/index.jsx'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { MAX_COMMENT_LENGTH } from '../../services/commentApi.js'
 import { formatRelativeTime } from '../../utils/relativeTime.js'

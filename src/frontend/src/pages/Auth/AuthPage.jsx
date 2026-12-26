@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from '../../components/icons/index.jsx'
 import Icon from '../../components/common/Icon.jsx'
 import Logo from '../../components/common/Logo.jsx'
 import { EMAIL_PATTERN, isStrongPassword, useStore } from '../../context/AppStore.jsx'
@@ -349,7 +349,7 @@ export default function AuthPage({ mode }) {
             {errors.password && <span id="password-error" className="mt-1.5 block text-[11px] font-normal text-rose-300">{errors.password}</span>}
             {isRegister && (
               <span id="password-rules" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-normal">
-                {passwordChecks(form.password).map((check) => <span key={check.label} className={check.ok ? 'text-emerald-300' : 'text-zinc-500'}>{check.ok ? '✓' : '•'} {check.label}</span>)}
+                {passwordChecks(form.password).map((check) => <span key={check.label} className={check.ok ? 'text-emerald-300' : 'text-zinc-500'}>{check.ok ? <Icon name="check" size={13} /> : '•'} {check.label}</span>)}
               </span>
             )}
           </label>

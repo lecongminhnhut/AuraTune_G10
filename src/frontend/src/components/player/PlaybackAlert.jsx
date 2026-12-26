@@ -1,4 +1,4 @@
-import { RotateCcw, SkipForward, TriangleAlert } from 'lucide-react'
+import { RotateCcw, SkipForward, TriangleAlert } from '../icons/index.jsx'
 
 // 041-FR-009: báo lỗi luồng phát và cho người nghe thử lại hoặc chuyển bài.
 export default function PlaybackAlert({ message, onRetry, onSkip, compact = false }) {
