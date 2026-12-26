@@ -72,9 +72,9 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 
 | Feature ID | Feature Name | Related FR IDs | Spec Path |
 |---|---|---|---|
-| **101** | Listening History Analysis | `101-FR-001` to `101-FR-014` | [`specs/100-ai-recommendations/101-listening-history-analysis/spec.md`](file:///F:/CSC_HCMUS/Chuy%C3%AAn%20ng%C3%A0nh/NM%20SE/AuraTune/specs/100-ai-recommendations/101-listening-history-analysis/spec.md) |
-| **102** | Personalized Recommendations | `102-FR-001` to `102-FR-015` | [`specs/100-ai-recommendations/102-personalized-recommendations/spec.md`](file:///F:/CSC_HCMUS/Chuy%C3%AAn%20ng%C3%A0nh/NM%20SE/AuraTune/specs/100-ai-recommendations/102-personalized-recommendations/spec.md) |
-| **103** | Mood and Context Recommendations | `103-FR-001` to `103-FR-015` | [`specs/100-ai-recommendations/103-mood-and-context-recommendations/spec.md`](file:///F:/CSC_HCMUS/Chuy%C3%AAn%20ng%C3%A0nh/NM%20SE/AuraTune/specs/100-ai-recommendations/103-mood-and-context-recommendations/spec.md) |
+| **101** | Listening History Analysis | `101-FR-001` to `101-FR-014` | [`specs/100-ai-recommendations/101-listening-history-analysis/spec.md`](../../../../specs/100-ai-recommendations/101-listening-history-analysis/spec.md) |
+| **102** | Personalized Recommendations | `102-FR-001` to `102-FR-015` | [`specs/100-ai-recommendations/102-personalized-recommendations/spec.md`](../../../../specs/100-ai-recommendations/102-personalized-recommendations/spec.md) |
+| **103** | Mood and Context Recommendations | `103-FR-001` to `103-FR-015` | [`specs/100-ai-recommendations/103-mood-and-context-recommendations/spec.md`](../../../../specs/100-ai-recommendations/103-mood-and-context-recommendations/spec.md) |
 
 ---
 
