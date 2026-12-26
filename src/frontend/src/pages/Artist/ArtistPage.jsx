@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Disc3, ListMusic, Loader2, Music2, Play, Share2 } from 'lucide-react'
+import { ChevronDown, Disc3, ListMusic, Loader2, Music2, Play, Share2 } from '../../components/icons/index.jsx'
 import { EmptyState, ErrorState, NotFound, SectionHeading } from '../../components/common/ui.jsx'
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import FollowButton from '../../components/artist/FollowButton.jsx'
 import { useArtistProfile } from '../../hooks/useArtistProfile.js'
@@ -14,6 +15,7 @@ import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import { MAX_QUEUE_ITEMS } from '../../utils/queue.js'
 import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
+import SceneBanner from '../../components/visuals/SceneBanner.jsx'
 
 const numberFormat = new Intl.NumberFormat('vi-VN')
 export const formatCount = (value) => numberFormat.format(value)
@@ -59,28 +61,30 @@ function Biography({ text }) {
 }
 
 // Pure public presentation is also exercised independently of auth/player state.
-export function ArtistIdentity({ artist, onCopy, followControl = null, playControl = null, followerCount = null, children = null }) {
+export function ArtistIdentity({ artist, onCopy, followControl = null, playControl = null, followerCount = null, totalPlays = null, children = null }) {
   const image = safeImage(artist.imageUrl)
   const profileCount = typeof artist.followerCount === 'string' && /^\d+$/.test(artist.followerCount)
     ? BigInt(artist.followerCount) : null
   const displayCount = Number.isSafeInteger(followerCount) && followerCount >= 0 ? followerCount : profileCount
   return (
     <div className="pb-12">
-      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-8 sm:px-8 sm:pb-9 sm:pt-10">
+      <SceneBanner artwork={image} className="px-5 pb-7 pt-8 sm:px-8 sm:pb-9 sm:pt-10">
         {image && <img src={image} alt="" aria-hidden="true" referrerPolicy="no-referrer" className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover opacity-30 blur-2xl" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-violet-900/60 via-[#111113]/70 to-[#111113]" />
-        <div className="pointer-events-none absolute -right-20 -top-24 -z-10 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[100px]" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#121223]/15 via-[#111113]/50 to-[#111113]/80" />
         <div className="relative flex items-end gap-4 sm:gap-7">
-          <div data-aura-tilt="portrait" className="aura-portrait h-24 w-24 shrink-0 overflow-hidden rounded-full sm:h-40 sm:w-40 lg:h-44 lg:w-44">
+          <div data-aura-tilt="portrait" data-cinematic-cover data-cover-light className="aura-portrait h-24 w-24 shrink-0 overflow-hidden rounded-full sm:h-40 sm:w-40 lg:h-44 lg:w-44">
             <ArtistImage key={`${artist.id}/${artist.imageUrl}`} name={artist.name} imageUrl={artist.imageUrl} />
           </div>
           <div className="min-w-0 max-w-full pb-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-violet-200">Nghệ sĩ</p>
-            <h1 className="mt-2 break-words text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">{artist.name}</h1>
-            {displayCount !== null && <p className="mt-3 text-sm text-zinc-300"><span className="font-semibold text-white">{formatCount(displayCount)}</span> người theo dõi</p>}
+            <h1 data-cinematic-title className="mt-2 break-words text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">{artist.name}</h1>
+            {(displayCount !== null || totalPlays !== null) && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300">
+              {displayCount !== null && <p><span className="font-semibold text-white">{formatCount(displayCount)}</span> người theo dõi</p>}
+              {totalPlays !== null && <p><span className="font-semibold text-white">{formatCount(totalPlays)}</span> lượt nghe</p>}
+            </div>}
           </div>
         </div>
-      </section>
+      </SceneBanner>
       <section className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center justify-center gap-3 pb-2 sm:justify-start">
           {playControl}
@@ -106,7 +110,7 @@ export const FOLLOWING_CHANGED_EVENT = 'auratune-following-changed'
 
 // Loads the public follower count now and again after every follow change, keeping the
 // last known value while reloading and ignoring responses that arrive out of order.
-export function watchFollowerCount({ artistId, onCount, target, load = loadArtistStats }) {
+export function watchFollowerCount({ artistId, onCount, onPlays, target, load = loadArtistStats }) {
   let controller = null
   let stopped = false
   const refresh = () => {
@@ -114,7 +118,11 @@ export function watchFollowerCount({ artistId, onCount, target, load = loadArtis
     const current = new AbortController()
     controller = current
     load(artistId, { signal: current.signal })
-      .then((stats) => { if (!stopped && controller === current) onCount(stats.followerCount) })
+      .then((stats) => {
+        if (stopped || controller !== current) return
+        onCount(stats.followerCount)
+        onPlays?.(stats.totalPlays ?? null)
+      })
       .catch(() => {})
   }
   refresh()
@@ -211,6 +219,7 @@ export function PopularSongs({ state, onPlay, title = 'Phổ biến', pendingId 
 }
 
 const releaseKind = (album) => album.trackCount === 1 ? 'single' : 'album'
+const releaseFilters = [{ id: 'all', label: 'Tất cả' }, { id: 'album', label: 'Album' }, { id: 'single', label: 'Đĩa đơn' }]
 
 export function Discography({ state }) {
   const [filter, setFilter] = useState('all')
@@ -225,8 +234,8 @@ export function Discography({ state }) {
       {state.status === 'ready' && (items.length === 0
         ? <div className="mt-4"><EmptyState compact icon={Disc3} title="Chưa có album hoặc đĩa đơn" description="Nghệ sĩ chưa phát hành album công khai." /></div>
         : <>
-          {kinds.size > 1 && <div className="mt-4 flex gap-2" role="group" aria-label="Lọc loại phát hành">{[['all', 'Tất cả'], ['album', 'Album'], ['single', 'Đĩa đơn']].map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${filter === key ? 'bg-white text-zinc-950' : 'bg-white/[0.08] text-zinc-200 hover:bg-white/[0.14]'}`}>{label}</button>)}</div>}
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {kinds.size > 1 && <ExpandableChipList className="mt-4" label="Lọc loại phát hành" items={releaseFilters} selected={filter} onSelect={setFilter} />}
+          <div data-cinematic-stagger className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {visible.map((album) => <AlbumCard key={album.id} album={{ id: album.id, title: album.title, coverArt: album.coverUrl ?? null, releaseDate: album.releaseYear ? String(album.releaseYear) : undefined }} artistName={releaseKind(album) === 'single' ? 'Đĩa đơn' : 'Album'} showCoverLabel={false} />)}
           </div>
         </>)}
@@ -243,10 +252,12 @@ export function FeaturedPlaylists({ state }) {
       <SectionHeading title="Có mặt trong playlist" />
       {state.status === 'loading' && <p role="status" className="mt-4 text-sm text-zinc-400">Đang tải playlist…</p>}
       {state.status === 'error' && <SectionError label="playlist" onRetry={state.retry} />}
-      {state.status === 'ready' && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      {state.status === 'ready' && <div data-cinematic-stagger className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {state.items.map((playlist, index) => (
-          <Link key={playlist.id} to={'/playlist/' + encodeURIComponent(playlist.id)} className="group min-w-0 rounded-xl bg-white/[0.035] p-3 transition hover:bg-white/[0.085] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
-            <PlaylistArtwork playlist={{ ...playlist, cover: playlistVariants[index % playlistVariants.length] }} className="aspect-square w-full rounded-lg" />
+          <Link key={playlist.id} to={'/playlist/' + encodeURIComponent(playlist.id)} data-aura-tilt="card" data-cinematic-card className="aura-card group min-w-0 rounded-xl p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+            <div data-cinematic-art className="artwork-card-frame aspect-square rounded-lg">
+              <PlaylistArtwork playlist={{ ...playlist, cover: playlistVariants[index % playlistVariants.length] }} className="h-full w-full rounded-lg" />
+            </div>
             <p className="mt-3 flex items-center gap-1.5 truncate text-sm font-semibold text-white group-hover:underline"><ListMusic size={14} className="shrink-0 text-zinc-400" aria-hidden="true" />{playlist.title}</p>
           </Link>
         ))}
@@ -276,6 +287,7 @@ export default function ArtistPage({ artistId }) {
   const [loadingId, setLoadingId] = useState(null)
   const pendingRef = useRef(null)
   const [followerCount, setFollowerCount] = useState(null)
+  const [totalPlays, setTotalPlays] = useState(null)
   const ready = status === 'ready'
   // Sections wait for the public profile so an unknown artist never fans out requests.
   const sectionId = ready ? artistId : null
@@ -285,8 +297,9 @@ export default function ArtistPage({ artistId }) {
 
   useEffect(() => {
     setFollowerCount(null)
+    setTotalPlays(null)
     if (!ready) return undefined
-    return watchFollowerCount({ artistId, onCount: setFollowerCount, target: globalThis })
+    return watchFollowerCount({ artistId, onCount: setFollowerCount, onPlays: setTotalPlays, target: globalThis })
   }, [artistId, ready])
 
   const unavailable = useCallback(() => store.toast('Bài hát này hiện không khả dụng.', 'error'), [store.toast])
@@ -361,12 +374,12 @@ export default function ArtistPage({ artistId }) {
   if (status === 'not-found') return <NotFound title="Không tìm thấy nghệ sĩ" description="Nghệ sĩ bạn tìm không có trên AuraTune." />
   const canPlay = songs.status === 'ready' && playableSongs.length > 0
   const playControl = (
-    <button type="button" onClick={playAll} disabled={!canPlay || loadingId !== null} aria-label={`Phát nhạc của ${artist.name}`} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100">
+    <button type="button" onClick={playAll} disabled={!canPlay || loadingId !== null} aria-label={`Phát nhạc của ${artist.name}`} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100">
       {loadingId === 'all' ? <Loader2 size={22} className="animate-spin" aria-hidden="true" /> : <Play size={24} className="ml-0.5 fill-current" aria-hidden="true" />}
     </button>
   )
   return (
-    <ArtistIdentity artist={artist} onCopy={copy} followerCount={followerCount} playControl={playControl} followControl={<FollowButton artistId={artist.id} onUnavailable={retry} />}>
+    <ArtistIdentity artist={artist} onCopy={copy} followerCount={followerCount} totalPlays={totalPlays} playControl={playControl} followControl={<FollowButton artistId={artist.id} onUnavailable={retry} />}>
       <PopularSongs state={songs} title="Bài hát nổi bật" onPlay={playSong} pendingId={loadingId} currentId={player.track?.id ?? null} />
       <Discography state={albums} />
       <FeaturedPlaylists state={playlists} />
