@@ -170,11 +170,13 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flow – EF-01 (Album Has Nothing Playable)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Message shown when an album card is played but no track is available.*
 
 ### Alternative Flow – AF-04 (Album Longer Than the Queue Limit)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Notice that only the first 50 tracks were added to the queue. The current prototype does not limit the queue.*
 

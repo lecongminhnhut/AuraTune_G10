@@ -162,6 +162,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flows – AF-01 (Select a Line) and AF-03 (Plain Lyrics)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Selectable timed lines and a scrollable plain-lyrics view. The current prototype shows three timed lines and does not support selecting a line.*
 

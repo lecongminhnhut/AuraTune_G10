@@ -13,12 +13,13 @@ const publicRepository = "https://github.com/lecongminhnhut/AuraTune_G10";
 const model = path.join(requirements, "use-case-model.md");
 const useCases = path.join(requirements, "use-cases");
 const { values, positionals } = parseArgs({
-  options: { groups: { type: "string" }, check: { type: "boolean" }, "chromium-executable": { type: "string" } },
+  options: { supplement: { type: "boolean" }, groups: { type: "string" }, check: { type: "boolean" }, "chromium-executable": { type: "string" } },
   allowPositionals: true,
 });
 if (positionals.length > 1) throw new Error("Expected at most one published commit SHA.");
-const targeted = values.groups !== undefined;
-const groupIds = targeted ? values.groups.split(",").map(id => id.trim()) : ["100", "120"];
+if (values.supplement && values.groups !== undefined) throw new Error("Use either --groups or --supplement.");
+const targeted = values.groups !== undefined || values.supplement;
+const groupIds = values.supplement ? [] : targeted ? values.groups.split(",").map(id => id.trim()) : ["100", "120"];
 if (groupIds.some(id => !/^\d{3}$/.test(id)) || new Set(groupIds).size !== groupIds.length) {
   throw new Error("Use distinct three-digit group IDs, e.g. --groups=090,110");
 }
@@ -41,12 +42,48 @@ const markdown = new MarkdownIt();
 const validateLink = markdown.validateLink;
 // Let the export report file URLs as errors instead of printing their Markdown syntax.
 markdown.validateLink = href => /^file:/i.test(href) || validateLink(href);
+// Raw HTML stays disabled. Keep only the <br> line breaks that GitHub shows in table cells.
+markdown.inline.ruler.push("line_break_tag", (state, silent) => {
+  const tag = /^<br\s*\/?>/i.exec(state.src.slice(state.pos));
+  if (!tag) return false;
+  if (!silent) state.push("hardbreak", "br", 0);
+  state.pos += tag[0].length;
+  return true;
+});
+// GitHub renders $...$ as maths. These documents only need comparisons, "×" and \text{file-name}.
+const symbols = { ge: "≥", le: "≤", times: "×" };
+markdown.inline.ruler.push("maths", (state, silent) => {
+  const found = /^(\$\$?)(?! )([^$\n]+?)(?<! )\1(?!\d)/.exec(state.src.slice(state.pos));
+  if (!found) return false;
+  if (!silent) {
+    const name = /^\\text\{([^{}]*)\}$/.exec(found[2])?.[1];
+    const token = state.push(name ? "code_inline" : "text", name ? "code" : "", 0);
+    token.content = name ?? found[2].replace(/\\([a-z]+)/gi, (command, word) => {
+      if (!symbols[word]) throw new Error(`Write ${command} as plain text; the PDF export does not know it`);
+      return symbols[word];
+    }).replace(/^([<>])(?=\d)/, "$1 ").replaceAll(" ", "\u00a0");
+  }
+  state.pos += found[0].length;
+  return true;
+});
+// Some sources start with a byte order mark, which would print the title as "# Title". Others put
+// the first sentence directly under the attribution line; print it as its own paragraph.
+function parse(text, env = {}) {
+  let fenced = false;
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  return markdown.parse(lines.flatMap((line, index) => {
+    if (/^\s*(?:```|~~~)/.test(line)) fenced = !fenced;
+    return !fenced && line.startsWith("Performed by:") && lines[index + 1]?.trim() ? [line, ""] : [line];
+  }).join("\n"), env);
+}
 const renderFence = markdown.renderer.rules.fence;
 const isMermaid = token => token.type === "fence" && /^mermaid(?:\s|$)/.test(token.info.trim());
 markdown.renderer.rules.fence = (tokens, index, ...args) => {
   const token = tokens[index];
   return isMermaid(token)
-    ? `<figure class="diagram">${markdown.utils.escapeHtml(token.content)}</figure>`
+    // The page has no icon font for codes such as "fa:fa-user", and Mermaid drops <<include>> as a tag.
+    ? `<figure class="diagram">${markdown.utils.escapeHtml(token.content
+        .replace(/\bfa[bklrs]?:fa-[\w-]+\s*/g, "").replace(/<<(\w+)>>/g, "«$1»"))}</figure>`
     : renderFence(tokens, index, ...args);
 };
 
@@ -116,7 +153,7 @@ function pdfLink(file, href, ids) {
   if (fragment && type === "blob" && path.extname(relative) === ".md") {
     if (!publishedHeadings.has(relative)) {
       const content = git("show", `${revision}:${relative}`);
-      publishedHeadings.set(relative, headingIds(markdown.parse(content, {})));
+      publishedHeadings.set(relative, headingIds(parse(content)));
     }
     if (!publishedHeadings.get(relative).has(fragment)) {
       throw new Error(`Missing heading in the published target: ${href}`);
@@ -165,7 +202,7 @@ function checkModelIds(tokens) {
 
 function prepare(file) {
   const env = {};
-  const tokens = markdown.parse(readFileSync(file, "utf8"), env);
+  const tokens = parse(readFileSync(file, "utf8"), env);
   const ids = headingIds(tokens);
   if (file === model) checkModelIds(tokens);
   let images = 0;
@@ -211,27 +248,66 @@ async function render(page, { html, diagrams, images }) {
         flowchart: { nodeSpacing: 32, rankSpacing: 36 },
       });
       for (const [index, figure] of figures.entries()) {
-        const { svg } = await window.mermaid.render(`mermaid-${index + 1}`, figure.textContent);
-        figure.innerHTML = svg;
-        const diagram = figure.querySelector("svg");
-        const { width, height } = diagram.viewBox.baseVal;
-        if (!width || !height) throw new Error(`Mermaid diagram ${index + 1} is empty`);
-        diagram.style.width = `${Math.min(width, 800 * width / height)}px`;
+        const source = figure.textContent;
+        const draw = async (text, id) => {
+          figure.innerHTML = (await window.mermaid.render(id, text)).svg;
+          const diagram = figure.querySelector("svg");
+          const { width, height } = diagram.viewBox.baseVal;
+          if (!width || !height) throw new Error(`Mermaid diagram ${index + 1} is empty`);
+          diagram.style.width = `${Math.min(width, 800 * width / height)}px`;
+          return Math.min(1, figure.clientWidth / width, 800 / height);
+        };
+        const scale = await draw(source, `mermaid-${index + 1}`);
+        // A very wide diagram prints too small to read. Use the top-to-bottom layout if it is larger.
+        const turned = source.replace(/^(\s*(?:flowchart|graph)\s+)LR\b/m, "$1TB");
+        if (scale < 0.5 && turned !== source && await draw(turned, `mermaid-${index + 1}-turned`) <= scale) {
+          await draw(source, `mermaid-${index + 1}-kept`);
+        }
       }
     });
   }
   await page.evaluate(async expected => {
+    // Keep IDs such as UC-060-001 and 061-FR-004 on one line.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) {
+      if (!walker.currentNode.parentElement.closest("pre, figure")) texts.push(walker.currentNode);
+    }
+    for (const text of texts) {
+      const parts = text.data.split(/\b((?:[A-Z]{1,3}|\d{3})(?:-[A-Z0-9]+[a-z]?)+)\b/);
+      if (parts.length > 1) text.replaceWith(...parts.map((part, index) => {
+        const id = document.createElement("span");
+        id.className = "id";
+        id.textContent = part;
+        return index % 2 ? id : part;
+      }));
+    }
+    // Chromium shrinks the whole document when a table is wider than the page.
+    const overflows = table => table.offsetWidth > table.parentElement.clientWidth ||
+      Array.from(table.querySelectorAll("th, td")).some(cell => cell.scrollWidth > cell.clientWidth + 1);
     for (const table of document.querySelectorAll("table")) {
       const headers = table.tHead?.rows[0]?.cells;
       if (headers?.length === 5 && headers[0].textContent === "UC ID" &&
           headers[4].textContent === "Specification") {
         table.classList.add("use-case-catalog");
+        // Long link texts need more room than the fixed catalog columns.
+        if (overflows(table)) table.classList.remove("use-case-catalog");
+      }
+      for (const fit of ["compact", "wrap", "break"]) {
+        if (overflows(table)) table.classList.add(fit);
       }
     }
     if (document.images.length !== expected) throw new Error("Missing images in rendered document");
     await Promise.all(Array.from(document.images, image => image.decode()));
     await document.fonts.ready;
+    const { scrollWidth, clientWidth } = document.documentElement;
+    if (scrollWidth > clientWidth) {
+      const wide = Array.from(document.body.children).find(block => block.scrollWidth > clientWidth);
+      throw new Error(`Content is ${scrollWidth - clientWidth}px wider than the page: ${wide?.textContent.trim().slice(0, 80)}`);
+    }
   }, images);
+  const squeezed = await page.locator("table.break").count();
+  if (squeezed) console.warn(`  ${squeezed} table(s) had to break words to fit the page`);
   return page.pdf({
     preferCSSPageSize: true,
     printBackground: true,
@@ -246,9 +322,15 @@ async function render(page, { html, diagrams, images }) {
 // Group-only exports preserve the model and all other generated PDFs, while still
 // checking the model catalog against the current use-case files.
 if (targeted) checkModelIds(markdown.parse(readFileSync(model, "utf8"), {}));
-const sources = [...(targeted ? [] : [model]), ...groups.flatMap(group => {
+const sources = values.supplement ? [
+  "docs/Changes.md",
+  "docs/weekly-reports/Weekly_Report.md",
+  "docs/requirements/use-cases/README.md",
+  "specs/030-search/031-metadata-search/spec.md",
+  "specs/030-search/031-metadata-search/contracts/search-api.md",
+].map(name => path.resolve(repository, name)) : [...(targeted ? [] : [model]), ...groups.flatMap(group => {
   const directory = path.join(useCases, group);
-  return readdirSync(directory).filter(name => name.endsWith(".md")).sort()
+  return readdirSync(directory, { recursive: Boolean(targeted) }).filter(name => name.endsWith(".md")).sort()
     .map(name => path.join(directory, name));
 })];
 const publicRef = await fetch(`https://raw.githubusercontent.com/lecongminhnhut/AuraTune_G10/${revision}/README.md`, {
@@ -276,7 +358,8 @@ const browser = await chromium.launch(values["chromium-executable"]
   : {});
 const exports = [];
 try {
-  const page = await browser.newPage({ offline: true });
+  const page = await browser.newPage({ offline: true, viewport: { width: 680, height: 960 } });
+  await page.emulateMedia({ media: "print" });
   for (const source of sources) {
     const filename = path.relative(repository, source);
     try {

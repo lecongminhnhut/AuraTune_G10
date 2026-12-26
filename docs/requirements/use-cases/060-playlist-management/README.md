@@ -146,11 +146,11 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 | UC-060-003 | ../../../../specs/060-playlist-management/061-playlist-crud/ui/03-playlist-details.png | N/A | Implemented UI |
 | UC-060-004 | ../../../../specs/060-playlist-management/061-playlist-crud/ui/04-edit-playlist.png | N/A | Implemented UI |
 | UC-060-005 | ../../../../specs/060-playlist-management/061-playlist-crud/ui/05-delete-playlist.png | N/A | Implemented UI |
-| UC-060-006 | N/A | N/A | Bookmarking UI prototype not present in the feature assets. |
+| UC-060-006 | [Save and library](./UC-060-006-bookmark-public-playlist.md) | N/A | Prototype, steps 1 and 3–5. Read-only bookmark. |
 | UC-060-007 | ../../../../specs/060-playlist-management/062-playlist-song-management/ui/02-add-songs.png | N/A | Implemented UI |
 | UC-060-008 | ../../../../specs/060-playlist-management/062-playlist-song-management/ui/03-remove-song.png | N/A | Implemented UI |
 | UC-060-009 | ../../../../specs/060-playlist-management/062-playlist-song-management/ui/01-playlist-tracklist.png | N/A | Tracklist UI; a distinct reordered state is not present. |
-| UC-060-010 | N/A | N/A | Like toggle prototype not present in the feature assets. |
+| UC-060-010 | [Like](./UC-060-010-toggle-like-song.md) | AF-01, unlike | Prototype, same track before and after both actions. |
 | UC-060-011 | ../../../../specs/060-playlist-management/065-collaborative-playlists/ui/01-collaborative-playlist-entry.png | N/A | Implemented UI |
 | UC-060-012 | ../../../../specs/060-playlist-management/065-collaborative-playlists/ui/02-invite-collaborators.png | N/A | Implemented UI |
 | UC-060-013 | ../../../../specs/060-playlist-management/065-collaborative-playlists/ui/04-collaborative-members.png | N/A | Implemented UI |

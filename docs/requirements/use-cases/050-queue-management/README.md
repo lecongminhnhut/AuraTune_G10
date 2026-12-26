@@ -22,10 +22,12 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### 5.2.1 Purpose and Objectives
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 Functional Group 050 lets guests and listeners shape a listening session without interrupting the track that is playing. The queue is kept on the client in local browser storage, survives a page reload, and holds at most 50 tracks.
 
 ### 5.2.2 In-Scope Capabilities
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 The verified capabilities within Group 050 comprise four subfeatures:
 
 1. **View Queue (Feature 051)**:
@@ -120,10 +122,10 @@ flowchart LR
     Listener --> UC050_7
 
     %% Relationships
-    UC050_4 -.->|"<<extend>>"| UC050_1
-    UC050_5 -.->|"<<extend>>"| UC050_1
-    UC050_6 -.->|"<<extend>>"| UC050_1
-    UC050_7 -.->|"<<extend>>"| UC050_1
+    UC050_4 -.->|"«extend»"| UC050_1
+    UC050_5 -.->|"«extend»"| UC050_1
+    UC050_6 -.->|"«extend»"| UC050_1
+    UC050_7 -.->|"«extend»"| UC050_1
     UC050_7 -.->|"Creates playlist"| Playlist
     UC050_1 -.->|"Plays in queue order"| Player
 

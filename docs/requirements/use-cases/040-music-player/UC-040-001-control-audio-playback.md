@@ -208,6 +208,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flows – EF-01 to EF-04
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Unavailable track message, stream error with retry and skip, paused state after a blocked autoplay, and a buffering indicator. The prototype simulates audio, so these states cannot occur yet.*
 

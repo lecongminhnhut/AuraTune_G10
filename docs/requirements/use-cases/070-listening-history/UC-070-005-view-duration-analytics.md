@@ -113,10 +113,16 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 ## 12. Prototype and Screenshots
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
-![Duration Analytics](../../../../specs/070-listening-history/072-listening-duration-analytics/ui/01-listening-analytics-overview.png)
-*Figure 1: Metric cards for duration and play counts.*
+![Five artists ranked by listening duration, with play counts and duration](../../../../specs/070-listening-history/073-top-artists-and-genres/ui/02-top-artists-ranking.png)
+*Step 5. The original ranking shows five artists with duration and play counts.*
 
-**Prototype coverage gap:** The 072 UI assets do not show the top-five artist ranking required by 072-FR-002. This UC includes the FR-required ranking; add a corresponding prototype state before review.
+**Captured UI with fixture data** · Frontend revision 1aadfd5. The screenshots cover steps 4–6 with “7 ngày” selected. Step 3 requires checking the aggregation rules separately. The chart shows the seven days without numeric labels on the bars.
+
+![Step 4. The selected seven-day period totals 1 hour 15 minutes across 21 plays.](./prototypes/UC-070-005-basic-flow-listening-summary.jpg)
+*Step 4. The selected seven-day period totals 1 hour 15 minutes across 21 plays.*
+
+![Steps 5–6. The seven daily bars run from 20 to 26 December. The adjacent list ranks the five leading artists by listening time.](./prototypes/UC-070-005-basic-flow-top-five-artists.jpg)
+*Steps 5–6. The seven daily bars run from 20 to 26 December. The adjacent list ranks the five leading artists by listening time.*
 
 ---
 
@@ -142,7 +148,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 | Question ID | Question | Owner | Status | Resolution |
 |---|---|---|---|---|
-| Q-072-01 | 072-FR-002 requires ranking top five artists by duration, but the available screenshots do not illustrate that state. | Group Owner | Resolved | The explicit FR defines the behavior; this is a prototype coverage gap, recorded above, rather than a behavioral ambiguity. |
+| Q-072-01 | Which metric determines the top five artists? | Group Owner | Resolved | 072-FR-002 ranks them by listening duration. Section 12 now shows both the ranking and the daily trend. |
 
 ## PA4 implementation evidence and acceptance record
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

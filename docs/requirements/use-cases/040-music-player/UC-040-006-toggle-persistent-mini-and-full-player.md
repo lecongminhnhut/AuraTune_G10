@@ -157,6 +157,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flow – AF-01 (Restore After Reload)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: The last track and queue restored in a paused state after a reload. The current prototype returns to its idle state.*
 

@@ -98,11 +98,18 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ### 12.1 Basic Flow
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-![Basic Flow – Toggle Like Song](../../../../specs/060-playlist-management/062-playlist-song-management/ui/01-playlist-tracklist.png)
+![Prototype: the same song before and after toggling Like](../../../../specs/060-playlist-management/062-playlist-song-management/ui/04-toggle-like-song-prototype.svg)
+*Mockup prototype. This illustrates the intended interaction with sample data.*
 
-**Covered steps:** 1 (Heart icons are visible in the song table)
+**Captured UI with fixture data** · Frontend revision 1aadfd5. The mockup above illustrates the success notice in step 4. That notice is absent from the captured Like flow.
 
-**Prototype type:** Implemented UI
+![Basic steps 1–3. The filled heart and Library show the visible result for “Nàng thơ”.](./prototypes/UC-060-010-basic-flow-liked.jpg)
+*Basic steps 1–3. The filled heart and Library show the visible result for “Nàng thơ”.*
+
+![AF-01. Three crops show the same song before Like, after Like and after Unlike. The Library count returns to its starting value.](./prototypes/UC-060-010-AF-01-unlike.jpg)
+*AF-01. Three crops show the same song before Like, after Like and after Unlike. The Library count returns to its starting value.*
+
+---
 
 ## 13. Related Use Cases
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

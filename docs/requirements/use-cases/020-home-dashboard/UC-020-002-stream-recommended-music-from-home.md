@@ -180,6 +180,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flow – AF-04 (Playlist Longer Than the Queue Limit)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Notice that only the first 50 tracks were added to the queue. The current prototype does not limit the queue.*
 
