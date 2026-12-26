@@ -1,16 +1,23 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
 import { isAuthPath, useLocation } from '../../utils/navigation.jsx'
 import { useVisualPreferences } from './visualPreferences.js'
+import { CinematicContext } from './CinematicContext.js'
+import { cinematicEase, cinematicTiming } from './cinematicMotion.js'
+import { coverDeparture, playCoverTransition } from './coverTransition.js'
+import { useCinematicScroll } from './useCinematicScroll.js'
 
 export default function SceneTransition({ children, scrollSuspended = false }) {
   const { pathname, entryKey } = useLocation()
-  const { quality } = useVisualPreferences()
+  const { quality, compact } = useVisualPreferences()
+  const director = useContext(CinematicContext)
   const scrollRef = useRef(null)
   const pageRef = useRef(null)
   const active = useRef({ pathname, entryKey })
   const positions = useRef(new Map())
   const requestedTop = useRef(null)
   const suspendedPosition = useRef(null)
+  const previousPath = useRef(pathname)
+  const departure = useRef(null)
   const motion = quality === 'high' || quality === 'low'
 
   useLayoutEffect(() => {
@@ -79,15 +86,23 @@ export default function SceneTransition({ children, scrollSuspended = false }) {
   }, [entryKey, scrollSuspended])
 
   useLayoutEffect(() => {
-    if (!motion || scrollSuspended) return
-    const transition = pageRef.current.animate?.([{ opacity: .58 }, { opacity: 1 }], {
-      duration: 245, easing: 'ease-out',
+    const changed = previousPath.current !== pathname
+    previousPath.current = pathname
+    const incoming = departure.current
+    departure.current = null
+    if (!changed || !motion || scrollSuspended) return undefined
+    const transition = pageRef.current.animate?.([{ opacity: .84 }, { opacity: 1 }], {
+      duration: cinematicTiming.cut, easing: cinematicEase,
     })
-    return () => transition?.cancel()
-  }, [pathname, motion, scrollSuspended])
+    const cancelCover = incoming?.pathname === pathname && playCoverTransition(incoming, scrollRef.current, compact)
+    return () => { transition?.cancel(); if (cancelCover) cancelCover() }
+  }, [pathname, motion, compact, scrollSuspended])
+
+  useCinematicScroll({ scrollerRef: scrollRef, pageRef, director, pathname, motion, suspended: scrollSuspended })
 
   return (
-    <div ref={scrollRef} id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" data-scroll-suspended={scrollSuspended || undefined} data-aura-pan>
+    <div ref={scrollRef} id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" data-scroll-suspended={scrollSuspended || undefined} data-aura-pan
+      onClickCapture={motion ? event => { departure.current = coverDeparture(event) } : undefined}>
       <div ref={pageRef} className={isAuthPath(pathname) ? 'flex min-h-full flex-col [&>*]:grow' : 'min-h-full'} data-aura-pan>{children}</div>
     </div>
   )

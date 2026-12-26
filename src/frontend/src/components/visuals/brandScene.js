@@ -91,8 +91,10 @@ export function createBrandScene() {
   fill.position.set(2, -.8, 2)
   scene.add(emblem, orbit, key, rim, fill, new AmbientLight('#8b94ff', .48))
 
-  const pose = (elapsedMs) => {
+  const pose = (elapsedMs, angle) => {
     const beat = sampleBrandMorph(elapsedMs, emblem.morphTargetInfluences)
+    camera.position.set((angle?.x ?? 0) * .65, (angle?.y ?? 0) * .65, 5)
+    camera.lookAt(0, 0, 0)
     emblem.rotation.set(.105 + Math.sin(beat) * .08, -.16 + Math.cos(beat) * .115, -.018 + Math.sin(beat) * .034)
     const pulse = .5 + Math.sin(2 * beat - .6) * .5
     key.position.set(-2.6 + Math.cos(beat) * .63, 3.3, 2.7)
@@ -120,7 +122,7 @@ export function createBrandPass(renderer) {
   let nextFrame = 0
   let failed = false
 
-  const render = (now, quality, targets) => {
+  const render = (now, quality, targets, angle) => {
     if (failed || !targets.size || now < nextFrame) return
     const high = quality === 'high'
     const interval = 1000 / (high ? 30 : 20)
@@ -137,7 +139,7 @@ export function createBrandPass(renderer) {
     const tile = Math.min(viewport.z, viewport.w, Math.ceil(resolution / ratio))
     try {
       brand ??= createBrandScene()
-      brand.pose(now - start)
+      brand.pose(now - start, angle)
       renderer.setViewport(0, 0, tile, tile)
       renderer.setScissor(0, 0, tile, tile)
       renderer.setScissorTest(true)

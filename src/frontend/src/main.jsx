@@ -7,6 +7,7 @@ import './styles/visuals.css'
 import './styles/artwork.css'
 import './styles/filters.css'
 import './styles/discovery.css'
+import './styles/cinematic.css'
 import './styles/icons.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(

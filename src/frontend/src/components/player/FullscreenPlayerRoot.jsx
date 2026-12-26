@@ -6,7 +6,7 @@ import { paletteStyle } from '../visuals/coverPalette.js'
 
 const focusSelector = 'button, input, textarea, select, a[href], [tabindex]'
 
-export default function FullscreenPlayerRoot({ dialogRef, isOpen, openerRef, onClose, queueOpen, onCloseQueue, playlistDialogOpen, children }) {
+export default function FullscreenPlayerRoot({ dialogRef, isOpen, artwork, openerRef, onClose, queueOpen, onCloseQueue, playlistDialogOpen, children }) {
   const { quality, palette } = useVisualPreferences()
 
   useLayoutEffect(() => {
@@ -68,6 +68,9 @@ export default function FullscreenPlayerRoot({ dialogRef, isOpen, openerRef, onC
       onCancel={(event) => { event.preventDefault(); if (!playlistDialogOpen) onClose() }}
       onKeyDown={handleKeyDown}
     >
+      {isOpen && artwork && quality !== 'off' && <div className="cinematic-player-backplate" aria-hidden="true">
+        <img key={artwork} src={artwork} alt="" draggable={false} onError={(event) => { event.currentTarget.hidden = true }} />
+      </div>}
       {children}
     </dialog>,
     document.body,

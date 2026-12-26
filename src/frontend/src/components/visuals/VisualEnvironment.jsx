@@ -4,8 +4,10 @@ import { paletteStyle, useCoverPalette } from './coverPalette.js'
 import { useParallax } from './useParallax.js'
 import { VisualContext, useVisualPreferenceState } from './visualPreferences.js'
 import { BrandMotionContext } from './brandMotionContext.js'
+import { CinematicContext } from './CinematicContext.js'
+import { routeShot } from './cinematicMotion.js'
 
-const Global3DBackground = memo(function Global3DBackground({ surface, quality, adaptive, compact, palette, playing, fullscreen, pointer, brandTargets }) {
+const Global3DBackground = memo(function Global3DBackground({ surface, quality, adaptive, compact, palette, playing, fullscreen, director, pointer, brandTargets }) {
   const [host] = useState(() => {
     const element = document.createElement('div')
     element.className = 'aura-environment'
@@ -17,10 +19,10 @@ const Global3DBackground = memo(function Global3DBackground({ surface, quality, 
   useLayoutEffect(() => () => host.remove(), [host])
   const animated = quality === 'high' || quality === 'low'
   return createPortal(animated && <AtmosphereCanvas quality={quality} adaptive={adaptive} compact={compact} palette={palette}
-    playing={playing} fullscreen={fullscreen} pointer={pointer} brandTargets={brandTargets} />, host)
+    playing={playing} fullscreen={fullscreen} director={director} pointer={pointer} brandTargets={brandTargets} />, host)
 })
 
-function AtmosphereCanvas({ quality, adaptive, compact, palette, playing, fullscreen, pointer, brandTargets }) {
+function AtmosphereCanvas({ quality, adaptive, compact, palette, playing, fullscreen, director, pointer, brandTargets }) {
   const canvasRef = useRef(null)
   const sceneRef = useRef(null)
   const state = useRef(null)
@@ -60,7 +62,7 @@ function AtmosphereCanvas({ quality, adaptive, compact, palette, playing, fullsc
         const high = current.quality === 'high' && !(current.adaptive && downgraded.current)
         const interval = 1000 / (high ? 48 : 28)
         const gap = lastTime ? now - lastTime : interval
-        scene.render(Math.min(gap / 1000, .05), { ...current, pointer: pointer.current, now, brandTargets })
+        scene.render(Math.min(gap / 1000, .05), { ...current, motion: director.current, pointer: pointer.current, now, brandTargets })
         lastTime = now
         nextFrameAt = Math.max(now - interval, nextFrameAt) + interval
       }
@@ -136,7 +138,7 @@ function AtmosphereCanvas({ quality, adaptive, compact, palette, playing, fullsc
       document.removeEventListener('visibilitychange', visibility)
       release()
     }
-  }, [pointer, brandTargets])
+  }, [director, pointer, brandTargets])
 
   return <canvas ref={canvasRef} className="aura-canvas" data-engine="fallback" />
 }
@@ -147,6 +149,11 @@ export default function VisualEnvironment({ artwork, playing, fullscreen, fullsc
   useEffect(() => { if (playing) setHasPlayed(true) }, [playing])
   const palette = useCoverPalette(quality !== 'off' && (playing || hasPlayed || fullscreen) ? artwork : null)
   const shell = useRef(null)
+  const director = useRef(null)
+  if (!director.current) {
+    const path = window.location.pathname
+    director.current = { path, shot: routeShot(path), progress: 0, opening: 0 }
+  }
   const animated = quality === 'high' || quality === 'low'
   const animateLogo = animated && !fullscreen && (preference !== 'auto' || !limitedBrandMotion)
   const surface = fullscreen ? fullscreenRoot : shell
@@ -156,13 +163,15 @@ export default function VisualEnvironment({ artwork, playing, fullscreen, fullsc
 
   return (
     <VisualContext.Provider value={preferences}>
-      <BrandMotionContext.Provider value={animateLogo ? brandTargets : null}>
-        <div {...shellAttributes} className="aura-shell h-dvh overflow-hidden text-white" ref={shell} data-aura-quality={quality} data-aura-pan style={paletteStyle(palette)}>
-          {children}
-        </div>
-        <Global3DBackground surface={surface} quality={quality} adaptive={preference === 'auto'} compact={compact} palette={palette}
-          playing={playing} fullscreen={fullscreen} pointer={pointer} brandTargets={brandTargets} />
-      </BrandMotionContext.Provider>
+      <CinematicContext.Provider value={director}>
+        <BrandMotionContext.Provider value={animateLogo ? brandTargets : null}>
+          <div {...shellAttributes} className="aura-shell h-dvh overflow-hidden text-white" ref={shell} data-aura-quality={quality} data-aura-pan style={paletteStyle(palette)}>
+            {children}
+          </div>
+          <Global3DBackground surface={surface} quality={quality} adaptive={preference === 'auto'} compact={compact} palette={palette}
+            playing={playing} fullscreen={fullscreen} director={director} pointer={pointer} brandTargets={brandTargets} />
+        </BrandMotionContext.Provider>
+      </CinematicContext.Provider>
     </VisualContext.Provider>
   )
 }

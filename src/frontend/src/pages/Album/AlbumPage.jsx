@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, BookmarkCheck, Pause, Share2, Shuffle } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Pause, Share2, Shuffle } from '../../components/icons/index.jsx'
 import Icon from '../../components/common/Icon.jsx'
-import { AlbumArtwork } from '../../components/playlist/MediaCards.jsx'
-import { AlbumCard } from '../../components/playlist/MediaCards.jsx'
+import { AlbumArtwork, AlbumCard, albumArtworkSource } from '../../components/playlist/MediaCards.jsx'
+import SceneBanner from '../../components/visuals/SceneBanner.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import { EmptyState, ErrorState, LoadingState, NotFound, SectionHeading } from '../../components/common/ui.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -134,14 +134,14 @@ export default function AlbumPage({ albumId }) {
 
   return (
     <div className="pb-12">
-      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
+      <SceneBanner artwork={albumArtworkSource(album)} className="px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-7">
-          <div data-aura-tilt="media" className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
+          <div data-aura-tilt="media" data-cinematic-cover data-cover-light className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
             <AlbumArtwork album={album} loading="eager" showLabel className="h-full w-full rounded-xl shadow-2xl shadow-black/40" />
           </div>
           <div className="min-w-0 pb-1">
             {albumTracks.length > 0 && <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">Album</p>}
-            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{album.title || 'Album chưa có tên'}</h1>
+            <h1 data-cinematic-title className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{album.title || 'Album chưa có tên'}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
               {album.artist.isPublic ? <Link to={`/artist/${album.artist.id}`} className="font-semibold text-white hover:underline">{album.artist.name}</Link> : <span>{album.artist.name}</span>}
               {album.releaseYear != null && <><span className="text-zinc-600">·</span><span>{album.releaseYear}</span></>}
@@ -150,7 +150,7 @@ export default function AlbumPage({ albumId }) {
             </div>
           </div>
         </div>
-      </section>
+      </SceneBanner>
 
       <section className="px-5 sm:px-8">
         {request.status === 'error' && <ErrorState compact title="Không làm mới được chi tiết album" onRetry={() => store.loadAlbumDetails(albumId).catch(() => {})} />}
@@ -158,7 +158,7 @@ export default function AlbumPage({ albumId }) {
           ? <ErrorState compact title="Chưa xác minh được khả năng phát" onRetry={store.reloadCatalog} />
           : !store.catalogLoaded && <p role="status" className="pt-4 text-xs text-zinc-400">Đang xác minh khả năng phát…</p>)}
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => albumIsActive ? player.togglePlayback() : player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => albumIsActive ? player.togglePlayback() : player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
           <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" aria-pressed={albumShuffleActive} className={`rounded-full p-2 transition disabled:opacity-40 ${albumShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>
