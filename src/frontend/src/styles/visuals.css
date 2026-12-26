@@ -40,10 +40,17 @@
   background: #0c0a15;
 }
 
+.fullscreen-player-root > .aura-environment {
+  position: absolute;
+  z-index: 0;
+  background: transparent;
+}
+
 .aura-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
   opacity: 0;
   transition: opacity 500ms ease-out;
 }
@@ -117,6 +124,7 @@
 }
 
 .aura-player-underlay[inert] { visibility: hidden; }
+#page-content[data-scroll-suspended] { overflow-anchor: none; }
 
 .aura-focus:focus,
 .aura-focus:focus-within {
@@ -264,12 +272,12 @@
   }
 }
 
-.aura-shell:is([data-aura-quality='off'], [data-aura-quality='static']),
-.aura-shell:is([data-aura-quality='off'], [data-aura-quality='static']) :is([data-aura-tilt], .aura-mix-orbit, .fullscreen-player) {
+:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']),
+:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) :is([data-aura-tilt], .aura-mix-orbit, .fullscreen-player) {
   transition: none;
 }
 
-.aura-shell:is([data-aura-quality='off'], [data-aura-quality='static']) :is(.vinyl-disc, [data-aura-reveal], .aura-chart-update) {
+:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) :is(.vinyl-disc, [data-aura-reveal], .aura-chart-update) {
   animation: none;
 }
 

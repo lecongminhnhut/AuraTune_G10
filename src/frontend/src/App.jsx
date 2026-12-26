@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BottomPlayer from './components/player/BottomPlayer.jsx'
-import FullScreenPlayer, { playerThemeStyle } from './components/player/FullScreenPlayer.jsx'
+import FullScreenPlayer from './components/player/FullScreenPlayer.jsx'
+import FullscreenPlayerRoot from './components/player/FullscreenPlayerRoot.jsx'
 import QueuePanel from './components/player/QueuePanel.jsx'
 import AIHostChat from './components/chat/AIHostChat.jsx'
 import SidebarToggle from './components/common/SidebarToggle.jsx'
@@ -59,6 +60,7 @@ function AppShell() {
   const playlistContext = activePlaylist && activePlaylist.trackIds?.includes(player.track.id) ? activePlaylist.title : (player.playlistId ? 'Danh sách chờ' : null)
   const [chatOpen, setChatOpen] = useState(false)
   const [fullScreenOpen, setFullScreenOpen] = useState(false)
+  const fullscreenRoot = useRef(null)
   const fullScreenOpener = useRef(null)
   const queueOpen = store.ui.queueOpen
   const closeChat = useCallback(() => setChatOpen(false), [])
@@ -278,25 +280,32 @@ function AppShell() {
     catch { /* Keep the preference for this session. */ }
   }
   const sidebarToggle = <SidebarToggle expanded={sidebarOpen} onToggle={toggleSidebar} />
+  const playlistDialogOpen = Boolean(store.ui.playlistDialog || store.ui.addToPlaylistTrack)
+  const artwork = player.track.id ? trackArtwork(player.track) : null
+  const queue = <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
+  const playerOverlays = <>
+    {store.ui.playlistDialog && <PlaylistFormDialog key={store.ui.playlistDialog.playlist?.id ?? 'new'} />}
+    {store.ui.addToPlaylistTrack && <AddToPlaylistDialog />}
+    <Toaster />
+  </>
 
   return (
     <PlayerContext.Provider value={playerValue}>
-      <VisualEnvironment artwork={player.track.id ? trackArtwork(player.track) : null} playing={player.isPlaying && !player.isBuffering} suspendBrand={modalOpen}
+      <VisualEnvironment artwork={artwork} playing={player.isPlaying && !player.isBuffering}
+        fullscreen={modalOpen} fullscreenRoot={fullscreenRoot}
         data-sidebar-hidden={!sidebarOpen || undefined}
-        data-queue={!authPage && queueOpen ? (modalOpen ? 'player' : 'page') : undefined}
-        data-playing-view={modalOpen || undefined}
-        style={modalOpen ? playerThemeStyle(player.track) : undefined}>
-        <div className="h-full">
+        data-queue={!authPage && queueOpen && !modalOpen ? 'page' : undefined}>
+        <div className="aura-player-underlay h-full" inert={modalOpen ? '' : undefined}>
           <div className={`page-shell flex gap-2 p-2 pb-0 ${authPage ? 'h-[calc(100%-3.5rem)] lg:h-full' : 'h-[calc(100%-7.75rem)] md:h-[calc(100%-9rem)] lg:h-[calc(100%-5.5rem)]'}`}>
-            <Sidebar onNavigate={modalOpen ? closeFullScreen : undefined} />
-            <main inert={modalOpen ? '' : undefined} className="aura-main relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
+            <Sidebar />
+            <main className="aura-main relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
               <TopBar sidebarToggle={sidebarToggle} onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} onPlayTrack={(track) => playTrack(track)} onPlayPlaylist={playPlaylist} />
-              <SceneTransition>
+              <SceneTransition scrollSuspended={modalOpen}>
                 <AppRouter />
               </SceneTransition>
             </main>
           </div>
-          <div inert={modalOpen ? '' : undefined}>
+          <div hidden={modalOpen}>
             <MobileNav onOpenChat={authPage ? undefined : openChat} chatOpen={chatOpen} />
             {!authPage && <BottomPlayer
               player={player}
@@ -314,27 +323,30 @@ function AppShell() {
             <AIHostChat isOpen={!authPage && chatOpen} onClose={closeChat} onPlayPlaylist={toggleChatPlaylist} currentPlaylistId={player.playlistId} isPlaying={player.isPlaying} />
           </div>
         </div>
-        <QueuePanel isOpen={!authPage && queueOpen} onClose={closeQueue} onAddToPlaylist={requestAddToPlaylist} onSaveAsPlaylist={saveQueueAsPlaylist} />
-        <FullScreenPlayer
-          sidebarToggle={sidebarToggle}
-          isOpen={modalOpen}
-          onClose={closeFullScreen}
-          openerRef={fullScreenOpener}
-          tracks={store.publicTracks}
-          onSelectTrack={playTrack}
-          player={player}
-          playlistContext={playlistContext}
-          liked={store.isLiked(player.track.id)}
-          onToggleLike={toggleCurrentLike}
-          onOpenQueue={toggleQueue}
-          queueOpen={queueOpen}
-          onAddToPlaylist={requestAddToPlaylist}
-          onAddToQueue={addToQueue}
-          onShare={(track) => share(trackSharePath(track), `${track.title} · ${track.artist}`)}
-        />
-        {store.ui.playlistDialog && <PlaylistFormDialog key={store.ui.playlistDialog.playlist?.id ?? 'new'} />}
-        {store.ui.addToPlaylistTrack && <AddToPlaylistDialog />}
-        <Toaster />
+        {!modalOpen && <>{queue}{playerOverlays}</>}
+        <FullscreenPlayerRoot dialogRef={fullscreenRoot} isOpen={modalOpen} artwork={artwork} openerRef={fullScreenOpener} onClose={closeFullScreen}
+          queueOpen={queueOpen} onCloseQueue={closeQueue} playlistDialogOpen={playlistDialogOpen}>
+          <FullScreenPlayer
+            isOpen={modalOpen}
+            inert={playlistDialogOpen}
+            onClose={closeFullScreen}
+            tracks={store.publicTracks}
+            onSelectTrack={playTrack}
+            player={player}
+            playlistContext={playlistContext}
+            liked={store.isLiked(player.track.id)}
+            onToggleLike={toggleCurrentLike}
+            onOpenQueue={toggleQueue}
+            queueOpen={queueOpen}
+            onAddToPlaylist={requestAddToPlaylist}
+            onAddToQueue={addToQueue}
+            onShare={(track) => share(trackSharePath(track), `${track.title} · ${track.artist}`)}
+          />
+          {modalOpen && <>
+            {queueOpen && <div inert={playlistDialogOpen ? '' : undefined}>{queue}</div>}
+            {playerOverlays}
+          </>}
+        </FullscreenPlayerRoot>
       </VisualEnvironment>
     </PlayerContext.Provider>
   )

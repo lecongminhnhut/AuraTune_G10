@@ -127,8 +127,12 @@ button {
   height: var(--queue-height);
 }
 [data-queue="page"] .page-shell { padding-bottom: calc(var(--queue-height) + 8px); }
-[data-queue="player"] .playback-queue { bottom: 8px; z-index: 65; }
-[data-queue="player"] .fullscreen-player { bottom: calc(var(--queue-height) + 16px); }
+.fullscreen-player-root[data-queue="player"] .playback-queue {
+  position: absolute;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 2;
+}
+.fullscreen-player-root[data-queue="player"] .fullscreen-player { bottom: calc(var(--queue-height) + 16px + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) {
   [data-queue] { --queue-bottom: 152px; }
 }
@@ -139,88 +143,89 @@ button {
 }
 @media (min-width: 1024px), (min-width: 680px) and (max-height: 540px) {
   [data-queue="page"] .page-shell { padding-bottom: 0; padding-right: calc(var(--queue-width) + 16px); }
-  [data-queue="player"] .fullscreen-player { bottom: 0; right: calc(var(--queue-width) + 8px); }
+  .fullscreen-player-root[data-queue="player"] .fullscreen-player { bottom: 0; right: calc(var(--queue-width) + 8px); }
   .playback-queue { top: 8px; left: auto; width: var(--queue-width); height: auto; }
 }
 @media (min-width: 1024px) {
   [data-queue] { --queue-bottom: 96px; }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  [data-queue="player"] .now-playing-layout { gap: 24px; grid-template-columns: 1fr minmax(340px, 1fr); }
-  [data-queue="player"] .now-playing-shell { padding-inline: 20px; }
+  [data-sidebar-hidden] .app-sidebar { display: none; }
 }
 
-@media (min-width: 1024px) {
-  [data-playing-view] .app-sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 61;
-    padding: 12px;
-    gap: 12px;
-    background: linear-gradient(110deg, #0a10205c, #0a10202b),
-      linear-gradient(165deg, var(--player-top), var(--player-middle) 48%, var(--player-bottom));
-    border-right: 1px solid #ffffff24;
-  }
-  [data-playing-view] .sidebar-sections > div {
-    background: #080d202b;
-    box-shadow: inset 0 0 0 1px #ffffff14;
-    border-radius: 16px;
-  }
-  [data-playing-view] .sidebar-sections { gap: 12px; }
-  [data-playing-view] .sidebar-sections > div:last-child { flex-grow: 1; }
-  [data-playing-view] .app-sidebar :is(.text-zinc-400, .text-zinc-300, .text-violet-300) { color: #ffffffda; }
-  [data-playing-view] .app-sidebar .text-zinc-500 { color: #ffffffb8; }
-  [data-playing-view] .app-sidebar :is(nav a:hover, a[aria-current="page"]) {
-    color: white;
-    background: #ffffff24;
-  }
-  .fullscreen-player { left: 248px; container-type: inline-size; }
-  [data-sidebar-hidden] .app-sidebar { display: none; }
-  [data-sidebar-hidden] .fullscreen-player { left: 0; }
+.fullscreen-player-root {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: white;
+  background-color: #0e0a1b;
+  background-image:
+    radial-gradient(ellipse at var(--aura-key-x) var(--aura-key-y), color-mix(in srgb, var(--aura-primary) 25%, transparent), transparent 66%),
+    radial-gradient(ellipse at var(--aura-fill-x) var(--aura-fill-y), color-mix(in srgb, var(--aura-secondary) 14%, transparent), transparent 63%),
+    linear-gradient(160deg, #171025, transparent 74%);
 }
-@container (max-width: 960px) {
-  .fullscreen-player .now-playing-shell { padding-inline: 24px; }
-  .fullscreen-player .now-playing-layout { grid-template-columns: 1fr minmax(340px, 1fr); gap: 24px; }
-}
-@container (max-width: 705px) {
-  .fullscreen-player .now-playing-layout { display: flex; max-width: 400px; gap: 28px; padding: 12px 0; }
-  .fullscreen-player .now-playing-details { width: 100%; }
-  .fullscreen-player .now-playing-record-section { width: min(100%, 290px); }
-  .fullscreen-player .now-playing-lyrics { margin-bottom: 22px; }
+
+.fullscreen-player-root::backdrop { background: #0e0a1b; }
+
+html:has(.fullscreen-player-root[open]),
+body:has(> .fullscreen-player-root[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .fullscreen-player {
-  overflow-x: hidden;
-  background:
-    radial-gradient(ellipse at 23% 34%, color-mix(in srgb, var(--aura-primary, #a477fa) 20%, transparent), transparent 64%),
-    radial-gradient(ellipse at 76% 72%, color-mix(in srgb, var(--aura-secondary, #5cbff5) 9%, transparent), transparent 62%),
-    linear-gradient(165deg, #150e2459, #0a0715cf 87%);
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
 }
 
 .now-playing-shell {
   padding-top: max(18px, env(safe-area-inset-top));
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-right: max(22px, env(safe-area-inset-right));
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+  padding-left: max(22px, env(safe-area-inset-left));
 }
 
 .now-playing-layout {
+  --lyrics-height: clamp(140px, 22dvh, 270px);
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: center;
+  gap: clamp(14px, 2dvh, 22px);
   width: 100%;
-  max-width: 360px;
+  max-width: 400px;
   margin: 0 auto;
+  padding-block: 14px 0;
 }
 
-.now-playing-record-section { margin-top: 22px; }
-.record-stage { width: 100%; max-width: 334px; }
-.now-playing-metadata { margin-top: 22px; }
-.now-playing-lyrics { margin: 34px 0 32px; }
-.now-playing-controls { width: 100%; margin-top: auto; }
+.record-stage { width: 100%; max-width: min(320px, 30dvh); }
+.now-playing-metadata { margin-top: clamp(14px, 2.5dvh, 28px); }
+.now-playing-tabs { margin-bottom: 8px; }
+.now-playing-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--lyrics-height);
+  margin-bottom: clamp(12px, 2dvh, 24px);
+}
+.now-playing-controls { position: relative; width: 100%; margin-top: auto; }
+.now-playing-actions .player-icon-button { width: clamp(32px, 9.75vw, 40px); }
+.plain-lyrics { max-height: var(--lyrics-height); overscroll-behavior: contain; }
 
 /* Feature 044 — lời đồng bộ: cả bài trong một khung cuộn, dòng đang hát luôn ở giữa khung. */
 .synced-lyrics {
-  --lyrics-height: min(40vh, 340px);
   height: var(--lyrics-height);
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
@@ -378,23 +383,26 @@ button {
 
 @keyframes vinyl-spin { to { transform: rotate(360deg); } }
 
-@media (min-width: 1024px) {
-  .now-playing-shell { padding-top: 32px; padding-bottom: 40px; }
-  .now-playing-layout { display: grid; grid-template-columns: 1.08fr 0.92fr; align-items: center; max-width: none; gap: 80px; padding: 40px 0; }
-  .now-playing-record-section { margin-top: 0; }
-  .record-stage { max-width: 480px; }
-  .now-playing-metadata { margin-top: 34px; }
-  .now-playing-lyrics { margin: 0 0 54px; }
-  .synced-lyrics { --lyrics-height: min(46vh, 460px); }
-  .synced-lyrics-line { font-size: 21px; }
-  .synced-lyrics-line[data-state='current'] { font-size: 28px; }
+@container (min-width: 720px) {
+  .now-playing-shell {
+    padding-top: max(24px, env(safe-area-inset-top));
+    padding-right: max(clamp(28px, 4vw, 48px), env(safe-area-inset-right));
+    padding-bottom: max(26px, env(safe-area-inset-bottom));
+    padding-left: max(clamp(28px, 4vw, 48px), env(safe-area-inset-left));
+  }
+  .now-playing-layout {
+    --lyrics-height: clamp(180px, 39dvh, 440px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: center;
+    max-width: none;
+    gap: clamp(26px, 5cqw, 80px);
+    padding-block: clamp(18px, 3.8dvh, 40px);
+  }
+  .record-stage { max-width: min(480px, 62dvh); }
 }
 
-@media (max-width: 1023px) and (max-height: 700px) {
-  .now-playing-shell { padding-top: 12px; padding-bottom: 18px; }
-  .now-playing-record-section { margin-top: 12px; }
-  .record-stage { max-width: 270px; }
-  .now-playing-metadata { margin-top: 14px; }
-  .now-playing-lyrics { margin: 20px 0; }
-  .synced-lyrics { --lyrics-height: 28vh; }
+@container (min-width: 980px) {
+  .synced-lyrics-line { font-size: 21px; }
+  .synced-lyrics-line[data-state='current'] { font-size: 28px; }
 }

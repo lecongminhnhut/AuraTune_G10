@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { isAuthPath, useLocation } from '../../utils/navigation.jsx'
 import { useVisualPreferences } from './visualPreferences.js'
 
-export default function SceneTransition({ children }) {
+export default function SceneTransition({ children, scrollSuspended = false }) {
   const { pathname, entryKey } = useLocation()
   const { quality } = useVisualPreferences()
   const scrollRef = useRef(null)
@@ -10,15 +10,17 @@ export default function SceneTransition({ children }) {
   const active = useRef({ pathname, entryKey })
   const positions = useRef(new Map())
   const requestedTop = useRef(null)
+  const suspendedPosition = useRef(null)
   const motion = quality === 'high' || quality === 'low'
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current
     const record = () => {
       const { entryKey } = active.current
+      const suspended = suspendedPosition.current
       const saved = positions.current
       saved.delete(entryKey)
-      saved.set(entryKey, requestedTop.current ?? scroller.scrollTop)
+      saved.set(entryKey, suspended?.entryKey === entryKey ? suspended.top : requestedTop.current ?? scroller.scrollTop)
       if (saved.size > 64) saved.delete(saved.keys().next().value)
     }
     const restoration = window.history.scrollRestoration
@@ -66,15 +68,26 @@ export default function SceneTransition({ children }) {
   }, [pathname, entryKey])
 
   useLayoutEffect(() => {
-    if (!motion) return
+    const scroller = scrollRef.current
+    if (scrollSuspended) {
+      suspendedPosition.current ??= { entryKey, top: requestedTop.current ?? scroller.scrollTop }
+      return
+    }
+    const saved = suspendedPosition.current
+    suspendedPosition.current = null
+    if (saved?.entryKey === entryKey) scroller.scrollTop = saved.top
+  }, [entryKey, scrollSuspended])
+
+  useLayoutEffect(() => {
+    if (!motion || scrollSuspended) return
     const transition = pageRef.current.animate?.([{ opacity: .58 }, { opacity: 1 }], {
       duration: 245, easing: 'ease-out',
     })
     return () => transition?.cancel()
-  }, [pathname, motion])
+  }, [pathname, motion, scrollSuspended])
 
   return (
-    <div ref={scrollRef} id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" data-aura-pan>
+    <div ref={scrollRef} id="page-content" className="min-h-0 flex-1 overflow-y-auto scrollbar-thin" data-scroll-suspended={scrollSuspended || undefined} data-aura-pan>
       <div ref={pageRef} className={isAuthPath(pathname) ? 'flex min-h-full flex-col [&>*]:grow' : 'min-h-full'} data-aura-pan>{children}</div>
     </div>
   )
