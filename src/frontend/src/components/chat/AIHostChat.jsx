@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ChevronRight, X, LogIn } from 'lucide-react'
+import { AlertTriangle, Check, ChevronRight, Sparkles, X, LogIn } from '../icons/index.jsx'
 import Logo from '../common/Logo.jsx'
+import ExpandableChipList from '../common/ExpandableChipList.jsx'
 import PlaylistCard from '../playlist/PlaylistCard.jsx'
 import MarkdownRenderer from './MarkdownRenderer.jsx'
 import { useStore } from '../../context/AppStore.jsx'
@@ -36,6 +37,9 @@ export const SUGGESTIONS = [
   'xóa hàng chờ',
   'mở bảng xếp hạng'
 ]
+const suggestionItems = SUGGESTIONS.map(label => ({ id: label, label }))
+const suggestionLimits = [2, 3, 4]
+
 export const HELP_LINES = [
   ['/help', 'xem trợ giúp'],
   ['/clear', 'xóa màn hình'],
@@ -739,18 +743,8 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
             </p>
           )}
           {!running && available && (
-            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-              {SUGGESTIONS.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => { setInput(item); inputRef.current?.focus() }}
-                  className="shrink-0 rounded-md border border-white/10 px-2 py-1 font-mono text-[10px] text-zinc-400 transition hover:border-sky-300/30 hover:text-sky-100"
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            <ExpandableChipList className="mb-2" items={suggestionItems} limits={suggestionLimits} label="Gợi ý lệnh AI Host"
+              onSelect={item => { setInput(item); inputRef.current?.focus() }} />
           )}
           {options.length > 0 && (
             <ul role="listbox" id="agent-workflow-suggestions" aria-label={input.trimStart().startsWith('$') ? 'Skill của AuraTune' : 'Lệnh nhanh'}
@@ -825,7 +819,7 @@ export function BannerEntry() {
   return (
     <div className="rounded-lg border border-sky-300/20 px-3.5 py-3">
       <p className="text-sky-200">
-        <span className="text-violet-300">✻</span> Chào mừng đến với{' '}
+        <Sparkles size={15} /> Chào mừng đến với{' '}
         <span className="font-bold text-white">AuraTune Agent</span>
       </p>
       <p className="mt-1.5 text-zinc-500">
@@ -905,7 +899,7 @@ export function AgentRunEntry({
               aria-expanded={expanded}
               className="flex items-center gap-1 text-zinc-500 transition hover:text-zinc-300"
             >
-              <span className="text-violet-300">✻</span> Đã suy nghĩ{' '}
+              <Sparkles size={14} /> Đã suy nghĩ{' '}
               {formatDurationSeconds(thoughtFor)}{' '}
               <ChevronRight size={12} className={`transition ${expanded ? 'rotate-90' : ''}`} />
             </button>
@@ -1005,7 +999,7 @@ export function AgentRunEntry({
 
       {run.error && (
         <div className="flex items-center gap-2 text-rose-300">
-          <span>✗ {run.error}</span>
+          <span><AlertTriangle size={14} accent="crimson" /> {run.error}</span>
           {run.retryPrompt && onRetry && (
             <button
               type="button"
@@ -1021,7 +1015,7 @@ export function AgentRunEntry({
       {run.status === 'stopped' && <p className="text-amber-300/80">■ Đã dừng</p>}
       {run.status === 'done' && (
         <p className="text-[10px] text-zinc-600">
-          ✓ xong trong {formatDurationSeconds(run.endedAt - run.startedAt)}
+          <Check size={13} /> xong trong {formatDurationSeconds(run.endedAt - run.startedAt)}
         </p>
       )}
     </div>

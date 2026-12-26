@@ -39,6 +39,15 @@ test('playlist collage deduplicates artwork from its own tracks and keeps their 
   assert.ok(markup.indexOf(cover) < markup.indexOf(album))
 })
 
+test('a catalog mix shows its category art only when its own cover is unavailable', () => {
+  const mix = { id: 'home-pick-1', title: 'Nghe thêm một chút', artCategory: 'chill', songs: [{ cover_url: cover }] }
+  const generated = renderToStaticMarkup(<PlaylistArtwork playlist={mix} />)
+  assert.match(generated, /data-aura-category="chill"/)
+  const saved = renderToStaticMarkup(<PlaylistArtwork playlist={{ ...mix, coverUrl: cover }} />)
+  assert.ok(saved.includes(`src="${cover}"`))
+  assert.doesNotMatch(saved, /data-aura-category/)
+})
+
 test('recommendation artwork keeps its badge and play control without the motif', () => {
   const item = { type: 'song', id: '36', title: 'Quá Đã', image_url: cover, badge: 'Gợi ý' }
   const markup = renderToStaticMarkup(<RecommendedItemCard item={item} />)

@@ -21,6 +21,7 @@ import PlaylistInvitationsPage from '../pages/PlaylistInvitations/PlaylistInvita
 import NewAlbumsPage from '../pages/Collections/NewAlbumsPage.jsx'
 import ForYouPlaylistsPage from '../pages/Collections/ForYouPlaylistsPage.jsx'
 import GenresPage from '../pages/Collections/GenresPage.jsx'
+import IconGallery from '../pages/Design/IconGallery.jsx'
 import { NotFound } from '../components/common/ui.jsx'
 import { useLocation } from '../utils/navigation.jsx'
 import { decodeArtistRouteId } from '../utils/artistRoute.js'
@@ -40,6 +41,7 @@ const routes = [
   { pattern: /^\/albums\/new$/, render: () => <NewAlbumsPage /> },
   { pattern: /^\/playlists\/for-you$/, render: () => <ForYouPlaylistsPage /> },
   { pattern: /^\/genres$/, render: () => <GenresPage /> },
+  { pattern: /^\/icon-gallery$/, render: () => <IconGallery /> },
   { pattern: /^\/library$/, render: () => <LibraryPage /> },
   { pattern: /^\/following$/, render: () => <FollowingPage /> },
   { pattern: /^\/history$/, render: () => <HistoryPage /> },

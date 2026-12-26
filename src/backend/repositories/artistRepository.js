@@ -1,6 +1,8 @@
 import { normalizeSong } from './songRepository.js';
 import { isAvailableSong } from '../services/homeChartService.js';
 import { addSongCredits } from './songCredits.js';
+import { readArtistPlayStats } from './artistListeningRepository.js';
+import { readLifetimeSongCountsById } from './publicPlayCounts.js';
 
 const ID_PATTERN = /^(?:0|-?[1-9]\d{0,18})$/;
 const MIN_ID = -9223372036854775808n;
@@ -44,23 +46,27 @@ async function readArtistTracks(client, id, managedMediaReady) {
     const { data, error } = await client.rpc('artist_profile_tracks', { p_artist_id: id, p_offset: offset, p_limit: pageSize });
     if (error || !Array.isArray(data)) throw new Error('Artist track list unavailable', { cause: error });
     for (const row of data) {
-      if (!isArtistId(row.song_id) || typeof row.title !== 'string' || !row.title.trim() || !/^\d+$/.test(row.play_count ?? '')) {
+      if (!isArtistId(row.song_id) || typeof row.title !== 'string' || !row.title.trim()) {
         throw new Error('Invalid artist track metadata');
       }
       if (songs.has(row.song_id)) continue;
       const song = normalizeSong({ ...row, manager_public: true });
-      song.play_count = row.play_count;
       song.is_playable = isAvailableSong(song, managedMediaReady);
       songs.set(row.song_id, song);
     }
     if (data.length < pageSize) break;
   }
-  const credited = await addSongCredits(client, [...songs.values()]);
+  const [credits, counts] = await Promise.all([
+    addSongCredits(client, [...songs.values()]),
+    readLifetimeSongCountsById(client, [...songs.keys()]),
+  ]);
+  // A stable sort retains the database's release date and ID ordering for tracks with equal counts.
+  const credited = credits.sort((a, b) => (counts.get(b.song_id) ?? -1) - (counts.get(a.song_id) ?? -1));
   return credited.map(song => ({
     id: song.song_id, title: song.title, artist: song.artist, artist_id: song.artist_id,
     artist_credits: song.artist_credits, album_id: song.album_id, album: song.album,
     cover_url: imageUrl(song.cover_url), duration: song.duration,
-    play_count: song.play_count, is_playable: song.is_playable,
+    play_count: counts.get(song.song_id) == null ? null : String(counts.get(song.song_id)), is_playable: song.is_playable,
   }));
 }
 
@@ -166,6 +172,12 @@ export function createArtistRepository({ getClient = async () => (await import('
       if (section === 'songs') return enrichSongs(client, items);
       if (section === 'albums') return enrichAlbums(client, items);
       return items;
+    },
+    async countPlays(id) {
+      if (!isArtistId(id)) throw new TypeError('Invalid Artist ID');
+      const client = await getClient();
+      if (!client) throw new Error('Artist storage unavailable');
+      return (await readArtistPlayStats(client, [id])).byArtist.get(id)?.playCount ?? null;
     },
     // Aggregate only: never returns which accounts follow the artist.
     async countFollowers(id) {

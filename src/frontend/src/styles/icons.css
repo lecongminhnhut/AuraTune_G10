@@ -1,0 +1,232 @@
+.aura-icon-materials { position: absolute; pointer-events: none; }
+
+.aura-icon {
+  --icon-face: url(#aura-metal-face) #21192d;
+  --icon-rim: url(#aura-metal-rim) #ccd3ed;
+  --icon-inlay: #a48ce5;
+  --icon-glow: #9254ff;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+  transition: filter 180ms ease-out, translate 150ms ease-out, scale 150ms ease-out, opacity 150ms ease-out;
+}
+
+.aura-icon[data-icon-ice] { --icon-face: url(#aura-ice-face) #ccd3ed; }
+.aura-icon[data-icon-accent='blue'] { --icon-inlay: #9aafff; --icon-glow: #567bff; }
+.aura-icon[data-icon-accent='crimson'] {
+  --icon-face: url(#aura-crimson-face) #562136;
+  --icon-rim: #e5a5b7;
+  --icon-inlay: #e58da7;
+  --icon-glow: #c52b58;
+}
+
+.aura-icon-face { fill: var(--icon-face); stroke: var(--icon-rim); }
+.aura-icon-rim { fill: none; stroke: var(--icon-rim); }
+.aura-icon-inlay { fill: none; stroke: var(--icon-inlay); }
+
+:where(button:not(:disabled), a, [role='option']):hover .aura-icon,
+.aura-icon[data-icon-state='hover'] {
+  --icon-rim: #f0eaff;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--icon-glow) 52%, transparent));
+}
+
+:where([aria-current='page'], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], button[aria-expanded='true']) .aura-icon,
+.aura-icon[data-icon-state='active'] {
+  --icon-rim: #d9cbff;
+  --icon-inlay: #b388ff;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--icon-glow) 63%, transparent));
+}
+
+:where([aria-current='page'], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], button[aria-expanded='true']) .aura-icon[data-icon-accent='blue'],
+.aura-icon[data-icon-accent='blue'][data-icon-state='active'] { --icon-rim: #d4e2ff; --icon-inlay: #8db1ff; }
+
+:where([aria-pressed='true'], [aria-current='page']) .aura-icon[data-icon-accent='crimson'],
+.aura-icon[data-icon-accent='crimson'][data-icon-state='active'] {
+  --icon-face: #a22c53;
+  --icon-rim: #ffc7d5;
+  --icon-inlay: #ff9ab6;
+}
+
+:where(button:not(:disabled), a):active .aura-icon { translate: 0 1px; scale: .93; }
+:where(button:disabled, [aria-disabled='true']) .aura-icon,
+.aura-icon[data-icon-state='disabled'] { filter: none; opacity: .48; }
+
+:where(button, a):has(> .aura-icon):focus-visible,
+.aura-icon-button:focus-visible { outline: 2px solid #aebbff; outline-offset: 3px; }
+
+.aura-icon-button { flex: none; }
+
+.aura-icon[data-aura-icon='loading'] { animation: aura-icon-spin 780ms linear infinite; }
+@keyframes aura-icon-spin { to { transform: rotate(360deg); } }
+
+.aura-player-toggle { position: relative; }
+.aura-player-toggle[aria-pressed='true']::after {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: #a989f7;
+  box-shadow: 0 0 5px #9254ff;
+  translate: -50% 0;
+  content: '';
+}
+.aura-player-bar .aura-player-toggle[aria-pressed='true']::after { bottom: -3px; }
+
+.aura-play-button,
+.aura-icon-button[data-icon-button-variant='primary'] {
+  border: 1px solid #7296ffd9;
+  background: linear-gradient(155deg, #31477c 0%, #172542 36%, #0d1426 73%, #262148 100%);
+  color: #eef2ff;
+  box-shadow: 0 4px 14px #0505118c, inset 0 1px #dadfff52, 0 0 15px #567bff3a;
+}
+
+.aura-play-button:not(:disabled):hover,
+.aura-icon-button[data-icon-button-variant='primary']:not(:disabled):hover {
+  border-color: #bbceff;
+  background: linear-gradient(155deg, #455b95, #253657 41%, #111b34 76%, #302755);
+  box-shadow: 0 5px 17px #0505119e, inset 0 1px #f2f3ff65, 0 0 18px #567bff59;
+}
+
+.aura-play-button .aura-icon,
+.aura-icon-button[data-icon-button-variant='primary'] .aura-icon { --icon-rim: #dbe5ff; --icon-inlay: #566bdc; }
+
+:is(.bg-white, .bg-violet-200, .bg-violet-300, .bg-sky-200, .bg-sky-300) > .aura-icon {
+  --icon-face: #39284c;
+  --icon-rim: #231832;
+  --icon-inlay: #6b43c1;
+  filter: none;
+}
+
+.aura-alert-dot {
+  border: 1px solid #ff9fbd;
+  background: #c52b58;
+  box-shadow: 0 0 7px #c52b587d;
+}
+.aura-icon-alert { fill: #c52b58; stroke: #ffafc5; }
+
+.aura-profile-fallback {
+  border: 1px solid #958ab771;
+  background: radial-gradient(ellipse at 30% 12%, #423652, #17131f 62%, #0d0b16);
+}
+
+.aura-category-art {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.aura-filter-chip[data-aura-tilt='category'] { padding-inline: 5px 12px; }
+.aura-chip-art { width: 34px; height: 34px; flex: none; overflow: hidden; border: 1px solid #c8c5f54d; border-radius: 7px; }
+.aura-chip-art .aura-category-art { width: 100%; height: 100%; transition: scale 180ms var(--cinematic-ease), translate 180ms var(--cinematic-ease); }
+.aura-filter-chip[data-selected] .aura-chip-art { border-color: #b693ff; box-shadow: 0 0 9px #9254ff45; }
+.aura-filter-chip[data-aura-tilting] .aura-chip-art .aura-category-art {
+  translate: calc(var(--artwork-x, 0px) * .45) calc(var(--artwork-y, 0px) * .45);
+  scale: 1.08;
+}
+
+.aura-category-cover { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.artwork-genre-tile .aura-genre-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at var(--light-x, 73%) var(--light-y, 42%), color-mix(in srgb, var(--category-glow) 22%, #0d0b16), #0a0a12 70%);
+  pointer-events: none;
+}
+
+.artwork-genre-tile .aura-genre-atmosphere > svg {
+  position: absolute;
+  right: 3%;
+  top: -10%;
+  width: 76%;
+  height: 121%;
+  mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000 62%, transparent 100%);
+  translate: var(--artwork-x, 0px) var(--artwork-y, 0px);
+  transition: translate 230ms var(--cinematic-ease), scale 230ms var(--cinematic-ease);
+}
+
+.artwork-genre-tile[data-aura-tilting] .aura-genre-atmosphere > svg { scale: 1.045; }
+.artwork-genre-tile:active .aura-genre-atmosphere > svg { scale: .975; }
+.artwork-genre-tile .artwork-genre-title { padding-block-end: .8rem; }
+.artwork-genre-tile::after { background: linear-gradient(0deg, #07070dee 0%, #07070d4d 32%, transparent 64%); }
+
+.aura-genre-banner-art { width: 100%; height: 100%; }
+.artwork-genre-banner:has(.aura-genre-banner-art) { inset: 0 0 0 40%; }
+
+@media (min-width: 720px) {
+  .artwork-genre-tile .aura-genre-atmosphere > svg { right: 5%; width: 66%; }
+  .artwork-genre-tile .artwork-genre-title { padding-block-end: 1rem; }
+}
+
+@media (pointer: coarse) {
+  .artwork-genre-tile[data-aura-tilting] .aura-genre-atmosphere > svg { scale: 1.018; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-icon, .aura-chip-art .aura-category-art, .artwork-genre-tile .aura-genre-atmosphere > svg { transition: none; animation: none; }
+  :where(button:not(:disabled), a):active .aura-icon,
+  .aura-filter-chip[data-aura-tilting] .aura-chip-art .aura-category-art,
+  .artwork-genre-tile:is(:active, [data-aura-tilting]) .aura-genre-atmosphere > svg { translate: none; scale: none; }
+}
+
+:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) .aura-icon {
+  transition: none;
+  translate: none;
+  scale: none;
+  animation: none;
+}
+
+.aura-shell:is([data-aura-quality='off'], [data-aura-quality='static']) :is(.aura-chip-art .aura-category-art, .artwork-genre-tile .aura-genre-atmosphere > svg) { transition: none; translate: none; scale: none; }
+
+.aura-icon-gallery { padding-bottom: clamp(22px, 5vw, 52px); }
+.aura-icon-gallery .aura-icon[data-aura-icon='loading'] { animation: none; }
+.aura-icon-gallery-section { margin: clamp(21px, 3vw, 38px) clamp(14px, 3vw, 32px) 0; }
+.aura-icon-gallery-section h2 { margin-bottom: 13px; color: #eef0ff; font-size: clamp(1.2rem, 2.5vw, 1.6rem); font-weight: 720; }
+
+.aura-gallery-categories,
+.aura-gallery-glyphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr));
+  gap: 12px;
+}
+
+.aura-gallery-category,
+.aura-icon-specimen {
+  min-width: 0;
+  border: 1px solid #a18bde37;
+  border-radius: 14px;
+  background: linear-gradient(151deg, #1b1427, #0d0b16 61%, #131422);
+  box-shadow: inset 0 1px #dcd4ff17;
+}
+
+.aura-gallery-category { display: grid; gap: 8px; justify-items: center; padding: 10px 9px 12px; text-align: left; }
+.aura-gallery-category:hover,
+.aura-gallery-category[aria-pressed='true'] { border-color: #9d83e9; }
+.aura-gallery-category:focus-visible { outline: 2px solid #aebbff; outline-offset: 2px; }
+.aura-gallery-category-art { width: 112px; height: 112px; border-radius: 10px; overflow: hidden; }
+.aura-gallery-category-label { display: flex; width: 100%; align-items: center; gap: 7px; font-size: .8rem; color: #ece8ff; }
+.aura-gallery-category-small { width: 32px; height: 32px; flex: none; border-radius: 5px; }
+.aura-gallery-category-label small { display: block; color: #aaa4bc; font-size: .66rem; }
+
+.aura-gallery-glyphs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 247px), 1fr)); }
+.aura-icon-specimen { padding: 11px; }
+.aura-icon-specimen header { display: flex; gap: 5px 12px; flex-wrap: wrap; align-items: baseline; justify-content: space-between; padding: 0 4px 6px; }
+.aura-icon-specimen h3 { color: #eef0ff; font-size: .88rem; font-weight: 670; }
+.aura-icon-specimen code { color: #b6a8d3; font-size: .72rem; }
+.aura-icon-samples { display: flex; flex-wrap: wrap; gap: 2px; justify-content: space-between; margin-top: 4px; border-top: 1px solid #bba9d52b; padding-top: 4px; }
+.aura-icon-sample { display: flex; min-width: 41px; min-height: 50px; align-items: center; justify-content: flex-end; flex-direction: column; gap: 5px; padding-block: 3px; }
+.aura-icon-sample small { color: #baafcd; font-size: .61rem; }
+.aura-icon-sample .aura-icon-button { display: grid; min-width: 32px; min-height: 26px; place-items: center; border: 1px solid #6d5f833b; border-radius: 7px; }
+.aura-icon-sample .aura-icon-button:disabled { opacity: .8; }
+.aura-icon-sample .aura-icon-button:not(:disabled):hover { border-color: #9284c0; }
+.aura-icon-sample .aura-icon-button[aria-pressed='true'] { background: #302346; border-color: #997acb; }
+
+@media (max-width: 560px) {
+  .aura-gallery-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .aura-icon-sample .aura-icon-button { min-width: 44px; min-height: 36px; }
+}

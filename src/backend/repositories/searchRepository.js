@@ -1,6 +1,8 @@
 import { supabase as defaultSupabase } from '../../database/supabaseClient.js'
 import { matchesSearchText, normalizeSearchText } from '../utils/searchNormalization.js'
 import { readPublicSongRows } from './publicSongRows.js'
+import { readArtistPlayStats } from './artistListeningRepository.js'
+import { readPublicArtistIds } from './songCredits.js'
 
 const GROUPS = ['tracks', 'artists', 'albums', 'playlists']
 const SONG_COLUMNS = '*,song_id:song_id::text,albums:albums(album_id,title,release_date,image_url,artists:artists(artist_id,name))'
@@ -94,12 +96,20 @@ export function createSearchRepository(client = defaultSupabase) {
         const rows = await readPublicSongRows(client, SONG_COLUMNS)
         groups.tracks = rows.map(mapTrack)
       }
-      if (need.includes('artists')) groups.artists = (await fetchRows(client, 'artists', 'artist_id,name,image_url,users:user_id(role,avatar_url)')).map(mapArtist)
+      if (need.includes('artists')) groups.artists = (await fetchRows(client, 'artists', 'artist_id:artist_id::text,name,image_url,users:user_id(role,avatar_url)')).map(mapArtist)
       if (need.includes('albums')) groups.albums = (await fetchRows(client, 'albums', 'album_id,title,artist_id,release_date,image_url,artists:artists(artist_id,name),songs!inner(genre)')).map(mapAlbum)
       if (need.includes('playlists')) groups.playlists = (await fetchRows(client, 'playlists', 'playlist_id:playlist_id::text,name,status,description,cover_url,cover_key,user_id_creator,users:user_id_creator(display_name,name),playlist_songs(song_id:song_id::text,sort_order,added_at)')).filter((row) => row.status === 'Public').map(mapPlaylist)
 
       const resultGroups = {}
-      for (const group of need) resultGroups[group] = sortItems(filterItems(groups[group] ?? [], q, genre, releaseYear), sort)
+      for (const group of need) {
+        let matches = filterItems(groups[group] ?? [], q, genre, releaseYear)
+        if (group === 'artists' && matches.length) {
+          const visibleIds = await readPublicArtistIds(client, matches.map(artist => artist.id))
+          const { byArtist } = await readArtistPlayStats(client, [...visibleIds])
+          matches = matches.map(artist => ({ ...artist, play_count: byArtist.get(artist.id)?.playCount ?? null }))
+        }
+        resultGroups[group] = sortItems(matches, sort)
+      }
       const ordered = need.flatMap((group) => resultGroups[group])
       const page = ordered.slice(offset, offset + limit)
       const hasMore = offset + page.length < ordered.length

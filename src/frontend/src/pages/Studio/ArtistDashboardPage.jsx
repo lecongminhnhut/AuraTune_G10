@@ -1,9 +1,10 @@
 import {useEffect,useState} from 'react';
-import {BarChart3,ExternalLink,Headphones,Music2,PencilLine,Upload,Users} from 'lucide-react';
+import {BarChart3,ExternalLink,Headphones,Music2,PencilLine,Upload,Users} from '../../components/icons/index.jsx';
 import {useStore} from '../../context/AppStore.jsx';
 import {currentAuthIdentity} from '../../services/sessionApiClient.js';
 import {artistDashboardApi,DASHBOARD_WINDOWS} from '../../services/artistDashboardService.js';
 import {EmptyState,ErrorState,Forbidden,LoginRequired,SectionHeading} from '../../components/common/ui.jsx';
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx';
 import TrackCover from '../../components/song/TrackCover.jsx';
 import {Link} from '../../utils/navigation.jsx';
 import {ArtistImage,formatCount,formatDuration} from '../Artist/ArtistPage.jsx';
@@ -12,6 +13,7 @@ const dayLabel=date=>{const [,month,dayOfMonth]=date.split('-');return `${Number
 const metric=value=>value===null?'—':formatCount(value);
 const statusLabel={public:'Công khai',hidden:'Đang ẩn',restricted:'Bị hạn chế'};
 const statusClass={public:'bg-emerald-400/10 text-emerald-200',hidden:'bg-white/[0.08] text-zinc-300',restricted:'bg-amber-300/10 text-amber-200'};
+const windows=DASHBOARD_WINDOWS.map(id=>({id,label:`${id} ngày`}));
 
 function StatTile({icon:IconComponent,label,value,hint}) {
   return <article className="rounded-2xl border border-white/[0.06] bg-white/[0.035] p-4 sm:p-5">
@@ -103,15 +105,13 @@ export function DashboardView({data,days,onDays,uploadEnabled=false}) {
           <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">Bảng điều khiển nghệ sĩ</p>
             <h1 className="mt-1 truncate text-3xl font-bold tracking-tight text-white sm:text-4xl">{artist.name}</h1></div>
         </div>
-        <div role="group" aria-label="Khoảng thời gian" className="flex rounded-full bg-white/[0.06] p-1">
-          {DASHBOARD_WINDOWS.map(value=><button key={value} type="button" aria-pressed={days===value} onClick={()=>onDays(value)} className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${days===value?'bg-white text-zinc-950':'text-zinc-300 hover:text-white'}`}>{value} ngày</button>)}
-        </div>
+        <ExpandableChipList label="Khoảng thời gian" items={windows} selected={days} onSelect={onDays} />
       </div>
       {artist.profileVisibility!=='public' && <p role="note" className="relative mt-4 rounded-lg bg-amber-300/10 p-3 text-xs text-amber-100">Hồ sơ của bạn chưa công khai nên người nghe chưa thấy bài hát. Liên hệ Admin để được duyệt.</p>}
     </section>
     <div className="space-y-10 px-5 sm:px-8">
       <section aria-label="Tổng quan" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile icon={Headphones} label="Tổng lượt nghe" value={metric(totals.totalPlays)} hint="Từ trước đến nay" />
+        <StatTile icon={Headphones} label="Tổng lượt nghe" value={metric(totals.totalPlays)} hint="Gồm bài chính và bài góp giọng" />
         <StatTile icon={Users} label="Người theo dõi" value={metric(totals.followers)} />
         <StatTile icon={BarChart3} label={`Lượt nghe ${days} ngày qua`} value={metric(totals.windowPlays)} hint={totals.windowListeners===null?null:`${formatCount(totals.windowListeners)} người nghe khác nhau`} />
         <StatTile icon={Music2} label="Bài hát" value={formatCount(totals.tracks)} hint={`${formatCount(totals.publicTracks)} đang công khai`} />
@@ -122,7 +122,7 @@ export function DashboardView({data,days,onDays,uploadEnabled=false}) {
         {history.available && !history.complete && <p className="mt-2 text-xs text-zinc-500">Đã đạt giới hạn dữ liệu; số liệu theo ngày có thể thấp hơn thực tế.</p>}
         <p className="mt-2 text-xs text-zinc-500">Lượt nghe và số người nghe đã ghi nhận vẫn được giữ khi người nghe xóa lịch sử của họ. Một người nghe nhiều lần chỉ tính là một người.</p>
       </section>
-      <section aria-label="Bài hát nổi bật"><SectionHeading title="Bài hát theo lượt nghe" subtitle="Sắp xếp theo tổng lượt nghe" />
+      <section aria-label="Bài hát nổi bật"><SectionHeading title="Bài đang quản lý" subtitle="Sắp xếp theo tổng lượt nghe" />
         <SongPerformance songs={data.songs} days={days} historyAvailable={history.available} /></section>
       <section aria-label="Lối tắt"><SectionHeading title="Lối tắt" /><QuickLinks artistId={artist.id} uploadEnabled={uploadEnabled} /></section>
     </div>

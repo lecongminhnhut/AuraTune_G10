@@ -70,11 +70,10 @@ describe('homeChartService', () => {
   });
 
   test('countArtistListeners deduplicates listeners across an artist’s tracks and period rows', () => {
-    const songs = [song(1, { artist_id: '2' }), song(2, { artist_id: '2' }), song(3, { artist_id: '3' }),
-      song(4, { artist_id: '3', is_active: false }), song(5, { artist_id: '9' }), song(6, { artist_id: null })];
-    // Only available songs of public artists count for an artist.
-    const artistBySong = mapArtistSongs(songs, [{ id: '2' }, { id: '3' }]);
-    assert.deepEqual([...artistBySong], [['1', '2'], ['2', '2'], ['3', '3']]);
+    const songs = [song(1), song(2), song(3, { audio_url: null, album_id: null }), song(4, { is_active: false }), song(5), song(6)];
+    const stats = new Map([['2', { songIds: ['1', '2', '3'] }], ['3', { songIds: ['3', '4'] }]]);
+    const artistBySong = mapArtistSongs(songs, stats);
+    assert.deepEqual([...artistBySong], [['1', new Set(['2'])], ['2', new Set(['2'])], ['3', new Set(['3', '2'])]]);
     const rows = [
       { song_id: 1, listener_id: 'u1' }, { song_id: 2, listener_id: 'u1' },
       { song_id: 2, listener_id: 'u2' }, { song_id: 3, listener_id: 'u1' },
@@ -174,7 +173,8 @@ describe('homeChartService', () => {
       { id: '3', name: 'B (profile)', image_url: 'https://img/b.jpg' },
       { id: '4', name: 'C', image_url: null },
     ];
-    const { items, total } = rankArtists(songs, plays, publicArtists, { limit: 5 });
+    const stats = new Map([['2', { songIds: ['1', '2'] }], ['3', { songIds: ['3'] }], ['4', { songIds: ['4'] }]]);
+    const { items, total } = rankArtists(plays, publicArtists, mapArtistSongs(songs, stats), { limit: 5 });
     // 5 has the most plays but no public profile; 4 is public but has no available track.
     assert.equal(total, 2);
     assert.deepEqual(items.map((item) => [item.id, item.play_count, item.song_count]), [['2', 2, 2], ['3', 2, 1]]);
@@ -183,7 +183,7 @@ describe('homeChartService', () => {
   });
 
   test('rankArtists lists nobody when no profile is public', () => {
-    assert.deepEqual(rankArtists([song(1)], new Map([['1', 5]]), [], { limit: 5 }), { total: 0, items: [] });
+    assert.deepEqual(rankArtists(new Map([['1', 5]]), [], new Map()), { total: 0, items: [] });
   });
 
   test('sortNewAlbums puts newest first, undated last, and higher ids first on a tie', () => {
@@ -243,6 +243,7 @@ describe('Home routes', () => {
     },
     async listPlayCounts(since) { return countPlays(playsSince(since)); },
     async listArtistListenerCounts(since, artistBySong) { return countArtistListeners(playsSince(since), artistBySong); },
+    async listArtistPlayStats() { return new Map([['3', { songIds: ['3'], playCount: 3 }]]); },
     // Newest first and limited, as the query does it.
     async listAlbums({ limit }) {
       albumLimits.push(limit);
@@ -398,6 +399,9 @@ describe('Home routes with more than 50,000 plays', () => {
       return since ? new Map() : new Map([['1', 50000], ['2', 50001], ['3', 7]]);
     },
     async listArtistListenerCounts() { return null; },
+    async listArtistPlayStats() {
+      return new Map([['2', { songIds: ['1', '2'], playCount: 100001 }], ['3', { songIds: ['3'], playCount: 7 }]]);
+    },
     async listPublicArtists() { return [{ id: '2', name: 'Artist A' }, { id: '3', name: 'B' }]; },
   };
   let server;
@@ -553,7 +557,7 @@ describe('homeRepository', () => {
     assert.equal(all.size, 1200);
     assert.equal(all.get('1200'), 50001);
     await repository.listPlayCounts(new Date('2026-11-25T00:00:00.000Z'));
-    const listeners = await repository.listArtistListenerCounts(new Date('2026-11-25T00:00:00.000Z'), new Map([['1', '2'], ['t1', 'demo'], ['3', '2']]));
+    const listeners = await repository.listArtistListenerCounts(new Date('2026-11-25T00:00:00.000Z'), new Map([['1', new Set(['2', '3'])], ['t1', new Set(['demo'])], ['3', new Set(['2'])]]));
     assert.deepEqual([...listeners], [['2', 7]]);
     assert.deepEqual(calls.map((call) => [call.name, call.args, call.order, call.range]), [
       ['chart_song_play_counts', { p_since: null }, 'song_id', [0, 999]],
@@ -561,7 +565,7 @@ describe('homeRepository', () => {
       ['chart_song_play_counts', { p_since: '2026-11-25T00:00:00.000Z' }, 'song_id', [0, 999]],
       ['chart_song_play_counts', { p_since: '2026-11-25T00:00:00.000Z' }, 'song_id', [1000, 1999]],
       // The demo id t1 is not a database song, so it is not sent.
-      ['chart_artist_listener_counts', { p_song_ids: ['1', '3'], p_artist_ids: ['2', '2'], p_since: '2026-11-25T00:00:00.000Z' }, 'artist_id', [0, 999]],
+      ['chart_artist_listener_counts', { p_song_ids: ['1', '1', '3'], p_artist_ids: ['2', '3', '2'], p_since: '2026-11-25T00:00:00.000Z' }, 'artist_id', [0, 999]],
     ]);
     assert.equal((await repository.listArtistListenerCounts(null, new Map())).size, 0);
     assert.equal(calls.length, 5);
@@ -582,11 +586,11 @@ describe('homeRepository', () => {
       const since = new Date('2026-11-25T00:00:00.000Z');
       assert.deepEqual([...await repository.listPlayCounts(since)], [['4', 50000], ['9', 1]]);
       assert.equal(events.calls.length, 51);
-      assert.equal(events.calls[0].select, 'song_id');
+      assert.equal(events.calls[0].select, 'song_id:song_id::text,event_id');
       assert.deepEqual(events.calls[0].filters, [['gte', 'played_at', '2026-11-25T00:00:00.000Z']]);
       // Newest plays come last, so plays recorded while the pages are read shift nothing.
       assert.deepEqual(events.calls[0].orders.map(([column]) => column), ['played_at', 'event_id']);
-      assert.deepEqual([...await repository.listArtistListenerCounts(since, new Map([['4', '2'], ['9', '3']]))], [['2', 3], ['3', 1]]);
+      assert.deepEqual([...await repository.listArtistListenerCounts(since, new Map([['4', new Set(['2'])], ['9', new Set(['3'])]]))], [['2', 3], ['3', 1]]);
       await repository.listPlayCounts(null);
       assert.equal(warnings.length, 2, 'one warning per missing function');
     } finally {
@@ -613,9 +617,9 @@ describe('homeRepository', () => {
       const repository = createHomeRepository({ client });
       const songs = [song(1)];
       const plays = await repository.listPlayCounts(null);
-      const listenerCounts = await repository.listArtistListenerCounts(null, new Map([['1', '2']]));
+      const listenerCounts = await repository.listArtistListenerCounts(null, new Map([['1', new Set(['2'])]]));
       assert.equal(listenerCounts, null);
-      const [artist] = rankArtists(songs, plays, [{ id: '2', name: 'A' }], { listenerCounts }).items;
+      const [artist] = rankArtists(plays, [{ id: '2', name: 'A' }], mapArtistSongs(songs, new Map([['2', { songIds: ['1'] }]])), { listenerCounts }).items;
       assert.deepEqual([artist.play_count, artist.unique_listener_count], [1, null]);
     } finally {
       console.warn = warn;
@@ -625,7 +629,7 @@ describe('homeRepository', () => {
   test('a failing function is an error, never a partial or empty chart', async () => {
     const client = { rpc: () => { const query = { order: () => query, range: () => Promise.resolve({ data: null, error: { code: '57014' } }) }; return query; } };
     await assert.rejects(createHomeRepository({ client }).listPlayCounts(null), { name: 'HomeDataError' });
-    await assert.rejects(createHomeRepository({ client }).listArtistListenerCounts(null, new Map([['1', '2']])), { name: 'HomeDataError' });
+    await assert.rejects(createHomeRepository({ client }).listArtistListenerCounts(null, new Map([['1', new Set(['2'])]])), { name: 'HomeDataError' });
   });
 
   test('reads fail with HomeDataError when Supabase is not configured', async () => {

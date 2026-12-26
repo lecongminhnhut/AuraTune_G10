@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, Clock3, History, RefreshCw, Trash2 } from 'lucide-react'
+import { BarChart3, Clock3, History, RefreshCw, Trash2 } from '../../components/icons/index.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
-import { EmptyState, LoginRequired, Modal, PageHeader, chipClass, secondaryButton } from '../../components/common/ui.jsx'
+import { EmptyState, LoginRequired, Modal, PageHeader, secondaryButton } from '../../components/common/ui.jsx'
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { formatTotalDuration, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
@@ -12,6 +13,8 @@ const ranges = [
   { id: '30', label: '30 ngày', days: 30 },
   { id: 'all', label: 'Toàn bộ', days: null },
 ]
+
+const views = [{ id: 'history', label: 'Lịch sử', icon: History }, { id: 'stats', label: 'Thống kê', icon: BarChart3 }]
 
 const dayLabel = (iso) => {
   const date = new Date(iso)
@@ -121,41 +124,8 @@ export default function HistoryPage() {
 
       <div className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center justify-start gap-3">
-          <div className="flex gap-2" role="tablist" aria-label="Chế độ xem">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'history'}
-              onClick={() => setTab('history')}
-              className={`${chipClass(tab === 'history')} flex items-center gap-1.5`}
-            >
-              <History size={14} /> Lịch sử
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'stats'}
-              onClick={() => setTab('stats')}
-              className={`${chipClass(tab === 'stats')} flex items-center gap-1.5`}
-            >
-              <BarChart3 size={14} /> Thống kê
-            </button>
-          </div>
-          <div className="flex gap-1.5" aria-label="Khoảng thời gian">
-            {ranges.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={range === item.id}
-                onClick={() => setRange(item.id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  range === item.id ? 'bg-white/15 text-white' : 'text-zinc-500 hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <ExpandableChipList label="Chế độ xem" optionRole="tab" items={views} selected={tab} onSelect={setTab} />
+          <ExpandableChipList label="Khoảng thời gian" items={ranges} selected={range} onSelect={setRange} />
           <button
             type="button"
             onClick={() => setStatsRefresh((value) => value + 1)}

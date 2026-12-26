@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import SongTable from '../../components/song/SongTable.jsx'
-import { PageHeader, chipClass } from '../../components/common/ui.jsx'
+import { ArtistAvatar } from '../../components/playlist/MediaCards.jsx'
+import { PageHeader, SectionHeading } from '../../components/common/ui.jsx'
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { SectionEmpty, SectionError, SectionSkeleton } from '../../components/home/SectionStatus.jsx'
 import { toCatalogTrack, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import useSectionData from '../../hooks/useSectionData.js'
-import { fetchChartSongs } from '../../services/homeApi.js'
-import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
+import { fetchChartArtists, fetchChartSongs } from '../../services/homeApi.js'
+import { Link, getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
 import { CHART_LIMIT, CHART_PERIODS, DEFAULT_CHART_PERIOD, chartGenreChips, parseChartPeriod, selectChartTracks } from '../../utils/homeSections.js'
 
 // Group 020 Charts (024): AuraTune's own plays in the selected period, top 20. When nothing in
@@ -23,6 +25,8 @@ export default function ChartsPage() {
   const periodInfo = CHART_PERIODS.find((item) => item.id === period)
 
   const chart = useSectionData((options) => fetchChartSongs({ period, genre, limit: CHART_LIMIT, ...options }), `${period}|${genre}`)
+  const artistChart = useSectionData((options) => fetchChartArtists({ period, limit: CHART_LIMIT, ...options }), period)
+  const artists = artistChart.data?.items ?? []
   const { rememberTracks, findTrack, isPlayable } = store
   useEffect(() => { if (chart.data?.items?.length) rememberTracks(chart.data.items) }, [chart.data, rememberTracks])
 
@@ -52,15 +56,10 @@ export default function ChartsPage() {
         <button type="button" onClick={() => player.playCollection(ranked)} disabled={!ranked.length} className="rounded-full bg-violet-300 px-5 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-50">Phát bảng xếp hạng</button>
       </PageHeader>
       <div className="px-5 sm:px-8">
-        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Kỳ xếp hạng">
-          {CHART_PERIODS.map((item) => (
-            <button key={item.id} type="button" role="radio" aria-checked={period === item.id} onClick={() => setFilter({ period: item.id })} className={chipClass(period === item.id)}>{item.label}</button>
-          ))}
-        </div>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-thin" role="tablist" aria-label="Lọc theo thể loại">
-          <button type="button" role="tab" aria-selected={!genre} onClick={() => setFilter({ genre: '' })} className={chipClass(!genre)}>Tất cả</button>
-          {genreOptions.map((item) => <button key={item.id} type="button" role="tab" aria-selected={selectedGenre === item.id} onClick={() => setFilter({ genre: item.id })} className={chipClass(selectedGenre === item.id)}>{item.name}</button>)}
-        </div>
+        <ExpandableChipList label="Kỳ xếp hạng" optionRole="radio" items={CHART_PERIODS} selected={period} onSelect={id => setFilter({ period: id })} />
+        <ExpandableChipList className="mt-3" label="Lọc theo thể loại" optionRole="tab" selected={selectedGenre}
+          items={[{ id: '', label: 'Tất cả' }, ...genreOptions.map(item => ({ id: item.id, label: item.name }))]}
+          onSelect={id => setFilter({ genre: id })} />
         <div aria-live="polite" aria-busy={chart.status === 'loading'}>
           {chart.status === 'loading' && <SectionSkeleton variant="rows" count={8} label="Đang tải bảng xếp hạng" />}
           {chart.status === 'error' && <SectionError message="Không tải được bảng xếp hạng." onRetry={chart.retry} />}
@@ -69,6 +68,27 @@ export default function ChartsPage() {
             ? <div className="aura-chart-update"><SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} /></div>
             : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
         </div>
+        <section className="mt-10" aria-busy={artistChart.status === 'loading'}>
+          <SectionHeading title="Top nghệ sĩ AuraTune" subtitle={`Lượt nghe ${periodInfo.phrase} trên tất cả thể loại`} />
+          {artistChart.status === 'loading' && <SectionSkeleton variant="rows" count={5} label="Đang tải xếp hạng nghệ sĩ" />}
+          {artistChart.status === 'error' && <SectionError message="Không tải được xếp hạng nghệ sĩ." onRetry={artistChart.retry} />}
+          {artistChart.status === 'ready' && (artists.length ? (
+            <ol className="mt-3 divide-y divide-white/10 rounded-xl bg-white/[0.03]">
+              {artists.map((artist, index) => (
+                <li key={artist.id}>
+                  <Link to={`/artist/${encodeURIComponent(artist.id)}`} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-violet-300 sm:gap-3">
+                    <span className="text-zinc-400 tabular-nums">{index + 1}</span>
+                    <span className="flex min-w-0 items-center gap-2 font-medium">
+                      <ArtistAvatar artist={artist} className="h-9 w-9 shrink-0" />
+                      <span className="truncate">{artist.name}</span>
+                    </span>
+                    <span className="text-zinc-300 tabular-nums">{artist.play_count == null ? '—' : `${artist.play_count.toLocaleString('vi-VN')} lượt nghe`}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : <SectionEmpty>Chưa có nghệ sĩ để xếp hạng.</SectionEmpty>)}
+        </section>
       </div>
     </div>
   )

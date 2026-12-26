@@ -1,6 +1,7 @@
 import { supabase } from '../../database/supabaseClient.js';
 import { demoSongs } from '../data/demoSongs.js';
 import { orderPlaybackRows } from './listeningHistoryRepository.js';
+import { creditedArtistIds, readSongCredits } from './songCredits.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const demoSongsById = new Map(demoSongs.map(song => [song.song_id, song]));
@@ -70,6 +71,7 @@ export async function findListeningAnalysis(userId, range = 'all', options = {})
   const trendStart = nowMs - 8 * DAY_MS;
   const database = options.client || (!useInMemoryOnly ? supabase : null);
   let rows = inMemoryHistory;
+  let creditsBySong = new Map();
 
   if (database && !options.useInMemory) {
     try {
@@ -96,12 +98,13 @@ export async function findListeningAnalysis(userId, range = 'all', options = {})
         .gte('played_at', since)
         .lte('played_at', until);
       rows = await fetchPlaybackRows(selectRows);
+      creditsBySong = await readSongCredits(database, rows.map(row => row.song_id));
     } catch (error) {
       throw Object.assign(new Error(`Database aggregation error: ${error.message}`), { code: 'DATABASE_ERROR' });
     }
   }
 
-  return aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options);
+  return aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options, creditsBySong, !database || options.useInMemory);
 }
 
 async function fetchPlaybackRows(selectRows) {
@@ -118,7 +121,7 @@ async function fetchPlaybackRows(selectRows) {
   }
 }
 
-function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options) {
+function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }, options, creditsBySong, offline) {
   const customSongs = options.customSongs || {};
   const genreMap = new Map();
   const artistMap = new Map();
@@ -140,7 +143,7 @@ function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }
     totalDurationSeconds += duration;
     const custom = customSongs[row.song_id];
     const song = custom !== undefined ? custom : (row.songs ?? demoSongsById.get(row.song_id));
-    addSongStats({ song, row, duration, genreMap, artistMap, trackMap });
+    addSongStats({ song, row, duration, genreMap, artistMap, trackMap, credits: creditsBySong.get(String(row.song_id)), offline });
   }
 
   return {
@@ -154,7 +157,7 @@ function aggregatePlaybackRows(rows, userId, { nowMs, summaryStart, trendStart }
   };
 }
 
-function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
+function addSongStats({ song, row, duration, genreMap, artistMap, trackMap, credits, offline }) {
   const genres = (Array.isArray(song?.genres) ? song.genres : [song?.genre])
     .flatMap((genre) => typeof genre === 'string' ? genre.split(/\s*[,;|]\s*/u) : [genre]);
   for (const genre of genres) {
@@ -165,20 +168,29 @@ function addSongStats({ song, row, duration, genreMap, artistMap, trackMap }) {
     item.playsCount += 1;
     genreMap.set(genreName, item);
   }
-  const relations = Array.isArray(song?.artists) ? song.artists : song?.artists;
   const album = Array.isArray(song?.albums) ? song.albums[0] : song?.albums;
-  const artist = relations?.[0] ?? relations ?? (Array.isArray(album?.artists) ? album.artists[0] : album?.artists);
-  const artistName = artist?.name ?? song?.artist;
-  const artistId = artist?.artist_id ?? song?.artist_id ?? null;
-  if (artistName) {
-    const key = String(artistId ?? artistName);
-    const item = artistMap.get(key) || { artistId: artistId == null ? null : String(artistId), artistKey: key, artistName, accumulatedSeconds: 0, playsCount: 0 };
+  const relations = song?.artists ?? album?.artists;
+  const legacyCredits = (Array.isArray(relations) ? relations : [relations])
+    .filter(artist => artist?.artist_id != null).map(artist => ({ id: String(artist.artist_id), name: artist.name }));
+  const songCredits = credits ?? song?.artist_credits ?? legacyCredits;
+  const artistId = song?.artist_id ?? (legacyCredits.length === 1 ? legacyCredits[0].id : null);
+  const artistName = song?.artist ?? (legacyCredits.length === 1 ? legacyCredits[0].name : null);
+  const byId = new Map(songCredits.map(credit => [String(credit.id), credit.name]));
+  const ids = creditedArtistIds({ ...song, artist_id: artistId, artist_credits: songCredits });
+  const countArtist = (id, name) => {
+    if (!name) return;
+    const key = id ?? name;
+    const item = artistMap.get(key) || { artistId: id, artistKey: key, artistName: name, accumulatedSeconds: 0, playsCount: 0 };
     item.accumulatedSeconds += duration;
     item.playsCount += 1;
     artistMap.set(key, item);
-  }
+  };
+  for (const id of ids) countArtist(id, byId.get(id) ?? (id === String(artistId) ? artistName : null));
+  if (offline && ids.size === 0) countArtist(null, artistName);
   const trackId = String(row.song_id);
-  const item = trackMap.get(trackId) || { songId: trackId, title: song?.title ?? '', artistName: artistName ?? null, playsCount: 0 };
+  const main = songCredits.filter(credit => !credit.is_featured);
+  const displayName = main.length === 1 ? main[0].name : artistName;
+  const item = trackMap.get(trackId) || { songId: trackId, title: song?.title ?? '', artistName: displayName ?? null, playsCount: 0 };
   item.playsCount += 1;
   trackMap.set(trackId, item);
 }

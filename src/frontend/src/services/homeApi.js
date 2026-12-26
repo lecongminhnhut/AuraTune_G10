@@ -27,6 +27,9 @@ const query = (params) => {
 export const fetchChartSongs = ({ period = 'week', genre = '', limit = 20, ...options } = {}) =>
   getJson(`/charts/songs${query({ period, genre, limit })}`, options)
 
+export const fetchChartArtists = ({ period = 'week', limit = 20, ...options } = {}) =>
+  getJson(`/charts/artists${query({ period, limit })}`, options)
+
 export const fetchPopularSongs = ({ limit = 5, ...options } = {}) => getJson(`/songs/popular${query({ limit })}`, options)
 
 // { total, items: [{ id, title, artist: { id, name }, cover_url, release_date, track_ids }] }

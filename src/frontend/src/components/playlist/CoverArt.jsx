@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import ArtworkFallback from './ArtworkFallback.jsx'
 import { artworkDesign, artworkUrl } from './artworkDesign.js'
+import AuraCategoryArt, { hasCategoryArt } from '../icons/AuraCategoryArt.jsx'
+import { categoryScenes } from '../icons/categoryScenes.jsx'
 
 function CoverCollage({ covers, fallback, loading }) {
   const [failed, setFailed] = useState([])
@@ -25,12 +27,12 @@ function CoverCollage({ covers, fallback, loading }) {
   )
 }
 
-function ArtworkSurface({ src, srcSet, sizes, kind, design, title, alt, fallbackLabel, companionCovers, showLabel, loading, className, accent, referrerPolicy }) {
+function ArtworkSurface({ src, srcSet, sizes, kind, design, title, alt, fallbackLabel, companionCovers, category, showLabel, loading, className, accent, referrerPolicy }) {
   const [state, setState] = useState(src ? 'loading' : 'fallback')
   const original = state !== 'fallback'
   const fallback = (
     <>
-      <ArtworkFallback kind={kind} design={design} />
+      {category ? <AuraCategoryArt category={category} className="aura-category-cover" /> : <ArtworkFallback kind={kind} design={design} />}
       {showLabel && title && <span className="artwork-title">{title}</span>}
     </>
   )
@@ -40,7 +42,7 @@ function ArtworkSurface({ src, srcSet, sizes, kind, design, title, alt, fallback
       className={`artwork-surface ${className}`}
       data-artwork-kind={kind}
       data-artwork-state={state}
-      style={{ '--art-deep': design.palette.depth, '--art-glow': accent ?? design.palette.light }}
+      style={{ '--art-deep': design.palette.depth, '--art-glow': accent ?? (category && !original ? categoryScenes[category].tone : design.palette.light) }}
       role={!original && fallbackLabel ? 'img' : undefined}
       aria-label={!original ? fallbackLabel : undefined}
     >
@@ -58,7 +60,7 @@ function ArtworkSurface({ src, srcSet, sizes, kind, design, title, alt, fallback
           onLoad={() => setState('ready')}
           onError={() => setState('fallback')}
         />
-      ) : companionCovers.length ? (
+      ) : !category && companionCovers.length ? (
         <CoverCollage key={companionCovers.join('\n')} covers={companionCovers} fallback={fallback} loading={loading} />
       ) : fallback}
     </div>
@@ -67,9 +69,10 @@ function ArtworkSurface({ src, srcSet, sizes, kind, design, title, alt, fallback
 
 export default function CoverArt({
   kind = 'track', entityId, variant, title, description, alt, fallbackLabel, coverArt, srcSet, sizes,
-  companionCovers = [], accent, referrerPolicy, className = '', showLabel = false, loading = 'lazy',
+  companionCovers = [], artCategory, accent, referrerPolicy, className = '', showLabel = false, loading = 'lazy',
 }) {
   const src = artworkUrl(coverArt)
   const design = artworkDesign({ kind, entityId, title, description, variant })
-  return <ArtworkSurface key={`${kind}/${entityId ?? ''}/${src ?? ''}`} {...{ src, srcSet, sizes, kind, design, title, alt, fallbackLabel, companionCovers, accent, referrerPolicy, className, showLabel, loading }} />
+  const category = hasCategoryArt(artCategory) ? artCategory : undefined
+  return <ArtworkSurface key={`${kind}/${entityId ?? ''}/${src ?? ''}`} {...{ src, srcSet, sizes, kind, design, title, alt, fallbackLabel, companionCovers, category, accent, referrerPolicy, className, showLabel, loading }} />
 }

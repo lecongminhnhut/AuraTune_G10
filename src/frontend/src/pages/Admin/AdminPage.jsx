@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { BarChart3, Music2, Users } from 'lucide-react'
+import { BarChart3, Music2, Users } from '../../components/icons/index.jsx'
 import AdminUsersPanel from './AdminUsersPanel.jsx'
 import AdminSongsPanel from './AdminSongsPanel.jsx'
 import AdminStatsPanel from './AdminStatsPanel.jsx'
 import { currentAuthIdentity } from '../../services/sessionApiClient.js'
 import TrackCover from '../../components/song/TrackCover.jsx'
-import { Forbidden, LoginRequired, PageHeader, chipClass } from '../../components/common/ui.jsx'
+import { Forbidden, LoginRequired, PageHeader } from '../../components/common/ui.jsx'
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { normalizeText } from '../../utils/textNormalization.js'
 
@@ -36,9 +37,7 @@ export default function AdminPage() {
       <PageHeader eyebrow="Quản trị" title="Bảng điều khiển AuraTune" description="Tổng quan dữ liệu catalog hiện có trên AuraTune." />
       <div className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin" role="tablist" aria-label="Khu vực quản trị">
-            {tabs.map(({ id, label, icon: IconComponent }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`${chipClass(tab === id)} flex items-center gap-1.5`}><IconComponent size={14} /> {label}</button>)}
-          </div>
+          <ExpandableChipList className="basis-full sm:flex-1" label="Khu vực quản trị" optionRole="tab" items={tabs} selected={tab} onSelect={setTab} />
           {tab === 'content' && <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm kiếm…" aria-label="Tìm kiếm" className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none focus:border-violet-300/50 sm:w-60" />}
         </div>
 

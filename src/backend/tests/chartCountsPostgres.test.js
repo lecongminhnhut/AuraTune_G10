@@ -5,6 +5,7 @@ import express from 'express';
 import { PGlite } from '@electric-sql/pglite';
 import { createHomeRouter } from '../routes/homeRoutes.js';
 import { createHomeRepository } from '../repositories/homeRepository.js';
+import { postgrestQueryShim } from './fixtures/postgrestQueryShim.mjs';
 
 // The chart API on a real PostgreSQL (PGlite) with the repository's own migrations: public play
 // events (021, 022, 025) and the counting functions (027, 028). Artist B's only play is the last of
@@ -41,7 +42,10 @@ const client = {
       },
     };
   },
-  from(table) { throw new Error(`${table} must not be read row by row`); },
+  from(table) {
+    assert.ok(['songs', 'artist_song_credits'].includes(table), `${table} must not be read row by row`);
+    return postgrestQueryShim(db).from(table);
+  },
 };
 const get = async (path) => {
   const response = await fetch(`${base}${path}`);
@@ -54,12 +58,15 @@ before(async () => {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; -- as on Supabase
     CREATE TABLE users (user_id text PRIMARY KEY, is_banned boolean NOT NULL DEFAULT false);
-    CREATE TABLE songs (song_id bigint PRIMARY KEY, title text NOT NULL);
+    CREATE TABLE songs (song_id bigint PRIMARY KEY, title text NOT NULL, management_artist_id bigint,
+      featured_artist_id bigint, total_plays bigint DEFAULT 0, deleted_at timestamptz);
     CREATE TABLE artists (artist_id bigint PRIMARY KEY, user_id text, name text, image_url text, biography text, artist_visibility text DEFAULT 'public');
+    CREATE TABLE artist_song_credits (artist_id bigint, song_id bigint);
     CREATE TABLE user_follows_artist (user_id text, artist_id bigint);
     CREATE VIEW artist_profile_public AS SELECT artist_id::text AS id, name, image_url, biography FROM artists;
     INSERT INTO users (user_id) SELECT 'fan-' || n FROM generate_series(1, 3) n;
-    INSERT INTO songs SELECT n, 'Song ' || n FROM generate_series(1, 5) n;
+    INSERT INTO songs (song_id, title) SELECT n, 'Song ' || n FROM generate_series(1, 5) n;
+    INSERT INTO artist_song_credits (song_id, artist_id) VALUES (1, 10), (2, 10), (3, 20), (4, 30), (5, 20);
   `);
   for (const name of ['007_listening_history.sql', '021_listening_history_event_idempotency.sql', '022_public_play_count_events.sql', '025_public_listener_and_follower_counts.sql']) {
     await db.exec(await migration(name));

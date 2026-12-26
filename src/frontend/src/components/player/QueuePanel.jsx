@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, GripVertical, ListMusic, ListPlus, Play, Save, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical, ListPlus, Play, Save, X } from '../icons/index.jsx'
+import AuraIcon from '../icons/AuraIcon.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
@@ -22,7 +23,7 @@ export function QueueDialog({ player, onClose, onAddToPlaylist, onSaveAsPlaylist
   return (
     <section id="playback-queue" role="dialog" aria-labelledby="queue-title" className="playback-queue fixed flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#14151c] shadow-2xl shadow-black/40">
       <header className="flex shrink-0 items-center justify-between border-b border-white/[0.07] px-4 py-1 md:py-3">
-        <h2 id="queue-title" className="flex items-center gap-2 text-[15px] font-bold text-white"><ListMusic size={18} aria-hidden="true" className="text-violet-300" /> Danh sách chờ</h2>
+        <h2 id="queue-title" className="flex items-center gap-2 text-[15px] font-bold text-white"><AuraIcon name="queue" size={18} /> Danh sách chờ</h2>
         <button type="button" onClick={onClose} aria-label="Đóng danh sách chờ" className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"><X size={18} /></button>
       </header>
 

@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen } from '../icons/index.jsx'
 
 export default function SidebarToggle({ expanded, onToggle }) {
   const Icon = expanded ? PanelLeftClose : PanelLeftOpen

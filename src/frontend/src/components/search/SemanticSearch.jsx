@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Search, Sparkles, X } from 'lucide-react'
+import { Search, Sparkles, X } from '../icons/index.jsx'
 import Icon from '../common/Icon.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 import useSemanticSearch from '../../hooks/useSemanticSearch.js'

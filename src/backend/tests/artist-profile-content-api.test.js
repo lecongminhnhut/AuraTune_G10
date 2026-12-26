@@ -11,19 +11,25 @@ test('profile section routes return real repository results and isolate source e
 
 test('full artist song list includes public singles without a playable source', async () => {
   const tracks = [
-    { song_id: '32', title: 'Sói', album_id: null, duration: '189', audio_url: 'fixture.mp3', play_count: '5' },
+    { song_id: '32', title: 'Sói', album_id: null, duration: '189', audio_url: 'fixture.mp3', play_count: '0' },
     { song_id: '68', title: 'Đông Về', album_id: null, management_artist_id: '11', artist_preference: 'active', audio_url: null, play_count: '0' },
   ];
   let failTracks = false;
   const client = {
-    from() {
+    from(table) {
       return {
         select() { return this; },
         eq() { return this; },
+        in(column, ids) {
+          assert.equal(table, 'songs');
+          assert.equal(column, 'song_id');
+          return Promise.resolve({ data: tracks.filter(track => ids.includes(track.song_id)).map(track => ({ ...track, total_plays: 0 })) });
+        },
         async maybeSingle() { return { data: { id: '11', name: 'nhien', image_url: null, biography: null } }; },
       };
     },
     async rpc(name, params) {
+      if (name === 'chart_song_play_counts') return { data: [{ song_id: '32', play_count: '5' }] };
       if (name === 'catalog_song_artist_credit_roles') {
         return { data: params.p_song_ids.flatMap(song_id => [
           { song_id, artist_id: '11', name: 'nhien', is_public: true },

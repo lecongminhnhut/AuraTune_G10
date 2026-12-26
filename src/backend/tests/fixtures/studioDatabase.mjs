@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {createFollowDatabase} from './followDatabase.mjs';
+import {postgrestQueryShim} from './postgrestQueryShim.mjs';
 export async function createStudioDatabase() {
   const db=await createFollowDatabase();
   try {
@@ -23,7 +24,8 @@ export async function createStudioDatabase() {
   } catch(error) {await db.close();throw error;}
 }
 export function studioSqlClient(db) {
-  return {async rpc(name,args) {
+  return {...postgrestQueryShim(db),async rpc(name,args) {
+    if(name==='chart_song_play_counts')return {data:null,error:{code:'42883'}};
     if(name!=='artist_studio_read')throw Error('Unexpected RPC');
     try{return {data:(await db.query('SELECT artist_studio_read($1,$2,$3,$4) AS result',[args.p_user_id,args.p_session_id,args.p_device,args.p_section])).rows[0].result,error:null};}
     catch(error){return {data:null,error:{code:error.code}};}

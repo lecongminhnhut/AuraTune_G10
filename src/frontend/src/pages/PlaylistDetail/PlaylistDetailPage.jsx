@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Music2, Pause, Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from 'lucide-react'
+import { Copy, Music2, Pause, Pencil, Plus, Search, Share2, Shuffle, Trash2, Users, X } from '../../components/icons/index.jsx'
 import Icon from '../../components/common/Icon.jsx'
 import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
+import { firstArtworkUrl, playlistArtworkSources } from '../../components/playlist/artworkDesign.js'
+import SceneBanner from '../../components/visuals/SceneBanner.jsx'
 import SongTable from '../../components/song/SongTable.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
 import { EmptyState, ErrorState, LoadingState, LoginRequired, Modal, NotFound, inputClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
@@ -15,6 +17,7 @@ import { getDurationSeconds } from '../../utils/playback.js'
 import { getPersonalizedRecommendations } from '../../services/recommendationService.js'
 import { REORDER_CONFLICT_MESSAGE, REORDER_FAILED_MESSAGE, moveItem, persistReorder } from '../../utils/playlistEditing.js'
 import PlaylistSuggestions from './PlaylistSuggestions.jsx'
+import { CATALOG_MIX_PRESETS } from '../../utils/homeSections.js'
 
 export default function PlaylistDetailPage({ playlistId }) {
   const store = useStore()
@@ -24,8 +27,10 @@ export default function PlaylistDetailPage({ playlistId }) {
   const generatedTracks = playlistId === 'recommended'
     ? (params.get('ids') || '').split(',').filter(Boolean).map((id) => store.findTrack(id)).filter((track) => track && store.isPlayable(track.id))
     : []
+  const generatedTitle = params.get('title') || 'Tuyển tập dành cho bạn'
   const generatedPlaylist = generatedTracks.length ? {
-    id: 'recommended', title: params.get('title') || 'Tuyển tập dành cho bạn',
+    id: 'recommended', title: generatedTitle,
+    artCategory: CATALOG_MIX_PRESETS.find(preset => preset.title === generatedTitle)?.artCategory ?? 'collection',
     description: 'Tuyển tập tạm thời từ các bài hát đang có trong catalog AuraTune.',
     trackIds: generatedTracks.map((track) => track.id), songs: generatedTracks, count: generatedTracks.length,
     duration: formatTotalDuration(generatedTracks.reduce((sum, track) => sum + getDurationSeconds(track.duration), 0)),
@@ -140,16 +145,19 @@ export default function PlaylistDetailPage({ playlistId }) {
     } catch (error) { store.toast(error.message, 'error') }
   }
 
+  const artworkTracks = playlist.songs?.length ? playlist.songs : tracks
+  const artwork = firstArtworkUrl(playlist.coverUrl, playlist.cover_url, playlist.image_url) ?? playlistArtworkSources(playlist, artworkTracks)[0]
+
   return (
     <div className="pb-12">
-      <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
+      <SceneBanner artwork={artwork} className="px-5 pb-7 pt-7 sm:px-8 sm:pb-9 sm:pt-10">
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-7">
-          <div data-aura-tilt="media" className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
-            <PlaylistArtwork playlist={playlist} tracks={playlist.songs?.length ? playlist.songs : tracks} loading="eager" showLabel className="h-full w-full rounded-xl shadow-2xl shadow-black/40" />
+          <div data-aura-tilt="media" data-cinematic-cover data-cover-light className="aura-collectible h-48 w-48 shrink-0 sm:h-56 sm:w-56">
+            <PlaylistArtwork playlist={playlist} tracks={artworkTracks} loading="eager" showLabel className="h-full w-full rounded-xl shadow-2xl shadow-black/40" />
           </div>
           <div className="min-w-0 pb-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200">{playlist.isCollaborative ? 'PLAYLIST CỘNG TÁC' : (playlist.label ?? 'PLAYLIST')}</p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{playlist.title}</h1>
+            <h1 data-cinematic-title className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">{playlist.title}</h1>
             {playlist.description && <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-300">{playlist.description}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
               <span className="font-semibold text-white">{playlist.owner}</span><span className="text-zinc-600">·</span><span>{playlist.count} bài hát</span><span className="text-zinc-600">·</span><span>{playlist.duration}</span>
@@ -158,11 +166,11 @@ export default function PlaylistDetailPage({ playlistId }) {
             </div>
           </div>
         </div>
-      </section>
+      </SceneBanner>
 
       <section className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => playlistIsPlaying ? player.togglePlayback() : player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label={playlistIsPlaying ? 'Tạm dừng playlist' : 'Phát playlist'} aria-pressed={playlistIsPlaying} className="grid h-14 w-14 place-items-center rounded-full bg-violet-300 text-zinc-950 shadow-glow transition hover:scale-105 hover:bg-violet-200 disabled:opacity-40">{playlistIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => playlistIsPlaying ? player.togglePlayback() : player.playPlaylist(playlist)} disabled={!playableTracks.length} aria-label={playlistIsPlaying ? 'Tạm dừng playlist' : 'Phát playlist'} aria-pressed={playlistIsPlaying} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:opacity-40">{playlistIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
           <button onClick={() => player.playPlaylist(playlist, { shuffle: true })} disabled={!playableTracks.length} aria-label="Phát ngẫu nhiên" aria-pressed={playlistShuffleActive} title="Phát ngẫu nhiên" className={`rounded-full p-2 transition disabled:opacity-40 ${playlistShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           {!canEdit && !isGenerated && <button onClick={async () => { if (!store.currentUser) { player.requireLogin('Đăng nhập để lưu playlist vào thư viện.'); return } if (savingPlaylistRef.current || following || playlist.saved) return; savingPlaylistRef.current = true; setSavingPlaylist(true); try { await store.bookmarkPlaylist(playlist.id); setFollowing(true); store.toast('Đã lưu playlist vào thư viện.') } catch (error) { store.toast(error.message, 'error') } finally { savingPlaylistRef.current = false; setSavingPlaylist(false) } }} disabled={savingPlaylist || following || playlist.saved} aria-pressed={following || playlist.saved} className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${(following || playlist.saved) ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savingPlaylist ? 'Đang lưu…' : following || playlist.saved ? 'Đã lưu vào thư viện' : 'Lưu playlist'}</button>}
           {canEdit && !isLiked && <button onClick={() => setAddOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white"><Plus size={15} /> Thêm bài hát</button>}

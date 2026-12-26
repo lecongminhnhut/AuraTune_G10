@@ -1,8 +1,10 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataTexture, Line, LineBasicMaterial,
-  PerspectiveCamera, Points, Scene, ShaderMaterial, Sprite, SpriteMaterial, Vector2, WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, Line, LineBasicMaterial,
+  PerspectiveCamera, Points, Scene, ShaderMaterial, Vector2, WebGLRenderer,
 } from 'three'
 import { createBrandPass } from './brandScene.js'
+import { createCinematicLighting } from './cinematicLighting.js'
+import { clampProgress, frameCamera } from './cinematicMotion.js'
 
 const POINT_LIMIT = 540
 const CAMERA_DISTANCE = 26
@@ -16,6 +18,7 @@ const starVertex = /* glsl */ `
   uniform float pixelRatio;
   uniform float energy;
   uniform vec2 pointer;
+  uniform vec2 lightOrigin;
 
   void main() {
     vec3 point = position;
@@ -26,8 +29,13 @@ const starVertex = /* glsl */ `
     vec2 away = clip.xy / clip.w - pointer;
     float reaction = exp(-12.0 * dot(away, away));
     clip.xy += away * reaction * clip.w * .11;
-    float pulse = .68 + .32 * sin(time * (1.0 + variation.z) + variation.y);
-    star = vec2(variation.z, (.42 + .42 * pulse + .16 * reaction) * (1.0 + .16 * energy));
+    vec2 ray = vec2(-.28, -.58) - lightOrigin;
+    vec2 toPoint = clip.xy / clip.w - lightOrigin;
+    float distance = clamp(dot(toPoint, ray) / max(dot(ray, ray), .05), 0.0, 1.0);
+    vec2 across = toPoint - ray * distance;
+    float lit = exp(-9.0 * dot(across, across)) * (1.0 - distance * .5);
+    float pulse = .78 + .22 * sin(time * (.52 + variation.z) + variation.y);
+    star = vec2(variation.z, (.24 + .36 * lit + .18 * pulse + .13 * reaction) * (1.0 + .18 * energy));
     gl_PointSize = clamp(variation.x * pixelRatio * 40.0 / -view.z, 1.0, 9.0 * pixelRatio);
     gl_Position = clip;
   }
@@ -70,6 +78,7 @@ function createParticles() {
     uniforms: {
       time: { value: 0 }, aspect: { value: 1 }, pixelRatio: { value: 1 }, energy: { value: 0 },
       pointer: { value: new Vector2(-4, -4) },
+      lightOrigin: { value: new Vector2() },
       primary: { value: new Color() }, secondary: { value: new Color() },
     },
     transparent: true,
@@ -80,25 +89,6 @@ function createParticles() {
   points.frustumCulled = false
   points.renderOrder = 1
   return points
-}
-
-function createAmbientLighting() {
-  const width = 48
-  const data = new Uint8Array(width * width * 4)
-  for (let y = 0; y < width; y++) {
-    for (let x = 0; x < width; x++) {
-      const index = (y * width + x) * 4
-      const radius = Math.min(1, Math.hypot(2 * x / (width - 1) - 1, 2 * y / (width - 1) - 1))
-      data[index] = data[index + 1] = data[index + 2] = 255
-      data[index + 3] = Math.round(255 * (1 - radius * radius) ** 4)
-    }
-  }
-  const texture = new DataTexture(data, width, width)
-  texture.needsUpdate = true
-  const halos = Array.from({ length: 3 }, () => new Sprite(new SpriteMaterial({
-    map: texture, transparent: true, depthWrite: false, blending: AdditiveBlending,
-  })))
-  return { texture, halos }
 }
 
 function createStreak() {
@@ -120,18 +110,20 @@ export function createAuraScene(canvas, context) {
   const brand = createBrandPass(renderer)
 
   const points = createParticles()
-  const { halos, texture } = createAmbientLighting()
+  const studio = createCinematicLighting(scene)
   const streak = createStreak()
-  halos[0].scale.set(63, 34, 1)
-  halos[1].scale.set(52, 36, 1)
-  halos[2].scale.set(66, 26, 1)
   streak.renderOrder = 2
-  scene.add(...halos, points, streak)
+  scene.add(points, streak)
 
   const { uniforms } = points.material
   const targetPrimary = new Color()
   const targetSecondary = new Color()
-  let currentPalette, quality, compact, elapsed = 0, energy = 0
+  const keyOrigin = new Vector2(), fillOrigin = new Vector2()
+  const targetKey = new Vector2(), targetFill = new Vector2()
+  const cameraFrame = {}
+  const brandAngle = new Vector2()
+  let currentPalette, quality, compact, currentScene, cutStart = 0
+  let elapsed = 0, energy = 0, theatre = 0, travel = 0, opening = 0, lightOffset = 0
   let nextStreak = 5 + Math.random() * 7
   let streakStartX = 0, streakStartY = 0
 
@@ -151,47 +143,58 @@ export function createAuraScene(canvas, context) {
     uniforms.aspect.value = camera.aspect
     uniforms.pixelRatio.value = ratio
     points.geometry.setDrawRange(0, high ? (compact ? 295 : POINT_LIMIT) : (compact ? 150 : 235))
-    halos[2].visible = high
   }
 
-  const render = (dt, { palette, playing, pointer, now, brandTargets }) => {
+  const render = (dt, { palette, playing, fullscreen, motion, pointer, now, brandTargets }) => {
     elapsed += dt
+    const shot = fullscreen ? 'player' : motion.shot
+    const sceneId = fullscreen ? 'player' : motion.path
+    if (currentScene !== sceneId) { currentScene = sceneId; cutStart = elapsed }
+    const arrival = (1 - clampProgress((elapsed - cutStart) / (shot === 'home' ? .98 : .68))) ** 2
     const active = now - pointer.at < 1200
-    const swing = 1 - Math.exp(-dt * 3.2)
-    const x = active ? pointer.x * .8 + pointer.dragX * 1.25 : 0
-    const y = active ? -pointer.y * .6 - pointer.dragY * .85 : 0
+    const amount = compact ? .47 : quality === 'high' ? 1 : .75
+    const swing = 1 - Math.exp(-dt * 4.8)
+    const pointerX = active ? pointer.x : 0
+    const pointerY = active ? pointer.y : 0
+    travel += ((fullscreen ? 0 : motion.progress) - travel) * swing
+    opening += ((!fullscreen && shot === 'home' ? motion.opening : 0) - opening) * swing
+    theatre += ((fullscreen ? 1 : 0) - theatre) * swing
+    frameCamera(shot, travel, opening, amount, arrival, cameraFrame)
+    const x = cameraFrame.x + (pointerX * .8 + (active ? pointer.dragX * 1.35 : 0)) * amount
+    const y = cameraFrame.y - (pointerY * .62 + (active ? pointer.dragY * 1.05 : 0)) * amount
     camera.position.x += (x - camera.position.x) * swing
     camera.position.y += (y - camera.position.y) * swing
+    camera.position.z += (cameraFrame.z - camera.position.z) * swing
     camera.lookAt(camera.position.x * .3, camera.position.y * .3, -15)
-    uniforms.pointer.value.set(active ? pointer.x : -4, active ? -pointer.y : -4)
+    camera.updateMatrixWorld()
+    lightOffset += (cameraFrame.light - lightOffset) * swing
+    uniforms.pointer.value.set(active ? pointerX : -4, active ? -pointerY : -4)
 
     if (currentPalette !== palette) {
       targetPrimary.set(palette.primary)
       targetSecondary.set(palette.secondary)
+      targetKey.fromArray(palette.key)
+      targetFill.fromArray(palette.fill)
       if (!currentPalette) {
         uniforms.primary.value.copy(targetPrimary)
         uniforms.secondary.value.copy(targetSecondary)
+        keyOrigin.copy(targetKey)
+        fillOrigin.copy(targetFill)
       }
       currentPalette = palette
     }
     const colorBlend = 1 - Math.exp(-dt * 2.1)
     const primary = uniforms.primary.value.lerp(targetPrimary, colorBlend)
     const secondary = uniforms.secondary.value.lerp(targetSecondary, colorBlend)
+    keyOrigin.lerp(targetKey, colorBlend)
+    fillOrigin.lerp(targetFill, colorBlend)
     energy += ((playing ? 1 : 0) - energy) * swing
     uniforms.time.value = elapsed
     uniforms.energy.value = energy
 
-    const spread = camera.aspect
-    halos[0].position.set(8.6 * spread + Math.sin(elapsed * .13) * 2.6, 9 + Math.cos(elapsed * .21) * 2, -23)
-    halos[1].position.set(-11.2 * spread + Math.cos(elapsed * .18) * 2.5, -8.7, -32)
-    halos[2].position.set(Math.sin(elapsed * .11) * 10, -1.3, -49)
-    halos[0].material.color.copy(primary)
-    halos[1].material.color.copy(secondary)
-    halos[2].material.color.copy(primary).lerp(secondary, .42)
-    const breath = energy * (.012 + .009 * Math.sin(elapsed * 1.7))
-    halos[0].material.opacity = .14 + breath
-    halos[1].material.opacity = .115 + breath
-    halos[2].material.opacity = .055 + breath
+    studio.render({ camera, elapsed, primary, secondary, keyOrigin, fillOrigin, offset: lightOffset,
+      energy, theatre, travel, arrival, compact, high: quality === 'high', pointerX })
+    uniforms.lightOrigin.value.copy(studio.keyScreen)
 
     const flight = elapsed - nextStreak
     streak.visible = quality === 'high' && !compact && flight >= 0 && flight < 1.1
@@ -201,10 +204,14 @@ export function createAuraScene(canvas, context) {
       streak.material.opacity = Math.sin(flight / 1.1 * Math.PI) * .52
     } else if (flight >= 1.1) {
       nextStreak = elapsed + 7 + Math.random() * 10
-      streakStartX = (Math.random() * 21 - 18) * spread
+      streakStartX = (Math.random() * 21 - 18) * camera.aspect
       streakStartY = 2 + Math.random() * 12
     }
-    brand.render(now, quality, brandTargets)
+    const logoX = active && pointer.overLogo ? pointerX : 0
+    const logoY = active && pointer.overLogo ? pointerY : 0
+    brandAngle.x += ((opening * .84 + logoX * .58) * amount - brandAngle.x) * swing
+    brandAngle.y += ((opening * -.32 + logoY * .52) * amount - brandAngle.y) * swing
+    brand.render(elapsed * 1000, quality, brandTargets, brandAngle)
     renderer.render(scene, camera)
   }
 
@@ -214,8 +221,7 @@ export function createAuraScene(canvas, context) {
     points.material.dispose()
     streak.geometry.dispose()
     streak.material.dispose()
-    for (const halo of halos) halo.material.dispose()
-    texture.dispose()
+    studio.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   }

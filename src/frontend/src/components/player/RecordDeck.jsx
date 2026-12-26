@@ -70,12 +70,12 @@ export default function RecordDeck({ track, isOpen, isPlaying }) {
           <span className="vinyl-groove-highlight" />
           <span className="vinyl-rim-mark" />
           <div className="absolute inset-[35%] grid place-items-center overflow-hidden rounded-full border border-white/10 bg-[#b2aca0]">
-        <TrackCover track={track} className="h-full w-full opacity-70" />
+            <TrackCover track={track} className="h-full w-full opacity-70" />
             <span className="absolute h-2 w-2 rounded-full bg-[#18191a] ring-2 ring-black/10" />
           </div>
         </div>
       </div>
-      <div key={track.id} data-aura-tilt="media" className="record-sleeve absolute left-0 top-0 aspect-square w-[78%] overflow-hidden rounded-[7px] bg-slate-900 shadow-[3px_14px_26px_rgba(0,0,0,0.25)]">
+      <div key={track.id} data-aura-tilt="media" data-cover-light className="record-sleeve absolute left-0 top-0 aspect-square w-[78%] overflow-hidden rounded-[7px] bg-slate-900 shadow-[3px_14px_26px_rgba(0,0,0,0.25)]">
         <TrackCover track={track} loading={isOpen ? 'eager' : 'lazy'} className="h-full w-full" />
       </div>
       <div ref={armRef} aria-hidden="true" className="record-tonearm absolute right-[3%] top-[-2%] h-[70%] w-[13%]">

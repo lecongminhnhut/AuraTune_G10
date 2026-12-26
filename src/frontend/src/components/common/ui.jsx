@@ -1,21 +1,22 @@
 import { useEffect, useRef } from 'react'
-import { AlertTriangle, CheckCircle2, Info, Lock, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, Lock, X } from '../icons/index.jsx'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { useStore } from '../../context/AppStore.jsx'
+import SceneBanner from '../visuals/SceneBanner.jsx'
 
-export function PageHeader({ eyebrow, title, description, artwork, children }) {
+export function PageHeader({ eyebrow, title, description, artwork, artworkSource, children }) {
   return (
-    <section data-aura-banner className="aura-detail-hero overflow-hidden px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+    <SceneBanner artwork={artworkSource} className="px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
       {artwork}
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-200/80">{eyebrow}</p>}
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h1>
+          <h1 data-cinematic-title className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h1>
           {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">{description}</p>}
         </div>
         {children}
       </div>
-    </section>
+    </SceneBanner>
   )
 }
 
@@ -23,7 +24,7 @@ export function SectionHeading({ title, subtitle, action, actionTo, onAction }) 
   return (
     <div className="flex items-end justify-between gap-4">
       <div>
-        <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{title}</h2>
+        <h2 data-cinematic-chapter className="text-xl font-bold tracking-tight text-white sm:text-2xl">{title}</h2>
         {subtitle && <p className="mt-1.5 hidden text-xs text-zinc-500 sm:block">{subtitle}</p>}
       </div>
       {action && (actionTo
@@ -147,4 +148,3 @@ export function Toaster() {
 export const inputClass = 'mt-2 h-11 w-full rounded-lg border border-white/10 bg-black/20 px-3.5 text-sm font-normal text-white outline-none transition placeholder:text-zinc-600 focus:border-violet-300/70 focus:ring-2 focus:ring-violet-300/10'
 export const primaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-violet-300 px-5 text-xs font-bold text-zinc-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-50'
 export const secondaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/20 px-5 text-xs font-semibold text-white transition hover:border-white/50 hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50'
-export const chipClass = (active) => `shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${active ? 'bg-white text-zinc-900' : 'bg-white/[0.06] text-zinc-300 hover:bg-white/10'}`

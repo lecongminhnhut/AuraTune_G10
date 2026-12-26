@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {Check,Loader2,UserPlus} from 'lucide-react';
+import {Check,Loader2,UserPlus} from '../icons/index.jsx';
 import {useStore} from '../../context/AppStore.jsx';
 import {useArtistFollowing} from '../../hooks/useArtistFollowing.js';
 import {currentAuthIdentity} from '../../services/sessionApiClient.js';

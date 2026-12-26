@@ -1,6 +1,8 @@
 import { supabase as defaultClient } from '../../database/supabaseClient.js';
 import { listAllCatalogSongs, listSongsByAlbumIds } from './songRepository.js';
-import { countArtistListeners, countPlays } from '../services/homeChartService.js';
+import { countArtistListeners } from '../services/homeChartService.js';
+import { readArtistPlayStats } from './artistListeningRepository.js';
+import { readChartCounter, readPublicPlayRows, readRecordedPlayCounts } from './publicPlayCounts.js';
 
 // Group 020 (Home and Charts): reads for the Home sections and the Charts page.
 // Public play events are separate from user-managed listening history, so deleting personal
@@ -9,8 +11,6 @@ import { countArtistListeners, countPlays } from '../services/homeChartService.j
 const PAGE_SIZE = 1000;
 // The view of migration 004 (Group 091) is missing on a project that has not applied it.
 const MISSING_VIEW_CODES = new Set(['PGRST205', '42P01']);
-// A counting function is missing until its migration is applied and PostgREST reloads its schema.
-const MISSING_FUNCTION_CODES = new Set(['PGRST202', '42883']);
 
 export class HomeDataError extends Error {
   constructor(cause) {
@@ -37,35 +37,7 @@ export function createHomeRepository({ client = defaultClient } = {}) {
   // of the plays would be wrong. Ordered by time, so plays recorded meanwhile land on the last
   // page and cannot shift the earlier ones.
   async function listPlayRows(since = null, columns = 'song_id') {
-    const db = requireClient();
-    const rows = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      let query = db.from('public_play_events').select(columns)
-        .order('played_at', { ascending: true }).order('event_id', { ascending: true });
-      if (since) query = query.gte('played_at', since.toISOString());
-      const { data, error } = await query.range(from, from + PAGE_SIZE - 1);
-      if (error) throw new HomeDataError(error);
-      rows.push(...(data ?? []));
-      if (!data || data.length < PAGE_SIZE) return rows;
-    }
-  }
-
-  // All rows of a counting function, or null when the function does not exist yet.
-  const warned = new Set();
-  async function callCounter(name, args, key) {
-    const db = requireClient();
-    const rows = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error } = await db.rpc(name, args).order(key, { ascending: true }).range(from, from + PAGE_SIZE - 1);
-      if (error) {
-        if (!MISSING_FUNCTION_CODES.has(error.code)) throw new HomeDataError(error);
-        if (!warned.has(name)) console.warn(`${name} is missing until its migration is applied; reading every play row instead.`);
-        warned.add(name);
-        return null;
-      }
-      rows.push(...(data ?? []));
-      if (!data || data.length < PAGE_SIZE) return rows;
-    }
+    return wrap(() => readPublicPlayRows(requireClient(), { since, columns }));
   }
 
   return {
@@ -86,27 +58,30 @@ export function createHomeRepository({ client = defaultClient } = {}) {
     // Plays per song since `since` (all plays when null), as a Map of song id -> count, counted by
     // the database (chart_song_play_counts, migration 027). Without that function every play row
     // is read and counted here: slower, but still every play.
-    async listPlayCounts(since = null) {
-      const rows = await callCounter('chart_song_play_counts', { p_since: since ? since.toISOString() : null }, 'song_id');
-      if (rows) return new Map(rows.map((row) => [String(row.song_id), Number(row.play_count) || 0]));
-      return countPlays(await listPlayRows(since));
+    listPlayCounts(since = null) {
+      return wrap(() => readRecordedPlayCounts(requireClient(), since));
     },
 
-    // Unique listeners per artist since `since`, as a Map of artist id -> count. `artistBySong`
-    // (song id -> artist id) names the songs that count for each artist. Counted by the database
+    async listArtistPlayStats(artistIds) {
+      return wrap(async () => (await readArtistPlayStats(requireClient(), artistIds)).byArtist);
+    },
+
+    // Unique listeners per artist since `since`, as a Map of artist id -> count. `artistsBySong`
+    // supplies each song's distinct credits. Counted by the database
     // (chart_artist_listener_counts, migration 028), or from every play row without it. Null when
     // the database does not record listeners yet.
-    async listArtistListenerCounts(since, artistBySong) {
-      const pairs = [...artistBySong].filter(([songId]) => /^\d{1,18}$/.test(songId));
+    async listArtistListenerCounts(since, artistsBySong) {
+      const pairs = [...artistsBySong].flatMap(([songId, ids]) =>
+        /^-?\d{1,19}$/.test(songId) ? [...ids].map(artistId => [songId, artistId]) : []);
       if (!pairs.length) return new Map();
-      const rows = await callCounter('chart_artist_listener_counts', {
+      const rows = await wrap(() => readChartCounter(requireClient(), 'chart_artist_listener_counts', {
         p_song_ids: pairs.map(([songId]) => songId),
         p_artist_ids: pairs.map(([, artistId]) => artistId),
         p_since: since ? since.toISOString() : null,
-      }, 'artist_id');
+      }, 'artist_id'));
       if (rows) return new Map(rows.map((row) => [String(row.artist_id), Number(row.listener_count) || 0]));
       try {
-        return countArtistListeners(await listPlayRows(since, 'song_id,listener_id'), artistBySong);
+        return countArtistListeners(await listPlayRows(since, 'song_id:song_id::text,listener_id'), artistsBySong);
       } catch (error) {
         // Before migration 025 plays have no listener: the plays are known, their listeners are not.
         if (error.cause?.code === '42703') return null;

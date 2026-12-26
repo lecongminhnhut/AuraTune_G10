@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, X } from '../../components/icons/index.jsx'
 import { PageHeader, LoginRequired, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
 import CoverArt from '../../components/playlist/CoverArt.jsx'
 import { useStore } from '../../context/AppStore.jsx'

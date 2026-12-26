@@ -47,7 +47,7 @@ describe('AIHostChatRetry (T026 - US3 Retry & Degradation - FR-009)', () => {
       />
     )
 
-    assert.ok(html.includes('✗ Lỗi kết nối đến AI Host'), 'Should render inline failure text')
+    assert.match(html, /data-aura-icon="warning"[^>]*>.*?<\/svg> Lỗi kết nối đến AI Host/, 'Should render the warning icon and failure text')
     assert.ok(html.includes('Thử lại'), 'Should render Thử lại button')
 
     // Simulate clicking Thử lại with preserved prompt
@@ -77,7 +77,7 @@ describe('AIHostChatRetry (T026 - US3 Retry & Degradation - FR-009)', () => {
       />
     )
 
-    assert.ok(html.includes('✓ xong trong 3.2s'), 'Should render completed badge with duration')
+    assert.match(html, /data-aura-icon="check"[^>]*>.*?<\/svg> xong trong 3\.2s/, 'Should render the AuraTune check icon with the duration')
     assert.ok(html.includes('Em Của Ngày Hôm Qua'), 'Should render markdown response')
   })
 })

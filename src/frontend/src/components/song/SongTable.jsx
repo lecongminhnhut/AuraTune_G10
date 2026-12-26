@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from '../icons/index.jsx'
 import Icon from '../common/Icon.jsx'
 import SongRow, { artistSongColumns } from './SongRow.jsx'
 

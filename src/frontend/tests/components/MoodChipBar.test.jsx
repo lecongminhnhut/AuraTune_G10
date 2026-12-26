@@ -10,11 +10,11 @@ import { MOCK_PRESET_TAGS } from '../../src/services/mock/mockMoodRecommendation
 
 describe('Mood Discovery UI Components - Unit Tests (T035)', () => {
   describe('MoodChipBar (T016)', () => {
-    test('renders all 8 preset chips with localized labels and active selection state', () => {
+    test('previews priority chips and keeps a selected secondary tag visible', () => {
       const html = renderToStaticMarkup(
         <MoodChipBar
           tags={MOCK_PRESET_TAGS}
-          selectedTag="chill"
+          selectedTag="late_night"
           onSelectTag={() => {}}
         />
       );
@@ -22,14 +22,9 @@ describe('Mood Discovery UI Components - Unit Tests (T035)', () => {
       assert.ok(html.includes('Chill / Thư giãn'), 'Should display Chill label');
       assert.ok(html.includes('Năng lượng / Hưng phấn'), 'Should display Energetic label');
       assert.ok(html.includes('Trầm lắng / U buồn'), 'Should display Melancholy label');
-      assert.ok(html.includes('Tập trung'), 'Should display Focus label');
-      assert.ok(html.includes('Học tập / Làm việc'), 'Should display Study/Work label');
-      assert.ok(html.includes('Tập luyện / Thể thao'), 'Should display Workout label');
-      assert.ok(html.includes('Đêm muộn'), 'Should display Late Night label');
-      assert.ok(html.includes('Di chuyển / Đi lại'), 'Should display Travel/Commute label');
-
-      // The selected tag should have aria-pressed="true"
-      assert.ok(html.includes('aria-pressed="true"'), 'Selected chip must have aria-pressed="true"');
+      assert.match(html, /aria-pressed="true"[^>]*>.*?<span>Đêm muộn<\/span>/);
+      assert.doesNotMatch(html, /Di chuyển \/ Đi lại/);
+      assert.match(html, /aria-expanded="false"[^>]*>Xem thêm/);
     });
   });
 

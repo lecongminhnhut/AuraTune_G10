@@ -5,6 +5,7 @@ import express from 'express';
 import { PGlite } from '@electric-sql/pglite';
 import { createHomeRouter } from '../routes/homeRoutes.js';
 import { createHomeRepository } from '../repositories/homeRepository.js';
+import { postgrestQueryShim } from './fixtures/postgrestQueryShim.mjs';
 
 // The song and artist charts use the real PostgreSQL migrations. The two jazz songs have
 // 50,000 and 50,001 plays, and the only play this week is from a different genre.
@@ -44,25 +45,9 @@ const client = {
     };
   },
   from(table) {
-    const orders = [];
-    let since = null;
-    let columns = '';
-    const query = {
-      select(value) { columns = value; return query; },
-      order(column) { orders.push(column); return query; },
-      gte(column, value) { assert.equal(column, 'played_at'); since = value; return query; },
-      async range(from, to) {
-        assert.equal(table, 'public_play_events', 'charts must not read deletable history');
-        reads.pages += 1;
-        try {
-          const { rows } = await db.query(`SELECT ${columns} FROM public.${table} WHERE $1::timestamptz IS NULL OR played_at >= $1 ORDER BY ${orders.join(', ')} LIMIT ${to - from + 1} OFFSET ${from}`, [since]);
-          return { data: rows, error: null };
-        } catch (error) {
-          return { data: null, error: { code: error.code } };
-        }
-      },
-    };
-    return query;
+    assert.notEqual(table, 'listening_history', 'charts must not read deletable history');
+    if (table === 'public_play_events') reads.pages += 1;
+    return postgrestQueryShim(db).from(table);
   },
 };
 const chart = async (path) => {
@@ -77,12 +62,15 @@ before(async () => {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; -- as on Supabase
     CREATE TABLE users (user_id text PRIMARY KEY, is_banned boolean NOT NULL DEFAULT false);
-    CREATE TABLE songs (song_id bigint PRIMARY KEY, title text);
+    CREATE TABLE songs (song_id bigint PRIMARY KEY, title text, management_artist_id bigint,
+      featured_artist_id bigint, total_plays bigint DEFAULT 0, deleted_at timestamptz);
     CREATE TABLE artists (artist_id bigint PRIMARY KEY, user_id text, name text, image_url text, biography text, artist_visibility text);
+    CREATE TABLE artist_song_credits (artist_id bigint, song_id bigint);
     CREATE TABLE user_follows_artist (user_id text, artist_id bigint);
     CREATE VIEW artist_profile_public AS SELECT artist_id::text AS id, name, image_url, biography FROM artists;
     INSERT INTO users (user_id) VALUES ('fan-1'), ('fan-2');
-    INSERT INTO songs SELECT n, 'Song ' || n FROM generate_series(1, 4) n;
+    INSERT INTO songs (song_id, title) SELECT n, 'Song ' || n FROM generate_series(1, 4) n;
+    INSERT INTO artist_song_credits (song_id, artist_id) VALUES (1, 10), (2, 10), (3, 20), (4, 10);
   `);
   for (const name of ['007_listening_history.sql', '021_listening_history_event_idempotency.sql', '022_public_play_count_events.sql', '025_public_listener_and_follower_counts.sql']) {
     await db.exec(await migration(name));
@@ -141,6 +129,42 @@ test('clearing personal history keeps the public plays in the chart', async () =
   assert.deepEqual(rows(await chart('/charts/songs?period=week')), counted);
   await db.query("DELETE FROM listening_history WHERE user_id IN ('fan-1', 'fan-2')");
   assert.deepEqual(rows(await chart('/charts/songs?period=week')), counted);
+});
+
+test('a collaboration counts once per artist and a replayed request does not add another song play', async () => {
+  await db.exec(await migration('029_song_total_plays.sql'));
+  await db.exec(`
+    UPDATE songs SET featured_artist_id = 10 WHERE song_id = 3;
+    UPDATE songs SET featured_artist_id = 10 WHERE song_id = 4;
+    INSERT INTO artist_song_credits (song_id, artist_id) VALUES (3, 10), (3, 10);
+  `);
+  const readSongPlays = async () => Number((await db.query('SELECT total_plays FROM songs WHERE song_id = 3')).rows[0].total_plays);
+  const snapshot = async (path) => new Map((await chart(path)).items.map(artist => [artist.id, artist.play_count]));
+  const featured = '/artists/featured';
+  const weekly = '/charts/artists?period=week';
+  const initial = await readSongPlays();
+  const lifetime = await snapshot(featured);
+  const week = await snapshot(weekly);
+  assert.deepEqual([...lifetime], [['10', 100002 + initial], ['20', initial]]);
+  assert.equal(week.get('10'), initial + 1);
+  assert.equal(week.get('20'), initial);
+
+  const addPlay = () => db.exec(`
+    INSERT INTO listening_history (user_id, song_id, duration_listened, played_at, event_id)
+    VALUES ('fan-2', 3, 60, '2026-12-02T10:00:00Z', 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa')
+    ON CONFLICT (user_id, event_id) DO NOTHING;
+  `);
+  await addPlay();
+  await addPlay();
+  await db.exec("DELETE FROM listening_history WHERE event_id = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'");
+  await addPlay();
+  assert.equal(await readSongPlays(), initial + 1);
+  assert.deepEqual((await chart('/charts/songs?period=week')).items.filter(song => song.song_id === '3')
+    .map(song => [song.play_count, song.total_play_count]), [[initial + 1, initial + 1]]);
+  for (const [path, before] of [[featured, lifetime], [weekly, week]]) {
+    const after = await snapshot(path);
+    for (const id of ['10', '20']) assert.equal(after.get(id), before.get(id) + 1);
+  }
 });
 
 test('only the service role may call chart_song_play_counts', async () => {

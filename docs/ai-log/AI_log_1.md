@@ -72,6 +72,11 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 66  | 2026-12-20 | Thiết kế logo AT 3D cho AuraTune                                                                                                          | 01–02, 04–05, 12                                  |
 | 67  | 2026-12-23 | Sửa lỗi còn lại ở PR #100, #114, #117, #118 và #119                                                                                       | 02, 04, 06–07, 09                                 |
 | 68  | 2026-12-23 | Xử lý xung đột khi ghép PR #120 với main                                                                                                  | 02–10                                             |
+| 69  | 2026-12-24 | Tính lượt nghe cho nghệ sĩ chính và nghệ sĩ feat                                                                                          | 02–03, 07, 09                                     |
+| 70  | 2026-12-24 | Tách Fullscreen Player khỏi lớp giao diện chính                                                                                           | 04–05                                             |
+| 71  | 2026-12-24 | Thiết kế lại Trang chủ và gom bộ lọc vào Xem thêm / Thu gọn                                                                               | 02–04, 06–07, 09–12                               |
+| 72  | 2026-12-25 | Đồng bộ camera, ánh sáng và chuyển cảnh 3D trên toàn website                                                                              | 02–06, 08–10                                      |
+| 73  | 2026-12-25 | Thiết kế bộ icon Dark Fantasy và trang Icon Gallery                                                                                       | 01–12                                             |
 
 ---
 
@@ -8370,3 +8375,1351 @@ cap nhat AI_log_1 va push len, tuan thu tuyet doi cau truc file $humanizer:human
 - [x] Dùng dữ liệu giả lập trên trình duyệt để kiểm tra trang nghệ sĩ. Danh sách mở rộng từ năm lên sáu bài, bài chưa phát được vẫn hiện, số người theo dõi cập nhật, bộ lọc đĩa đơn đúng và nút phát bài giữ trang hiện tại.
 - [ ] Ca QA-26 kiểm tra playlist qua API thật với hai tài khoản được bỏ qua vì thiếu cấu hình kiểm thử cục bộ.
 - [x] Kiểm tra các file đã ghép bằng `git diff --check` và đối chiếu bảng tổng hợp của nhật ký đến Mục 68. [Commit ghép](https://github.com/lecongminhnhut/AuraTune_G10/commit/2555c09a8e2416c3cdf1a5062135b18bdc9820dd) · [PR #120](https://github.com/lecongminhnhut/AuraTune_G10/pull/120)
+
+---
+
+## Mục 69: Tính lượt nghe cho nghệ sĩ chính và nghệ sĩ feat
+
+| Trường                   | Nội dung                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-24                                                                                               |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                        |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 03 – Search, 07 – Listening History, 09 – Artist Profile & Studio                   |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                               |
+| Mục đích                 | Tính đủ lượt nghe cho từng nghệ sĩ tham gia bài hát và đối chiếu số liệu của Yan và nhien trên Supabase. |
+
+### Prompt đã dùng
+
+```text
+# SỬA CÁCH TÍNH LƯỢT NGHE CHO NGHỆ SĨ FEAT TRÊN AURATUNE
+
+Hiện hệ thống AuraTune chưa tính lượt nghe của các bài hợp tác cho nghệ sĩ feat. Hãy kiểm tra và sửa toàn bộ logic thống kê lượt nghe nghệ sĩ.
+
+## 1. Quy tắc tính lượt nghe
+
+Mỗi lượt nghe hợp lệ của một bài hát phải được tính cho tất cả nghệ sĩ tham gia bài đó, bao gồm:
+
+- Nghệ sĩ chính (main artist).
+- Nghệ sĩ khách mời (feat / featured artist).
+
+Ví dụ:
+
+- Đông Về: nhien (main), Yan (feat).
+- Sói: nhien (main), Yan (feat).
+- Trái Cấm: Yan (main), nhien (feat).
+
+Nếu Đông Về có 100 lượt nghe:
+- Bài Đông Về vẫn có 100 lượt nghe.
+- nhien được ghi nhận 100 lượt nghe từ bài này.
+- Yan cũng được ghi nhận 100 lượt nghe từ bài này.
+
+Không được nhân đôi lượt nghe của bài hát.
+
+## 2. Kiểm tra cấu trúc Supabase
+
+Kiểm tra bảng songs, artists và các bảng liên kết nghệ sĩ–bài hát hiện có.
+
+- Xác định cách lưu main artist và feat.
+- Ưu tiên dùng quan hệ bằng artist_id.
+- Không dùng cách tìm nghệ sĩ bằng chuỗi tên.
+- Không dựa vào thứ tự nghệ sĩ trong credit.
+- Nếu cùng một nghệ sĩ xuất hiện ở nhiều vai trò trong một bài, chỉ tính một lần cho nghệ sĩ đó.
+
+Không tạo bản ghi nghệ sĩ trùng.
+
+## 3. Sửa thống kê lượt nghe
+
+Kiểm tra toàn bộ nơi đang tính tổng lượt nghe của nghệ sĩ:
+
+- Mục Nghệ sĩ nổi bật.
+- Trang chi tiết nghệ sĩ.
+- Bảng xếp hạng nghệ sĩ.
+- Tìm kiếm và thẻ nghệ sĩ.
+- Dashboard quản trị nếu có.
+- API, database view, RPC hoặc truy vấn tổng hợp liên quan.
+
+Tổng lượt nghe của nghệ sĩ phải được tính như sau:
+
+artist_total_plays =
+SUM(play_count của tất cả bài hát mà nghệ sĩ tham gia với vai trò main hoặc feat)
+
+Mỗi bài chỉ đóng góp một lần vào tổng của từng nghệ sĩ, ngay cả khi quan hệ dữ liệu bị lặp.
+
+Lượt nghe của nghệ sĩ khác nhau có thể cùng bao gồm lượt nghe của một bài hợp tác. Đây là cách quy đổi đóng góp theo nghệ sĩ, không phải tổng lượt phát duy nhất của toàn nền tảng.
+
+## 4. Đồng bộ lượt nghe lịch sử
+
+Không chỉ sửa logic cho các lượt nghe mới.
+
+Hãy tính lại tổng lượt nghe hiện có của từng nghệ sĩ từ dữ liệu bài hát và quan hệ main/feat đã xác minh.
+
+Ưu tiên sử dụng tổng hợp từ nguồn dữ liệu gốc thay vì cộng thủ công vào trường tổng của nghệ sĩ.
+
+Nếu hệ thống sử dụng bảng artist_stats hoặc cột total_plays:
+- Xác định nguồn dữ liệu chuẩn.
+- Đồng bộ lại bằng thao tác idempotent.
+- Tránh cộng dồn lần nữa khi chạy lại.
+- Không sửa trực tiếp play_count của bài hát.
+
+## 5. Xử lý lượt nghe mới
+
+Kiểm tra cách hệ thống ghi nhận một lượt phát hợp lệ.
+
+- Chỉ ghi nhận lượt phát theo quy tắc hiện có của AuraTune.
+- Mỗi lượt hợp lệ làm tăng lượt nghe bài hát một lần.
+- Thống kê của mọi nghệ sĩ tham gia phải phản ánh lượt phát đó.
+- Tránh việc cập nhật đồng thời làm mất lượt hoặc cộng trùng.
+- Giữ nguyên logic chống spam/nghe lặp nếu đã tồn tại.
+
+Nếu tổng lượt nghe nghệ sĩ được tính bằng truy vấn từ songs, không cần cộng riêng vào từng nghệ sĩ.
+
+## 6. Không làm sai dữ liệu
+
+- Giữ nguyên song_id và artist_id.
+- Giữ vai trò main/feat đã xác nhận.
+- Không thay đổi lượt nghe của từng bài để sửa thống kê nghệ sĩ.
+- Không gộp hai nghệ sĩ Yan và nhien.
+- Không tạo thêm nghệ sĩ mới.
+- Không thay đổi album_id hoặc các quan hệ album.
+
+## 7. Kiểm tra kết quả
+
+Kiểm tra ít nhất ba bài:
+
+1. Đông Về — nhien + Yan.
+2. Sói — nhien + Yan.
+3. Trái Cấm — Yan + nhien.
+
+Sau khi cập nhật:
+- Lượt nghe các bài này phải được cộng vào thống kê của cả hai nghệ sĩ.
+- Tổng lượt nghe trên trang Yan phải bao gồm Đông Về và Sói.
+- Tổng lượt nghe trên trang nhien phải bao gồm Trái Cấm.
+- Mục Nghệ sĩ nổi bật phải phản ánh tổng mới.
+- Không được cộng trùng bài hát trong cùng một nghệ sĩ.
+
+Hãy cung cấp bảng đối chiếu:
+
+Nghệ sĩ | Tổng trước sửa | Tổng sau sửa | Số bài main | Số bài feat
+
+Kiểm tra lại kết quả trực tiếp từ database, không chỉ thay số hiển thị trên giao diện.
+
+Thực hiện sửa code, database query hoặc view liên quan và báo rõ các thay đổi đã thực hiện cùng kết quả kiểm tra thực tế.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Query tính lượt nghe lấy credit theo ID từ `artist_song_credits` và `songs.featured_artist_id`. Mỗi cặp `song_id` và `artist_id` được tính một lần, kể cả khi nghệ sĩ feat có mặt ở cả hai nơi.
+- Nghệ sĩ nổi bật, bảng xếp hạng, hồ sơ nghệ sĩ, Tìm kiếm và Studio dùng chung số liệu đã tổng hợp. Thống kê nghệ sĩ trong lịch sử cá nhân cũng tính các bài có credit feat.
+- Khi đối chiếu dữ liệu Supabase, tổng của Yan tăng từ 58 lên 67 với 13 bài chính và 2 bài feat. Tổng của nhien tăng từ 9 lên 14 với 2 bài chính và 1 bài feat. Hai tổng này là kết quả của cách tính mới trên dữ liệu đã đọc.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                           | Quyết định             | Lý do                                                                                                                                                                                                                                   |
+| ------------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `artistListeningRepository.js` | Dùng chung             | Gom credit theo ID bài hát rồi loại trùng ID nghệ sĩ trước khi cộng lượt nghe. Dùng ID quản lý của bài làm nguồn dự phòng khi thiếu credit chính. [Query thống kê nghệ sĩ](../../src/backend/repositories/artistListeningRepository.js) |
+| `publicPlayCounts.js`          | Chỉnh cách đọc tổng    | Lấy giá trị lớn hơn giữa `songs.total_plays` và số sự kiện công khai duy nhất của bài. Cách đọc này bù phần bộ đếm còn thiếu trên DB chưa đồng bộ. [Query lượt nghe](../../src/backend/repositories/publicPlayCounts.js)                |
+| Lượt phát mới                  | Dùng luồng ghi hiện có | Query đọc lại số lượt của bài cho từng nghệ sĩ tham gia. Một sự kiện gửi lại vẫn được ghi nhận một lần trong tổng của bài. [Kiểm thử PostgreSQL](../../src/backend/tests/chartCountsPostgres.test.js)                                   |
+
+### Cách kiểm chứng
+
+- [x] Đọc Supabase để đối chiếu 22 nghệ sĩ, 166 bài và 119 sự kiện công khai. Có 34 bài mà bộ đếm lưu sẵn thấp hơn số sự kiện.
+- [x] Đối chiếu Đông Về có 1 lượt, Sói có 8 lượt và Trái Cấm có 5 lượt. Mỗi bài đóng góp đúng số lượt đó cho cả Yan và nhien, kể cả khi quan hệ credit lặp.
+- [x] Kiểm tra lượt mới và trường hợp gửi lại cùng event trên PGlite. Backend đạt 553 ca, bỏ qua 30 ca theo cấu hình. Frontend đạt 408 ca. [Kiểm thử bảng xếp hạng](../../src/backend/tests/homeCharts.test.js)
+- [ ] Bản sửa chưa được triển khai. Số liệu Supabase được đối chiếu bằng truy vấn chỉ đọc.
+
+---
+
+## Mục 70: Tách Fullscreen Player khỏi lớp giao diện chính
+
+| Trường                   | Nội dung                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-24                                                                                        |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                 |
+| Nhóm tính năng liên quan | 04 – Music Player, 05 – Queue Management                                                          |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                        |
+| Mục đích                 | Sửa lỗi Trang chủ hiện xuyên qua trình phát toàn màn hình và khôi phục đúng vị trí cuộn khi đóng. |
+
+### Prompt đã dùng
+
+```text
+# FIX BUG: FULLSCREEN MUSIC PLAYER BỊ CHỒNG LỚP VỚI WEBSITE
+
+Website AuraTune đang gặp lỗi hiển thị nghiêm trọng ở chế độ phát nhạc toàn màn hình.
+
+Hãy kiểm tra và sửa lỗi trực tiếp trong codebase.
+
+## 1. Mô tả lỗi
+
+Khi mở Fullscreen Player:
+
+- Nội dung trang chủ vẫn hiển thị xuyên qua màn hình phát nhạc.
+- Header, thanh tìm kiếm và danh sách bài hát bị chồng phía sau.
+- Mini player phía dưới vẫn xuất hiện.
+- Lời bài hát và thông tin của trang phía sau bị lẫn vào nhau.
+- Các lớp nền, ảnh bìa, đĩa vinyl và bảng điều khiển không được tách biệt đúng.
+- Màn hình không tạo thành một không gian fullscreen độc lập.
+
+## 2. Kiểm tra nguyên nhân
+
+Rà soát:
+
+- CSS position: fixed, absolute, relative.
+- z-index và stacking context.
+- opacity, backdrop-filter, filter và mix-blend-mode.
+- transform, perspective và will-change trên các phần tử cha.
+- overflow, isolation và contain.
+- React Portal hoặc cơ chế mount fullscreen player.
+- Canvas Three.js và các lớp WebGL.
+- Global3DBackground có đang tạo stacking context hoặc phủ sai vị trí không.
+- Trạng thái hiển thị mini player và fullscreen player.
+- Chiều cao viewport, đặc biệt trên mobile.
+
+Không chỉ tăng z-index ngẫu nhiên để che lỗi.
+
+## 3. Kiến trúc fullscreen đúng
+
+Tạo một lớp FullscreenPlayerRoot độc lập ở cấp cao nhất của ứng dụng, ưu tiên mount bằng React Portal vào document.body nếu dự án dùng React.
+
+Yêu cầu:
+
+- position: fixed;
+- inset: 0;
+- width: 100%;
+- height: 100dvh;
+- z-index cao hơn toàn bộ phần giao diện thông thường.
+- isolation: isolate;
+- Có background thực sự đủ độ phủ, không phụ thuộc backdrop-filter để che trang phía dưới.
+
+Tổ chức lớp hiển thị:
+
+1. Background toàn màn hình.
+2. Three.js / particles / ánh sáng.
+3. Hiệu ứng đĩa vinyl và ảnh bìa.
+4. Lời bài hát và thông tin.
+5. Nút điều khiển và thanh công cụ.
+
+Không để nội dung trang chủ lọt vào bất kỳ lớp nào.
+
+## 4. Sửa mini player và header
+
+Khi Fullscreen Player mở:
+
+- Ẩn mini player phía dưới hoặc chuyển sang trạng thái không hiển thị.
+- Header và các thành phần điều hướng của trang chính không được hiển thị phía trên fullscreen.
+- Chặn cuộn trang phía sau.
+- Không để click hoặc hover tác động lên trang phía sau.
+- Khi đóng fullscreen, khôi phục cuộn và trạng thái trang như trước.
+- Giữ nguyên bài hát và thời điểm phát.
+
+## 5. Xử lý Three.js
+
+Nếu lỗi liên quan tới canvas 3D:
+
+- Không để Global3DBackground xuất hiện phía trên Fullscreen Player.
+- Fullscreen Player có môi trường 3D riêng hoặc sử dụng đúng một renderer dùng chung với cơ chế chuyển scene phù hợp.
+- Kiểm tra thứ tự compositing giữa WebGL canvas và HTML.
+- Canvas trang trí phải có pointer-events: none.
+- Không tạo stacking context không cần thiết trên app root.
+- Giữ nguyên hiệu ứng lấy màu từ ảnh bìa.
+
+## 6. Sửa phần lời bài hát
+
+- Lyrics phải nằm trong vùng bố cục riêng.
+- Không để chữ của trang phía sau xuất hiện xuyên qua.
+- Dòng đang hát rõ nét và dễ đọc.
+- Dòng trước/sau có độ mờ phù hợp.
+- Không để lời hát đè lên bảng điều khiển.
+- Xử lý đúng chiều cao và cuộn riêng vùng lyrics nếu cần.
+
+## 7. Responsive
+
+Kiểm tra:
+
+- Desktop 1920×1080.
+- Laptop 1366×768.
+- Tablet.
+- Mobile 390×844.
+
+Màn hình phát nhạc phải bao phủ toàn bộ viewport, không có thanh nội dung nền hoặc khoảng hở.
+
+## 8. Kiểm tra hồi quy
+
+Kiểm tra các thao tác:
+
+1. Mở fullscreen từ trang chủ.
+2. Đóng fullscreen về trang chủ.
+3. Mở fullscreen từ trang nghệ sĩ.
+4. Chuyển bài khi fullscreen đang mở.
+5. Bật/tắt lyrics.
+6. Play/pause, next/previous, shuffle và repeat.
+7. Chuyển route rồi mở lại fullscreen.
+8. Bật/tắt hiệu ứng Three.js.
+9. Resize trình duyệt.
+10. Mở fullscreen trên mobile.
+
+Không được có:
+
+- Header xuyên qua.
+- Mini player xuất hiện chồng lớp.
+- Nội dung trang khác lọt vào fullscreen.
+- Hai thanh điều khiển cùng hiển thị.
+- Lỗi cuộn trang hoặc click xuyên xuống phía sau.
+
+## 9. Yêu cầu kết quả
+
+Hãy sửa trực tiếp thay vì chỉ mô tả giải pháp.
+
+Sau khi sửa:
+
+- Chạy build và kiểm tra lỗi.
+- Kiểm tra trực quan fullscreen player.
+- Gửi ảnh chụp màn hình sau khi sửa.
+- Liệt kê nguyên nhân gốc và những file đã thay đổi.
+- Xác nhận các chức năng phát nhạc vẫn hoạt động.
+
+Ưu tiên sửa kiến trúc hiển thị và stacking context để lỗi không tái diễn khi tiếp tục phát triển Three.js trên toàn website.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Trình phát cũ nằm trong cây giao diện chính. Nền ở lớp đó vẫn để lộ nội dung phía dưới và mini player vẫn hiện khi mở fullscreen.
+- `FullscreenPlayerRoot` dùng React Portal để đặt `<dialog>` dưới `document.body`. `showModal()` đưa dialog lên lớp trên cùng của trình duyệt. Nền đặc phủ `100dvh`, còn giao diện phía dưới bị ẩn, khóa cuộn và đặt `inert`.
+- Canvas Three.js được chuyển vào dialog khi mở và về lớp trang khi đóng. Bài hát và vị trí phát lấy từ player dùng chung. Vùng lời bài hát cuộn riêng, còn hàng đợi và các hộp thoại của player nằm trong dialog.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                               | Quyết định                 | Lý do                                                                                                                                                                                                                                |
+| ---------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FullscreenPlayerRoot.jsx`         | Bổ sung                    | Cô lập lớp hiển thị và quản lý focus khi mở, đóng hoặc nhấn Escape. [Dialog toàn màn hình](../../src/frontend/src/components/player/FullscreenPlayerRoot.jsx)                                                                        |
+| `App.jsx` và `SceneTransition.jsx` | Chỉnh sửa                  | Ẩn header và mini player khi dialog mở. Lưu vị trí cuộn để khôi phục khi đóng. [App](../../src/frontend/src/App.jsx) · [Điều hướng](../../src/frontend/src/components/visuals/SceneTransition.jsx)                                   |
+| `VisualEnvironment.jsx`            | Dùng lại renderer Three.js | Đổi phần tử cha của canvas để cảnh tiếp tục chạy qua hai chế độ hiển thị. [Lớp nền](../../src/frontend/src/components/visuals/VisualEnvironment.jsx)                                                                                 |
+| Lời bài hát và điều khiển          | Chỉnh bố cục               | Tách khung cuộn lời bài hát khỏi các nút điều khiển, chỉnh khoảng cách theo kích thước viewport. [Lời bài hát](../../src/frontend/src/components/player/LyricsPanel.jsx) · [CSS trình phát](../../src/frontend/src/styles/index.css) |
+
+### Cách kiểm chứng
+
+- [x] Mở từ Trang chủ và trang nghệ sĩ, đổi bài, bật và tắt lời bài hát, thử hàng đợi rồi đóng fullscreen. Kiểm tra vị trí cuộn, focus, lớp nền và canvas khi đổi kích thước và khi tắt hiệu ứng. [Bộ kiểm thử trình duyệt](../../src/frontend/e2e/qa-regressions.spec.js)
+- [x] Kiểm tra trên Chromium ở 1920×1080, 1366×768, 820×1180 và 390×844. Kiểm tra thêm khung mobile mô phỏng trên WebKit. Lưu bốn ảnh chụp trong thư mục QA cục bộ `AuraTune-fullscreen`.
+- [x] Build thành công. Frontend đạt 408 ca và Playwright đạt 15 ca.
+- [ ] Ca QA-26 dùng hai tài khoản và playlist API thật được bỏ qua vì thiếu cấu hình kiểm thử.
+
+---
+
+## Mục 71: Thiết kế lại Trang chủ và gom bộ lọc vào Xem thêm / Thu gọn
+
+| Trường                   | Nội dung                                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-24                                                                                                                                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                                                                                                |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 06 – Playlist Management, 07 – Listening History, 09 – Artist Profile & Studio, 10 – AI Recommendations, 11 – Admin Functions, 12 – AI Conversational Agent |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                                                                                                                       |
+| Mục đích                 | Làm lại Hero và thẻ gợi ý, rồi dùng chung cách mở rộng bộ lọc trên các trang có nhóm lựa chọn.                                                                                                                   |
+
+### Prompt đã dùng
+
+```text
+# AURATUNE — REDESIGN HOMEPAGE & NÂNG CẤP TRẢI NGHIỆM TOÀN WEBSITE
+
+## MỤC TIÊU TỔNG THỂ
+
+Hãy nâng cấp AuraTune thành nền tảng nghe nhạc có giao diện cao cấp, hiện đại, mang phong cách **Immersive 3D Music Universe**, kết hợp trải nghiệm Spotify với hiệu ứng tương tác như game.
+
+Có hai nhiệm vụ chính:
+
+1. Thiết kế lại trang chủ, đặc biệt là Hero Section, danh sách bài hát gợi ý, logo AT và nền Three.js.
+2. Cải thiện toàn bộ các nhóm lựa chọn, thể loại, tâm trạng, ngữ cảnh và bộ lọc đang cuộn ngang thành giao diện **Xem thêm / Thu gọn**.
+
+Phải triển khai đồng bộ trong codebase hiện tại, không chỉ tạo bản demo.
+
+---
+
+## PHẦN I — THIẾT KẾ LẠI TRANG CHỦ
+
+### 1. Hero Section
+
+Thiết kế lại khu vực "Tối nay, nghe gì?" theo phong cách cinematic, premium và hiện đại.
+
+Yêu cầu:
+- Giữ tiêu đề "Tối nay, nghe gì?".
+- Giữ tính năng Aura Mix.
+- Thay banner đơn giản bằng bố cục giàu chiều sâu.
+- Sử dụng ảnh bìa thật từ Supabase/Cloudinary.
+- Kết hợp đĩa vinyl 3D, ánh sáng, hạt lấp lánh và chiều sâu không gian.
+- Có hiệu ứng parallax khi di chuột.
+- Nội dung nổi bật, dễ đọc, không bị ánh sáng che khuất.
+
+Bố cục desktop:
+- Bên trái: tiêu đề, mô tả và nút phát Aura Mix.
+- Bên phải: ảnh bìa hoặc đĩa vinyl 3D.
+- Phía dưới: các bài hát gợi ý cá nhân hóa.
+
+Trên mobile, chuyển thành bố cục một cột phù hợp.
+
+### 2. Danh sách bài hát gợi ý
+
+Thay các hàng bài hát nhỏ, đơn điệu bằng hệ thống card chuyên nghiệp.
+
+Mỗi card có:
+- Ảnh bìa thực tế.
+- Tên bài hát.
+- Nghệ sĩ chính và feat.
+- Nút Play khi hover.
+- Hiệu ứng nghiêng 3D nhẹ.
+- Ánh sáng phản chiếu dựa trên ảnh bìa.
+- Chuyển động nổi khi tương tác.
+
+Không chèn logo, watermark hoặc biểu tượng placeholder lên ảnh bìa.
+
+Giữ nguyên chức năng phát nhạc và điều hướng.
+
+### 3. Logo AT 3D
+
+Sử dụng logo AT đã được thiết kế theo định hướng mới.
+
+- Giữ hai chữ AT.
+- Không hiển thị slogan "Âm nhạc hiểu bạn".
+- Logo là một vật thể 3D có thể biến hình liên tục giữa khối cầu, lập phương và các dạng hình học khác.
+- Chuyển động mượt, có ánh sáng và chiều sâu.
+- Đặt tại vị trí phù hợp trong Hero Section.
+- Không để logo quá lớn hoặc lấn át nội dung âm nhạc.
+
+Tái sử dụng component logo Three.js hiện có nếu đã được triển khai.
+
+### 4. Nền 3D xuyên suốt website
+
+Sử dụng hệ thống Three.js chung cho toàn bộ AuraTune.
+
+Hiệu ứng gồm:
+- Hạt sáng lấp lánh nhiều lớp.
+- Ánh sáng chuyển động mềm.
+- Parallax theo con trỏ.
+- Chiều sâu không gian.
+- Phản hồi nhẹ khi kéo chuột hoặc tương tác cảm ứng.
+
+Khi chưa phát nhạc, dùng bảng màu thương hiệu AuraTune.
+
+Khi đang phát nhạc:
+- Lấy màu trực tiếp từ ảnh bìa bài hát.
+- Điều chỉnh môi trường ánh sáng theo ảnh.
+- Chuyển màu mượt khi đổi bài.
+
+KHÔNG phân loại mood để chọn màu nền.
+
+### 5. Chuyển động và tương tác
+
+- Card nổi lên khi hover.
+- Ánh sáng di chuyển theo vị trí con trỏ.
+- Các vật thể có phản hồi 3D nhẹ.
+- Các section xuất hiện mượt khi cuộn đến.
+- Giữ giao diện ổn định, không gây chóng mặt.
+- Không làm gián đoạn cuộn trang hoặc thao tác phát nhạc.
+
+---
+
+## PHẦN II — XEM THÊM / THU GỌN TOÀN WEBSITE
+
+### 6. Loại bỏ thanh cuộn ngang ở nhóm lựa chọn
+
+Hiện các mục như "Âm nhạc theo Tâm trạng & Ngữ cảnh" dùng thanh scroll ngang, khiến người dùng khó khám phá toàn bộ lựa chọn.
+
+Hãy thay bằng hệ thống Expandable Filter Group.
+
+Yêu cầu:
+
+- Mặc định chỉ hiện các lựa chọn quan trọng.
+- Có nút "Xem thêm".
+- Khi nhấn Xem thêm, hiển thị toàn bộ mục còn lại.
+- Các mục tự xuống dòng thành nhiều hàng.
+- Có nút "Thu gọn" để quay về trạng thái ban đầu.
+- Không xuất hiện thanh cuộn ngang ở các nhóm chip, tag và bộ lọc.
+
+### 7. Ưu tiên thể loại và chủ đề chính
+
+Trong phần "Âm nhạc theo Tâm trạng & Ngữ cảnh", có thể ưu tiên:
+
+1. Chill / Thư giãn
+2. Năng lượng / Hưng phấn
+3. Trầm lắng / U buồn
+4. Tập trung
+5. Học tập / Làm việc
+6. Tập luyện / Thể thao
+
+Những mục khác xuất hiện khi nhấn Xem thêm.
+
+Với các nhóm khác:
+- Ưu tiên mục phổ biến theo dữ liệu thật nếu có.
+- Nếu không có thống kê, dùng thứ tự cấu hình ổn định.
+- Không tự tạo dữ liệu phổ biến giả.
+- Cho phép quản trị viên điều chỉnh thứ tự ưu tiên nếu hệ thống có chức năng quản lý phù hợp.
+
+### 8. Thiết kế trạng thái mở rộng
+
+Trạng thái thu gọn:
+- Hiển thị các mục chính.
+- Giao diện gọn, đẹp.
+- Nút Xem thêm nổi bật vừa phải.
+
+Trạng thái mở rộng:
+- Hiển thị toàn bộ lựa chọn.
+- Các chip tự xuống dòng.
+- Có animation mở rộng nhẹ.
+- Không xuất hiện thanh scroll ngang.
+- Có nút Thu gọn.
+
+Nút điều khiển phải nhất quán trên toàn website.
+
+### 9. Giữ mục đang chọn
+
+Nếu người dùng chọn một mục nằm trong phần mở rộng, ví dụ "Đêm muộn":
+
+- Khi thu gọn, mục đang chọn phải tiếp tục hiển thị hoặc hệ thống tự giữ trạng thái mở rộng.
+- Không được làm mất trạng thái bộ lọc.
+- Không reset danh sách bài hát khi chỉ mở rộng hoặc thu gọn.
+- Khi đổi lựa chọn, kết quả lọc vẫn cập nhật chính xác.
+
+### 10. Áp dụng trên toàn website
+
+Rà soát các khu vực:
+- Tâm trạng & Ngữ cảnh.
+- Thể loại âm nhạc.
+- Bộ lọc tìm kiếm.
+- Chủ đề âm nhạc.
+- Nhóm tag.
+- Bộ lọc thư viện.
+- Playlist và các danh sách lựa chọn tương tự.
+- Các nhóm chip có thanh scroll ngang ở những trang khác.
+
+Không tự ý thay đổi các carousel ảnh bìa, album hoặc nghệ sĩ vốn cần cơ chế trượt để duyệt nội dung.
+
+### 11. Xây dựng component dùng chung
+
+Tạo component có thể tái sử dụng, ví dụ:
+
+ExpandableChipList hoặc ExpandableFilterGroup.
+
+Hỗ trợ:
+- Items.
+- Selected value.
+- Số mục hiển thị ban đầu.
+- Chế độ responsive.
+- Expand/collapse.
+- Animation.
+- Sắp xếp ưu tiên.
+- Keyboard accessibility.
+- Touch interaction.
+
+Giữ thống nhất về kích thước, bo góc, màu sắc, icon và chuyển động.
+
+### 12. Responsive
+
+Desktop:
+- Hiển thị khoảng 5–6 mục chính, tùy chiều rộng.
+
+Tablet:
+- Tự điều chỉnh số mục.
+
+Mobile:
+- Hiển thị khoảng 2–4 mục chính tùy kích thước và độ dài nhãn.
+- Không tràn màn hình.
+- Không tạo thanh cuộn ngang.
+- Các nút đủ lớn để chạm.
+
+---
+
+## PHẦN III — ĐỒNG BỘ PHONG CÁCH THIẾT KẾ
+
+### 13. Design System
+
+Toàn bộ AuraTune cần thống nhất:
+
+- Dark premium theme.
+- Tím đậm, xanh điện, điểm nhấn theo ảnh bìa.
+- Glassmorphism tiết chế.
+- Bo góc mềm.
+- Đổ bóng có chiều sâu.
+- Hạt sáng lấp lánh.
+- Tương tác hover 3D.
+- Chuyển động mềm.
+- Typography rõ ràng.
+- Icon hiện đại, không dùng placeholder thô.
+
+Không lạm dụng hiệu ứng phát sáng khiến website rối mắt.
+
+### 14. Hiệu năng Three.js
+
+- Không tạo canvas riêng cho từng card.
+- Dùng Three.js cho các hiệu ứng không gian thực sự cần 3D.
+- Dùng CSS transform cho hover và card tilt đơn giản.
+- Tái sử dụng hệ thống background chung.
+- Điều chỉnh chất lượng theo thiết bị.
+- Hỗ trợ prefers-reduced-motion.
+- Có chế độ tắt hiệu ứng.
+- Không làm giảm hiệu năng tìm kiếm, phát nhạc hoặc cuộn trang.
+
+---
+
+## PHẦN IV — GIỮ NGUYÊN DỮ LIỆU VÀ CHỨC NĂNG
+
+Không được làm ảnh hưởng:
+
+- Đăng nhập và tài khoản.
+- Supabase.
+- Cloudinary.
+- Phát nhạc.
+- Mini player.
+- Fullscreen player.
+- Lời bài hát.
+- Playlist.
+- Album.
+- Trang nghệ sĩ.
+- Tìm kiếm.
+- Thư viện.
+- Lượt nghe.
+- Nghệ sĩ chính và feat.
+
+Các bài đơn phải tiếp tục có album_id = NULL.
+
+Dữ liệu nghệ sĩ Yan và nhien phải giữ đúng tên và quan hệ bài hát.
+
+Không tự tạo dữ liệu hoặc thay đổi bản ghi chỉ để cải thiện giao diện.
+
+---
+
+## PHẦN V — KIỂM TRA VÀ HOÀN THÀNH
+
+### 15. Kiểm tra giao diện
+
+Kiểm tra:
+- Trang chủ.
+- Hero Section.
+- Aura Mix.
+- Danh sách bài hát gợi ý.
+- Âm nhạc theo Tâm trạng & Ngữ cảnh.
+- Thể loại.
+- Tìm kiếm.
+- Thư viện.
+- Trang nghệ sĩ.
+- Album và playlist.
+- Mini player và fullscreen player.
+
+### 16. Kiểm tra tương tác
+
+- Hover 3D hoạt động.
+- Parallax hoạt động.
+- Hạt sáng hiển thị đúng.
+- Nền đổi màu theo ảnh bìa.
+- Xem thêm mở toàn bộ nội dung.
+- Thu gọn hoạt động.
+- Mục đang chọn không bị mất.
+- Không còn thanh scroll ngang ở các nhóm lựa chọn.
+- Mobile không bị tràn ngang.
+- Các chức năng phát nhạc không bị ảnh hưởng.
+
+### 17. Kết quả cần bàn giao
+
+Hãy thực hiện trực tiếp trong codebase hiện tại.
+
+Sau khi hoàn thành:
+1. Chạy build và các bài kiểm tra phù hợp.
+2. Kiểm tra giao diện thực tế trên desktop và mobile.
+3. Cung cấp ảnh chụp trước/sau cho Hero Section và phần Tâm trạng & Ngữ cảnh.
+4. Liệt kê các component và file đã thay đổi.
+5. Báo những khu vực đã chuyển sang Xem thêm / Thu gọn.
+6. Xác nhận không phát sinh lỗi chồng lớp, z-index hoặc fullscreen player.
+7. Nêu rõ phần nào đã hoàn thành và phần nào chưa kiểm tra được.
+
+**MỤC TIÊU CUỐI CÙNG**
+
+AuraTune phải trở thành một website nghe nhạc có chiều sâu 3D, giao diện đẹp như một sản phẩm âm nhạc cao cấp, có chuyển động như game nhưng vẫn dễ sử dụng.
+
+Trang chủ phải gây ấn tượng ngay khi mở.
+
+Các bộ lọc và nhóm lựa chọn phải gọn gàng, thông minh, có Xem thêm / Thu gọn thay vì thanh cuộn ngang.
+
+Ưu tiên trải nghiệm người dùng, dữ liệu chính xác và hiệu năng ổn định.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex làm lại khu vực “Tối nay, nghe gì?” với nút phát Aura Mix, ảnh bìa thật, đĩa vinyl và logo AT. Desktop đặt nội dung cạnh ảnh bìa. Mobile xếp nội dung theo một cột.
+- Thẻ gợi ý hiện ảnh bìa, tên bài và credit chính/feat. Nút phát dùng trình phát và hàng đợi hiện có. Thẻ dùng CSS để nghiêng theo con trỏ và nhận ánh sáng từ màu ảnh bìa.
+- Các nhóm lựa chọn ở Trang chủ, Khám phá, Bảng xếp hạng, Tìm kiếm, Thư viện, thanh bên, trang nghệ sĩ, Lịch sử, Studio, trang quản trị và AI Host dùng chung nút Xem thêm / Thu gọn. Các hàng ảnh bìa, album và nghệ sĩ vẫn trượt ngang để duyệt nội dung.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần              | Quyết định            | Lý do                                                                                                                                                                                                                                                 |
+| ----------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hero và Aura Mix  | Thiết kế lại          | Dùng dữ liệu gợi ý hiện có cho ảnh bìa và hàng đợi. Logo AT chia sẻ bộ render 3D của ứng dụng. [HomeHero.jsx](../../src/frontend/src/components/home/HomeHero.jsx)                                                                                    |
+| Thẻ bài hát gợi ý | Đổi sang thẻ ảnh bìa  | Hiển thị credit theo dữ liệu nghệ sĩ của bài. Thao tác mở bài và phát nhạc gọi luồng sẵn có của ứng dụng. [RecommendationSongCard.jsx](../../src/frontend/src/components/recommendation/RecommendationSongCard.jsx)                                   |
+| Nhóm bộ lọc       | Dùng component chung  | Mặc định hiện 3, 4 hoặc 6 mục theo chiều rộng của nhóm. Mục đang chọn vẫn hiện sau khi thu gọn. Việc đổi chế độ hiển thị chỉ đổi số lựa chọn trên màn hình. [ExpandableChipList.jsx](../../src/frontend/src/components/common/ExpandableChipList.jsx) |
+| Thứ tự lựa chọn   | Ưu tiên bằng cấu hình | Đặt sáu tâm trạng và ngữ cảnh đã yêu cầu lên đầu ở Trang chủ. Các nhóm khác dùng thứ tự sẵn có trong trường hợp thiếu thống kê.                                                                                                                       |
+
+### Cách kiểm chứng
+
+- [x] 410 ca frontend và 16 ca Playwright đạt. Build Vite thành công, có cảnh báo chunk vượt 500 kB.
+- [x] Chụp 8 ảnh trước và sau cho Hero và nhóm Tâm trạng & Ngữ cảnh trên desktop 1440 × 1080 và mobile 390 × 844. Dùng bản đọc từ danh mục 166 bài của Supabase, ảnh Cloudinary thật và phản hồi API được mô phỏng trên trình duyệt.
+- [x] Kiểm tra nhóm chip trên tablet 820 × 1180. Mặc định hiện 4 mục, mở rộng thành 8 và thu gọn còn 5 khi đã chọn “Đêm muộn”. Bộ lọc vẫn giữ lựa chọn và giao diện không tràn ngang.
+- [x] Kiểm tra phát Aura Mix, đổi màu theo ảnh bìa và mở/đóng Fullscreen Player từ mini player trên desktop và mobile. Ca phát nhạc dùng tệp âm thanh im lặng cục bộ.
+- [ ] QA-26 dùng API playlist thật được bỏ qua theo cấu hình chạy cục bộ.
+
+---
+
+## Mục 72: Đồng bộ camera, ánh sáng và chuyển cảnh 3D trên toàn website
+
+| Trường                   | Nội dung                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-25                                                                                                                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                                                                                   |
+| Nhóm tính năng liên quan | 02 – Home Dashboard, 03 – Search, 04 – Music Player, 05 – Queue Management, 06 – Playlist Management, 08 – Album Interaction, 09 – Artist Profile & Studio, 10 – AI Recommendations |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                                                                                          |
+| Mục đích                 | Đưa camera, ánh sáng và chuyển cảnh theo cuộn vào hệ thống Three.js dùng chung trên các trang duyệt nhạc và trình phát.                                                             |
+
+### Prompt đã dùng
+
+```text
+# AURATUNE — CINEMATIC INTERACTIVE 3D WEBSITE
+
+Hãy nâng cấp TOÀN BỘ website AuraTune thành một trải nghiệm âm nhạc mang phong cách điện ảnh tương tác (Cinematic Interactive Experience).
+
+Tôi muốn cảm giác giống đang khám phá một bộ phim khoa học viễn tưởng hoặc một thế giới âm nhạc 3D cao cấp.
+
+Không chỉ thêm animation hover, fade-in hoặc particle đơn giản. Hãy thiết kế một hệ thống chuyển động có ngôn ngữ điện ảnh thống nhất, với máy quay, ánh sáng, chiều sâu, chuyển cảnh và nhịp điệu rõ ràng.
+
+## 1. Công nghệ
+
+- Sử dụng Three.js cho môi trường 3D, camera, ánh sáng và vật thể.
+- Nếu dự án dùng React, ưu tiên React Three Fiber khi phù hợp.
+- Sử dụng GSAP và ScrollTrigger nếu tương thích để điều khiển timeline chuyển động theo cuộn trang.
+- Sử dụng CSS transitions cho tương tác đơn giản.
+- Tạo một hệ thống chuyển động dùng chung, tránh mỗi trang có một kiểu animation không liên quan.
+
+## 2. Cinematic Camera System
+
+Tạo hệ thống camera 3D cho toàn website.
+
+Khi người dùng cuộn:
+- Camera có thể tiến vào hoặc lùi ra khỏi không gian.
+- Một số vật thể dịch chuyển theo các trục X, Y, Z.
+- Các lớp tiền cảnh và hậu cảnh di chuyển với tốc độ khác nhau.
+- Góc nhìn thay đổi mềm để tạo cảm giác như một cú máy điện ảnh.
+- Mỗi section có thời điểm xuất hiện và biến mất hợp lý.
+
+Chuyển động phải gắn với tiến trình cuộn, có giới hạn và không làm mất khả năng điều khiển trang.
+
+Không tự động cuộn hoặc chiếm quyền cuộn của người dùng.
+
+## 3. Cinematic Scene Transitions
+
+Tạo chuyển cảnh mượt giữa:
+- Trang chủ.
+- Khám phá.
+- Trang nghệ sĩ.
+- Trang album.
+- Playlist.
+- Tìm kiếm.
+- Thư viện.
+- Trình phát toàn màn hình.
+
+Ví dụ:
+- Khi nhấn vào ảnh bìa, ảnh phóng lên nhẹ, sau đó chuyển thành ảnh chính trên trang album.
+- Khi mở trang nghệ sĩ, ánh sáng dịch chuyển và ảnh chân dung xuất hiện như một cảnh quay.
+- Khi mở Fullscreen Player, nền hiện tại chuyển thành môi trường từ ảnh bìa đang phát.
+- Khi đóng Fullscreen Player, giao diện trở về trạng thái trước đó mượt mà.
+
+Ưu tiên shared-element transition khi phù hợp.
+
+Không che màn hình bằng hiệu ứng quá dài hoặc làm chậm thao tác điều hướng.
+
+## 4. Cinematic Lighting
+
+Sử dụng:
+- Ánh sáng thể tích giả lập hoặc volumetric lighting có kiểm soát.
+- Các vùng sáng và bóng tối có chiều sâu.
+- Quầng sáng mềm quanh vật thể.
+- Phản chiếu trên bề mặt kính hoặc kim loại.
+- Những hạt bụi sáng chuyển động qua vùng có ánh sáng.
+- Bloom nhẹ tại những điểm cần nhấn mạnh.
+
+Khi phát bài hát, lấy bảng màu và vị trí ánh sáng trực tiếp từ ảnh bìa.
+
+Không sử dụng mood classification để chọn hiệu ứng.
+
+## 5. Cinematic Typography
+
+- Tiêu đề lớn xuất hiện với chuyển động có kiểm soát.
+- Có thể sử dụng hiệu ứng mask reveal, slide hoặc focus transition.
+- Mỗi section dùng một kiểu chuyển động phù hợp với cùng hệ thống motion design.
+- Chữ phải luôn dễ đọc.
+- Không áp animation liên tục lên nội dung đang đọc.
+- Không làm lời bài hát bị rung hoặc mờ.
+
+## 6. Logo AT Morphing
+
+Giữ logo AT làm biểu tượng 3D chính.
+
+- Không có slogan “Âm nhạc hiểu bạn”.
+- Logo biến hình giữa sphere, cube, polyhedron và organic forms.
+- Giữ nhận diện AT trong quá trình biến hình.
+- Có rotation và lighting mượt.
+- Khi cuộn qua khu vực hero, camera có thể đi vòng nhẹ quanh logo.
+- Khi người dùng tương tác, logo có phản hồi 3D.
+
+Tối ưu để logo vẫn hoạt động tốt ở kích thước nhỏ.
+
+## 7. Homepage — Opening Movie Scene
+
+Thiết kế khu vực đầu trang như cảnh mở đầu một bộ phim.
+
+- Nền tối có chiều sâu.
+- Đĩa vinyl hoặc ảnh bìa nổi trong không gian.
+- Camera dịch chuyển nhẹ khi trang xuất hiện.
+- Tiêu đề “Tối nay, nghe gì?” xuất hiện sau khi vật thể chính được nhìn thấy.
+- Ánh sáng quét nhẹ qua ảnh bìa.
+- Các bài hát gợi ý xuất hiện theo trình tự, không đồng loạt.
+- Khi người dùng bắt đầu cuộn, hero chuyển mềm sang section tiếp theo.
+
+Không tự phát nhạc hoặc phát video có âm thanh khi vào trang.
+
+## 8. Interactive 3D Across the Website
+
+Trên tất cả trang phù hợp:
+- Card có phản hồi chiều sâu khi hover.
+- Ánh sáng tương tác với con trỏ.
+- Particle có parallax.
+- Các vật thể 3D thay đổi góc nhìn khi kéo.
+- Section chuyển cảnh theo cuộn.
+- Các vùng có ảnh bìa dùng màu ánh sáng từ ảnh đó.
+
+Không biến các bảng dữ liệu và danh sách bài hát thành vật thể 3D khó thao tác.
+
+## 9. Fullscreen Player — Cinematic Music Scene
+
+- Xây môi trường 3D dựa trên ảnh bìa đang phát.
+- Ảnh bìa sắc nét ở tiền cảnh.
+- Nền mở rộng từ ảnh bìa.
+- Hạt sáng, ánh sáng và đĩa vinyl có chiều sâu.
+- Chuyển màu và chuyển cảnh mượt khi đổi bài.
+- Có thể thêm phản ứng theo âm thanh thật.
+- Giữ lời bài hát và điều khiển ở lớp UI ổn định.
+
+Không để trang phía sau xuyên qua Fullscreen Player.
+Không hiển thị mini player chồng lên fullscreen.
+Kiểm soát stacking context, z-index và canvas Three.js.
+
+## 10. Motion Design Rules
+
+Thiết lập một hệ thống thời gian thống nhất:
+
+- Hover: khoảng 150–300ms.
+- Chuyển card và nội dung: khoảng 300–600ms.
+- Chuyển trang: khoảng 400–900ms.
+- Chuyển cảnh lớn trong hero: có thể dài hơn, nhưng không làm chậm khả năng tương tác.
+- Animation idle: chậm, mềm, liên tục và không gây mất tập trung.
+
+Ưu tiên easing có cảm giác điện ảnh, tránh chuyển động tuyến tính cứng.
+
+Hạn chế sử dụng hiệu ứng rung, nháy sáng mạnh hoặc camera xoay quá mức.
+
+## 11. Responsive & Accessibility
+
+- Desktop có trải nghiệm điện ảnh đầy đủ.
+- Tablet dùng chuyển động đơn giản hơn.
+- Mobile ưu tiên cảm ứng và hiệu năng.
+- Tôn trọng prefers-reduced-motion.
+- Có chế độ hiệu ứng Tắt / Thấp / Cao / Tự động.
+- Hỗ trợ fallback khi không có WebGL.
+- Giữ các chức năng điều hướng, tìm kiếm và phát nhạc hoạt động bình thường.
+
+## 12. Không thay đổi dữ liệu
+
+Giữ nguyên:
+- Supabase và Cloudinary.
+- Bài hát và nghệ sĩ.
+- Main artist và feat.
+- Album và playlist.
+- Lượt nghe.
+- Trình phát nhạc và hàng đợi.
+- Đăng nhập và thư viện.
+
+Không tạo dữ liệu giả chỉ để trình diễn animation.
+
+## 13. Kiểm tra thực tế
+
+Kiểm tra trên toàn website:
+- Trang chủ.
+- Khám phá.
+- Trang nghệ sĩ.
+- Album và playlist.
+- Tìm kiếm.
+- Thư viện.
+- Mini player.
+- Fullscreen Player.
+
+Kiểm tra:
+- Scroll camera movement.
+- Hover và mouse drag.
+- Chuyển cảnh giữa trang.
+- Chuyển màu theo ảnh bìa.
+- Tốc độ render.
+- Mobile touch.
+- Mở/đóng Fullscreen Player.
+- Chuyển bài trong lúc animation đang chạy.
+- Chế độ giảm chuyển động.
+
+Hãy triển khai trực tiếp vào codebase hiện có, chạy build và kiểm tra trực quan.
+
+Báo lại các component đã sửa, các hiệu ứng đã thực hiện, kết quả kiểm tra và những vấn đề chưa hoàn thành.
+
+MỤC TIÊU CUỐI CÙNG:
+
+Người dùng không chỉ sử dụng một website nghe nhạc mà có cảm giác đang bước vào một thế giới điện ảnh tương tác.
+
+Mọi chuyển động có chiều sâu, có chủ đích, đẹp và liền mạch như những cảnh quay trong phim.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex nối GSAP ScrollTrigger với vùng cuộn hiện có để điều khiển camera Three.js. Mỗi nhóm trang có góc nhìn và mức dịch chuyển riêng, dùng chung một canvas. Vùng cuộn vẫn chạy theo thao tác của người dùng.
+- Ở Trang chủ, đĩa vinyl xuất hiện trước, tiêu đề được mở dần và các thẻ gợi ý hiện lần lượt. Logo AT tiếp tục biến hình và đổi góc nhẹ theo tiến trình cuộn và vị trí con trỏ.
+- Khi mở album, nghệ sĩ hoặc playlist từ ảnh, chuyển cảnh đưa ảnh tới vị trí ảnh chính sau khi ảnh đích sẵn sàng. Khi đổi bài, môi trường 3D đổi màu và hướng chiếu sáng theo điểm ảnh của ảnh bìa.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                           | Quyết định                           | Lý do                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camera và cuộn trang           | Dùng ScrollTrigger                   | Theo dõi vùng cuộn chính của ứng dụng. Dùng sự kiện cuộn thụ động làm phương án dự phòng và áp cùng quy tắc giảm chuyển động ở các route. [useCinematicScroll.js](../../src/frontend/src/components/visuals/useCinematicScroll.js) · [cinematicMotion.js](../../src/frontend/src/components/visuals/cinematicMotion.js) |
+| Chuyển ảnh sang trang chi tiết | Thêm chuyển cảnh giữa hai ảnh        | Lấy kích thước của ảnh nguồn và ảnh đích để chuyển vị trí. Điều hướng và nút Back vẫn dùng router hiện có. [coverTransition.js](../../src/frontend/src/components/visuals/coverTransition.js)                                                                                                                           |
+| Ánh sáng theo ảnh bìa          | Dùng màu và vị trí vùng sáng         | Bảng màu và vị trí vùng sáng lấy từ ảnh bìa. Dùng shader mô phỏng ánh sáng thể tích, quầng sáng và bụi để tạo chiều sâu. [coverPalette.js](../../src/frontend/src/components/visuals/coverPalette.js) · [cinematicLighting.js](../../src/frontend/src/components/visuals/cinematicLighting.js)                          |
+| Fullscreen Player              | Dùng lại canvas trong lớp fullscreen | Đặt ánh sáng và nền ảnh phía sau bìa, đĩa vinyl và lớp điều khiển. Lời bài hát nằm trong vùng bố cục riêng. [FullscreenPlayerRoot.jsx](../../src/frontend/src/components/player/FullscreenPlayerRoot.jsx)                                                                                                               |
+
+### Cách kiểm chứng
+
+- [x] 412 ca frontend và 17 ca Playwright đạt. Build Vite thành công.
+- [x] Kiểm tra cuộn, hover, kéo chuột, chạm và chuyển ảnh sang trang album hoặc nghệ sĩ. Chrome cục bộ ghi khoảng 49 khung hình WebGL mỗi giây ở viewport desktop 1440 × 1000, 28 ở tablet 820 × 1180 và 29 ở mobile 390 × 844.
+- [x] Kiểm tra mở và đóng fullscreen, phát/tạm dừng và chuyển “Trái Cấm” sang “Hầu Vương” trong lúc nền chuyển màu. Kiểm tra chế độ giảm chuyển động. Trình duyệt dùng ảnh bìa thật từ bản đọc danh mục, phản hồi API mô phỏng và âm thanh im lặng cục bộ.
+- [ ] QA-26 dùng API playlist thật được bỏ qua theo cấu hình chạy cục bộ.
+
+---
+
+## Mục 73: Thiết kế bộ icon Dark Fantasy và trang Icon Gallery
+
+| Trường                   | Nội dung                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-25                                                                                                           |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                                    |
+| Nhóm tính năng liên quan | Toàn bộ 12 nhóm chức năng (010 – 120)                                                                                |
+| Công cụ AI               | Codex (GPT-6), skill `humanizer:humanizer` khi ghi nhật ký                                                           |
+| Mục đích                 | Thay icon chức năng và artwork theo chủ đề bằng bộ SVG AuraTune, rồi kiểm tra trạng thái nút và các luồng phát nhạc. |
+
+### Prompt đã dùng
+
+```text
+# AURATUNE — DARK FANTASY 3D ICON SYSTEM
+
+## NHIỆM VỤ
+
+Hãy thiết kế và triển khai một bộ icon hoàn toàn mới cho TOÀN BỘ website AuraTune.
+
+**Phong cách bắt buộc: DARK FANTASY × GOTHIC × CYBERPUNK × PREMIUM 3D.**
+
+Tôi muốn các biểu tượng có cảm giác bóng tối, huyền bí, mạnh mẽ, sắc sảo và cao cấp, giống giao diện của một trò chơi dark fantasy AAA kết hợp nền tảng nghe nhạc tương lai.
+
+Không cần ảnh mẫu. Hãy tự xây dựng hệ thống thiết kế dựa trên mô tả chi tiết dưới đây.
+
+Đây không phải nhiệm vụ đổi thư viện icon. Tôi muốn một hệ thống icon được thiết kế riêng cho thương hiệu AuraTune và được triển khai trực tiếp trong codebase.
+
+---
+
+## 1. ART DIRECTION — ĐỊNH HƯỚNG THỊ GIÁC
+
+### Bảng màu
+
+Màu nền:
+- Obsidian Black: #07070D
+- Midnight Black: #0D0B16
+- Dark Charcoal: #17131F
+- Deep Violet: #251337
+
+Màu ánh sáng:
+- Phantom Purple: #9254FF
+- Electric Violet: #7142DD
+- Spectral Blue: #567BFF
+- Icy Silver: #CCD3ED
+- Crimson Red: #C52B58
+
+Không sử dụng tất cả màu trên cùng một icon.
+
+Quy tắc:
+- 80% diện tích sử dụng màu tối, kim loại hoặc kính đen.
+- 15% sử dụng ánh tím hoặc xanh lạnh.
+- 5% sử dụng ánh đỏ crimson để nhấn mạnh những trạng thái đặc biệt.
+
+Không dùng gradient cầu vồng hoặc màu pastel dễ thương.
+
+### Chất liệu
+
+Thiết kế icon với cảm giác:
+- Kim loại đen bóng Obsidian.
+- Titanium tối.
+- Kính khói.
+- Chrome tím.
+- Pha lê đen có cạnh phát sáng.
+- Ánh sáng như năng lượng chạy trong các rãnh kim loại.
+
+Icon cần có độ dày thị giác, cạnh vát nhẹ, phản xạ có kiểm soát và bóng đổ mềm.
+
+Tránh hiệu ứng nhựa bóng, icon hoạt hình, emoji hoặc neon quá sáng.
+
+### Ngôn ngữ hình khối
+
+- Hình học rõ ràng, có cá tính.
+- Đường cong tinh tế kết hợp cạnh sắc có kiểm soát.
+- Hình khối cân đối, nhận diện tốt.
+- Các đường sáng giống được khắc vào bề mặt kim loại.
+- Cảm giác icon được rèn từ một vật liệu tối có năng lượng bên trong.
+
+Dark Fantasy là cảm hứng thẩm mỹ, không có nghĩa phải thêm đầu lâu, quỷ, kiếm hoặc hình tượng gothic vào mọi nút chức năng.
+
+---
+
+## 2. THIẾT KẾ HAI CẤP ĐỘ ICON
+
+### Cấp 1 — Functional Icons
+
+Dành cho:
+- Navigation.
+- Header.
+- Sidebar.
+- Nút player.
+- Tìm kiếm.
+- Tài khoản.
+- Điều khiển.
+- Tương tác xã hội.
+
+Đặc điểm:
+- Rõ nghĩa ngay từ kích thước 20–24px.
+- Hình dạng dễ nhận biết.
+- Viền kim loại sáng nhẹ.
+- Highlight tím hoặc xanh ở trạng thái active.
+- Không có nền vuông riêng nếu icon nằm trong nút hoặc thanh công cụ đã có nền.
+- Không dùng hiệu ứng 3D quá phức tạp làm mất nét ở kích thước nhỏ.
+
+### Cấp 2 — Cinematic Category Icons
+
+Dành cho:
+- Thể loại âm nhạc.
+- Tâm trạng và ngữ cảnh.
+- Các nhóm playlist được hệ thống tạo.
+- Khu vực khám phá.
+
+Đặc điểm:
+- Có thể sử dụng biểu tượng 3D hoặc artwork dạng cảnh thu nhỏ.
+- Chiều sâu rõ rệt.
+- Ánh sáng điện ảnh.
+- Khung kính đen hoặc kim loại.
+- Có thể có khói, sương mù, bụi sáng.
+- Mỗi chủ đề có hình tượng riêng.
+
+Không dùng cùng một biểu tượng rồi chỉ thay màu.
+
+---
+
+## 3. THIẾT KẾ ICON ĐIỀU HƯỚNG
+
+Tạo bộ icon riêng gồm:
+
+Home:
+Biểu tượng ngôi nhà tối giản, đường viền titanium, ánh tím chạy nhẹ ở cạnh dưới khi active.
+
+Search:
+Vòng kính phóng đại bằng chrome đen, viền phát sáng xanh lạnh, tay cầm tinh gọn.
+
+Discover:
+Ngôi sao bốn cánh sắc nét như tinh thể ánh tím, có các mảnh sáng nhỏ xung quanh.
+
+Library:
+Ba cuốn sách hoặc các thanh thư viện kim loại với bề mặt tối, viền ánh bạc.
+
+Playlist:
+Các đường danh sách kết hợp nút Play, có chiều sâu và điểm sáng tím.
+
+Album:
+Đĩa vinyl đen có những rãnh đồng tâm, tâm đĩa phát sáng tím nhẹ.
+
+Artist:
+Hình đại diện người đơn giản nhưng có chiều sâu kim loại và ánh sáng bao quanh.
+
+Music:
+Nốt nhạc được tạo từ kim loại hoặc pha lê tối, điểm nhấn xanh tím.
+
+Các icon phải cùng hệ tỷ lệ, độ dày nét và phong cách.
+
+---
+
+## 4. ICON TƯƠNG TÁC VÀ TÀI KHOẢN
+
+Favorite:
+Trái tim pha lê đỏ crimson tối, có phản chiếu nhẹ. Khi được yêu thích có ánh sáng đỏ rõ hơn.
+
+Share:
+Ba điểm kim loại nối bằng các đường sáng mảnh.
+
+Lyrics:
+Tờ giấy hoặc thẻ lời bài hát có những đường khắc nhẹ kết hợp nốt nhạc.
+
+Comments:
+Bong bóng hội thoại bằng kính khói, ba điểm sáng phía trong.
+
+Queue:
+Các đường danh sách kim loại kết hợp ký hiệu phát nhạc.
+
+Settings:
+Thanh điều chỉnh với các núm tròn kim loại.
+
+Profile:
+Hình người tối giản, viền ánh bạc tím.
+
+Notification:
+Chuông kim loại tối, điểm thông báo màu crimson.
+
+Các nút phải có trạng thái mặc định, hover, active, disabled và focus rõ ràng.
+
+---
+
+## 5. PLAYER ICONS
+
+Thiết kế riêng cho trình phát nhạc:
+
+- Play.
+- Pause.
+- Previous.
+- Next.
+- Shuffle.
+- Repeat.
+- Repeat One.
+- Volume.
+- Mute.
+- Fullscreen.
+- Minimize.
+- Close.
+- Add to Queue.
+- Add to Playlist.
+- Favorite.
+- Share.
+
+Phong cách:
+- Biểu tượng chính màu bạc lạnh.
+- Highlight tím hoặc xanh.
+- Đường nét rõ, sắc.
+- Không quá nhiều chi tiết.
+- Nút Play chính được nhấn bằng ánh xanh điện.
+- Repeat và Shuffle có chỉ báo active rõ ràng.
+
+Giữ các icon điều khiển nhất quán về kích thước và căn chỉnh.
+
+Không thay đổi logic phát nhạc khi thiết kế lại icon.
+
+---
+
+## 6. GENRE ICONS — DARK FANTASY ARTWORK
+
+Tạo hình tượng riêng cho từng thể loại.
+
+V-Pop:
+Một ngôi sao pha lê đỏ thẫm được bao quanh bởi vòng kim loại, nền bầu trời tối và ánh crimson.
+
+Indie Việt:
+Trăng lưỡi liềm bạc trên nền mây đêm, ánh xanh lạnh và sương mù.
+
+R&B / Soul:
+Micro cổ bằng chrome đen, được bao quanh bởi các dải năng lượng tím.
+
+Lofi:
+Cassette cổ màu graphite, hoa hồng đỏ thẫm hoặc dây leo tối, ánh sáng dịu.
+
+Ballad:
+Mặt trăng đỏ hoặc mặt trời đỏ thẫm phía sau những dãy núi tối, không gian sâu.
+
+Chill / Focus:
+Tai nghe kim loại tối bao quanh một dải sóng âm xanh tím.
+
+Tập trung:
+Các vòng tròn đồng tâm như hệ thống định vị năng lượng, tâm phát sáng tím.
+
+Đêm muộn:
+Trăng bạc, mây đen và những công trình cổ trong sương tím.
+
+Mỗi artwork phải nhận diện được ngay cả khi thu nhỏ.
+
+---
+
+## 7. HIỆU ỨNG TƯƠNG TÁC
+
+Kết hợp hệ thống Three.js hiện có của AuraTune.
+
+Functional Icons:
+- Hover phát sáng nhẹ.
+- Cảm giác ánh sáng lướt qua cạnh kim loại.
+- Active có ánh sáng rõ.
+- Click có phản hồi ngắn, dứt khoát.
+
+Category Icons:
+- Hover có chuyển động parallax.
+- Độ nghiêng 3D nhẹ.
+- Vùng ánh sáng dịch chuyển theo con trỏ.
+- Có thể thêm hạt sáng hoặc sương mù chuyển động chậm.
+- Khi click, card phản hồi bằng chuyển động chiều sâu.
+
+Không thêm canvas WebGL riêng cho mỗi icon.
+
+Ưu tiên SVG và CSS cho icon điều khiển; dùng Three.js cho artwork hoặc vật thể thực sự cần không gian 3D.
+
+---
+
+## 8. QUY CHUẨN THIẾT KẾ
+
+Functional Icons:
+- Thiết kế trên hệ lưới 24 × 24.
+- Stroke cơ bản khoảng 1.75–2px tùy hình dạng.
+- Kích thước sử dụng: 16px, 20px, 24px, 32px.
+- Phải nhận diện tốt ở kích thước nhỏ.
+
+Category Icons:
+- Dùng tỷ lệ 1:1.
+- Có thể hiển thị trong thẻ vuông hoặc card chữ nhật.
+- Giữ hình tượng chính trong vùng an toàn.
+- Không để chi tiết quan trọng bị cắt khi responsive.
+
+Yêu cầu:
+- Không icon bị lệch tâm.
+- Không nét quá mỏng.
+- Không bị nhòe.
+- Không dùng nhiều phong cách lẫn lộn.
+- Không dùng emoji.
+- Không dùng icon placeholder trắng mặc định.
+
+---
+
+## 9. TRIỂN KHAI VÀO CODEBASE
+
+Trước tiên hãy rà soát toàn bộ codebase và thống kê nơi sử dụng icon.
+
+Tạo thư viện component dùng chung, ví dụ:
+
+- AuraIcon
+- AuraPlayerIcon
+- AuraGenreIcon
+- AuraIconButton
+
+Có thể điều chỉnh tên cho phù hợp kiến trúc dự án.
+
+Yêu cầu:
+
+- Icon phải được lưu dưới dạng SVG hoặc React component có thể tái sử dụng.
+- Không lấy các icon bằng cách cắt ảnh từ một tấm bảng thiết kế.
+- Không sử dụng ảnh raster cho các nút điều khiển cơ bản.
+- Hỗ trợ kích thước, trạng thái và màu nhấn.
+- Có aria-label cho nút chỉ chứa icon.
+- Icon trang trí phải được đánh dấu phù hợp để không gây nhiễu screen reader.
+- Dùng cùng một icon mapping trên desktop và mobile.
+- Không chèn logo AT lên ảnh bìa bài hát.
+
+Nếu sử dụng AI để tạo artwork cho thể loại, lưu thành từng tài nguyên riêng có nguồn hợp lệ. Không dùng ảnh minh họa chưa tạo hoặc URL giả.
+
+---
+
+## 10. ÁP DỤNG CHO TOÀN WEBSITE
+
+Thay thế icon ở:
+
+- Trang chủ.
+- Header.
+- Sidebar.
+- Khám phá.
+- Tìm kiếm.
+- Thư viện.
+- Playlist.
+- Album.
+- Trang nghệ sĩ.
+- Mini player.
+- Fullscreen player.
+- Thể loại.
+- Tâm trạng và ngữ cảnh.
+- Tài khoản.
+- Cài đặt.
+- Thông báo.
+- Các modal và menu.
+
+Rà soát để không còn icon mặc định lạc phong cách.
+
+Không thay đổi ảnh bìa thật của bài hát, album hoặc nghệ sĩ.
+
+---
+
+## 11. KHÔNG LÀM HỎNG CHỨC NĂNG
+
+Giữ nguyên:
+- Supabase và Cloudinary.
+- Định danh bài hát/nghệ sĩ.
+- Phát nhạc.
+- Danh sách yêu thích.
+- Playlist.
+- Hàng đợi.
+- Lời bài hát.
+- Chuyển bài.
+- Đăng nhập.
+- Tìm kiếm.
+- Responsive.
+- Fullscreen player.
+
+Kiểm tra kỹ stacking context và z-index để không tái diễn lỗi fullscreen bị chồng lớp.
+
+---
+
+## 12. KIỂM TRA VÀ BÀN GIAO
+
+Sau khi hoàn thành:
+
+1. Xuất một trang Icon Gallery hiển thị toàn bộ icon theo nhóm.
+2. Mỗi icon phải có tên, trạng thái và kích thước mẫu.
+3. Kiểm tra dark theme và độ tương phản.
+4. Kiểm tra desktop và mobile.
+5. Kiểm tra các trạng thái hover, active, disabled và keyboard focus.
+6. Kiểm tra chức năng phát nhạc sau khi thay icon.
+7. Chạy build và xử lý các lỗi phát sinh.
+8. Liệt kê các component/file đã thay đổi.
+9. Chụp ảnh giao diện sau khi thay icon.
+
+**MỤC TIÊU CUỐI CÙNG**
+
+AuraTune phải sở hữu bộ icon độc quyền mang phong cách:
+
+DARK FANTASY × OBSIDIAN METAL × GOTHIC CYBER × CINEMATIC LIGHTING.
+
+Mạnh mẽ, bí ẩn, sắc sảo, cao cấp và đồng nhất.
+
+Không còn cảm giác icon mặc định hoặc giao diện bản demo.
+
+Ưu tiên cả tính thẩm mỹ lẫn khả năng nhận diện nhanh, không hy sinh tính dễ sử dụng chỉ để tạo hiệu ứng 3D.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex rà lại 44 file frontend từng nhập icon Lucide và chuyển sang 80 biểu tượng SVG vẽ riêng trên lưới 24 × 24. Nút phát dùng điểm sáng xanh, còn mục yêu thích và dấu báo có thông báo dùng màu đỏ sẫm.
+- Thể loại, tâm trạng và playlist hệ thống có 18 cảnh vector riêng. Ảnh bìa thật được ưu tiên ở các thẻ có ảnh. Playlist hệ thống lấy cảnh theo chủ đề khi cần ảnh mặc định.
+- Trang `/icon-gallery` mở từ Cài đặt hiệu ứng, có mẫu kích thước 16, 20, 24 và 32 px cùng các trạng thái nút để đối chiếu.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                               | Quyết định               | Lý do                                                                                                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Icon chức năng và nút điều khiển   | Thay bằng SVG dùng chung | Dùng đường nét bạc trên nền kim loại tối, ánh màu theo trạng thái và nhãn truy cập cho nút chỉ có biểu tượng. [AuraIcon.jsx](../../src/frontend/src/components/icons/AuraIcon.jsx) · [AuraIconButton.jsx](../../src/frontend/src/components/icons/AuraIconButton.jsx) |
+| Artwork theo thể loại và tâm trạng | Vẽ cảnh vector riêng     | Dùng hình tượng khác nhau như pha lê V-Pop, trăng Indie Việt, micro R&B và cassette Lofi. Thẻ lấy độ nghiêng và ánh sáng từ hiệu ứng CSS dùng chung. [AuraCategoryArt.jsx](../../src/frontend/src/components/icons/AuraCategoryArt.jsx)                               |
+| Icon Gallery                       | Thêm trang để kiểm tra   | Hiển thị tên, kích thước và mẫu trạng thái. Có ví dụ để kiểm tra điều hướng bằng bàn phím. [IconGallery.jsx](../../src/frontend/src/pages/Design/IconGallery.jsx)                                                                                                     |
+| Lucide                             | Gỡ khỏi frontend         | Các vị trí đã rà soát dùng chung bộ icon AuraTune. Cập nhật danh sách phụ thuộc và lockfile.                                                                                                                                                                          |
+
+### Cách kiểm chứng
+
+- [x] 413 ca frontend và 18 ca Playwright đạt. Lượt kiểm tra riêng cuối cùng có 3 ca đạt cho hàng đợi, fullscreen và gallery. Build Vite thành công.
+- [x] Chụp Icon Gallery, Khám phá, nhóm Tâm trạng & Ngữ cảnh và trình phát trên desktop 1440 × 1080 và mobile giả lập 390 × 844. Kiểm tra hover, focus bàn phím và disabled. Tỷ lệ tương phản thấp nhất đo được của viền icon trên các nền tối được lấy mẫu là 4,63:1.
+- [x] Mở Trang chủ, Khám phá, Yan, nhien, 7 SINS, Thư viện, Tìm kiếm, Aura Mix, Cài đặt và Thông báo. Kiểm tra Shuffle, Repeat One, phát/tạm dừng, chuyển bài và mở hàng đợi trong fullscreen. Ca trình duyệt mô phỏng phiên đăng nhập, dùng ảnh Cloudinary thật và âm thanh im lặng cục bộ.
+- [ ] QA-26 dùng API playlist thật được bỏ qua theo cấu hình chạy cục bộ.

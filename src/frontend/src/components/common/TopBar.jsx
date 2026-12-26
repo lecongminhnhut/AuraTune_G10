@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BarChart3, Bell, ChartNoAxesColumn, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from 'lucide-react'
+import { BarChart3, Bell, ChartNoAxesColumn, Heart, LayoutDashboard, Library, LogOut, Mic2, Search, Settings, Sparkles, Users } from '../icons/index.jsx'
 import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
 import UserAvatar from './UserAvatar.jsx'
@@ -110,7 +110,8 @@ function UserMenu() {
           name={user.displayName}
           avatarUrl={user.avatarUrl}
           className="h-9 w-9 rounded-full"
-          fallbackClassName="bg-gradient-to-br from-violet-300 to-sky-300 text-sm text-zinc-950"
+          fallbackClassName="aura-profile-fallback"
+          fallback={<Icon name="profile" size={20} />}
         />
       </button>
       {open && (
@@ -122,7 +123,7 @@ function UserMenu() {
           </div>
           <div className="py-1">
             {links.map(({ label, icon: IconComponent, href, badge }) => (
-              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={15} className="text-zinc-400" /> <span className="flex-1">{label}</span>{badge > 0 && <span className="rounded-full bg-violet-400 px-1.5 text-[10px] font-bold text-zinc-950">{badge}</span>}</Link>
+              <Link key={href} to={href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-zinc-200 transition hover:bg-white/[0.08]"><IconComponent size={16} notified={badge > 0} /> <span className="flex-1">{label}</span>{badge > 0 && <span className="aura-alert-dot rounded-full px-1.5 text-[10px] font-bold text-white">{badge}</span>}</Link>
             ))}
           </div>
           <button type="button" role="menuitem" onClick={logout} className="flex w-full items-center gap-3 rounded-lg border-t border-white/[0.06] px-3 py-2.5 text-left text-[13px] text-rose-200 transition hover:bg-white/[0.08]"><LogOut size={15} /> Đăng xuất</button>

@@ -56,9 +56,15 @@ export function createHomeRouter(repository = homeRepository, { now = () => new 
   // Public artists ranked by plays since `since` (all plays when null). Plays and listeners cover
   // the whole period; a listener counts once per artist however many of their songs they played.
   async function artistRanking(since, limit) {
-    const [songs, plays, artists] = await Promise.all([repository.listSongs(), repository.listPlayCounts(since), repository.listPublicArtists()]);
-    const listenerCounts = await repository.listArtistListenerCounts(since, mapArtistSongs(songs, artists, { managedMediaReady }));
-    return rankArtists(songs, plays, artists, { limit, managedMediaReady, listenerCounts });
+    const [songs, artists, plays] = await Promise.all([
+      repository.listSongs(),
+      repository.listPublicArtists(),
+      since ? repository.listPlayCounts(since) : new Map(),
+    ]);
+    const lifetimeStats = await repository.listArtistPlayStats(artists.map(artist => artist.id ?? artist.artist_id));
+    const artistsBySong = mapArtistSongs(songs, lifetimeStats);
+    const listenerCounts = await repository.listArtistListenerCounts(since, artistsBySong);
+    return rankArtists(plays, artists, artistsBySong, { limit, listenerCounts, lifetimeStats, lifetime: !since });
   }
 
   router.get('/songs/popular', async (req, res) => {

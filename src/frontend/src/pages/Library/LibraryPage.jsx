@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { Heart, ListMusic, Plus, Sparkles } from 'lucide-react'
+import { Heart, ListMusic, Plus, Sparkles } from '../../components/icons/index.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard } from '../../components/playlist/MediaCards.jsx'
-import { EmptyState, ErrorState, LoginRequired, PageHeader, SectionHeading, chipClass, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
+import { EmptyState, ErrorState, LoginRequired, PageHeader, SectionHeading, primaryButton, secondaryButton } from '../../components/common/ui.jsx'
+import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { Link } from '../../utils/navigation.jsx'
 import { normalizeText } from '../../utils/textNormalization.js'
 
 const grid = 'mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+const filters = [{ id: 'all', label: 'Tất cả' }, { id: 'playlists', label: 'Playlist', icon: 'playlist' }, { id: 'albums', label: 'Album', icon: 'album' }, { id: 'artists', label: 'Nghệ sĩ', icon: 'artist' }]
 
 function SavedAlbumCard({ album, artistName }) {
   const store = useStore()
@@ -63,9 +65,7 @@ export default function LibraryPage() {
       </PageHeader>
       <div className="px-5 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-2" role="tablist" aria-label="Lọc thư viện">
-            {[['all', 'Tất cả'], ['playlists', 'Playlist'], ['albums', 'Album'], ['artists', 'Nghệ sĩ']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={chipClass(filter === id)}>{label}</button>)}
-          </div>
+          <ExpandableChipList className="basis-full sm:flex-1" label="Lọc thư viện" optionRole="tab" items={filters} selected={filter} onSelect={setFilter} />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm trong thư viện" aria-label="Tìm trong thư viện" className="aura-focus h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-white outline-none focus:border-violet-300/50 sm:w-56" />
         </div>
 
@@ -78,7 +78,7 @@ export default function LibraryPage() {
               <div className="mt-4"><ErrorState compact title="Không tải được playlist" description="Dịch vụ playlist đang gặp sự cố. Dữ liệu của bạn vẫn an toàn." onRetry={store.refreshRemoteLibrary} /></div>
             ) : (
               <>
-                {shownPlaylists.length ? <div className={grid}>{shownPlaylists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={player.playPlaylist} />)}</div> : <div className="mt-4"><EmptyState compact icon={Heart} title="Không có playlist phù hợp" description="Thử tìm bằng tên khác." /></div>}
+                {shownPlaylists.length ? <div data-cinematic-stagger className={grid}>{shownPlaylists.map((playlist) => <PlaylistCard key={playlist.id} playlist={playlist} onPlayPlaylist={player.playPlaylist} />)}</div> : <div className="mt-4"><EmptyState compact icon={Heart} title="Không có playlist phù hợp" description="Thử tìm bằng tên khác." /></div>}
                 {!needle && store.userPlaylists.length === 0 && (
                   <div className="mt-4">
                     <EmptyState compact icon={ListMusic} title="Bạn chưa tạo playlist nào" description="Tạo playlist đầu tiên để gom những bài bạn muốn nghe cùng nhau.">
@@ -93,13 +93,13 @@ export default function LibraryPage() {
         {(filter === 'all' || filter === 'albums') && (
           <section className="mt-10">
             <SectionHeading title="Album đã lưu" />
-            {store.savedAlbumsLoading ? <p role="status" className="py-4 text-zinc-400">Đang tải album đã lưu...</p> : store.savedAlbumsError ? <button type="button" onClick={store.refreshSavedAlbums} className="py-4 text-sm text-violet-300 hover:underline">Không tải được album đã lưu. Thử lại.</button> : shownAlbums.length ? <div className={grid}>{shownAlbums.map((album) => <SavedAlbumCard key={album.id} album={album} artistName={album.artist?.name} />)}</div> : <div className="mt-4"><EmptyState compact title="Chưa lưu album nào" description="Bấm “Lưu album” trên trang album để thêm vào đây." /></div>}
+            {store.savedAlbumsLoading ? <p role="status" className="py-4 text-zinc-400">Đang tải album đã lưu...</p> : store.savedAlbumsError ? <button type="button" onClick={store.refreshSavedAlbums} className="py-4 text-sm text-violet-300 hover:underline">Không tải được album đã lưu. Thử lại.</button> : shownAlbums.length ? <div data-cinematic-stagger className={grid}>{shownAlbums.map((album) => <SavedAlbumCard key={album.id} album={album} artistName={album.artist?.name} />)}</div> : <div className="mt-4"><EmptyState compact title="Chưa lưu album nào" description="Bấm “Lưu album” trên trang album để thêm vào đây." /></div>}
           </section>
         )}
         {(filter === 'all' || filter === 'artists') && (
           <section className="mt-10">
             <SectionHeading title="Nghệ sĩ đang theo dõi" action="Xem tất cả" actionTo="/following" />
-            {store.followingList.status === 'loading' ? <p role="status" className="py-4 text-zinc-400">Đang tải nghệ sĩ…</p> : store.followingList.status !== 'confirmed' ? <ErrorState compact onRetry={store.followingList.retry} /> : shownArtists.length ? <div className={grid}>{shownArtists.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}</div> : <div className="mt-4"><EmptyState compact title="Chưa theo dõi nghệ sĩ nào phù hợp" /></div>}
+            {store.followingList.status === 'loading' ? <p role="status" className="py-4 text-zinc-400">Đang tải nghệ sĩ…</p> : store.followingList.status !== 'confirmed' ? <ErrorState compact onRetry={store.followingList.retry} /> : shownArtists.length ? <div data-cinematic-stagger className={grid}>{shownArtists.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}</div> : <div className="mt-4"><EmptyState compact title="Chưa theo dõi nghệ sĩ nào phù hợp" /></div>}
           </section>
         )}
       </div>

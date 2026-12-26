@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { authApi } from '../../services/sessionApiClient.js'
 import { getQueryParam, Link, navigate, useLocation } from '../../utils/navigation.jsx'
+import AuraIcon from '../../components/icons/AuraIcon.jsx'
 
 const inputClass = 'mt-2 h-12 w-full rounded-lg border border-white/10 bg-black/20 px-4 text-sm text-white outline-none focus:border-violet-300/70'
 const passwordRules = [
@@ -59,7 +60,7 @@ export default function PasswordRecoveryPage({ mode }) {
 
   return <div className="flex min-h-full items-center justify-center px-5 py-10">
     <section className="w-full max-w-[420px] rounded-2xl border border-white/[0.08] bg-[#17171b]/90 p-7 sm:p-9">
-      <Link to="/login" className="text-xs text-violet-300 hover:text-violet-200">← Quay lại đăng nhập</Link>
+      <Link to="/login" className="inline-flex items-center gap-1 text-xs text-violet-300 hover:text-violet-200"><AuraIcon name="chevronLeft" size={15} /> Quay lại đăng nhập</Link>
       <h1 className="mt-6 text-2xl font-bold text-white">{isReset ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'}</h1>
       <p className="mt-2 text-sm leading-6 text-zinc-400">{isReset
         ? 'Chọn mật khẩu mới cho tài khoản AuraTune của bạn.'
@@ -70,7 +71,7 @@ export default function PasswordRecoveryPage({ mode }) {
             <input required type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} />
           </label>
           <ul aria-live="polite" className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
-            {passwordChecks.map((rule) => <li key={rule.label} className={rule.passed ? 'text-emerald-300' : 'text-zinc-400'}>{rule.passed ? '✓' : '•'} {rule.label}</li>)}
+            {passwordChecks.map((rule) => <li key={rule.label} className={rule.passed ? 'text-emerald-300' : 'text-zinc-400'}>{rule.passed ? <AuraIcon name="check" size={13} /> : '•'} {rule.label}</li>)}
           </ul>
           <label className="block text-xs font-semibold text-zinc-200">Xác nhận mật khẩu
             <input required type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={inputClass} />

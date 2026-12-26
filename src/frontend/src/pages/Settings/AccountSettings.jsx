@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, KeyRound, Link2, Loader2, Pencil, Unlink, X } from 'lucide-react'
+import { Check, KeyRound, Link2, Loader2, Pencil, Unlink, X } from '../../components/icons/index.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import UserAvatar from '../../components/common/UserAvatar.jsx'
 import { validateDisplayName } from '../../utils/profile.js'
@@ -219,8 +219,8 @@ export default function AccountSettings() {
         </div>
       </div>
 
-      {errorMsg && <div role="alert" className="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-xs leading-5 text-rose-200">✕ {errorMsg}</div>}
-      {successMsg && <div role="status" className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs leading-5 text-emerald-200">✓ {successMsg}</div>}
+      {errorMsg && <div role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-xs leading-5 text-rose-200"><X size={16} /> {errorMsg}</div>}
+      {successMsg && <div role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs leading-5 text-emerald-200"><Check size={16} /> {successMsg}</div>}
 
       <section className="mb-6 rounded-2xl border border-white/[0.08] bg-[#17171b]/80 p-5 backdrop-blur-md sm:p-6">
         <div className="mb-5">

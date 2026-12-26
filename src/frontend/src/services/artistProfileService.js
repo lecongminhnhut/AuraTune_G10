@@ -109,7 +109,8 @@ export async function loadArtistStats(id,{signal,fetchImpl=globalThis.fetch}={})
     const response=await fetchImpl(`${API_BASE_URL}/artists/${encodeURIComponent(id)}/stats`,{signal,credentials:'omit',cache:'no-store'});
     const body=await response.json();
     if(!response.ok || body.success!==true || body.error!==null || countOrNull(body.data?.followerCount)===null)throw new ArtistProfileError('unavailable');
-    return {followerCount:body.data.followerCount};
+    const totalPlays=countOrNull(body.data.totalPlays);
+    return {followerCount:body.data.followerCount,...(totalPlays===null?{}:{totalPlays})};
   } catch(error) {
     if(error?.name==='AbortError' || error instanceof ArtistProfileError)throw error;
     throw new ArtistProfileError('unavailable');

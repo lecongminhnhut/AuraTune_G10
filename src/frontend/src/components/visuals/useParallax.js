@@ -3,7 +3,7 @@ import { getCoverPalette } from './coverPalette.js'
 
 const interactive = 'a, button, input, select, textarea, label, [role="button"], [contenteditable], [draggable="true"]'
 const clamp = (value) => Math.max(-1, Math.min(1, value))
-const center = () => ({ x: 0, y: 0, dragX: 0, dragY: 0, at: -Infinity })
+const center = () => ({ x: 0, y: 0, dragX: 0, dragY: 0, overLogo: false, at: -Infinity })
 
 function positionIn(event, rect) {
   return {
@@ -27,10 +27,12 @@ export function useParallax(root, enabled) {
     }
 
     const setArtworkLight = (owner, holdingTouch) => {
-      const artwork = owner?.querySelector('[data-artwork-kind]')
-      if (!artwork) return
-      owner.style.setProperty('--artwork-light', artwork.style.getPropertyValue('--art-glow'))
-      if (holdingTouch || artwork.dataset.artworkKind === 'genre' || shell.dataset.auraQuality !== 'high') return
+      if (!owner) return
+      const artwork = owner.querySelector('[data-artwork-kind]') ?? owner
+      const glow = artwork.style.getPropertyValue('--art-glow')
+      if (glow) owner.style.setProperty('--artwork-light', glow)
+      if (holdingTouch || artwork.dataset.artworkKind === 'genre') return
+      if (shell.dataset.auraQuality !== 'high' && !owner.hasAttribute('data-cover-light')) return
 
       glowTimer = setTimeout(async () => {
         const img = artwork.querySelector('img')
@@ -62,7 +64,7 @@ export function useParallax(root, enabled) {
       if (!event.isPrimary || event.button !== 0) return
       const target = event.target
       if (!(target instanceof Element) || target.closest(interactive)) return
-      if (!target.matches('[data-aura-pan]') && !target.closest('[data-aura-banner]')) return
+      if (!target.matches('[data-aura-pan]') && !target.closest('[data-aura-banner], [data-aura-tilt="media"], [data-aura-tilt="portrait"]')) return
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
     }
     const move = (event) => {
@@ -76,6 +78,7 @@ export function useParallax(root, enabled) {
       const point = pointer.current
       point.x = clamp(2 * event.clientX / window.innerWidth - 1)
       point.y = clamp(2 * event.clientY / window.innerHeight - 1)
+      point.overLogo = Boolean(target?.closest('[data-cinematic-logo]'))
       point.at = performance.now()
       if (dragging) {
         point.dragX = clamp((event.clientX - drag.x) / 180)
@@ -90,10 +93,11 @@ export function useParallax(root, enabled) {
       }
       if (cardBounds?.width && cardBounds.height && card) {
         const { x, y } = positionIn(event, cardBounds)
-        const angle = event.pointerType === 'touch' ? 2 : card.dataset.auraTilt === 'banner' ? 3 : 5
+        const angle = event.pointerType === 'touch' ? 2 : ['banner', 'category'].includes(card.dataset.auraTilt) ? 3 : 5
         card.style.setProperty('--tilt-x', (-y * angle).toFixed(2) + 'deg')
         card.style.setProperty('--tilt-y', (x * angle).toFixed(2) + 'deg')
         card.style.setProperty('--light-x', ((x + 1) * 50).toFixed(1) + '%')
+        card.style.setProperty('--light-y', ((y + 1) * 50).toFixed(1) + '%')
         card.style.setProperty('--artwork-x', (x * (angle > 2 ? 3 : 1.25)).toFixed(1) + 'px')
         card.style.setProperty('--artwork-y', (y * (angle > 2 ? 2 : 1)).toFixed(1) + 'px')
         card.setAttribute('data-aura-tilting', '')
@@ -115,7 +119,7 @@ export function useParallax(root, enabled) {
       if (drag?.id === event.pointerId) endDrag()
       if (event.pointerType === 'touch') reset()
     }
-    const exit = event => { if (!shell.contains(event.relatedTarget)) reset() }
+    const exit = event => { if (!(event.relatedTarget instanceof Node) || !shell.contains(event.relatedTarget)) reset() }
 
     shell.addEventListener('pointerdown', down, { passive: true })
     shell.addEventListener('pointermove', move, { passive: true })

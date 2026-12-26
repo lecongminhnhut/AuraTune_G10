@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { Loader2, RotateCw } from 'lucide-react'
+import { Loader2, RotateCw } from '../icons/index.jsx'
 import { formatTime } from '../../utils/playback.js'
 import { centeredScrollTop, createAutoScrollGate, SCROLL_KEYS } from '../../utils/lyricsScroll.js'
 import useSyncedLyrics from '../../hooks/useSyncedLyrics.js'
@@ -49,7 +49,7 @@ export default function LyricsPanel({ track, elapsed, onSeekLine, status = 'read
 
   if (plain) {
     return (
-      <div tabIndex={0} aria-label="Lời bài hát" className="now-playing-lyrics max-h-[34vh] overflow-y-auto whitespace-pre-line rounded-lg text-center text-[15px] leading-7 text-white/75 scrollbar-thin focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 lg:max-h-[46vh] lg:text-[16px]">
+      <div tabIndex={0} aria-label="Lời bài hát" className="plain-lyrics overflow-y-auto whitespace-pre-line rounded-lg text-center text-[15px] leading-7 text-white/75 scrollbar-thin focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 lg:text-[16px]">
         {plain}
       </div>
     )

@@ -73,7 +73,7 @@ export default function OAuthCallback() {
 
         {status.loading && (
           <div className="py-6">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-violet-300 border-t-transparent mb-4"></div>
+            <Icon name="loading" size={32} className="mb-4" />
             <p className="text-sm font-medium text-zinc-300">Đang xử lý đăng nhập OAuth...</p>
           </div>
         )}
@@ -81,7 +81,7 @@ export default function OAuthCallback() {
         {status.success && (
           <div className="py-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300 mb-3">
-              ✓
+              <Icon name="checked" size={27} />
             </div>
             <p className="text-sm font-semibold text-white">{status.message}</p>
             <p className="mt-2 text-xs text-zinc-400">Đang chuyển hướng về ứng dụng...</p>
@@ -91,7 +91,7 @@ export default function OAuthCallback() {
         {status.error && (
           <div className="py-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-400/20 text-rose-300 mb-3">
-              ✕
+              <Icon name="notice" size={27} accent="crimson" />
             </div>
             <p className="text-sm font-semibold text-rose-200">{status.error}</p>
             <button

@@ -1,4 +1,4 @@
-import {Users,UserRound} from 'lucide-react';
+import {Users,UserRound} from '../../components/icons/index.jsx';
 import {useState} from 'react';
 import {EmptyState,ErrorState,LoginRequired,PageHeader} from '../../components/common/ui.jsx';
 import {useStore} from '../../context/AppStore.jsx';
