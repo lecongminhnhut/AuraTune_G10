@@ -19,6 +19,23 @@ The exporter keeps the first kind within the PDF and converts repository paths t
 URLs pinned to the local `origin/main` commit. The export checks that GitHub serves that commit
 anonymously and that each linked file and Markdown heading exists at the chosen revision. To
 select a different published commit, pass its SHA after `run export --`.
+
+To export only selected use-case groups without overwriting the model or any other
+PDFs, supply their three-digit IDs. The exporter still validates use-case coverage
+against the model. With no group argument, the original model + 100/120 behavior
+is unchanged. For the 090/110 submission correction:
+
+```sh
+npm --prefix docs/requirements/pdf-export run export -- "$(git rev-parse origin/main)" --groups=090,110
+```
+
+Add `--check` to validate the links, local images and model catalog without launching
+Chromium or writing PDFs. If the Playwright-managed browser cannot be installed,
+`--chromium-executable=/absolute/path/to/chromium` permits an explicitly selected
+compatible Chromium binary. The pinned Playwright browser remains the default.
+Record the alternate browser version and recheck the rendered pages if this option
+is used.
+
 Check any external reference in a signed-out browser before submitting the PDFs.
 
 Store screenshots in the repository and display them with Markdown image syntax. Markdown-It

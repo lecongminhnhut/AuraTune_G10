@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import GithubSlugger from "github-slugger";
 import MarkdownIt from "markdown-it";
 import { chromium } from "playwright";
@@ -11,7 +12,22 @@ const repository = path.resolve(requirements, "../..");
 const publicRepository = "https://github.com/lecongminhnhut/AuraTune_G10";
 const model = path.join(requirements, "use-case-model.md");
 const useCases = path.join(requirements, "use-cases");
-const groups = ["100-ai-recommendations", "120-ai-conversational-agent"];
+const { values, positionals } = parseArgs({
+  options: { groups: { type: "string" }, check: { type: "boolean" }, "chromium-executable": { type: "string" } },
+  allowPositionals: true,
+});
+if (positionals.length > 1) throw new Error("Expected at most one published commit SHA.");
+const targeted = values.groups !== undefined;
+const groupIds = targeted ? values.groups.split(",").map(id => id.trim()) : ["100", "120"];
+if (groupIds.some(id => !/^\d{3}$/.test(id)) || new Set(groupIds).size !== groupIds.length) {
+  throw new Error("Use distinct three-digit group IDs, e.g. --groups=090,110");
+}
+const groups = groupIds.map(id => {
+  const matches = readdirSync(useCases, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.startsWith(`${id}-`));
+  if (matches.length !== 1) throw new Error(`Expected one use-case directory for group ${id}`);
+  return matches[0].name;
+});
 const imageTypes = new Map([
   [".png", "image/png"],
   [".jpg", "image/jpeg"],
@@ -39,7 +55,7 @@ const git = (...args) => execFileSync("git", args, {
   encoding: "utf8",
   maxBuffer: 8 * 1024 * 1024,
 });
-const revision = git("rev-parse", "--verify", `${process.argv[2] ?? "origin/main"}^{commit}`).trim();
+const revision = git("rev-parse", "--verify", `${positionals[0] ?? "origin/main"}^{commit}`).trim();
 const published = new Map(git("ls-tree", "-rzt", revision).split("\0").filter(Boolean).map(entry => {
   const [metadata, filename] = entry.split("\t", 2);
   return [filename, metadata.split(" ")[1]];
@@ -227,7 +243,10 @@ async function render(page, { html, diagrams, images }) {
   });
 }
 
-const sources = [model, ...groups.flatMap(group => {
+// Group-only exports preserve the model and all other generated PDFs, while still
+// checking the model catalog against the current use-case files.
+if (targeted) checkModelIds(markdown.parse(readFileSync(model, "utf8"), {}));
+const sources = [...(targeted ? [] : [model]), ...groups.flatMap(group => {
   const directory = path.join(useCases, group);
   return readdirSync(directory).filter(name => name.endsWith(".md")).sort()
     .map(name => path.join(directory, name));
@@ -238,7 +257,23 @@ const publicRef = await fetch(`https://raw.githubusercontent.com/lecongminhnhut/
 });
 if (!publicRef.ok) throw new Error(`GitHub did not serve commit ${revision} anonymously (HTTP ${publicRef.status}).`);
 
-const browser = await chromium.launch();
+if (values.check) {
+  for (const source of sources) {
+    const filename = path.relative(repository, source);
+    try {
+      const { diagrams, images } = prepare(source);
+      console.log(`${filename}: ${diagrams} Mermaid diagrams, ${images} images checked`);
+    } catch (cause) {
+      throw new Error(`PDF preflight failed for ${filename}: ${cause.message}`, { cause });
+    }
+  }
+  console.log(`Preflight passed for ${sources.length} documents with links to ${revision}. No PDF files written.`);
+  process.exit(0);
+}
+
+const browser = await chromium.launch(values["chromium-executable"]
+  ? { executablePath: values["chromium-executable"] }
+  : {});
 const exports = [];
 try {
   const page = await browser.newPage({ offline: true });
