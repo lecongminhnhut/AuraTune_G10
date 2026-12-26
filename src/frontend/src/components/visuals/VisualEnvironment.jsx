@@ -147,7 +147,7 @@ export default function VisualEnvironment({ artwork, playing, fullscreen, fullsc
   const { preference, quality, setPreference, compact, reducedMotion, limitedBrandMotion } = useVisualPreferenceState()
   const [hasPlayed, setHasPlayed] = useState(false)
   useEffect(() => { if (playing) setHasPlayed(true) }, [playing])
-  const palette = useCoverPalette(quality !== 'off' && (playing || hasPlayed || fullscreen) ? artwork : null)
+  const palette = useCoverPalette(playing || hasPlayed || fullscreen ? artwork : null)
   const shell = useRef(null)
   const director = useRef(null)
   if (!director.current) {

@@ -68,7 +68,7 @@ export default function FullscreenPlayerRoot({ dialogRef, isOpen, artwork, opene
       onCancel={(event) => { event.preventDefault(); if (!playlistDialogOpen) onClose() }}
       onKeyDown={handleKeyDown}
     >
-      {isOpen && artwork && quality !== 'off' && <div className="cinematic-player-backplate" aria-hidden="true">
+      {isOpen && artwork && <div className="player-artwork-backdrop" aria-hidden="true">
         <img key={artwork} src={artwork} alt="" draggable={false} onError={(event) => { event.currentTarget.hidden = true }} />
       </div>}
       {children}

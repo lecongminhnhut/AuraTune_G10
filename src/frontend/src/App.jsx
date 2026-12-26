@@ -331,15 +331,13 @@ function AppShell() {
             inert={playlistDialogOpen}
             onClose={closeFullScreen}
             tracks={store.publicTracks}
-            onSelectTrack={playTrack}
             player={player}
             playlistContext={playlistContext}
             liked={store.isLiked(player.track.id)}
             onToggleLike={toggleCurrentLike}
-            onOpenQueue={toggleQueue}
-            queueOpen={queueOpen}
             onAddToPlaylist={requestAddToPlaylist}
             onAddToQueue={addToQueue}
+            onSaveQueueAsPlaylist={saveQueueAsPlaylist}
             onShare={(track) => share(trackSharePath(track), `${track.title} · ${track.artist}`)}
           />
           {modalOpen && <>

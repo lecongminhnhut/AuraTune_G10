@@ -40,39 +40,36 @@
 
 .home-hero-stage { --opening: var(--cinematic-opening, 0); }
 
-.cinematic-player-backplate {
+.player-artwork-backdrop {
   position: absolute;
   z-index: 0;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  mask-image: radial-gradient(ellipse at 28% 40%, #000 8%, #0008 36%, transparent 69%);
+  background:
+    radial-gradient(ellipse at var(--aura-key-x) var(--aura-key-y), color-mix(in srgb, var(--aura-primary) 35%, transparent), transparent 68%),
+    radial-gradient(ellipse at var(--aura-fill-x) var(--aura-fill-y), color-mix(in srgb, var(--aura-secondary) 24%, transparent), transparent 70%);
 }
 
-.cinematic-player-backplate img {
+.player-artwork-backdrop img {
   position: absolute;
-  top: -14%;
-  left: -8%;
-  width: 78%;
-  height: 120%;
+  inset: -12%;
+  display: block;
+  width: 124%;
+  height: 124%;
   object-fit: cover;
-  object-position: var(--aura-key-x) var(--aura-key-y);
-  filter: blur(32px) saturate(.88);
+  filter: blur(82px) saturate(1.18);
   opacity: .21;
+  transform: scale(1.04);
 }
 
-.fullscreen-player-root[open] .record-stage {
-  isolation: isolate;
-  --record-light: color-mix(in srgb, var(--aura-primary) 32%, transparent);
-}
-
-.record-stage::before {
+.player-artwork-backdrop::after {
   position: absolute;
-  z-index: -1;
-  inset: -29% -22%;
+  inset: 0;
   content: '';
-  pointer-events: none;
-  background: radial-gradient(ellipse at var(--aura-key-x) var(--aura-key-y), var(--record-light, transparent), transparent 66%);
+  background:
+    linear-gradient(112deg, rgba(9, 8, 17, .18), rgba(9, 8, 17, .48) 58%, rgba(9, 8, 17, .66)),
+    radial-gradient(ellipse at 50% 40%, transparent 12%, rgba(5, 5, 10, .42) 100%);
 }
 
 .cinematic-cover-flight {
@@ -136,13 +133,6 @@
   [data-cinematic-stagger] > :nth-child(7) { --entrance-order: 6; }
   [data-cinematic-stagger] > :nth-child(8) { --entrance-order: 7; }
 
-  .fullscreen-player-root[open]:is([data-aura-quality='high'], [data-aura-quality='low']) .record-sleeve {
-    animation: cinematic-cover-arrival 540ms var(--cinematic-ease) backwards;
-  }
-
-  .fullscreen-player-root[open]:is([data-aura-quality='high'], [data-aura-quality='low']) .cinematic-player-backplate img {
-    animation: cinematic-backplate 740ms var(--cinematic-ease) backwards;
-  }
 }
 
 @keyframes cinematic-title {
@@ -171,19 +161,8 @@
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes cinematic-cover-arrival {
-  from { opacity: .55; scale: calc(1 - .055 * var(--cinematic-depth)); translate: 0 calc(9px * var(--cinematic-depth)); }
-  to { opacity: 1; scale: 1; translate: 0 0; }
-}
-
-@keyframes cinematic-backplate {
-  from { opacity: 0; scale: .94; }
-  to { opacity: .21; scale: 1; }
-}
-
 @media (max-width: 1023px), (pointer: coarse) {
   [data-aura-quality='high'], [data-aura-quality='low'] { --cinematic-depth: .48; }
   .home-hero { touch-action: pan-y pinch-zoom; }
-  .cinematic-player-backplate img { width: 100%; height: 88%; filter: blur(22px) saturate(.84); }
-  .cinematic-player-backplate { mask-image: radial-gradient(ellipse at 39% 28%, #0009, transparent 65%); }
+  .player-artwork-backdrop img { filter: blur(54px) saturate(1.12); opacity: .17; }
 }
