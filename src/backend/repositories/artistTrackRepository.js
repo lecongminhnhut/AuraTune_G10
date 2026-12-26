@@ -1,4 +1,5 @@
 import {isArtistId} from './artistRepository.js';
+import {readArtistPlayStats} from './artistListeningRepository.js';
 export class StudioError extends Error {
   constructor(status,code) {super(code);this.status=status;this.code=code;}
 }
@@ -39,7 +40,10 @@ export function createArtistTrackRepository({getClient=async()=>(await import('.
       }
       if(section==='stats') {
         if(!isArtistId(data?.artistId) || !['totalTracks','activeTracks','historicalPlays'].every(key=>count(data[key])))throw Error('Invalid statistics');
-        return {artistId:data.artistId,totalTracks:data.totalTracks,activeTracks:data.activeTracks,historicalPlays:data.historicalPlays};
+        const {byArtist}=await readArtistPlayStats(client,[data.artistId]);
+        const plays=byArtist.get(data.artistId).playCount;
+        if(plays===null)throw Error('Play count unavailable');
+        return {artistId:data.artistId,totalTracks:data.totalTracks,activeTracks:data.activeTracks,historicalPlays:String(plays)};
       }
       if(!isArtistId(data?.artistId) || data.complete!==true || !Array.isArray(data.tracks))throw Error('Incomplete catalog');
       const seen=new Set();

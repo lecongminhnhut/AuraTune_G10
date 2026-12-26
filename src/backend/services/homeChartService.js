@@ -1,11 +1,10 @@
 // Group 020 (Home and Charts): ranking rules for popular tracks, charts, featured artists and
 // new albums. Pure functions so the order can be tested without a database.
 //
-// Public play counts come from public_play_events. Personal history can be deleted without
-// changing these counts. songs.total_plays is a lifetime counter without dates, so it cannot
-// rank a period and is not used here.
+// Period counts use public_play_events. Personal history can be deleted without changing
+// these counts. Artist lifetime totals are supplied by the artist listening repository.
 
-import { isCatalogPlaybackEligible } from '../utils/songPlayback.js';
+import { isCatalogItemAvailable, isCatalogPlaybackEligible } from '../utils/songPlayback.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -97,25 +96,31 @@ export function countPlays(rows) {
   return plays;
 }
 
-// The available songs of public artists, as a Map of song id -> artist id: the songs that count
-// for an artist in rankArtists.
-export function mapArtistSongs(songs, publicArtists = [], { managedMediaReady = false } = {}) {
-  const publicIds = new Set((publicArtists ?? []).map((artist) => String(artist.id ?? artist.artist_id)));
-  return new Map((songs ?? [])
-    .filter((song) => isAvailableSong(song, managedMediaReady) && song.artist_id != null && publicIds.has(String(song.artist_id)))
-    .map((song) => [String(song.song_id), String(song.artist_id)]));
+// One set of credited public artists per song. A song can have valid past plays even if
+// its audio source is no longer available.
+export function mapArtistSongs(songs, stats) {
+  const catalogIds = new Set(songs.filter(song => song.song_id != null && isCatalogItemAvailable(song)).map(song => String(song.song_id)));
+  const bySong = new Map();
+  for (const [artistId, { songIds }] of stats) {
+    for (const songId of songIds) {
+      if (!catalogIds.has(songId)) continue;
+      if (!bySong.has(songId)) bySong.set(songId, new Set());
+      bySong.get(songId).add(artistId);
+    }
+  }
+  return bySong;
 }
 
 // Unique listeners are counted separately from plays. A listener who plays several
 // tracks by the same artist in the selected period counts once for that artist.
-export function countArtistListeners(rows, artistBySong) {
+export function countArtistListeners(rows, artistsBySong) {
   const listeners = new Map();
   for (const row of rows ?? []) {
     if (row?.listener_id == null || row?.song_id == null) continue;
-    const artistId = artistBySong.get(String(row.song_id));
-    if (!artistId) continue;
-    if (!listeners.has(artistId)) listeners.set(artistId, new Set());
-    listeners.get(artistId).add(String(row.listener_id));
+    for (const artistId of artistsBySong.get(String(row.song_id)) ?? []) {
+      if (!listeners.has(artistId)) listeners.set(artistId, new Set());
+      listeners.get(artistId).add(String(row.listener_id));
+    }
   }
   return new Map([...listeners].map(([id, ids]) => [id, ids.size]));
 }
@@ -153,21 +158,28 @@ export function rankSongs(songs, plays, { genre = '', limit = 20, managedMediaRe
 
 // Artists ranked by all their tracks' plays (021-FR-013). Only artists in `publicArtists`
 // (the artist_profile_public view, Group 091) are ranked, so a hidden profile never reaches a
-// guest. They also need an available track, so every card leads to something to play.
+// guest. Only catalog tracks contribute to period ranking and its song counts.
 // `unique_listener_count` is null when `listenerCounts` is not known.
-export function rankArtists(songs, plays, publicArtists = [], { limit = 5, managedMediaReady = false, listenerCounts = null } = {}) {
+export function rankArtists(plays, publicArtists, artistsBySong, {
+  limit = 5, listenerCounts = null, lifetimeStats = null, lifetime = false,
+} = {}) {
   const profiles = new Map((publicArtists ?? []).map((artist) => [String(artist.id ?? artist.artist_id), artist]));
   const totals = new Map();
-  for (const song of (songs ?? []).filter((song) => isAvailableSong(song, managedMediaReady))) {
-    const id = song.artist_id == null ? null : String(song.artist_id);
-    const profile = id && profiles.get(id);
-    if (!profile) continue;
-    const entry = totals.get(id) ?? { id, name: profile.name ?? song.artist ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0, unique_listener_count: listenerCounts ? listenerCounts.get(id) ?? 0 : null };
-    entry.play_count += plays.get(String(song.song_id)) ?? 0;
-    entry.song_count += 1;
-    totals.set(id, entry);
+  for (const [songId, ids] of artistsBySong) {
+    for (const id of ids) {
+      const profile = profiles.get(id);
+      if (!profile) continue;
+      const entry = totals.get(id) ?? { id, name: profile.name ?? '', image_url: profile.image_url ?? null, play_count: 0, song_count: 0, unique_listener_count: listenerCounts ? listenerCounts.get(id) ?? 0 : null };
+      entry.play_count += plays.get(songId) ?? 0;
+      entry.song_count += 1;
+      totals.set(id, entry);
+    }
   }
-  const ranked = [...totals.values()].sort((a, b) => b.play_count - a.play_count || compareIds(a.id, b.id));
+  if (lifetimeStats) for (const [id, entry] of totals) {
+    entry.total_play_count = lifetimeStats.get(id)?.playCount ?? null;
+    if (lifetime) entry.play_count = entry.total_play_count;
+  }
+  const ranked = [...totals.values()].sort((a, b) => (b.play_count ?? -1) - (a.play_count ?? -1) || compareIds(a.id, b.id));
   return { total: ranked.length, items: ranked.slice(0, limit) };
 }
 

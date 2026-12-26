@@ -13,6 +13,10 @@ before(async()=>{
   await db.exec(`
     INSERT INTO users(user_id,id) VALUES('fan-1','legacy-fan-1'),('fan-2','legacy-fan-2');
     INSERT INTO user_follows_artist(user_id,artist_id,created_at) VALUES('fan-1',9007199254740993,now()),('fan-2',9007199254740993,now()),('fan-1',2,now());
+    CREATE TABLE songs (song_id bigint PRIMARY KEY, management_artist_id bigint, featured_artist_id bigint, total_plays bigint, deleted_at timestamptz);
+    CREATE TABLE artist_song_credits (artist_id bigint, song_id bigint);
+    INSERT INTO songs (song_id, featured_artist_id, total_plays) VALUES (1, 2, 9), (2, NULL, 3);
+    INSERT INTO artist_song_credits (artist_id, song_id) VALUES (9007199254740993, 1), (2, 1), (9007199254740993, 2);
   `);
   const client=()=>{const profile=postgresArtistClient(db);const rows=postgrestQueryShim(db);
     return {from:table=>table==='artist_profile_public'?profile.from(table):rows.from(failCount?'missing_table':table)};};
@@ -22,11 +26,11 @@ before(async()=>{
 });
 after(async()=>{await new Promise(resolve=>server?.close(resolve));await db?.close();});
 
-test('public follower count is an aggregate behind the profile visibility gate',async()=>{
+test('public follower and play totals are aggregates behind the profile visibility gate',async()=>{
   const response=await fetch(base+'/9007199254740993/stats');
   assert.equal(response.status,200);
-  assert.deepEqual((await response.json()).data,{followerCount:2});
-  assert.deepEqual((await (await fetch(base+'/2/stats')).json()).data,{followerCount:1});
+  assert.deepEqual((await response.json()).data,{followerCount:2,totalPlays:12});
+  assert.deepEqual((await (await fetch(base+'/2/stats')).json()).data,{followerCount:1,totalPlays:9});
   for(const hidden of ['3','4','999'])assert.equal((await fetch(`${base}/${hidden}/stats`)).status,404);
   assert.equal((await fetch(base+'/abc/stats')).status,400);
   assert.equal((await fetch(base+'/2/stats?userId=fan-1')).status,400);

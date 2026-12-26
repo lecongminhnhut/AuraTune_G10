@@ -13,9 +13,24 @@ export async function readPublicArtistIds(client, artistIds) {
   return visible;
 }
 
-export async function addSongCredits(client, songs) {
+export function creditedArtistIds(song) {
+  const featured = song.featured_artist_id == null ? null : String(song.featured_artist_id);
+  const ids = new Set();
+  let hasMain = false;
+  for (const credit of song.artist_credits ?? []) {
+    if (credit.id == null) continue;
+    const id = String(credit.id);
+    ids.add(id);
+    if (!credit.is_featured && id !== featured) hasMain = true;
+  }
+  if (!hasMain && song.artist_id != null) ids.add(String(song.artist_id));
+  if (featured != null) ids.add(featured);
+  return ids;
+}
+
+export async function readSongCredits(client, songIds) {
   const creditsBySong = new Map();
-  const ids = [...new Set(songs.filter((song) => song.is_active !== false && numericId(song.song_id)).map((song) => String(song.song_id)))];
+  const ids = [...new Set(songIds.filter(numericId).map(String))];
   if (typeof client?.rpc === 'function') {
     let rpc = 'catalog_song_artist_credit_roles';
     for (let index = 0; index < ids.length; index += 200) {
@@ -39,6 +54,11 @@ export async function addSongCredits(client, songs) {
       }
     }
   }
+  return creditsBySong;
+}
+
+export async function addSongCredits(client, songs) {
+  const creditsBySong = await readSongCredits(client, songs.filter(song => song.is_active !== false).map(song => song.song_id));
   const fallback = songs.filter((song) => song.is_active !== false && song.artist && !creditsBySong.has(String(song.song_id)));
   const visible = client ? await readPublicArtistIds(client, fallback.map((song) => song.artist_id)) : new Set();
   return songs.map((song) => {

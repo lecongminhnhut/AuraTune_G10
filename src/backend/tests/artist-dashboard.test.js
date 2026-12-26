@@ -64,14 +64,14 @@ test('dashboard requires a signed-in, linked artist account and accepts no owner
     assert.equal((await get('/studio/me/dashboard'+query)).status,400,query);
 });
 
-test('artist sees only their own songs, plays, listeners and followers',async()=>{
+test('artist sees their managed songs and aggregate lifetime and window statistics',async()=>{
   const own=await get('/studio/me/dashboard');
   assert.equal(own.status,200);assert.match(own.cache,/private.*no-store/);
   const data=own.body.data;
   assert.equal(data.artist.id,OWN);assert.equal(data.window.days,30);
   assert.deepEqual(data.songs.map(song=>song.title),['Owned active','Owned hidden']);
   assert.deepEqual(data.songs.map(song=>[song.totalPlays,song.windowPlays,song.status]),[[7,4,'public'],[3,1,'hidden']]);
-  assert.deepEqual(data.totals,{tracks:2,publicTracks:1,totalPlays:10,followers:2,windowPlays:5,windowListeners:2});
+  assert.deepEqual(data.totals,{tracks:2,publicTracks:1,totalPlays:50,followers:2,windowPlays:5,windowListeners:2});
   assert.equal(data.daily.length,30);assert.equal(data.daily.reduce((sum,day)=>sum+day.plays,0),5);
   assert.equal(data.history.available,true);
   assert.doesNotMatch(JSON.stringify(own.body),/Other private|Legacy unreviewed|Second artist|Owned deleted|fan-1|fan-2|audio_url|example\.test|user_id/);
@@ -110,7 +110,7 @@ test('no catalog or history query runs before the artist link is authorized',asy
 test('without the event migrations the window is unavailable; applying them shows earlier plays',async()=>{
   assert.equal(beforeEvents.history.available,false);assert.equal(beforeEvents.daily,null);
   assert.equal(beforeEvents.totals.windowPlays,null);assert.equal(beforeEvents.totals.windowListeners,null);
-  assert.equal(beforeEvents.totals.totalPlays,10);assert.deepEqual(beforeEvents.songs.map(song=>song.windowPlays),[null,null]);
+  assert.equal(beforeEvents.totals.totalPlays,50);assert.deepEqual(beforeEvents.songs.map(song=>song.windowPlays),[null,null]);
   // The play recorded before 022 is one of the three of "Owned active" once it has run.
   const week=(await get('/studio/me/dashboard?days=7')).body.data;
   assert.equal(week.history.available,true);assert.deepEqual(week.songs.map(song=>song.windowPlays),[3,1]);
@@ -152,7 +152,7 @@ test('unique listeners count people, and are unknown (not zero) without migratio
 test('missing play events leave plays unavailable instead of falling back to deletable history',async()=>{
   const data=await dashboard(async()=>{const real=postgrestQueryShim(db);return {from:table=>real.from(table==='public_play_events'?'missing_events_table':table)};}).read(ARTIST_A,7);
   assert.equal(data.history.available,false);assert.equal(data.daily,null);
-  assert.equal(data.totals.totalPlays,10);assert.equal(data.totals.windowPlays,null);assert.equal(data.totals.windowListeners,null);
+  assert.equal(data.totals.totalPlays,50);assert.equal(data.totals.windowPlays,null);assert.equal(data.totals.windowListeners,null);
   assert.deepEqual(data.songs.map(song=>song.windowPlays),[null,null]);
 });
 
@@ -160,6 +160,23 @@ test('window buckets use Vietnam calendar days',()=>{
   const {start,dates}=dashboardWindow(7,new Date('2026-12-20T18:30:00Z'));
   assert.equal(start.toISOString(),'2026-12-14T17:00:00.000Z');
   assert.deepEqual([dates[0],dates.at(-1)],['2026-12-15','2026-12-21']);
+});
+
+test('collaborations contribute to Studio totals without changing which songs the artist manages', async () => {
+  await db.exec(`
+    ALTER TABLE songs ADD COLUMN featured_artist_id bigint REFERENCES artists(artist_id);
+    CREATE TABLE artist_song_credits (artist_id bigint, song_id bigint);
+    UPDATE songs SET featured_artist_id=${OWN} WHERE title='Second artist song';
+    INSERT INTO artist_song_credits (artist_id, song_id)
+    SELECT a, song_id FROM songs, unnest(ARRAY[7, ${OWN}]::bigint[]) a WHERE title='Second artist song';
+  `);
+  const {data}= (await get('/studio/me/dashboard?days=7')).body;
+  assert.equal(data.totals.totalPlays,950);
+  assert.equal(data.totals.windowPlays,5);
+  assert.equal(data.daily.reduce((sum, day) => sum + day.plays, 0),5);
+  assert.deepEqual(data.songs.map(song=>song.title),['Owned active','Owned hidden']);
+  const {data:stats}= (await get('/studio/me/stats')).body;
+  assert.equal(stats.historicalPlays,'950');
 });
 
 test('a new song displays one play in the seven-day window and in its lifetime total', async () => {

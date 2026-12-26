@@ -28,8 +28,13 @@ export function createArtistRouter(repository = createArtistRepository(), follow
   router.get('/:id/stats', async (req, res) => {
     try {
       if (Object.keys(req.query).length) return artistError(res, 400, 'VALIDATION_ERROR', 'Invalid request');
-      const followerCount = await repository.countFollowers(req.params.id);
-      return res.json({ success: true, message: 'Artist stats loaded', data: { followerCount }, error: null });
+      const [followerCount, totalPlays] = await Promise.all([
+        repository.countFollowers(req.params.id),
+        repository.countPlays?.(req.params.id),
+      ]);
+      return res.json({ success: true, message: 'Artist stats loaded', data: {
+        followerCount, ...(totalPlays === undefined ? {} : { totalPlays }),
+      }, error: null });
     } catch {
       return artistError(res, 500, 'INTERNAL_ERROR', 'Artist stats temporarily unavailable');
     }

@@ -1,4 +1,6 @@
 import {StudioError,createArtistTrackRepository} from './artistTrackRepository.js';
+import {readArtistPlayStats} from './artistListeningRepository.js';
+import {readLifetimeSongCounts} from './publicPlayCounts.js';
 
 export const DASHBOARD_WINDOWS=[7,30];
 const DAY_MS=86_400_000;
@@ -24,7 +26,7 @@ export function dashboardWindow(days,now=new Date()) {
 //   Plays: every event. Unique listeners: distinct listener ids, so one person counts once
 //   however often they played; an event whose history was deleted before 025 has no listener id
 //   and counts as a play only. Listener ids are counted here and never returned.
-// Lifetime plays come from songs.total_plays, maintained by migration 029.
+// Lifetime plays come from the shared credit-based calculation.
 // Ordered by time, so plays recorded meanwhile land on the last page and shift nothing.
 async function readWindow(client,columns,songIds,start) {
   const rows=[];
@@ -58,7 +60,10 @@ export function createArtistDashboardRepository({
     const identity=await trackRepository.read(actor,'identity');
     try {
       const client=await getClient();if(!client)throw Error('Unavailable');
-      const songsResult=await client.from('songs').select('*,song_key:song_id::text,manager_key:management_artist_id::text').eq('management_artist_id',identity.id).is('deleted_at',null);
+      const [songsResult,attribution]=await Promise.all([
+        client.from('songs').select('*,song_key:song_id::text,manager_key:management_artist_id::text').eq('management_artist_id',identity.id).is('deleted_at',null),
+        readArtistPlayStats(client,[identity.id]),
+      ]);
       if(songsResult.error || !Array.isArray(songsResult.data))throw Error('Songs unavailable');
       const songs=songsResult.data.filter(row=>row.manager_key===identity.id && typeof row.song_key==='string' && row.deleted_at==null && typeof row.title==='string' && row.title.trim());
 
@@ -69,28 +74,34 @@ export function createArtistDashboardRepository({
       } catch {followers=null;}
 
       const {start,dates}=dashboardWindow(days,now());
-      const ids=songs.map(row=>row.song_key);const owned=new Set(ids);
+      const {songIds,playCount}=attribution.byArtist.get(identity.id);
+      const credited=new Set(songIds.filter(id=>attribution.songs.get(id).deleted_at==null));
+      const ids=[...new Set([...credited,...songs.map(row=>row.song_key)])];
+      const uncreditedSongs=songs.filter(row=>!attribution.playCounts.has(row.song_key));
+      const otherPlayCounts=await readLifetimeSongCounts(client,uncreditedSongs.map(row=>({song_id:row.song_key,total_plays:row.total_plays})));
       let plays=null;
       if(ids.length) {
         try {plays=await readWindowEvents(client,ids,start);} catch {plays=null;}
       } else plays={rows:[],complete:true,hasListeners:true};
 
       const perSong=new Map();const perDay=new Map(dates.map(date=>[date,0]));
+      let windowPlays=0;
       if(plays) for(const row of plays.rows) {
         const songId=row.song_key;const time=Date.parse(row.played_at);
-        if(!owned.has(songId) || !Number.isFinite(time) || time<start.getTime())continue;
+        if(!Number.isFinite(time) || time<start.getTime())continue;
         perSong.set(songId,(perSong.get(songId)??0)+1);
+        if(!credited.has(songId))continue;
+        windowPlays+=1;
         const day=localDay(time);if(perDay.has(day))perDay.set(day,perDay.get(day)+1);
       }
-      const listeners=plays?.hasListeners?new Set(plays.rows.filter(row=>row.listener_id!=null).map(row=>String(row.listener_id))):null;
+      const listeners=plays?.hasListeners?new Set(plays.rows.filter(row=>credited.has(row.song_key) && row.listener_id!=null).map(row=>String(row.listener_id))):null;
 
       const status=row=>row.admin_restricted===true?'restricted':row.artist_preference==='active' && identity.profileVisibility==='public'?'public':'hidden';
       const tracks=songs.map(row=>({
         id:row.song_key,title:row.title.trim(),coverUrl:safeImage(row.image_url ?? row.cover_url),
-        durationSeconds:count(row.duration),totalPlays:count(row.total_plays),
+        durationSeconds:count(row.duration),totalPlays:attribution.playCounts.get(row.song_key) ?? otherPlayCounts.get(row.song_key) ?? null,
         windowPlays:plays?perSong.get(row.song_key)??0:null,status:status(row),
       })).sort((a,b)=>(b.totalPlays??-1)-(a.totalPlays??-1) || (b.windowPlays??0)-(a.windowPlays??0) || a.title.localeCompare(b.title));
-      const knownPlays=tracks.map(track=>track.totalPlays).filter(value=>value!==null);
 
       return {
         artist:{id:identity.id,name:identity.name,imageUrl:identity.imageUrl,profileVisibility:identity.profileVisibility},
@@ -99,8 +110,8 @@ export function createArtistDashboardRepository({
         history:{available:Boolean(plays),complete:plays?.complete ?? false},
         totals:{
           tracks:tracks.length,publicTracks:tracks.filter(track=>track.status==='public').length,
-          totalPlays:knownPlays.length===tracks.length?knownPlays.reduce((sum,value)=>sum+value,0):null,
-          followers,windowPlays:plays?[...perSong.values()].reduce((sum,value)=>sum+value,0):null,
+          totalPlays:playCount,
+          followers,windowPlays:plays?windowPlays:null,
           windowListeners:listeners && plays.complete?listeners.size:null,
         },
         songs:tracks.slice(0,MAX_SONGS),

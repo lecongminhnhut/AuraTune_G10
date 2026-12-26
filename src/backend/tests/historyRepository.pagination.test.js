@@ -70,6 +70,22 @@ test('listening analysis filters short plays before pagination and follows exact
   ]);
 });
 
+test('listening analysis counts one collaborative play for each credited artist', async () => {
+  const now = '2026-12-13T10:00:00.000Z';
+  const { client } = createPlaybackClient([playback('1', now, 45)]);
+  client.rpc = async (name, params) => {
+    assert.equal(name, 'catalog_song_artist_credit_roles');
+    assert.deepEqual(params.p_song_ids, ['1']);
+    const main = { song_id: '1', artist_id: '7', name: 'Main' };
+    const feat = { song_id: '1', artist_id: '8', name: 'Feat', is_featured: true };
+    return { data: [feat, main, feat] };
+  };
+  const result = await findListeningAnalysis('listener', '7', { client, now, timeZone: 'UTC' });
+  assert.equal(result.totalPlays, 1);
+  assert.deepEqual(result.trackBreakdown.map(track => [track.artistName, track.playsCount]), [['Main', 1]]);
+  assert.deepEqual(result.artistBreakdown.map(artist => [artist.artistId, artist.playsCount]).sort(), [['7', 1], ['8', 1]]);
+});
+
 test('deleting a play from an earlier page does not skip the next page or split the summary and trend', async () => {
   const now = '2026-12-13T10:00:00.000Z';
   const rows = [playback('1', now, 60), playback('2', now, 90), playback('3', now, 120), playback('4', now, 150)];
