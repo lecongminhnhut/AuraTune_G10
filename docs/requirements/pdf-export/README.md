@@ -10,15 +10,20 @@ npm --prefix docs/requirements/pdf-export exec -- playwright install chromium
 npm --prefix docs/requirements/pdf-export run export
 ```
 
-The export writes `docs/requirements/use-case-model.pdf` and the PDFs beside the top-level
-Markdown documents in groups 100 and 120. It checks that each `UC-*.md` ID is defined once in
+The default export writes `docs/requirements/use-case-model.pdf` and PDFs for all configured
+groups. It checks that each `UC-*.md` ID is defined once in
 the model's group diagrams and that IDs referenced in the handoff diagram have specifications.
 
 Keep same-document links as `#heading` links and cross-document links relative in Markdown.
 The exporter keeps the first kind within the PDF and converts repository paths to public GitHub
 URLs pinned to the local `origin/main` commit. The export checks that GitHub serves that commit
 anonymously and that each linked file and Markdown heading exists at the chosen revision. To
-select a different published commit, pass its SHA after `run export --`.
+select a different published commit, pass its SHA after `run export --`. To export only selected
+groups without regenerating the model, pass comma-separated directory names, for example:
+
+```sh
+npm --prefix docs/requirements/pdf-export run export -- --groups=010-authentication,060-playlist-management,070-listening-history
+```
 Check any external reference in a signed-out browser before submitting the PDFs.
 
 Store screenshots in the repository and display them with Markdown image syntax. Markdown-It

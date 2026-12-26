@@ -11,7 +11,23 @@ const repository = path.resolve(requirements, "../..");
 const publicRepository = "https://github.com/lecongminhnhut/AuraTune_G10";
 const model = path.join(requirements, "use-case-model.md");
 const useCases = path.join(requirements, "use-cases");
-const groups = ["100-ai-recommendations", "120-ai-conversational-agent"];
+const allGroups = [
+  "010-authentication",
+  "060-playlist-management",
+  "070-listening-history",
+  "100-ai-recommendations",
+  "120-ai-conversational-agent",
+];
+const argumentsList = process.argv.slice(2);
+const groupArgument = argumentsList.find(argument => argument.startsWith("--groups="));
+const groups = groupArgument
+  ? groupArgument.slice("--groups=".length).split(",").filter(Boolean)
+  : allGroups;
+const invalidGroups = groups.filter(group => !allGroups.includes(group));
+if (invalidGroups.length) throw new Error(`Unknown export group: ${invalidGroups.join(", ")}`);
+const revisionArgument = argumentsList.find(argument => argument.startsWith("--revision="));
+const revisionRef = revisionArgument?.slice("--revision=".length) ??
+  argumentsList.find(argument => !argument.startsWith("--groups=")) ?? "origin/main";
 const imageTypes = new Map([
   [".png", "image/png"],
   [".jpg", "image/jpeg"],
@@ -39,7 +55,7 @@ const git = (...args) => execFileSync("git", args, {
   encoding: "utf8",
   maxBuffer: 8 * 1024 * 1024,
 });
-const revision = git("rev-parse", "--verify", `${process.argv[2] ?? "origin/main"}^{commit}`).trim();
+const revision = git("rev-parse", "--verify", `${revisionRef}^{commit}`).trim();
 const published = new Map(git("ls-tree", "-rzt", revision).split("\0").filter(Boolean).map(entry => {
   const [metadata, filename] = entry.split("\t", 2);
   return [filename, metadata.split(" ")[1]];
@@ -227,10 +243,14 @@ async function render(page, { html, diagrams, images }) {
   });
 }
 
-const sources = [model, ...groups.flatMap(group => {
+const markdownFiles = directory => readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+  const fullPath = path.join(directory, entry.name);
+  if (entry.isDirectory()) return markdownFiles(fullPath);
+  return entry.isFile() && entry.name.endsWith(".md") ? [fullPath] : [];
+});
+const sources = [...(groupArgument ? [] : [model]), ...groups.flatMap(group => {
   const directory = path.join(useCases, group);
-  return readdirSync(directory).filter(name => name.endsWith(".md")).sort()
-    .map(name => path.join(directory, name));
+  return markdownFiles(directory).sort();
 })];
 const publicRef = await fetch(`https://raw.githubusercontent.com/lecongminhnhut/AuraTune_G10/${revision}/README.md`, {
   method: "HEAD",
