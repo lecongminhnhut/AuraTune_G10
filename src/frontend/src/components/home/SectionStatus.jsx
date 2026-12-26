@@ -1,4 +1,4 @@
-import { AlertTriangle, RotateCw } from 'lucide-react'
+import { AlertTriangle, RotateCw } from '../icons/index.jsx'
 
 // Group 020: loading, error and empty states shared by the Home sections and the Charts page.
 

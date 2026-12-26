@@ -4,14 +4,16 @@ import { getPersonalizedRecommendations } from '../../services/recommendationSer
 import { sessionIdentity } from '../../services/sessionApiClient.js';
 import RecommendedItemCard from './RecommendedItemCard.jsx';
 import FallbackNoticeBanner from './FallbackNoticeBanner.jsx';
+import { recommendationSongItem } from '../../utils/cardPlayback.js';
 
-const gridClass = 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
+const gridClass = 'recommendation-grid';
 
 export default function RecommendationFeed({
   type = 'all',
   limit = 5,
   className = '',
   onPlaySong,
+  fallbackTracks,
 }) {
   const store = useStore();
   const userId = store.currentUser?.id;
@@ -38,12 +40,8 @@ export default function RecommendationFeed({
   }, [canLoad, key, type, limit, userId]);
 
   const loading = canLoad && !data;
-  const items = data?.items ?? ((type === 'all' || type === 'song') ? (store.publicTracks || []).slice(0, limit)
-    .map((track) => ({
-      id: track.id, target_id: track.id, type: 'song', title: track.title, subtitle: track.artist,
-      image_url: track.coverUrl || null, badge: 'Phổ biến',
-      extra: { artist_id: track.artistId, album_id: track.albumId, duration: track.duration, audio_url: track.audioUrl, cover: track.cover },
-    })) : []);
+  const items = data?.items ?? ((type === 'all' || type === 'song')
+    ? (fallbackTracks ?? store.publicTracks ?? []).slice(0, limit).map(recommendationSongItem) : []);
 
   if (loading) {
     return (
@@ -70,7 +68,7 @@ export default function RecommendationFeed({
           Chưa có nội dung gợi ý phù hợp. Hãy khám phá thêm bài hát yêu thích của bạn!
         </div>
       ) : (
-        <div className={gridClass}>
+        <div data-cinematic-stagger className={gridClass}>
           {items.map((item) => (
             <RecommendedItemCard
               key={`${item.type}-${item.id}`}

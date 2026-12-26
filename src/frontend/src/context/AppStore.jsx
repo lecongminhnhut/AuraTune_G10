@@ -1369,8 +1369,10 @@ export const formatTotalDuration = (seconds) => {
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 
+export const useOptionalStore = () => useContext(StoreContext)
+
 export function useStore() {
-  const store = useContext(StoreContext)
+  const store = useOptionalStore()
   if (!store) throw new Error('useStore phải được dùng bên trong AppStoreProvider')
   return store
 }

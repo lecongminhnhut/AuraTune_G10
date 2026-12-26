@@ -65,12 +65,15 @@ export const toAlbumCard = (album) => ({
 })
 
 // API artist -> ArtistCard props.
-export const toArtistCard = (artist) => ({
-  id: String(artist.id),
-  name: artist.name ?? '',
-  imageUrl: artist.image_url ?? null,
-  playCount: Number(artist.play_count) || 0,
-})
+export function toArtistCard(artist) {
+  const plays = artist.play_count == null ? null : Number(artist.play_count)
+  return {
+    id: String(artist.id),
+    name: artist.name ?? '',
+    imageUrl: artist.image_url ?? null,
+    playCount: Number.isSafeInteger(plays) && plays >= 0 ? plays : null,
+  }
+}
 
 // Genre chips for the Charts page: the app taxonomy first, then genres found in the catalog
 // that the taxonomy does not name (database text is not rewritten).
@@ -118,15 +121,16 @@ export const toPlaylistCard = (playlist) => ({
   title: playlist.title || playlist.name || '',
   description: playlist.description || '',
   cover: playlist.cover || 'aurora',
+  ...(playlist.coverUrl || playlist.cover_url || playlist.image_url ? { coverUrl: playlist.coverUrl || playlist.cover_url || playlist.image_url } : {}),
   trackIds: playlist.trackIds || (playlist.songs || []).map((song) => String(song.song_id ?? song.id)),
 })
 
 export const CATALOG_MIX_PRESETS = [
-  { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora' },
-  { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean' },
-  { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet' },
-  { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset' },
-  { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest' },
+  { title: 'Khám phá hôm nay', description: 'Một vài bài hát được chọn ngẫu nhiên từ catalog AuraTune.', cover: 'aurora', artCategory: 'travel_commute' },
+  { title: 'Nghe thêm một chút', description: 'Tuyển tập thay đổi theo catalog nhạc hiện có.', cover: 'ocean', artCategory: 'chill' },
+  { title: 'Giai điệu bất ngờ', description: 'Những bài hát khác đang có trong kho nhạc.', cover: 'violet', artCategory: 'focus' },
+  { title: 'Nhịp điệu mới', description: 'Một lựa chọn ngẫu nhiên khác từ catalog AuraTune.', cover: 'sunset', artCategory: 'energetic' },
+  { title: 'Ngẫu hứng mỗi ngày', description: 'Thêm vài giai điệu đang có trong kho nhạc.', cover: 'forest', artCategory: 'collection' },
 ]
 export const CATALOG_MIX_SIZE = 5
 

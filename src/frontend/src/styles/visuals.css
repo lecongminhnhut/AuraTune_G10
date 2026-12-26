@@ -204,55 +204,6 @@
 .aura-collectible[data-aura-tilting]::before { translate: 6px 0; }
 .aura-collectible[data-aura-tilting] { transform: perspective(1100px) translateY(-2px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); }
 
-.aura-mix {
-  isolation: isolate;
-  background:
-    linear-gradient(91deg, #18112ded 4%, #20133bdd 43%, #23173c3d 100%),
-    radial-gradient(ellipse at 79% 31%, color-mix(in srgb, var(--aura-primary) 46%, #301b4d), #201331 62%);
-}
-
-.aura-mix-orbit {
-  position: absolute;
-  pointer-events: none;
-  right: -2%;
-  top: 50%;
-  width: clamp(190px, 45%, 400px);
-  aspect-ratio: 1;
-  border: 1px solid #e0ccff2f;
-  border-radius: 50%;
-  translate: var(--banner-x, 0px) calc(-50% + var(--banner-y, 0px));
-  transform: rotateX(22deg) rotateY(-17deg) rotateZ(-12deg);
-  box-shadow: 0 0 70px #b576f849, inset 0 0 38px #b576f833;
-  transition: translate 240ms ease-out;
-}
-
-.aura-mix-orbit::before,
-.aura-mix-orbit::after {
-  position: absolute;
-  border: 1px solid #d6b7ff44;
-  border-radius: 50%;
-  content: '';
-}
-
-.aura-mix-orbit::before { inset: -9%; }
-.aura-mix-orbit::after { inset: 7%; border-color: #fff0fc30; }
-
-.aura-mix-record {
-  position: absolute;
-  inset: 14%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #1b1029 0 3%, #f0b9e9 4% 6%, #4f2b6e 7% 21%, transparent 22%),
-    conic-gradient(from 55deg, #34204d20, #e4c6ff8a 14%, transparent 33%, #e9c1f51a 50%, #e7baf689 68%, transparent 83%),
-    repeating-radial-gradient(circle, #261b37 0 2.5px, #47305e 3px, #191226 5px, #30223e 6px);
-  box-shadow: inset 0 0 0 1px #e4c9ff66, 10px 19px 24px #0c0719b8;
-}
-
-.aura-mix-copy {
-  position: relative;
-  text-shadow: 0 2px 20px #0d0718;
-}
-
 .aura-chart-update { animation: aura-chart-fade 260ms ease-out; }
 
 @keyframes aura-chart-fade {
@@ -273,14 +224,10 @@
 }
 
 :is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']),
-:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) :is([data-aura-tilt], .aura-mix-orbit, .fullscreen-player) {
+:is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) :is([data-aura-tilt], .fullscreen-player) {
   transition: none;
 }
 
 :is(.aura-shell, .fullscreen-player-root):is([data-aura-quality='off'], [data-aura-quality='static']) :is(.vinyl-disc, [data-aura-reveal], .aura-chart-update) {
   animation: none;
-}
-
-@media (max-width: 639px) {
-  .aura-mix-orbit { right: -23%; opacity: .6; }
 }
