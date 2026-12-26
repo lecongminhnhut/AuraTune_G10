@@ -742,8 +742,8 @@ The revision supplies a detailed Draft and a single PA4 change log. The PA3 base
 ## 12. Document verification
 Performed by: Group 10 Requirements Engineering Team | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-The revised set contains 84 UC specifications across twelve groups, linked from the model catalog. The Vision crosswalk maps 81 requirement rows. Checks cover unique UC IDs, local file/heading links, embedded images, immediate section attribution, source FR references and Mermaid rendering. The baseline and report attribution follow the owner confirmations above.
+The revised set contains 84 UC specifications across twelve groups, linked from the model catalog. The group diagrams define one node per specification ID, including UC-110-001 through UC-110-008. The handoff diagram references four of those IDs again to show their relationships. The Vision crosswalk maps 81 requirement rows. Checks cover unique UC IDs, local file/heading links, embedded images, immediate section attribution, source FR references and Mermaid rendering. The baseline and report attribution follow the owner confirmations above.
 
 There are 124 Markdown documents in the revised set, including the existing `docs/Changes.md`. Matching PDFs are stored beside their Markdown files, using the same basename. The 34 diagram instances and 195 embedded image references are checked during export. These document checks do not establish application acceptance, missing prototype coverage or completed team approval.
 
-Markdown-It, Mermaid and headless Chrome are used for document export. Technical logs, temporary scripts, comparison manifests and complete diff backups are retained outside the repository. The existing code/spec/proposal files are unchanged by this document-layout correction.
+The shared export procedure is in `docs/requirements/pdf-export/README.md`. The model PDF uses internal section links and links to other documents at a published GitHub commit. Mermaid diagrams and any images displayed in the Markdown are included in the PDF.

@@ -85,6 +85,9 @@ PA/
 /docs/management/pa4-readiness-checklist.md
 /docs/management/pa4-readiness-checklist.pdf
 
+# Kế hoạch PA5 cục bộ
+/docs/management/pa5/
+
 # Environment variables
 .env
 .env.*

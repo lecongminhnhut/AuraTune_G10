@@ -132,11 +132,25 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 
 - **Implementation File**: `src/frontend/src/utils/agentService.js` (intent planner & SSE generator)
 - **Related Screenshots**:
-  - `prototypes/UC-120-002-basic-flow-quick-prompts.png` (Quick suggestion prompt bar)
-  - `prototypes/UC-120-002-basic-flow-natural-language.png` (Natural language prompt entry)
-  - `prototypes/UC-120-002-basic-flow-intent-response.png` (Intent understanding response)
-  - `prototypes/UC-120-002-track-inquiry.png` (Active track question and answer)
-  - `prototypes/UC-120-002-playlist-recommendation.png` (Thematic playlist recommendation result)
+  - Quick suggestion prompt bar
+
+    ![Quick suggestion prompt bar](prototypes/UC-120-002-basic-flow-quick-prompts.png)
+
+  - Natural language prompt entry
+
+    ![Natural language prompt entry](prototypes/UC-120-002-basic-flow-natural-language.png)
+
+  - Intent understanding response
+
+    ![Intent understanding response](prototypes/UC-120-002-basic-flow-intent-response.png)
+
+  - Active track question and answer
+
+    ![Active track question and answer](prototypes/UC-120-002-track-inquiry.png)
+
+  - Thematic playlist recommendation result
+
+    ![Thematic playlist recommendation result](prototypes/UC-120-002-playlist-recommendation.png)
 
 ---
 

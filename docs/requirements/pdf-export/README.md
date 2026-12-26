@@ -1,0 +1,36 @@
+# Export the AuraTune use-case PDFs
+
+Run these commands from the repository root with Git and Node.js 24 available. In Windows
+PowerShell, use `npm.cmd` if PowerShell blocks the npm script launcher.
+
+```sh
+git fetch origin main
+npm --prefix docs/requirements/pdf-export ci
+npm --prefix docs/requirements/pdf-export exec -- playwright install chromium
+npm --prefix docs/requirements/pdf-export run export
+```
+
+The export writes `docs/requirements/use-case-model.pdf` and the PDFs beside the top-level
+Markdown documents in groups 100 and 120. It checks that each `UC-*.md` ID is defined once in
+the model's group diagrams and that IDs referenced in the handoff diagram have specifications.
+
+Keep same-document links as `#heading` links and cross-document links relative in Markdown.
+The exporter keeps the first kind within the PDF and converts repository paths to public GitHub
+URLs pinned to the local `origin/main` commit. The export checks that GitHub serves that commit
+anonymously and that each linked file and Markdown heading exists at the chosen revision. To
+select a different published commit, pass its SHA after `run export --`.
+Check any external reference in a signed-out browser before submitting the PDFs.
+
+Store screenshots in the repository and display them with Markdown image syntax. Markdown-It
+and Chromium render the source and embed the images and Mermaid diagrams on the printed pages.
+The export opens a Chromium page with network access disabled and requires no preview server.
+
+## Check the exported files
+
+1. Close any Markdown preview server. Open the saved PDFs from disk in a PDF reader.
+2. Check the diagram labels and screenshots at normal zoom. In the model, check that
+   all eight Admin Functions IDs are visible across the two diagrams.
+3. Click **Review register** near the start of the model and confirm it jumps to section 11.
+   In section 7, open a **Specification** link. In each group overview, open a **Related
+   Requirements and Features** or **Related Spec Kit** link. Check that the expected documents
+   open in a signed-out browser.

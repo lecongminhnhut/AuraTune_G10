@@ -16,7 +16,7 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 | **Primary Actor** | Listener (`ACT-02`) |
 | **Supporting Actors** | External AI Service Provider (`ACT-EXT-04`) |
 | **Boundary Actor** | Guest / Visitor (`ACT-01`) |
-| **Related Spec Kit** | [`specs/120-ai-conversational-agent/`](file:///F:/CSC_HCMUS/Chuy%C3%AAn%20ng%C3%A0nh/NM%20SE/AuraTune/specs/120-ai-conversational-agent/) |
+| **Related Spec Kit** | [121 Conversational Interface](../../../../specs/120-ai-conversational-agent/121-conversational-interface/spec.md), [122 Music Intent Understanding](../../../../specs/120-ai-conversational-agent/122-music-intent-understanding/spec.md), [123 Real-Time Music Assistance](../../../../specs/120-ai-conversational-agent/123-real-time-music-assistance/spec.md) |
 
 ---
 
