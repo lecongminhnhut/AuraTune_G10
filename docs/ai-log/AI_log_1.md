@@ -78,6 +78,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 72  | 2026-12-25 | Đồng bộ camera, ánh sáng và chuyển cảnh 3D trên toàn website                                                                              | 02–06, 08–10                                                                                              |
 | 73  | 2026-12-25 | Thiết kế bộ icon Dark Fantasy và trang Icon Gallery                                                                                       | 01–12                                                                                                     |
 | 74  | 2026-12-26 | Hoàn thiện constitution và sửa liên kết trong PDF Use-Case Model                                                                          | Quản lý dự án / Tài liệu yêu cầu (010–120)                                                                |
+| 75  | 2026-12-27 | Rà kiểm thử AI Recommendations và AI Host cho PA5-05                                                                                      | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 
 ---
 
@@ -9770,3 +9771,96 @@ Gửi lại đường dẫn constitution, PDF mô hình và cách export để c
 - [x] Cài công cụ từ lockfile và chạy lại lệnh export. Kiểm tra 22 sơ đồ Mermaid trong PDF mô hình, 31 ảnh nhúng trong cả bộ và đích của 108 URL trên commit công khai.
 - [x] Mở PDF từ ổ đĩa khi hai cổng preview cũ đã đóng. Đọc hai sơ đồ Admin ở zoom 100% và bấm Review register để tới mục 11. Bốn link đến đặc tả `UC-010-001`, `UC-110-008`, Spec Kit 101 và 121 mở được khi chưa đăng nhập.
 - [x] Kiểm tra dòng `Ratified (5/5 members)` và ngày ghi nhận 2026-12-26 trong constitution.
+
+---
+
+## Mục 75: Rà kiểm thử AI Recommendations và AI Host cho PA5-05
+
+| Trường                   | Nội dung                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-27                                                                                   |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                            |
+| Nhóm tính năng liên quan | 10 – AI Recommendations (101–103), 12 – AI Conversational Agent (121–123)                      |
+| Công cụ AI               | Codex (GPT-6)                                                                                |
+| Mục đích                 | Đối chiếu ca Spec Kit PA3–PA4, kiểm môi trường và chạy ca đại diện trên bản hiện tại.           |
+
+### Prompt đã dùng
+
+```text
+Rà hiện trạng AI Recommendations (101–103) và AI Host (121–123). Đối chiếu ca Spec Kit từ PA3–PA4, kiểm môi trường và chạy các ca đại diện để biết phần nào đã xác minh được trên bản hiện tại. Phạm vi chỉnh sửa của task này là bản rà cục bộ. Ca cần bổ sung chuyển sang PA5-14. Lỗi đã tái hiện và cần sửa chuyển sang PA5-19.
+
+1. Chốt phiên bản và đối chiếu nguồn
+
+- Chạy `git status --short --branch` và `git rev-parse HEAD`. Ghi nhánh, SHA, ngày giờ kiểm và bản build thực tế. Nếu môi trường đang chạy dùng SHA khác checkout, ghi cả hai và ghi kết quả theo SHA đã chạy.
+- Đọc PA5-05, PA5-14 và PA5-19 trong `docs/management/pa5/ke-hoach/nhut.md`. Đối chiếu bảy UC của nhóm 100 và 120 với `docs/requirements/use-case-model.md`.
+- Đọc `docs/PA/feature-status-by-member.md`, `docs/test/100_AI_Recommendations_evidence.md` và `docs/test/120_AI_Conversational_Agent_evidence.md`. So các nhận định ở `7ce8ca3` với PR #79, PR #93, lượt FE100/FE120 và những thay đổi sau khi merge.
+- Rà `spec.md`, `quickstart.md`, `tasks.md`, hợp đồng API và test liên quan của 101–103, 121–123. Với từng ca cần chú ý, ghi mã UC/FR, vị trí test hiện có và đề xuất giữ, sửa expected result, bổ sung trường hợp biên hoặc viết ca mới. Các lỗi cũ như chat trả hết trong một frame hoặc Host chọn sai bài theo tên và nghệ sĩ cần có ca hồi quy. Dùng kết quả trên bản hiện tại để quyết định có mở lại lỗi hay không.
+
+2. Kiểm môi trường trước khi chạy ca
+
+- Lần theo luồng frontend → Express → FastAPI → catalog hoặc Gemini. Ưu tiên đọc `src/backend/services/recommendationService.js`, `moodRecommendationService.js`, `agentConversationService.js`, `src/ai-service/main.py` và `src/frontend/src/components/chat/agentWorkflowRunner.js`.
+- Kiểm `GET /api/health` và `GET /api/v1/agent/health` trên Express, cùng `GET /ai/health` trên FastAPI. Ghi HTTP status, tình trạng dịch vụ và thời gian phản hồi. Health chỉ xác nhận tình trạng của endpoint. Dùng một lượt chat có phản hồi từ Gemini để xác minh đường gọi provider.
+- Chuẩn bị Listener A có lịch sử đủ ngưỡng, Listener B có lịch sử khác và một phiên mới để kiểm cold start. Chốt alias tài khoản, phiên bản seed/catalog, ID bài đang phát, ID bài dự kiến thêm và danh sách hàng chờ ban đầu. Chọn bài thử biết rõ tên, nghệ sĩ, tag và khả năng phát.
+- Ghi chế độ của từng lượt gồm dịch vụ thật, Gemini thật, fixture hoặc fallback. Xếp hạng 102–103 dùng metadata catalog trong FastAPI. Phân tích intent trực tiếp của 122 có đường theo luật riêng. Với chat Gemini, ghi model cấu hình và model thực tế từ `done.source` nếu có.
+- Dùng dịch vụ, tài khoản và media thử đã được phép. Khi thiếu quyền, quota, seed hoặc dịch vụ, ghi đúng ca bị chặn và điều kiện để chạy lại. Chỉ lưu log đã lược key, token, cookie và dữ liệu cá nhân.
+
+3. Chạy test có sẵn khi đủ điều kiện
+
+Trong `src/backend`, chạy theo hai nhóm để dễ khoanh vùng lỗi.
+
+node --test tests/integration/listeningQuickstartScenarios.test.js tests/integration/recommendationQuickstartScenarios.test.js tests/integration/moodQuickstartScenarios.test.js
+
+node --test tests/integration/intentQuickstartScenarios.test.js tests/contracts/agentHealthContract.test.js tests/contracts/agentChatStreamingContract.test.js tests/contracts/agentWorkflowV2.contract.test.js
+
+Trong `src/ai-service`, dùng Python của môi trường dự án.
+
+python -m pytest -q tests/test_recommendations.py tests/test_agent_stream.py
+
+Ghi thư mục chạy, lệnh, exit code, số Pass/Fail/Skip và tên test lỗi. Ghi riêng kết quả test dùng mock hoặc fixture với kết quả trên ứng dụng thật. Nếu một nhóm test không khởi động được, ghi nguyên nhân và tiếp tục nhóm độc lập đã đủ điều kiện.
+
+4. Chạy các ca đại diện trên bản thử
+
+- 101 · PA5-TC-100-001-01/02. Chuẩn bị lịch sử có tổng số giây, số lượt và thứ hạng thể loại tính được từ seed. So giá trị trên UI hoặc response với số đối chứng. Ghi rõ khoảng ngày và tài khoản dùng để tính.
+- 102 · PA5-TC-100-002-01/03/07. Kiểm thứ tự gợi ý của A theo catalog đã chốt. Với ca 29/30 giây, đối chiếu dữ liệu Express chuyển sang FastAPI để xác nhận chỉ lượt đủ ngưỡng được dùng. Với tài khoản mới, kiểm danh sách phổ biến và `fallback_reason: COLD_START`. Ghi các ID quan sát được và mở hoặc phát ít nhất một bài để kiểm đúng mục.
+- 103 · PA5-TC-100-003-01/02/05. Chọn hai tag có dữ liệu, chẳng hạn chill và focus nếu seed hỗ trợ. So ID và tag trả về với catalog. Dùng fixture để phản hồi tag đầu đến sau tag thứ hai, rồi kiểm danh sách vẫn thuộc tag đang chọn.
+- 121 · PA5-TC-120-001-02. Gửi câu hỏi cần trả lời nhiều dòng. Ghi số frame `text`, thời điểm frame đầu và số frame `done`. Trên luồng thành công, kiểm nội dung cập nhật trước khi kết thúc và có đúng một `done`. Ghi nguồn `done.source` và đối chiếu player, queue trước và sau câu hỏi.
+- 122 · PA5-TC-120-002-01/05. Thử một lệnh phát nêu rõ tên bài và nghệ sĩ, rồi thử “Bật nhạc lên”. Khi gọi `POST /api/v1/agent/intent/analyze`, ghi `intentType`, `completenessStatus` và thực thể hoặc giá trị mặc định. Nếu kiểm qua chat Gemini, ghi thành lượt riêng. Đề xuất sửa mô tả ca ở PA5-14 nếu chế độ ghi trong ca lệch với đường thực tế được kiểm.
+- 123 · PA5-TC-120-003-01/02/07/10. Yêu cầu phát đúng bài theo tên và nghệ sĩ, sau đó thêm một bài khác vào queue. So ID được chọn trong kế hoạch với ID thực tế trên player và queue. Lấy hai mốc thời gian phát để xác nhận audio đang chạy. Thử Hủy ở bước xem trước thao tác xóa queue và đối chiếu thứ tự trước, sau. Với câu “Bài đang phát là gì?” trong ca timeout cô lập, kiểm nguồn/lý do fallback, xác nhận hàng chờ giữ nguyên và bài đang phát tiếp tục.
+- UC-120-004 · PA5-TC-120-004-01/03. Tạo vài lượt hội thoại, ghi trạng thái player và queue rồi nhập `/clear`. Kiểm log hiển thị trở về màn hình chào, phím mũi tên vẫn gọi lại được lệnh gần đây và việc phát nhạc vẫn tiếp tục. Ghi đề xuất sửa expected result ở PA5-14 nếu ca cũ dùng chung từ “lịch sử” cho log hội thoại và lịch sử lệnh.
+
+Dùng mã ca có sẵn khi tình huống khớp với ca đó. Nếu một lượt chỉ kiểm được API hoặc fixture, ghi phạm vi đã kiểm và phần UI hoặc dịch vụ thật còn thiếu.
+
+5. Ghi kết quả và bàn giao
+
+Lưu bản rà tiếng Việt tại `docs/management/pa5/pa5-05-review.md` với năm mục sau.
+
+- Phiên bản và môi trường. Ghi SHA, thời điểm, runtime, catalog, tài khoản thử, build và tình trạng từng dịch vụ.
+- Đối chiếu ca cũ. Lập bảng `UC/FR | Ca hoặc nguồn cũ | Bằng chứng mới hơn | Giữ/Sửa/Bổ sung | Lý do`.
+- Kết quả chạy. Lập bảng `Mã ca | Ngày giờ/SHA | Chế độ | Dữ liệu | Bước chạy | Expected | Actual | Trạng thái | Minh chứng`. Ghi Pass hoặc Fail sau khi quan sát được kết quả. Dùng Bị chặn khi thiếu điều kiện và Chưa chạy cho ca chưa thực hiện.
+- Lỗi và việc còn vướng. Với lỗi tái hiện được, ghi phiên bản, bước tái hiện, expected/actual, ảnh hưởng tới demo và log đã lược để Thái Hoàng cập nhật Jira. Với ca bị chặn, ghi điều kiện cần có để mở lại.
+- Bàn giao. Gửi Huy bảng kết quả và phần cần duyệt để dùng cho PA5-13. Ghi seed, catalog hoặc ID cần Đăng bổ sung và lịch sử nghe cần Khoa chuẩn bị. Tách danh sách ca cần chỉnh ở PA5-14 khỏi lỗi cần xử lý ở PA5-19.
+
+Trước khi trả kết quả, kiểm rằng mỗi nhận định có nguồn hoặc actual theo SHA. Kết thúc bằng đường dẫn bản rà, các ca đã chạy, lỗi đã tái hiện và những ca còn cần lượt kiểm khác.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex đối chiếu bảy UC và ca Spec Kit với PR #79, PR #93 và bằng chứng FE100/FE120. Express, FastAPI và bản build Chromium của lượt thử đều dùng SHA `f9d5a390dad747785bb4a8109c38317564753c6c`.
+- Hai nhóm backend qua 35 test và pytest qua 10 test. Trên stack thử, 17 mã đại diện đạt trong phạm vi ghi ở từng ca. Xếp hạng 102–103 dùng metadata catalog. API intent 122 dùng luật Tier 2. Lượt chat thành công ghi model `gemini-3.5-flash-lite` từ `done.source`.
+- Không tái hiện lỗi cũ về một frame `text` và chọn sai bài theo nghệ sĩ. Bộ fixture Chromium cũ dừng ở bước chờ lời chào. Bốn ca mục tiêu qua khi loader tạm chờ nút tài khoản hiện tại.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                            | Quyết định                    | Lý do                                                                                                     |
+| ------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Ca Spec Kit 101–103, 121–123      | Giữ ca khớp, đề xuất chỉnh ca   | PA5-14 cần ghi ngưỡng 29/30 giây, chế độ intent, mốc SSE, ID thực tế và lịch sử lệnh sau `/clear`.         |
+| Seed và nguồn kết quả           | Dùng seed cô lập và alias thử  | Có thể đối chiếu ID và thứ tự trước/sau. Mỗi ca ghi phạm vi API, Chromium, Gemini, fixture hoặc fallback. |
+| Fixture chờ lời chào            | Thử lại bằng loader tạm        | Dừng ở bước xác nhận đăng nhập. Đề xuất cập nhật selector ở PA5-14. PA5-19 chưa có lỗi sản phẩm tái hiện.  |
+| Minh chứng thử nghiệm           | Lưu theo tên feature          | Mỗi tệp có SHA, mã ca, kết quả quan sát và phần cần kiểm lại trên bản demo.                                |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu lịch sử nghe, tín hiệu 29/30 giây, danh sách cold start và thứ tự phản hồi tag. [101 Listening History Analysis](../test/pa5/evidence/101-listening-history-analysis.md) · [102 Personalized Recommendations](../test/pa5/evidence/102-personalized-recommendations.md) · [103 Mood and Context Recommendations](../test/pa5/evidence/103-mood-and-context-recommendations.md).
+- [x] Đếm frame SSE, thử `/clear`, kiểm API intent theo luật và đọc lại bài đang phát, hàng chờ sau các thao tác Host. [121 Conversational Interface](../test/pa5/evidence/121-conversational-interface.md) · [122 Music Intent Understanding](../test/pa5/evidence/122-music-intent-understanding.md) · [123 Real-Time Music Assistance](../test/pa5/evidence/123-real-time-music-assistance.md).
+- [x] Đối chiếu 17 mã ca và kết quả tự động với cùng SHA, giữ số ca đại diện và số test tự động theo từng phạm vi.
+- [ ] Xác minh bản demo đã ghim SHA với catalog, lịch sử nghe được duyệt và kiểm T085/T086. Nguyễn Thanh Huy duyệt phạm vi trước khi dùng cho PA5-13.
