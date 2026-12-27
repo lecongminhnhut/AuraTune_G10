@@ -116,13 +116,13 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ![Five artists ranked by listening duration, with play counts and duration](../../../../specs/070-listening-history/073-top-artists-and-genres/ui/02-top-artists-ranking.png)
 *Step 5. The original ranking shows five artists with duration and play counts.*
 
-**Captured UI with fixture data** · Frontend revision 1aadfd5. The screenshots cover steps 4–6 with “7 ngày” selected. Step 3 requires checking the aggregation rules separately. The chart shows the seven days without numeric labels on the bars.
+**Captured UI with fixture data** · Frontend revision 1aadfd5. The screenshots illustrate step 4's cumulative duration and step 5's top-five artist ranking with “7 ngày” selected. Step 3's aggregation rules require separate verification. The seven-day chart uses unlabeled bars, so it does not show the daily totals required by step 6. Step 7 is not evidenced by a screenshot.
 
 ![Step 4. The selected seven-day period totals 1 hour 15 minutes across 21 plays.](./prototypes/UC-070-005-basic-flow-listening-summary.jpg)
 *Step 4. The selected seven-day period totals 1 hour 15 minutes across 21 plays.*
 
-![Steps 5–6. The seven daily bars run from 20 to 26 December. The adjacent list ranks the five leading artists by listening time.](./prototypes/UC-070-005-basic-flow-top-five-artists.jpg)
-*Steps 5–6. The seven daily bars run from 20 to 26 December. The adjacent list ranks the five leading artists by listening time.*
+![Step 5. The adjacent list ranks the five leading artists by listening time.](./prototypes/UC-070-005-basic-flow-top-five-artists.jpg)
+*Step 5. The list shows the five leading artists ranked by listening time. The adjacent seven-day chart has no numeric daily totals and does not evidence step 6.*
 
 ---
 
