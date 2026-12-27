@@ -85,4 +85,4 @@ These existing model/Vision IDs now have Draft specifications. They supplement t
 
 | UC ID | Goal | Source | Status | Specification |
 | --- | --- | --- | --- | --- |
-| UC-070-003 | Delete History Record | FR-070-003 (Vision); PA4-D04 | Draft; pending review | [Specification](./UC-070-003-delete-history-record.md) |
+| UC-070-003 | Delete History Record | FR-070-003 (Vision), 071-FR-014, PA4-D04 | Draft; pending review | [Specification](./UC-070-003-delete-history-record.md) |

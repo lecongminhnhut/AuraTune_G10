@@ -148,6 +148,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flow – EF-03 (Posting Fails)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Error message with the unsent text kept in the input.*
 

@@ -158,7 +158,7 @@ export async function workflowApp(test, {
     return reply([]);
   });
   await page.goto(url);
-  if (person) await page.getByText('Chào Workflow listener', { exact: true }).waitFor();
+  if (person) await page.getByRole('button', { name: 'Tài khoản: Workflow listener', exact: true }).waitFor();
   try {
     if (initial) await page.getByRole('button', { name: 'Mở trình phát toàn màn hình: ' + initial, exact: true }).filter({ visible: true }).waitFor();
     if (initial && audio) {

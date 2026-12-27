@@ -22,10 +22,12 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### 5.2.1 Purpose and Objectives
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 Functional Group 020 provides the first screen that guests and listeners see. It organizes public and personal content into a predictable sequence of sections, starts playback from any section in one interaction, and keeps each section independent so that one failure never blocks the rest of the page.
 
 ### 5.2.2 In-Scope Capabilities
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 The verified capabilities within Group 020 comprise five subfeatures:
 
 1. **Home Content Layout (Feature 021)**:
@@ -138,8 +140,8 @@ flowchart LR
     UC020_2 -.->|"Uses recommendations"| Reco
     UC020_3 -.->|"Reads recent plays"| History
     UC020_4 -.->|"Reads play counts"| History
-    UC020_5 -.->|"Opens album page"| Album
-    UC020_1 -.->|"<<include>> Delegates playback"| Player
+    UC020_5 -.->|"Opens album"| Album
+    UC020_1 -.->|"«include» Delegates playback"| Player
 
     %% Styling
     classDef actor fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b;

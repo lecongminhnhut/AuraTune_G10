@@ -163,6 +163,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Exception Flows – EF-01 and EF-02 (Unavailable Track, Queue Limit)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Notices for an unavailable track and for a full queue of 50 tracks. The current prototype does not enforce either rule for single adds.*
 

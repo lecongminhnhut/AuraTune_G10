@@ -142,10 +142,16 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 
 ### 12.2 Genre Breakdown
 Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
-![Genre Distribution](../../../../specs/070-listening-history/073-top-artists-and-genres/ui/03-top-genres-breakdown.png)
-*Figure 2: Horizontal bars showing genre preference.*
+![Prototype: genres ranked by qualifying play counts](../../../../specs/070-listening-history/073-top-artists-and-genres/ui/04-top-genres-play-counts-prototype.svg)
+*Figure 2: Mockup prototype with play-count totals by genre, matching 073-FR-002.*
 
-**Prototype coverage gap:** The reconstructed 073 UI description and screenshot show genre duration, while 073-FR-002 requires genre play counts. This UC follows the FR; update or identify a count-based prototype state before review.
+**Captured UI with fixture data** · Frontend revision 1aadfd5. Aggregation, playback, alternate viewport sizes and the effect of removing history require separate tests.
+
+![Step 3. Expanding the ranking shows ten artists with duration and play counts.](./prototypes/UC-070-006-basic-flow-top-artists.jpg)
+*Step 3. Expanding the ranking shows ten artists with duration and play counts.*
+
+![Steps 4–5. Genre counts appear above the ranked tracks. This view illustrates counts without testing playback.](./prototypes/UC-070-006-basic-flow-genre-play-counts.jpg)
+*Steps 4–5. Genre counts appear above the ranked tracks. This view illustrates counts without testing playback.*
 
 ---
 

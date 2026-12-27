@@ -169,8 +169,8 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Playback from a recommendation](prototypes/UC-020-002-basic-flow-playback.png)
 *Figure 3: Playback started from recommended content, with the mini player updated (Steps 7–8).*
 
-![Curated playlists](prototypes/UC-020-002-curated-playlists.png)
-*Figure 4: Curated playlist section shown further down Home, also using the playback entry point.*
+![The lower Home view shows popular tracks and the start of the featured artists section](prototypes/UC-020-002-curated-playlists.png)
+*Figure 4. The lower Home view shows popular tracks and the start of the featured artists section.*
 
 ### Alternative Flow – AF-01 (Open a Recommended Item)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
@@ -180,6 +180,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flow – AF-04 (Playlist Longer Than the Queue Limit)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Notice that only the first 50 tracks were added to the queue. The current prototype does not limit the queue.*
 
