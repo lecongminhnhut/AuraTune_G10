@@ -67,13 +67,13 @@ The secretary confirms all five members took part in meetings held and the team 
 | D-16: Nhựt + feature owners | UC Model Markdown present, no Model PDF. 81 distinct UC IDs referenced in model; no formal per-item sign-off. |
 | D-17: all group owners | 74 UC-named Markdown specs, 69 matching distinct model IDs (12 model IDs unmatched, 5 extra). Entire group 110 (8 expected UC IDs) missing from archive. No UC specification PDFs; 19 image references in 060 and 6 in 070 resolve to missing local paths. |
 | D-18: Nhựt + team, G120 | G120 repository integration PR #35 and submitted `DEMO_LINK.md` identify [the submitted demo link](https://www.youtube.com/watch?v=_YAkG04B1U8). Secretary confirms G120 presented; the actual video sequence and persistence are not independently replayed here. TA reports missing source modules and non-buildable package; main.jsx and authRepository.js are absent in this archive at the expected paths. |
-| D-20: Hoàng | Weekly Report Markdown/PDF, AI Usage Report Markdown/PDF, 5 AI logs, two duplicated Jira captures and original Git log present. No valid Sprint 3 screenshot verified in the package (see §5). |
+| D-20: Hoàng | Weekly Report Markdown/PDF, AI Usage Report Markdown/PDF, 5 AI logs, two duplicated Jira captures and original Git log present. No valid Sprint 3 screenshot verified in the original package; current screenshots supplied on 27 Dec correct the evidence gap (see §5 and appendix). |
 
 **Post-submission TA feedback / corrective action (not original meeting minutes):** export and verify UC PDFs, restore missing UC specs (especially 110), fix 060/070 image references, verify a complete source package builds, and correct the weekly evidence. Responsible: respective feature owners; Hoàng coordinates report/export and packaging; Huy/Đăng perform build check. The audit counts above support the reported 69/81 coverage. No new build or video acceptance is claimed in this historical report.
 
 ## 5. Jira record and source discrepancy
 
-Read-only query on 27 Dec: project SCRUM, sprint 'SCRUM Sprint 3'. All 11 currently assigned issues are Done, with recorded resolution dates 6 Nov at 21:42 (UTC+7). They do not reconstruct status at a particular meeting. The plan lists 25 WBS tasks under SCRUM-201–225, but the live board contains only the 11 use-case tasks below. In particular, current SCRUM-201/203/205 have different titles from those WBS labels; SCRUM-223/225 could not be independently retrieved. Treat these as plan references, not verified current Jira issues.
+Read-only query on 27 Dec: project SCRUM (NMSE_Group10), sprint 'SCRUM Sprint 3' (ID 6, Closed). Jira records the sprint from 1–7 Nov, distinct from the Project Plan's 26 Oct–8 Nov planning window. The 11 top-level assigned issues are Done, with recorded resolution dates 6 Nov at 21:42 (UTC+7). They do not reconstruct status at a particular meeting. The plan lists 25 WBS tasks under SCRUM-201–225, but the live board contains only the 11 use-case tasks below. In particular, current SCRUM-201/203/205 have different titles from those WBS labels; SCRUM-223/225 could not be independently retrieved. Treat these as plan references, not verified current Jira issues.
 
 | Jira work item (current) | Assignee / recorded status |
 |---|---|
@@ -89,7 +89,7 @@ Read-only query on 27 Dec: project SCRUM, sprint 'SCRUM Sprint 3'. All 11 curren
 | [SCRUM-204](https://student-team-ts7nsz9b.atlassian.net/browse/SCRUM-204) – G100 Recommendations | Nhựt / Done |
 | [SCRUM-205](https://student-team-ts7nsz9b.atlassian.net/browse/SCRUM-205) – G110 Admin | Hoàng / Done |
 
-**Screenshot limitation:** the two images submitted as planning/review are byte-identical (SHA-256 39dbe71c8419ad971ea8b06ad9d0bf77a128f2cd5912dc1c97751fec9966cb9c). Visible rows include October Vision tasks SCRUM-185–187; Hoàng recalls Jira sprint rearrangement, but neither image verifies Sprint 3 assignments or sprint-end status. One unchanged copy is retained separately as an unverified submitted capture, not displayed as Sprint 3 proof. The CSV is a current Jira record; a genuine Sprint 3 board screenshot is still needed.
+**Screenshot reconciliation:** the two images submitted as planning/review are byte-identical (SHA-256 39dbe71c8419ad971ea8b06ad9d0bf77a128f2cd5912dc1c97751fec9966cb9c). Visible rows include October Vision tasks SCRUM-185–187; Hoàng recalls Jira sprint rearrangement, but neither image verifies Sprint 3 assignments or sprint-end status. One unchanged copy is retained separately as unverified. On 27 December 2026, Hoàng supplied two new Jira search screenshots filtered by NMSE_Group10 and SCRUM Sprint 3 (11 of 11 results). Together they display all 11 top-level issue IDs and Done statuses, consistent with the read-only CSV query. The appendix records these genuine retrospective captures; they are not original sprint planning or review screenshots.
 
 ## 6. Git activity, handover and confirmation
 
@@ -102,9 +102,22 @@ Read-only query on 27 Dec: project SCRUM, sprint 'SCRUM Sprint 3'. All 11 curren
 Counts are from the supplied log filtered by timestamp (not independent reachability or individual productivity measurements); the original export contains activity outside the sprint. `evidence/sprint-3/git-log-sprint-3.csv` preserves the 263 scoped rows, including original author/subject encoding. PR #44 on 7 Nov is a verified integration, not proof that the ZIP equals that commit.
 
 - Confirm actual meeting dates, times, omitted Sundays, individual speakers, blockers and item-level acceptance if notes become available; do not manufacture extra meetings from the secretary's approximate recollection.
-- Obtain a genuine current Sprint 3 Jira capture (or historical capture if available), documenting the capture date and board discrepancies.
+- Current Jira evidence is now supplied and verified (appendix J1–J2). Exact historical sprint-meeting screenshots remain unavailable; retain the distinction between current issue status and original acceptance.
 - Carry PA3 feedback into PA4/PA5: validate model/spec ID coverage, linked prototypes, PDFs and exact source package from an integrated commit.
 
-**Source register:** original PA3 package (`reports/weekly-reports/weekly-report.md/.pdf`, `Changes.md`, `docs/proposal/`, `docs/requirements/`, `DEMO_LINK.md`, `evidence/git-log.txt`, `reports/ai-log/` and submitted Jira captures); [Project Plan](https://github.com/lecongminhnhut/AuraTune_G10/blob/d4f20bc4eb3d7dfba2a6330697892c295bc5f14b/docs/proposal/project_plan.md) §§2.4.3, 4.2.8; verified GitHub PRs; Jira query dated 27 Dec; retrospective confirmation by Thái Hoàng and reported TA feedback. Original archive and Jira were not changed.
+**Source register:** original PA3 package (`reports/weekly-reports/weekly-report.md/.pdf`, `Changes.md`, `docs/proposal/`, `docs/requirements/`, `DEMO_LINK.md`, `evidence/git-log.txt`, `reports/ai-log/` and submitted Jira captures); [Project Plan](https://github.com/lecongminhnhut/AuraTune_G10/blob/d4f20bc4eb3d7dfba2a6330697892c295bc5f14b/docs/proposal/project_plan.md) §§2.4.3, 4.2.8; verified GitHub PRs; Jira query dated 27 Dec and two Jira search screenshots captured by Thái Hoàng on 27 Dec; retrospective confirmation by Thái Hoàng and reported TA feedback. Original archive and Jira were not changed.
 
-Evidence files: `evidence/sprint-3/jira-sprint3-2026-12-27.csv`, `evidence/sprint-3/git-log-sprint-3.csv`, `evidence/sprint-3/submitted-jira-capture-unverified-sprint3.png`. Review remains pending.
+Evidence files: `evidence/sprint-3/jira-sprint3-2026-12-27.csv`, `evidence/sprint-3/git-log-sprint-3.csv`, `evidence/sprint-3/submitted-jira-capture-unverified-sprint3.png`, and the two current screenshots linked below. Review remains pending.
+
+
+## Appendix – Sprint 3 Jira screenshots (retrospective evidence)
+
+Captured 27 December 2026 (UTC+7), in the Jira All work search filtered to NMSE_Group10, SCRUM Sprint 3. The captures show 11 of 11 results; the first shows SCRUM-205 and the second shows SCRUM-193. Together the screenshots cover the complete 11-item result set recorded in §5. The sprint is Closed, and no issue was moved or modified for these screenshots.
+
+### J1 · 11:05 – Top of the result list
+
+![Current Jira search, Sprint 3: SCRUM-205 through SCRUM-196; 11 of 11 results; visible statuses Done.](evidence/sprint-3/jira-sprint-3-2026-12-27-top.png)
+
+### J2 · 11:06 – Bottom of the result list
+
+![Current Jira search, Sprint 3: SCRUM-204 through SCRUM-193; 11 of 11 results; visible statuses Done.](evidence/sprint-3/jira-sprint-3-2026-12-27-bottom.png)
