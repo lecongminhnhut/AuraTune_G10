@@ -1,0 +1,334 @@
+AuraTune | Sprint 4 Git log | 9–22 November 2026 (UTC+7)
+Repository: lecongminhnhut/AuraTune_G10
+Main at sprint close: ff7e6601abbea862a44e001e882e5ac645928896
+
+Non-merge commit (45)
+
+commit 7155f5b51c73185a969bbfa66f0387ca12e90d44
+Author: fanmuvamessi
+Committed: 2026-11-09T08:52:40+07:00
+    060 tasks
+
+commit eccd28470b2d781ea2300bf43fe7108298e71db5
+Author: fanmuvamessi
+Committed: 2026-11-09T09:13:47+07:00
+    070 task
+
+commit 91aca55c69e1031206bee9227b22d17263a9d3a9
+Author: 24120171
+Committed: 2026-11-09T11:26:17+07:00
+    feat(080-album-interaction): update plan, add tasks for feature 080, anhd update AI_log_3.md
+
+commit d6b032c0aac76bcf2ea1bee539cf7dd49616587f
+Author: Nick16606
+Committed: 2026-11-09T14:12:27+07:00
+    docs(group-090): add plans and tasks for artist profile studio
+
+commit ea93c4d49c72dba5499518430327edf01c395066
+Author: Nick16606
+Committed: 2026-11-09T18:10:11+07:00
+    docs(group-110): add plans and tasks for admin functions
+
+commit 1d7d3f9da3bc3cc41ab920d112d052ec6c0a6c9f
+Author: Nick16606
+Committed: 2026-11-10T09:59:27+07:00
+    feat(media): integrate Cloudinary audio and image upload APIs
+
+commit 91950da7edb69422d878c7938937e3583cc20213
+Author: huyokazu
+Committed: 2026-11-10T21:39:49+07:00
+    feat(040-music-player): add song stream API with HTTP Range support
+
+commit 0e162d2419c372eb676a36452cc17f84f585bf6b
+Author: huyokazu
+Committed: 2026-11-10T21:39:49+07:00
+    feat(040-music-player): play real audio through shared player engine
+
+commit ff7403dfedb035598e199836a38edf00b707a567
+Author: huyokazu
+Committed: 2026-11-10T21:39:49+07:00
+    docs(040-music-player): add plan, research, data model, contract and tasks
+
+commit ce429d02d805287276e093be70bc06ba901017b2
+Author: 24120171
+Committed: 2026-11-11T11:28:17+07:00
+    docs: confirm GET /albums/:id API contract for T001
+
+commit a9c1602cd9979f8791801180d615a87e798134db
+Author: 24120171
+Committed: 2026-11-11T11:51:01+07:00
+    docs: fix error code to comply with the API contract
+
+commit 43b83ab4000ba8d6c2e7ead6a2437f1a8b663e34
+Author: 24120171
+Committed: 2026-11-11T11:59:56+07:00
+    docs: resolve T002, T003
+
+commit a06504b4edaed8aa38777bc6ac024518144c428d
+Author: Nhut
+Committed: 2026-11-11T12:00:32+07:00
+    feat(121-conversational-interface): implement streaming SSE interface, CLI terminal and test suites
+
+commit fc29d0632b1347ea56195c01cd1d0c1049fec4a5
+Author: Nhut
+Committed: 2026-11-11T12:57:53+07:00
+    feat(agent): implement music intent understanding service and fallback engine
+
+commit 079cd21d134d21e2da3fed39b801e98ddf0c43ff
+Author: Nhut
+Committed: 2026-11-11T13:41:42+07:00
+    feat(agent): implement real-time music assistance tool dispatching engine
+
+commit 696f99fd8d38a02d3deb951f06fe5adeda4634c0
+Author: Nhut
+Committed: 2026-11-11T14:29:26+07:00
+    feat(ai-service): integrate full AI brain agent with FastAPI, Gemini 2.5 Flash and Function Calling
+
+commit 419275094ca82c86db2efbab9e02066d38d56990
+Author: Nhut
+Committed: 2026-11-11T14:49:12+07:00
+    fix(chat): configure vite api proxy and add graceful fallback for unauthenticated session
+
+commit 815e3c41b599e32ad93df165d774bbfe710ceb11
+Author: 24120171
+Committed: 2026-11-11T15:51:05+07:00
+    docs: resolve T002, T003
+
+commit e3146e806c42b42f4874417616fcf1bcd64c1cde
+Author: 24120171
+Committed: 2026-11-11T15:57:36+07:00
+    docs: resolve blockers and finalize Phase 1 for feature 082
+
+commit 76781658b77b2c54cdc44a71226b035d33d6ccdb
+Author: 24120171
+Committed: 2026-11-11T17:09:16+07:00
+    docs: resolve blockers and finalize Phase 1 for feature 083
+
+commit 1a65f3962db418a5ffd42651c78f632f46b28ed1
+Author: Nick16606
+Committed: 2026-11-11T20:31:21+07:00
+    docs: restore Group 090 plans and tasks
+
+commit 345bf18bc91eb6c8661f67e967b4f3b48bd907ff
+Author: Nhut
+Committed: 2026-11-11T21:37:22+07:00
+    feat(recommendations): implement listening history analysis
+
+commit 91c3fb73e7fbe3ea99831ef18f3d1ce92ac89459
+Author: Nhut
+Committed: 2026-11-11T22:24:55+07:00
+    feat(recommendations): implement personalized recommendations and cold-start fallback
+
+commit bc284b6ff5630cde7f89d8a955a6eba3188e8827
+Author: Nhut
+Committed: 2026-11-11T23:16:59+07:00
+    feat(recommendations): implement mood and context recommendations with graceful degradation
+
+commit 1b39377d18bc84564ef9f30f1c0457a8391a1f3f
+Author: fanmuvamessi
+Committed: 2026-11-13T05:37:12+07:00
+    fix/dang nhap, dang ky
+
+commit bfd9ff868a0615ba4dd478e9e08cdc9e6caaf1b4
+Author: fanmuvamessi
+Committed: 2026-11-13T06:23:22+07:00
+    060 implement
+
+commit 0aa234494196c67fff9ac4b94884b332fe4eeb66
+Author: 24120171
+Committed: 2026-11-13T11:15:21+07:00
+    feat(080): Implement for feature 080
+
+commit 9309ef8e2a84329e9de417b0f4160e262f756619
+Author: Nick16606
+Committed: 2026-11-13T18:07:32+07:00
+    feat: implement Group 090 and Cloud Media Storage
+
+commit 6d9b786e3522295e4f4bcd0b2d869a21c96480f0
+Author: Nick16606
+Committed: 2026-11-19T12:49:20+07:00
+    feat(media): add bulk Cloudinary upload and Supabase music catalog seed
+
+commit 574b643166a2a235867b17ffed8cd0f8c1d7ef6e
+Author: 24120171
+Committed: 2026-11-19T14:49:13+07:00
+    feat(030-search): prepare documentation in advance for the implementation phase
+
+commit 0cd9a4aa3c6e0a0e2e0562a6368b4c3883db6c59
+Author: 24120171
+Committed: 2026-11-20T10:14:54+07:00
+    feat(030-search): finalize documentation for feature  032
+
+commit d110d9e86fc44574e2a6fcb5264ed8d54ef837e0
+Author: Nhut
+Committed: 2026-11-20T14:19:41+07:00
+    chore(git): ignore local PA4 readiness checklist files
+
+commit c87f46a9b57ad5218aee0e86c0b409d79cf0ebb8
+Author: Nhut
+Committed: 2026-11-20T14:19:46+07:00
+    docs(use-cases): revise auth, playlist and history documentation
+
+commit 3013a3d4bda2acd18d43d4beab330dc03f5ff418
+Author: Nhut
+Committed: 2026-11-20T14:19:51+07:00
+    docs(use-cases): refine home, player and queue documentation
+
+commit f312440e8ae9b2fb05f8ba7136d470d72a77c73b
+Author: Nhut
+Committed: 2026-11-20T14:19:55+07:00
+    docs(use-cases): align search and album requirements for PA4
+
+commit f693b13ce74eb1d0fd6a22984e3cab0839fb0b6b
+Author: Nhut
+Committed: 2026-11-20T14:19:59+07:00
+    docs(use-cases): refine artist documentation and add admin drafts
+
+commit 16e06e945bda592c489ef84c36832d3b8168aad1
+Author: Nhut
+Committed: 2026-11-20T14:20:05+07:00
+    docs(use-cases): refine recommendation and agent documentation
+
+commit 99459d1f43dc39010b380c490d333d0eb8167d4d
+Author: Nhut
+Committed: 2026-11-20T14:20:10+07:00
+    docs(requirements): reconcile the system use-case model for PA4
+
+commit faeef28504a2c9283e6fffb8f52043ad2361c017
+Author: Nhut
+Committed: 2026-11-20T14:20:17+07:00
+    docs(pa4): add the revised use-case change log
+
+commit 288267ad0febeb7895b918e3739fc2427a9dd0a2
+Author: Nhut
+Committed: 2026-11-20T14:20:21+07:00
+    docs(ai-log): record the PA4 documentation revision workflow
+
+commit 74350132487941516d335e98b41c954732032e1d
+Author: 24120171
+Committed: 2026-11-20T15:17:17+07:00
+    feat(030-search): complete the implementation of feature 030 search
+
+commit 909adabe4feba73f530f7cd97577f0f26b1ba0b2
+Author: 24120171
+Committed: 2026-11-21T13:01:12+07:00
+    docs:complete Part B(Software Architecture: System Context Diagram) of PA4
+
+commit 28081049be27e8fb8eca8ffcbb8b85258b84da9d
+Author: 24120171
+Committed: 2026-11-21T13:45:22+07:00
+    docs: update reviewers for system-architecture.md
+
+commit 63fe98a4f044c072021d711204649c559678f809
+Author: 24120171
+Committed: 2026-11-21T13:45:55+07:00
+    docs: update AI_log_3
+
+commit b5038de9d061d9b5a957e9aa23c0c7a09fa3de8c
+Author: fanmuvamessi
+Committed: 2026-11-22T08:45:50+07:00
+    pa4 c
+
+
+Mainline PR merge (20)
+
+commit 7ec6804b9d08257a32337c3957aee8b586bb1ec0
+Author: fanmuvamessi
+Committed: 2026-11-09T00:30:30+07:00
+    Merge pull request #52 from lecongminhnhut/responsive-mobile-tablet
+
+commit e1148cb532c2dd9ddbad7c7e6f293d9146e1d217
+Author: fanmuvamessi
+Committed: 2026-11-09T00:32:21+07:00
+    Merge pull request #49 from lecongminhnhut/feature/100-ai-recommendations-tasks
+
+commit d6ab83972e110120d7d79a3816abb0e0e0775197
+Author: fanmuvamessi
+Committed: 2026-11-09T00:32:57+07:00
+    Merge pull request #50 from lecongminhnhut/feat/120-ai-conversational-agent-tasks
+
+commit 1af138632f919580f32968bce8c2e06d57d0b21b
+Author: fanmuvamessi
+Committed: 2026-11-09T00:33:42+07:00
+    Merge pull request #51 from lecongminhnhut/feature/030-search-tasks
+
+commit 2c385d8264b815ed9630df055b1d46dbe5a4d473
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-09T02:21:34Z
+    Merge pull request #53 from lecongminhnhut/feature/060-playlist-management-tasks
+
+commit c2f19c8a3d840465a679d4384bef868dfd153e7f
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-09T02:22:46Z
+    Merge pull request #54 from lecongminhnhut/feature/070-listening-history-task
+
+commit 889ae49513b2954e1784f80f3ae1946389218ae1
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-09T04:44:31Z
+    Merge pull request #55 from lecongminhnhut/feature/080-album-interaction-tasks
+
+commit ae29add7f1ed60a63419d1286e20b732cc061deb
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-10T01:03:03Z
+    Merge pull request #56 from lecongminhnhut/110-admin-functions-plan-tasks
+
+commit b68f155a9ff253e23961a07039fd0eae8d5cfd0f
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-11T04:01:38Z
+    Merge pull request #57 from lecongminhnhut/feature/040-music-player-implement
+
+commit e6eea7a230a08f8879e1369e2baf49f499b30fdc
+Author: Nick16606
+Committed: 2026-11-11T14:54:50+07:00
+    Merge pull request #58 from lecongminhnhut/feat/123-real-time-music-assistance
+
+commit 1252270dd43897e89efb7378e6d9662e8a785e01
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-11T13:42:44Z
+    Merge pull request #59 from lecongminhnhut/090-artist-profile-studio-plan-tasks
+
+commit 9dd4b600797cd2de5fbce3e4f0e655a82b9b0508
+Author: fanmuvamessi
+Committed: 2026-11-13T04:11:35+07:00
+    Merge pull request #60 from lecongminhnhut/103-mood-and-context-recommendations
+
+commit 52af81ff4122814fe3ad1ae9a6bc49fa6f76c151
+Author: Nick16606
+Committed: 2026-11-13T18:09:53+07:00
+    Merge pull request #63 from lecongminhnhut/feature/080-album-interaction-implement
+
+commit 91483cec0215b1fe679c9ebcc0260ee05657470f
+Author: Nick16606
+Committed: 2026-11-19T12:56:34+07:00
+    Merge pull request #62 from lecongminhnhut/feature/060-playlist-management-implement
+
+commit 79bf13844d48d2832a3dff494dff9d5f091149ad
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-20T07:57:29+07:00
+    Merge pull request #64 from lecongminhnhut/feature/cloudinary-upload
+
+commit 35d802734e95eae6f671d05414d85f91ab7374c7
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-20T08:21:28+07:00
+    Merge pull request #65 from lecongminhnhut/feature/cloud-media-storage
+
+commit ddf6bb046fd372be3608999f82034c4b3b3c2b1e
+Author: 24120171
+Committed: 2026-11-20T14:24:09+07:00
+    Merge pull request #66 from lecongminhnhut/pa4_A
+
+commit 29b6530a35615a5f32b457f26cec157a0f982c89
+Author: Nick16606
+Committed: 2026-11-20T15:54:14+07:00
+    Merge pull request #67 from lecongminhnhut/feature/030-search-implement
+
+commit 8b2df329c3865cd75e5229dd269248d2a1a1faa1
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-21T16:26:43+07:00
+    Merge pull request #69 from lecongminhnhut/pa4_B
+
+commit ff7e6601abbea862a44e001e882e5ac645928896
+Author: Lê Công Minh Nhựt
+Committed: 2026-11-22T11:30:16+07:00
+    Merge pull request #70 from lecongminhnhut/pa4_C
+
