@@ -516,7 +516,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 1366, height: 768 
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Thu nhỏ trình phát')
     // The fullscreen dialog keeps focus on its own controls at every breakpoint.
     await page.keyboard.press('Shift+Tab')
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Âm lượng')
+    const lastTab = fullPlayer(page).getByRole('tab', { name: 'Danh sách chờ' })
+    assert.ok(await lastTab.evaluate(el => el === document.activeElement))
     assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#full-screen-player'))), true)
     await page.keyboard.press('Tab')
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Thu nhỏ trình phát')
@@ -545,7 +546,7 @@ test('queue stays open across page interactions and song detail toggles', async 
   await goto('/album/55')
   const queue = page.getByRole('dialog', { name: 'Danh sách chờ' })
   const toggle = page.getByRole('button', { name: 'Danh sách chờ', exact: true })
-  const detailToggle = page.getByRole('button', { name: 'Xem danh sách chờ' })
+  const detailTab = fullPlayer(page).getByRole('tab', { name: 'Danh sách chờ' })
   const url = page.url()
   await toggle.click()
   await page.getByRole('button', { name: 'Phát album', exact: true }).click()
@@ -555,18 +556,26 @@ test('queue stays open across page interactions and song detail toggles', async 
   await minimize(page).waitFor()
   assert.ok(await queue.isVisible())
   assert.equal(await fullPlayer(page).getByRole('dialog', { name: 'Danh sách chờ' }).count(), 1)
-  await detailToggle.click()
-  assert.equal(await queue.isVisible(), false)
-  await detailToggle.click()
-  assert.ok(await queue.isVisible())
-  await queue.getByRole('button', { name: 'Lưu thành playlist' }).click()
+  await queue.getByRole('button', { name: 'Đóng danh sách chờ' }).click()
+  await queue.waitFor({ state: 'hidden' })
+  await detailTab.click()
+  const embedded = fullPlayer(page).getByRole('tabpanel', { name: 'Danh sách chờ' })
+  await embedded.getByText('50/50 bài', { exact: true }).waitFor()
+  assert.equal(await detailTab.getAttribute('aria-selected'), 'true')
+  assert.equal(page.url(), url)
+  await embedded.getByRole('button', { name: 'Lưu thành playlist' }).click()
   const save = fullPlayer(page).getByRole('dialog', { name: 'Lưu danh sách chờ thành playlist' })
   await save.waitFor()
   await page.keyboard.press('Escape')
   await save.waitFor({ state: 'hidden' })
-  await queue.waitFor()
+  await embedded.waitFor()
   assert.ok(await minimize(page).isVisible())
   assert.equal(page.url(), url)
+  await minimize(page).click()
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  await toggle.click()
+  await page.getByRole('button', { name: 'Mở rộng trình phát' }).click()
+  await fullPlayer(page).getByRole('dialog', { name: 'Danh sách chờ' }).waitFor()
   await minimize(page).click()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Hiện thêm bài hát' }).click()
@@ -623,7 +632,9 @@ test('fullscreen owns the viewport and keeps one playback surface while resizing
         coversViewport: rect.left === 0 && rect.top === 0 && rect.width === innerWidth && rect.height === innerHeight,
         opaque: getComputedStyle(dialog).backgroundColor === 'rgb(14, 10, 27)',
         hitsPlayer: edgePoints.every(([x, y]) => dialog.contains(document.elementFromPoint(x, y))),
-        separated: lyrics.bottom <= controls.top,
+        separated: lyrics.width > 0 && lyrics.height > 0 && controls.width > 0 && controls.height > 0 &&
+          (lyrics.bottom <= controls.top || controls.bottom <= lyrics.top ||
+           lyrics.right <= controls.left || controls.right <= lyrics.left),
         controlsFit: controls.bottom <= innerHeight && controls.right <= innerWidth,
       }
     })
