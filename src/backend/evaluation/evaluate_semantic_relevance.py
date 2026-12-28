@@ -1,7 +1,9 @@
 """SC-001 Semantic Search Relevance Evaluation Runner (PII-free)."""
 
 import argparse
+import hashlib
 import json
+import re
 import sys
 import tempfile
 import time
@@ -33,60 +35,154 @@ DEFAULT_SAMPLE_CATALOG = [
     {"song_id": "t10", "title": "Slow Afternoon", "artist": "AuraTune Studio", "album": "Deep Focus", "genre": "chill", "duration": 252, "total_plays": 21000, "lyrics": None},
 ]
 
+MIN_SC001_QUERIES = 100
+_DISALLOWED_SNAPSHOT_SOURCES = {"", "sample", "sample_default", "unknown"}
+
 
 def load_queries(path: str | None) -> list[str]:
     if not path:
         return SAMPLE_QUERIES
-    lines = [line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
-    return lines[:100]
+    return [line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-MIN_SC001_QUERIES = 100
+def _normalize_query_key(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", " ", value.strip()).casefold()
+
+
+def _catalog_sha256(catalog: list[dict]) -> str:
+    canonical = sorted(
+        (
+            {
+                "song_id": str(row.get("song_id") or ""),
+                "title": row.get("title") or "",
+                "artist": row.get("artist") or "",
+                "album": row.get("album") or "",
+                "genre": row.get("genre") or "",
+                "duration": row.get("duration"),
+                "lyrics": row.get("lyrics") or "",
+            }
+            for row in catalog
+        ),
+        key=lambda item: item["song_id"],
+    )
+    payload = json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _is_approved_snapshot(snapshot: object) -> tuple[bool, str]:
+    if not isinstance(snapshot, dict):
+        return False, "missing catalog snapshot metadata"
+    source = str(snapshot.get("source") or "").strip().lower()
+    snapshot_id = str(snapshot.get("snapshot_id") or "").strip()
+    sha256 = str(snapshot.get("sha256") or "").strip()
+    if source in _DISALLOWED_SNAPSHOT_SOURCES:
+        return False, f"disallowed catalog source '{source or 'missing'}'"
+    if snapshot.get("approved") is not True:
+        return False, "snapshot is not marked approved (pass --snapshot-id with an approved catalog)"
+    if not snapshot_id:
+        return False, "missing snapshot_id"
+    if not sha256:
+        return False, "missing catalog sha256"
+    return True, f"source={source}, snapshot_id={snapshot_id}, sha256={sha256[:12]}"
+
+
+def _extract_report_parts(raw: object) -> tuple[dict | None, list | None]:
+    if isinstance(raw, dict):
+        return raw.get("snapshot"), raw.get("records")
+    if isinstance(raw, list):
+        return None, raw
+    return None, None
 
 
 def summarize_scored(path: str) -> None:
-    records = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    snapshot, records = _extract_report_parts(raw)
     if not isinstance(records, list):
-        print("Invalid report format: expected a JSON array of query records.")
+        print("Invalid report format: expected {'snapshot': {...}, 'records': [...]} or a JSON array.")
         raise SystemExit(1)
 
     total = len(records)
     valid_scored = [
         r for r in records
-        if isinstance(r.get("human_score_1_to_5"), (int, float))
+        if isinstance(r, dict)
+        and isinstance(r.get("human_score_1_to_5"), (int, float))
         and not isinstance(r.get("human_score_1_to_5"), bool)
         and 1 <= r["human_score_1_to_5"] <= 5
     ]
-    semantic_scored = [r for r in valid_scored if r.get("search_mode") == "semantic"]
-    non_semantic_scored = len(valid_scored) - len(semantic_scored)
     unscored = total - len(valid_scored)
+
+    seen_keys: set[str] = set()
+    unique_semantic: list[dict] = []
+    non_semantic_scored = 0
+    duplicate_scored = 0
+    blank_query_scored = 0
+
+    for record in valid_scored:
+        if record.get("search_mode") != "semantic":
+            non_semantic_scored += 1
+            continue
+        key = _normalize_query_key(record.get("query"))
+        if not key:
+            blank_query_scored += 1
+            continue
+        if key in seen_keys:
+            duplicate_scored += 1
+            continue
+        seen_keys.add(key)
+        unique_semantic.append(record)
+
+    empty_results = 0
+    relevant = 0
+    for record in unique_semantic:
+        top_results = record.get("top_results")
+        if not isinstance(top_results, list) or len(top_results) == 0:
+            empty_results += 1
+            continue
+        if record["human_score_1_to_5"] >= 4:
+            relevant += 1
 
     print(
         f"Records: {total} | Scored (1-5): {len(valid_scored)} "
-        f"(semantic={len(semantic_scored)}, non_semantic_or_unknown={non_semantic_scored}) | "
-        f"Unscored: {unscored}"
+        f"(unique_semantic={len(unique_semantic)}, duplicates_skipped={duplicate_scored}, "
+        f"blank_query={blank_query_scored}, non_semantic_or_unknown={non_semantic_scored}, "
+        f"empty_top_results={empty_results}) | Unscored: {unscored}"
     )
 
-    if len(semantic_scored) < MIN_SC001_QUERIES:
+    snapshot_ok, snapshot_info = _is_approved_snapshot(snapshot)
+    if not snapshot_ok:
         print(
-            f"SC-001 Status: INCOMPLETE — requires at least {MIN_SC001_QUERIES} scored "
-            f"semantic mood/context queries (found {len(semantic_scored)}). Threshold 80.0% not evaluated."
+            f"SC-001 Status: INCOMPLETE — cannot evaluate SC-001 without an approved catalog snapshot "
+            f"({snapshot_info})."
         )
         raise SystemExit(1)
 
-    relevant = sum(1 for r in semantic_scored if r["human_score_1_to_5"] >= 4)
-    rate = relevant / len(semantic_scored) * 100.0
+    print(f"Snapshot: {snapshot_info}")
+
+    if len(unique_semantic) < MIN_SC001_QUERIES:
+        print(
+            f"SC-001 Status: INCOMPLETE — requires at least {MIN_SC001_QUERIES} unique scored "
+            f"semantic mood/context queries (found {len(unique_semantic)}). Threshold 80.0% not evaluated."
+        )
+        raise SystemExit(1)
+
+    rate = relevant / len(unique_semantic) * 100.0
     status = "PASS" if rate >= 80.0 else "FAIL"
-    print(f"SC-001 Relevant (>=4, semantic only): {relevant}/{len(semantic_scored)} ({rate:.1f}%) — Target >= 80.0% [{status}]")
+    print(
+        f"SC-001 Relevant (>=4, unique semantic only): {relevant}/{len(unique_semantic)} "
+        f"({rate:.1f}%) — Target >= 80.0% [{status}]"
+    )
     if status != "PASS":
         raise SystemExit(1)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run SC-001 semantic search relevance evaluation.")
-    parser.add_argument("--queries", help="Path to newline-delimited query file (up to 100 queries).")
+    parser.add_argument("--queries", help="Path to newline-delimited query file (no 100-query cap before filtering).")
     parser.add_argument("--output", default="sc001-eval-output.json", help="Output JSON path for human scoring.")
-    parser.add_argument("--score-report", help="Compute SC-001 pass rate from an annotated JSON file.")
+    parser.add_argument("--snapshot-id", help="Approved catalog snapshot identifier for official SC-001 runs.")
+    parser.add_argument("--score-report", help="Compute SC-001 pass rate from an annotated JSON report.")
     parser.add_argument("--chroma-dir", help="Optional dedicated ChromaDB directory for evaluation.")
     args = parser.parse_args()
 
@@ -98,7 +194,17 @@ def main() -> None:
     from semantic_engine import SemanticEngine  # noqa: E402
 
     queries = load_queries(args.queries)
-    catalog = semantic_catalog() or DEFAULT_SAMPLE_CATALOG
+    live_catalog = semantic_catalog()
+    using_sample_catalog = not live_catalog
+    catalog = live_catalog if live_catalog else DEFAULT_SAMPLE_CATALOG
+    snapshot_id = (args.snapshot_id or "").strip() or None
+    snapshot = {
+        "source": "sample_default" if using_sample_catalog else "supabase",
+        "snapshot_id": snapshot_id,
+        "sha256": _catalog_sha256(catalog),
+        "song_count": len(catalog),
+        "approved": bool(not using_sample_catalog and snapshot_id),
+    }
     by_id = {str(row["song_id"]): row for row in catalog}
 
     def run_eval(chroma_dir: str) -> None:
@@ -131,9 +237,19 @@ def main() -> None:
                 "human_score_1_to_5": None,
             })
 
-        Path(args.output).write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+        report = {"snapshot": snapshot, "records": records}
+        Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         avg_ms = sum(latencies) / len(latencies) if latencies else 0.0
-        print(f"Evaluated {len(records)} queries (vector={engine.vector_enabled}, avg_latency={avg_ms:.2f} ms) -> {args.output}")
+        sem_count = sum(1 for r in records if r["search_mode"] == "semantic")
+        print(
+            f"Evaluated {len(records)} queries (semantic={sem_count}, vector={engine.vector_enabled}, "
+            f"catalog={snapshot['source']}, approved={snapshot['approved']}, avg_latency={avg_ms:.2f} ms) -> {args.output}"
+        )
+        if not snapshot["approved"]:
+            print(
+                "Note: dry-run output only (sample catalog or missing --snapshot-id); "
+                "cannot be used to conclude SC-001."
+            )
 
     if args.chroma_dir:
         run_eval(args.chroma_dir)

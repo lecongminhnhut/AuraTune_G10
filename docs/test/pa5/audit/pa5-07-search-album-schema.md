@@ -110,11 +110,11 @@ Kept **strictly separate** from the 70 UC test cases (`PA5-16` / `PA5-30`):
 | Parameter | Baseline Decision |
 | --- | --- |
 | **Runner Script** | `src/backend/evaluation/evaluate_semantic_relevance.py` (added in PR `#99`). Currently defaults to 10 sample queries and a 6-song fallback catalog. |
-| **Catalog Snapshot** | Pin the disposable Supabase catalog prepared in `PA5-11` (≥ 51 playable songs across Vietnamese/English moods, genres, sparse metadata, and hidden/restricted controls). Record snapshot ID & SHA before running. |
-| **Query Set** | Expand to **≥ 100 PII-free queries** covering: Vietnamese mood/context (diacritics + no diacritics), English mood/context, instrumental/duration intent, low-lexical-overlap paraphrases, and negative/out-of-domain probes. Store newline-delimited under version control (no user emails/names). |
+| **Catalog Snapshot** | Pin the disposable Supabase catalog prepared in `PA5-11` (≥ 51 playable songs across Vietnamese/English moods, genres, sparse metadata, and hidden/restricted controls). Pass `--snapshot-id <id>` when running `evaluate_semantic_relevance.py`; the script writes a top-level `{ "snapshot": { source, snapshot_id, sha256, song_count, approved }, "records": [...] }` envelope. Runs falling back to `DEFAULT_SAMPLE_CATALOG` (6 songs) or missing `--snapshot-id` are tagged `approved: false` and **rejected** by `--score-report` (`INCOMPLETE`). |
+| **Query Set** | Expand to **≥ 100 unique PII-free queries** covering: Vietnamese mood/context (diacritics + no diacritics), English mood/context, instrumental/duration intent, low-lexical-overlap paraphrases, and negative/out-of-domain probes. Store newline-delimited under version control (no user emails/names). `load_queries()` no longer caps input at 100 lines before filtering, so runs with fallback queries still retain ≥ 100 eligible semantic queries after filtering. |
 | **Vector Index & Actual Mode** | Run with real MiniLM (`paraphrase-multilingual-MiniLM-L12-v2`) + ChromaDB. Record **per-query `search_mode`** (sourced from `engine.last_search_mode` in `semantic_engine.py`, lines 591–607) alongside `vector_enabled`, because `vector_enabled` can remain `true` even after an individual query falls back to `keyword_fallback`. |
-| **Scoring Scale** | Human rating `1–5` per query based on top-5 results (`4` = clearly relevant, `5` = strong match satisfying stated intent; multiple valid interpretations allowed). |
-| **Pass Threshold & Guard** | **≥ 80.0%** of scored queries with rating **≥ 4**, evaluated **only when at least 100 mood/context queries with `search_mode == "semantic"` have valid scores in `1–5`**. `evaluate_semantic_relevance.py --score-report` was updated (2026-12-28) to enforce this guard and exit non-zero (`INCOMPLETE`) if fewer than 100 semantic queries are scored (preventing `1/1 = 100.0%` false passes). |
+| **Scoring Scale** | Human rating `1–5` per query based on top-5 results (`4` = clearly relevant, `5` = strong match satisfying stated intent; multiple valid interpretations allowed). Queries with empty `top_results` (`[]`) are **always counted as not relevant** regardless of `human_score_1_to_5`. |
+| **Pass Threshold & Guard** | **≥ 80.0%** of unique scored semantic queries with `top_results` non-empty and rating **≥ 4**, evaluated **only when**: (1) the report contains an approved non-sample catalog snapshot (`source != "sample_default"`, `snapshot_id`, `sha256`, `approved: true`), and (2) **≥ 100 unique mood/context queries** (normalized whitespace/case) with `search_mode == "semantic"` have valid scores in `1–5`. `evaluate_semantic_relevance.py --score-report` enforces all of these guards and exits non-zero (`INCOMPLETE`) otherwise. |
 | **Proposed Evaluators** | Primary: **Nguyễn Khánh Đăng** · Cross-check sample (≥ 20 queries): **Lê Công Minh Nhựt** (to confirm before `PA5-16`). |
 
 ---
@@ -144,12 +144,17 @@ flowchart LR
     M004 --> M005["005_artist_follows.sql"]
     M004 --> M006["006_artist_studio_reads.sql"]
     M005 --> M006
+    M008["008_playlist_schema_alignment.sql"] --> M014["014_artist_profile_content.sql"]
+    M004 --> M014
+    M006 --> M014
     M004 --> M019["019_playable_catalog.sql"]
     M006 --> M019
+    M014 --> M020["020_public_song_credits.sql"]
+    M019 --> M020
     M021ID["021_listening_history_event_idempotency.sql"] --> M022["022_public_play_count_events.sql"]
     M022 --> M029["029_song_total_plays.sql"]
     M019 --> M023["023_artist_names_and_album_track_order.sql"]
-    M020["020_public_song_credits.sql"] --> M023
+    M020 --> M023
     M021FT["021_song_featured_artist.sql"] --> M023
     M023 --> API["albumRepository / searchRepository / semantic_catalog"]
     M029 --> API
@@ -158,17 +163,18 @@ flowchart LR
 
 | Migration File | Schema Object(s) | Dependency / Note |
 | --- | --- | --- |
-| `004_artist_profile_read_policy.sql` | View `public.artist_profile_public` (`security_barrier = true`) | Requires `users`/`artists` schema and `003_artist_visibility.sql`; **strict prerequisite** for `019_playable_catalog.sql` and `006_artist_studio_reads.sql`. |
-| `006_artist_studio_reads.sql` | `songs.management_artist_id`, `songs.artist_preference`, `songs.admin_restricted`, `songs.deleted_at` | Requires `003`, `004`, and `005_artist_follows.sql`; **strict prerequisite** for `019_playable_catalog.sql` moderation/visibility filters. |
+| `004_artist_profile_read_policy.sql` | View `public.artist_profile_public` (`security_barrier = true`) | Requires `users`/`artists` schema and `003_artist_visibility.sql`; **strict prerequisite** for `006`, `014`, and `019_playable_catalog.sql`. |
+| `006_artist_studio_reads.sql` | `songs.management_artist_id`, `songs.artist_preference`, `songs.admin_restricted`, `songs.deleted_at` | Requires `003`, `004`, and `005_artist_follows.sql`; **strict prerequisite** for `014` and `019_playable_catalog.sql` moderation/visibility filters. |
 | `011_saved_albums.sql` | `public.user_saved_albums` (`user_id text`, `album_id text`) | References `public.users(id)` `ON DELETE CASCADE`; RLS enabled; `service_role` only. |
-| `019_playable_catalog.sql` | View `public.playable_catalog_songs` (`security_invoker = true`) | Must run **after** `004` (`artist_profile_public`) and `006` (song moderation columns); filters eligibility before `LIMIT/OFFSET`. |
-| `020_public_song_credits.sql` | Public song credit helper/table | Used alongside `023` for `addSongCredits`. |
+| `014_artist_profile_content.sql` | Table `public.artist_song_credits` (`artist_id`, `song_id`), `songs.release_date`, `albums.artist_profile_public`, `artist_official_playlists` | Requires `003`/`004`, `006`, and `008_playlist_schema_alignment.sql`; **strict prerequisite** for `020_public_song_credits.sql`. |
+| `019_playable_catalog.sql` | View `public.playable_catalog_songs` (`security_invoker = true`) | Must run **after** `004` (`artist_profile_public`) and `006` (song moderation columns); **strict prerequisite** for `020_public_song_credits.sql` and `023`. |
+| `020_public_song_credits.sql` | Functions `catalog_song_artist_credits`, `artist_profile_song_candidates` | Must run **after** `014_artist_profile_content.sql` (`artist_song_credits`) and `019_playable_catalog.sql` (`playable_catalog_songs`); used alongside `023` for `addSongCredits`. |
 | `021_song_featured_artist.sql` | `songs.featured_artist_id bigint` (FK `artists.artist_id`) | **Strict prerequisite** for `023_artist_names_and_album_track_order.sql` lines 16–35 (`catalog_song_artist_credit_roles`). |
 | `021_listening_history_event_idempotency.sql` + `022_public_play_count_events.sql` | `public.public_play_events` | Strict prerequisite for `029_song_total_plays.sql` (explicit `RAISE EXCEPTION` guard if `022` is missing). |
 | `023_artist_names_and_album_track_order.sql` | `songs.track_number integer`, updates `playable_catalog_songs`, RPCs `catalog_song_artist_credit_roles` & `artist_profile_song_candidates` | Must run **after** `019_playable_catalog.sql`, `020_public_song_credits.sql`, and `021_song_featured_artist.sql`; required for deterministic album ordering (`PR #120`). |
 | `029_song_total_plays.sql` | Trigger `public_play_events_count_song_play` on `songs.total_plays` | Drives `total_plays` tie-breaking in `031`, `032`, `033`, and album play counts (`PR #119`). |
 
-> When building a fresh catalog in `PA5-11`, either apply `003` → `004` → `005` → `006` → `019` and `021_song_featured_artist.sql` → `023` in exact order, or verify and document that the starting snapshot already includes those objects.
+> When building a fresh catalog in `PA5-11`, apply `003 → 004 → 005 → 006 → 019`, `008 + 004 + 006 → 014`, `014 + 019 → 020`, and `019 + 020 + 021_song_featured_artist.sql → 023` in exact order, or verify and document that the starting snapshot already includes those objects.
 
 ### 7.2 Duplicate Numeric Migration Prefixes (Risk `R05`)
 
@@ -199,4 +205,4 @@ Ten numeric prefixes appear more than once in `src/database/migrations/`. Any au
 - [ ] **Lê Công Minh Nhựt (Reviewer):** Review this audit, confirm `DG-1` (`032` Option A: semantic `songs_lyrics` upgrade) and `DG-2` (`033` Listener-only), both locked by Đăng, and confirm evaluator support for `SC-001`.
 - [ ] **Nguyễn Thanh Huy:** Use `PA4-D03` as the locked baseline for `DG-3` (`082` `playAlbum` queue preservation & replay) and incorporate baseline conditions into `PA5-13` Test Plan.
 - [ ] **Thái Hoàng (Jira):** Link `PA5-07` evidence (`394a502`) and open/track follow-up items for `PA5-21` (`DISC-01`, `DISC-02`, `DISC-03`, `DISC-04` auth enforcement, `DISC-07`) and `PA5-43` (`DISC-06`, `033/spec.md` line 159 + `semantic-search.md`, `032/spec.md`, `082/spec.md` `FR-004`, `DISC-10`, `DISC-11`, ER diagram).
-- [ ] **Next for Đăng:** Execute `PA5-11` using the updated migration dependency graph (`003→004→005→006→019`, `021_song_featured_artist→023`, Section 7.1) and duplicate-prefix warnings (Section 7.2); draft 70 detailed cases in `docs/test/pa5/cases/dang.md` (`PA5-16`, including explicit `082` album replay check) and implement `DG-1`/`DG-2`/`DG-3` fixes in `PA5-21`.
+- [ ] **Next for Đăng:** Execute `PA5-11` using the updated migration dependency graph (`003→004→005→006→019`, `008+004+006→014`, `014+019→020`, `019+020+021_song_featured_artist→023`, Section 7.1) and duplicate-prefix warnings (Section 7.2); draft 70 detailed cases in `docs/test/pa5/cases/dang.md` (`PA5-16`, including explicit `082` album replay check) and implement `DG-1`/`DG-2`/`DG-3` fixes in `PA5-21`.
