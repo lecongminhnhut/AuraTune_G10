@@ -11,8 +11,11 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../
 | Đợt 1, lần đầu | `0b567be` | 96 | 14 | 0 | 0 |
 | Đợt 2, lần đầu | `409926d` (đã sửa lỗi đợt 1) | 100 | 9 | 0 | 1 |
 | Cả 220 ca sau khi sửa | `11b43c8` | 213 | 3 | 3 | 1 |
+| Tính lại sau khi chốt F5 | `11b43c8`, test `6be4043` | 214 | 2 | 3 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
+
+Ngày 28/12, 045-FR-012 được sửa: đang nghe mà F5 thì nhạc phát tiếp. Ca 040-006-07 vì vậy tính là đạt, hai ca 040-002-10 và 050-001-01 vẫn không đạt. Mã ứng dụng không đổi. Ba tệp test có ca thay đổi (Home, chế độ phát, thêm vào hàng chờ) đã chạy lại, gồm cả bước phát nội dung phổ biến ở 020-002-09.
 
 Trên cùng mã nguồn: frontend 428/428, backend 559 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 18 đạt và 1 bỏ qua, G120 28/28.
 
@@ -63,7 +66,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [020-002-06](../cases/huy.md#pa5-tc-020-002-06) | Đạt | Đạt | Playlist gồm X và T1–T51: phát T1, hàng chờ đúng T1–T50, bảng ghi 50/50 bài và Tiếp theo · 49, không có T51. Có thông báo giữ tối đa 50 bài. |  |
 | [020-002-07](../cases/huy.md#pa5-tc-020-002-07) | Đạt | Đạt | Playlist X, T6, T7 phát T6 với hàng chờ T6, T7. Hết T6 thì chuyển sang T7; không có request stream nào cho X. |  |
 | [020-002-08](../cases/huy.md#pa5-tc-020-002-08) | Đạt | Đạt | Bấm phát Tuyển tập Ẩn hiện "chưa có bài nào phát được". T8 đang phát vẫn chạy tiếp, hàng chờ vẫn là T8, T9 và không có request stream cho X. |  |
-| [020-002-09](../cases/huy.md#pa5-tc-020-002-09) | Không đạt | Đạt | Cả ba kiểu lỗi đều chuyển sang bài phổ biến T2, T1, T30, T31 nhưng tiêu đề vẫn là "Có thể bạn sẽ thích". Chỉ kiểu 200 kèm AI_SERVICE_UNAVAILABLE có thông báo; 503 và mất mạng không có. Khi dịch vụ phục hồi, tải lại thì gợi ý T10–T14 trở lại. | [020-001](../bugs/huy.md#pa5-bug-020-001) |
+| [020-002-09](../cases/huy.md#pa5-tc-020-002-09) | Không đạt | Đạt | Cả ba kiểu lỗi đều chuyển sang bài phổ biến T2, T1, T30, T31 nhưng tiêu đề vẫn là "Có thể bạn sẽ thích". Chỉ kiểu 200 kèm AI_SERVICE_UNAVAILABLE có thông báo; 503 và mất mạng không có. Sau khi sửa: bấm T1 trong mục phổ biến thì phát T1, bấm Tuyển tập Một thì phát T8 với hàng chờ T8, T9. Khi dịch vụ phục hồi, tải lại thì gợi ý T10–T14 trở lại. | [020-001](../bugs/huy.md#pa5-bug-020-001) |
 | [020-002-10](../cases/huy.md#pa5-tc-020-002-10) | Đạt | Đạt | Khi gợi ý bị giữ, mục đó hiện khung tải, Nghe gần đây vẫn đủ, phát được T4 và mở được /albums/new. Thả phản hồi thì hiện T10–T14, T4 không bị ngắt. |  |
 
 ### UC-020-003
@@ -214,7 +217,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [040-006-04](../cases/huy.md#pa5-tc-040-006-04) | Đạt | Đạt | Tab Danh sách chờ hiện T1 và T2, "2/50 bài", không có bảng nổi thứ hai. URL giữ nguyên và T1 không bị khởi động lại. |  |
 | [040-006-05](../cases/huy.md#pa5-tc-040-006-05) | Đạt | Đạt | Ở 390×844 cảm ứng giả lập, thanh gọn nằm trên thanh điều hướng. Nút thu nhỏ và các nút phát nằm trong màn hình, nhận được chạm ở 390, 320 và 820 px. Đóng xong vẫn cùng URL, scrollTop 700 và T1 phát liên tục. Chưa chạy trên điện thoại thật. |  |
 | [040-006-06](../cases/huy.md#pa5-tc-040-006-06) | Đạt | Đạt | Mở bằng phím Enter từ vùng bài hát và từ nút Mở rộng, Escape đều đóng và trả focus về đúng nút đã mở. Focus không thoát ra ngoài khi trình phát mở; URL, vị trí cuộn và âm thanh giữ nguyên. |  |
-| [040-006-07](../cases/huy.md#pa5-tc-040-006-07) | Đạt | Không đạt | Decision pending. Autoplay được phép: sau F5 T1 tự phát tiếp quanh giây 30, không có nút "Nghe tiếp". Autoplay bị chặn (NotAllowedError thật): T1 dừng quanh giây 30, hiện "Nghe tiếp", bấm thì phát tiếp. 045-FR-012 yêu cầu pause ở cả hai nhánh. | [040-012](../bugs/huy.md#pa5-bug-040-012) |
+| [040-006-07](../cases/huy.md#pa5-tc-040-006-07) | Đạt | Đạt | Autoplay được phép: sau F5 T1 tự phát tiếp quanh giây 30, không có nút "Nghe tiếp". Autoplay bị chặn (NotAllowedError thật): T1 dừng quanh giây 30, hiện "Nghe tiếp", bấm thì phát tiếp. Khớp 045-FR-012 sau khi sửa ngày 28/12. |  |
 | [040-006-08](../cases/huy.md#pa5-tc-040-006-08) | Đạt | Đạt | Tạm dừng quanh giây 42 rồi F5: T1 vẫn dừng, thời gian hiển thị lệch không quá 1 giây, hàng vẫn là T1, T2, URL giữ nguyên. Bấm Phát thì chạy tiếp từ vị trí đó. |  |
 | [040-006-09](../cases/huy.md#pa5-tc-040-006-09) | Đạt | Đạt | Sáu snapshot hỏng (JSON sai, null, phiên bản lạ, trackId sai kiểu, ID không tồn tại, bài ẩn X) đều mở như lần đầu vào trang, ở trạng thái dừng. Snapshot sai một phần giữ T2, T3 và bỏ giá trị lỗi; phát, Next và chuyển trang vẫn dùng được. |  |
 | [040-006-10](../cases/huy.md#pa5-tc-040-006-10) | Không đạt | Đạt | Màn hình không còn tên, thư viện hay dấu thích của A; T1–T3 công khai nên bài đang phát chạy tiếp, bài bị ẩn sau đó được bỏ qua và không gọi stream. Nhưng localStorage còn id, email, tên của A, và khách vẫn thấy hàng chờ T3, T2, T1 lấy từ Bài hát đã thích của A với playlistId="liked". | [040-004](../bugs/huy.md#pa5-bug-040-004) |
@@ -299,7 +302,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [050-001-04](../cases/huy.md#pa5-tc-050-001-04) | Đạt | Đạt | Bấm Phát ngay T3: nguồn chuyển sang 103, đồng hồ tăng, bảng còn T3 \| T4, không tải T2. Khi đang tạm dừng, bấm T4 cũng phát ngay. |  |
 | [050-001-05](../cases/huy.md#pa5-tc-050-001-05) | Đạt | Đạt | Hàng 50 bài ở 1366, 820, 390 và 320 px đều cuộn chuột tới T50, nút phát và xóa bấm được. Tên bài rất dài không làm tràn ngang. Bấm T50 thì phát T50. |  |
 | [050-001-06](../cases/huy.md#pa5-tc-050-001-06) | Đạt | Đạt | Phát Album Dài và Tuyển tập Dài (51 bài): đều còn T1–T50 đúng thứ tự, Tiếp theo · 49, 50/50 bài, có thông báo tối đa 50 bài. |  |
-| [050-001-07](../cases/huy.md#pa5-tc-050-001-07) | Đạt | Đạt | Tạm dừng T2 ở khoảng 42 giây rồi F5: vẫn T2, tạm dừng, thứ tự T2, T1, T5, T3, phát tiếp đúng vị trí. F5 khi đang phát cũng giữ bài và thứ tự; việc tự phát lại thuộc điểm chờ chốt của 040-006-07 nên không chấm ở đây. |  |
+| [050-001-07](../cases/huy.md#pa5-tc-050-001-07) | Đạt | Đạt | Tạm dừng T2 ở khoảng 42 giây rồi F5: vẫn T2, tạm dừng, thứ tự T2, T1, T5, T3, phát tiếp đúng vị trí. F5 khi đang phát cũng giữ bài và thứ tự và phát tiếp. |  |
 | [050-001-08](../cases/huy.md#pa5-tc-050-001-08) | Đạt | Đạt | JSON hỏng, mảng rỗng, sai phiên bản, bài lạ hoặc localStorage bị chặn đều về hàng mặc định T1–T50, tạm dừng, Phát và Next chạy. Hỏng một phần thì giữ bài đọc được (T2 hoặc T2, T3) và bỏ X. |  |
 | [050-001-09](../cases/huy.md#pa5-tc-050-001-09) | Không đạt | Đạt | Khi tới lượt: đúng, bỏ qua T2 bị ẩn và T3 trả 403, phát T4, 0 yêu cầu nguồn cấm; hết bài hợp lệ thì dừng và báo không khả dụng. Khi tự chọn T2 vừa bị ẩn trong bảng: T1 bị ngắt, app nhảy sang T3 và không có thông báo. | [050-002](../bugs/huy.md#pa5-bug-050-002) |
 | [050-001-10](../cases/huy.md#pa5-tc-050-001-10) | Không đạt | Đạt | Đóng bằng nút X và nút Danh sách chờ rồi mở lại: T1 phát liền mạch, thứ tự T1, T2, T3 giữ nguyên. Nhấn Escape khi focus trong bảng thì bảng vẫn mở. | [050-001](../bugs/huy.md#pa5-bug-050-001) |

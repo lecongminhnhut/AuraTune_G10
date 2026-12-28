@@ -25,7 +25,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | [040-009](#pa5-bug-040-009) | [040-009-09](../cases/huy.md#pa5-tc-040-009-09) | Gửi lại sau khi mất phản hồi tạo hai bình luận | Medium | Đã sửa |
 | [040-010](#pa5-bug-040-010) | [040-009-08](../cases/huy.md#pa5-tc-040-009-08) | Bản nháp của A hiện trong ô nhập của B | Medium | Đã sửa |
 | [040-011](#pa5-bug-040-011) | Ngoài bộ ca | Bình luận hiện hai lần khi đổi bài trong lúc gửi | Low | Đã sửa |
-| [040-012](#pa5-bug-040-012) | [040-006-07](../cases/huy.md#pa5-tc-040-006-07), [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | F5 khi đang nghe thì tự phát tiếp và giữ âm lượng cũ | Medium | Chờ chốt |
+| [040-012](#pa5-bug-040-012) | [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | F5 khi đang nghe vẫn giữ âm lượng cũ | Low | Chờ chốt |
 | [050-001](#pa5-bug-050-001) | [050-001-10](../cases/huy.md#pa5-tc-050-001-10) | Phím Escape không đóng bảng hàng chờ trên trang | Medium | Đã sửa |
 | [050-002](#pa5-bug-050-002) | [050-001-09](../cases/huy.md#pa5-tc-050-001-09) | Chọn bài vừa bị ẩn trong hàng chờ làm ngắt bài đang nghe | Medium | Đã sửa |
 | [050-003](#pa5-bug-050-003) | [050-003-10](../cases/huy.md#pa5-tc-050-003-10) | Lựa chọn Phát tiếp theo mất ưu tiên sau F5 | Low | Đã sửa |
@@ -321,18 +321,18 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 
 <a id="pa5-bug-040-012"></a>
 
-## PA5-BUG-040-012 · F5 khi đang nghe thì tự phát tiếp và giữ âm lượng cũ
+## PA5-BUG-040-012 · F5 khi đang nghe vẫn giữ âm lượng cũ
 
 | Trường | Nội dung |
 | --- | --- |
-| Mã ca | [040-006-07](../cases/huy.md#pa5-tc-040-006-07), [040-002-10](../cases/huy.md#pa5-tc-040-002-10) |
+| Mã ca | [040-002-10](../cases/huy.md#pa5-tc-040-002-10) |
 | Bước tái hiện | Phát T1 ở âm lượng 40, F5, trình duyệt cho phép autoplay. |
-| Kết quả mong đợi | Khôi phục ở trạng thái tạm dừng, âm lượng về 68. |
-| Căn cứ | 045-FR-012, spec 042 mục Clarifications |
-| Kết quả thực tế | T1 tự phát tiếp từ vị trí cũ, âm lượng vẫn là 40. |
-| Mức độ | Medium |
+| Kết quả mong đợi | Âm lượng về mức mặc định 68. |
+| Căn cứ | Spec 042 mục Clarifications |
+| Kết quả thực tế | T1 phát tiếp ở âm lượng 40. Nếu tạm dừng rồi F5 thì về 68. |
+| Mức độ | Low |
 | Trạng thái | Chờ chốt |
-| Cần quyết định | Hành vi này được thêm có chủ ý để nghe tiếp sau F5. Nhóm chốt sửa ứng dụng hay sửa đặc tả. |
+| Cần quyết định | Việc tự phát tiếp đã chốt ngày 28/12 và ghi vào 045-FR-012, không còn là lỗi. Riêng âm lượng, nhóm chốt sửa ứng dụng hay sửa 042. |
 
 <a id="pa5-bug-050-001"></a>
 
