@@ -14,6 +14,7 @@ const rows = Object.values(tracks).map(({ id: title, instrumental, indieViet }, 
 export const idFor = title => rows.find(row => row.title === title).id;
 const catalogRows = (...titles) => titles.map(title => rows.find(row => row.title === title));
 const wave = Buffer.from(mediaWave());
+const listenerDisplayName = 'Workflow listener';
 const model = { provider: 'gemini', model: 'fixture-gemini', responseId: 'fixture-response' };
 const incoming = (workflowId, type, sequence, fields) => ({ workflowId, protocolVersion: 2, type, sequence, ...fields });
 const sse = frames => ({
@@ -88,7 +89,7 @@ export async function workflowApp(test, {
     if (custom) return;
     if (path === '/auth/refresh') {
       return route.fulfill({ json: state.person ? { status: 'success', data: {
-        user: { id: state.person, email: 'fixture@example.invalid', display_name: 'Workflow listener', role: 'user' },
+        user: { id: state.person, email: 'fixture@example.invalid', display_name: listenerDisplayName, role: 'user' },
         access_token: makeToken(state.person),
       } } : { status: 'error' } });
     }
@@ -157,9 +158,9 @@ export async function workflowApp(test, {
     if (path === '/users/me/history') return reply(state.history);
     return reply([]);
   });
-  await page.goto(url);
-  if (person) await page.getByRole('button', { name: 'Tài khoản: Workflow listener', exact: true }).waitFor();
   try {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    if (person) await page.getByRole('button', { name: `Tài khoản: ${listenerDisplayName}`, exact: true }).waitFor();
     if (initial) await page.getByRole('button', { name: 'Mở trình phát toàn màn hình: ' + initial, exact: true }).filter({ visible: true }).waitFor();
     if (initial && audio) {
       await page.locator('footer[aria-label="Trình phát nhạc"] button[aria-label="Phát"]').click();

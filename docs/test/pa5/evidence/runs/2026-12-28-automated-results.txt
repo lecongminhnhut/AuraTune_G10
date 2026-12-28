@@ -1,0 +1,177 @@
+PA5-05 follow-up automated test output, 2026-12-28.
+Selected runner output. Includes test names and outcomes and the navigation failure reason.
+The 27 December representative-case totals are recorded separately in the test run index.
+
+PA5-AUTO-20261228-01
+Started 2026-12-28T13:15:49.8262062+07:00
+Directory src/backend
+node --test --test-reporter=tap tests/integration/listeningQuickstartScenarios.test.js tests/integration/recommendationQuickstartScenarios.test.js tests/integration/moodQuickstartScenarios.test.js
+Listening and catalog fixtures. FastAPI URL set to loopback port 1 for the fallback assertions.
+Exit 0
+
+    ok 1 - Scenario 1: Review Personal Listening Insights (Happy Path - US1)
+    ok 2 - Scenario 2: Insufficient History State (Empty State - US2)
+    ok 3 - Scenario 3: Account Isolation & Privacy (Security - US3)
+    ok 4 - Scenario 4: Dynamic Refresh on New Playback Events (FR-013)
+    ok 5 - Scenario 5: Summary windows separate the seven-day range from retained history (FR-013)
+ok 1 - Quickstart Scenarios Validation (T029 - specs/100-ai-recommendations/101-listening-history-analysis/quickstart.md)
+    ok 1 - Scenario 1: Standard Mood Recommendation Stream for "chill"
+    ok 2 - Scenario 2: Empty Matches with Alternative Suggestions
+    ok 3 - Scenario 3: AI Service Downtime degrades gracefully with HTTP 200
+    ok 4 - Scenario 4: Privacy & Boundary Isolation
+ok 2 - Feature 103 Quickstart & Validation Scenarios (quickstart.md)
+    ok 1 - Scenario 1: Standard Personalized Recommendations Feed (User Story 1 - P1)
+    ok 2 - Scenario 2: Cold-Start Fallback for New or Low-Data Account (User Story 2 - P2)
+    ok 3 - Scenario 3: AI Service Downtime / Graceful Degradation (User Story 3 - P2 / EF-01)
+    ok 4 - Scenario 4: Account Privacy & Boundary Isolation (User Story 4 - P1)
+    ok 5 - Scenario 5: Transition to Cold-Start Following History Purge (AF-03)
+ok 3 - Quickstart Scenarios Validation (T034 - specs/100-ai-recommendations/102-personalized-recommendations/quickstart.md)
+# tests 14
+# pass 14
+# fail 0
+# skipped 0
+# duration_ms 16788.4083
+
+PA5-AUTO-20261228-02
+Started 2026-12-28T13:25:37.5056277+07:00
+Directory src/backend
+node --test --test-reporter=tap tests/integration/intentQuickstartScenarios.test.js tests/contracts/agentHealthContract.test.js tests/contracts/agentChatStreamingContract.test.js tests/contracts/agentWorkflowV2.contract.test.js
+Rule-based and Host contract tests. FastAPI URL set to loopback port 1.
+Exit 0
+
+ok 1 - v2 validates auth and original effects, filters provider context, and rejects incomplete streams
+    ok 1 - returns 401 UNAUTHORIZED when Authorization header is missing
+    ok 2 - returns 400 VALIDATION_ERROR when prompt is empty or missing
+    ok 3 - opens valid text/event-stream and yields thinking, text, and done events
+ok 2 - POST /api/v1/agent/chat (T016 - US2 Streaming Contract)
+    ok 1 - returns HTTP 200 with online status and latencyMs conforming to OpenAPI contract
+ok 3 - GET /api/v1/agent/health (T010 - US1 Contract)
+ok 4 - v2 schema accepts WorkflowRequest examples
+ok 5 - v2 schema accepts WorkflowPlan examples
+ok 6 - v2 schema accepts PlannerEvent examples
+ok 7 - v2 schema accepts WorkflowEvent examples
+ok 8 - v2 schema accepts WorkflowControl examples
+ok 9 - v2 schema accepts PlaylistTrackAddRequest examples
+ok 10 - v2 schema rejects unsupported operations, actor fields and incomplete verification
+ok 11 - v2 validates reference graph and uses the original goal to restore explicit constraints
+ok 12 - v2 binds named play and queue plans to the track title and artist from the prompt
+    ok 1 - Scenario 1: Specific Song & Artist Playback Request
+    ok 2 - Scenario 2: Contextual Track Query & Relative Volume Control
+    ok 3 - Scenario 3: Music Discovery by Mood and Context
+    ok 4 - Scenario 4: Compound Chained Request Decomposition
+    ok 5 - Scenario 5: Vague Request with Smart Heuristic Defaults
+    ok 6 - Scenario 6: Non-Music Chit-Chat Isolation
+    ok 7 - Scenario 7: Sensitive PII Scrubbing Compliance
+    ok 8 - Scenario 8: Fallback to Tier-2 Rule Matcher on AI Outage
+ok 13 - quickstartScenarios (T040 - End-to-End Validation of All 8 Scenarios from quickstart.md)
+# tests 22
+# pass 22
+# fail 0
+# skipped 0
+# duration_ms 5767.2904
+
+PA5-AUTO-20261228-03
+Started 2026-12-28T13:25:37.4653968+07:00
+Directory src/ai-service
+py -3.13 -B -m pytest -v -p no:cacheprovider tests/test_recommendations.py tests/test_agent_stream.py
+Catalog and stream tests with a provider stub.
+Exit 0
+
+tests/test_recommendations.py::test_personalized_ranks_supplied_catalog_for_each_listening_profile PASSED [ 10%]
+tests/test_recommendations.py::test_mood_ranks_supplied_matches_and_honors_the_type_filter PASSED [ 20%]
+tests/test_agent_stream.py::test_emits_only_one_valid_tool_and_reports_gemini_source PASSED [ 30%]
+tests/test_agent_stream.py::test_real_adapter_reads_function_calls_from_the_provider_response PASSED [ 40%]
+tests/test_agent_stream.py::test_provider_failure_discards_speculative_calls[model_not_found] PASSED [ 50%]
+tests/test_agent_stream.py::test_provider_failure_discards_speculative_calls[timeout] PASSED [ 60%]
+tests/test_agent_stream.py::test_v2_reply_emits_incremental_text_before_one_done PASSED [ 70%]
+tests/test_agent_stream.py::test_v2_plan_and_done_have_same_identity_and_provider_metadata PASSED [ 80%]
+tests/test_agent_stream.py::test_v2_provider_failure_only_uses_strict_fallback[model_not_found] PASSED [ 90%]
+tests/test_agent_stream.py::test_v2_provider_failure_only_uses_strict_fallback[timeout] PASSED [100%]
+======================= 10 passed, 2 warnings in 6.43s ========================
+
+PA5-AUTO-20261228-04
+Started 2026-12-28T13:25:37.4628862+07:00
+Directory src/frontend
+node --import ./tests/register-loader.js --test --test-reporter=tap tests/components/AIHostChatTerminalCommands.test.jsx tests/utils/agentWorkflowStream.test.js tests/components/chat/agentWorkflowRunner.test.js
+Terminal, stream parser and workflow runner fixtures.
+Exit 0
+
+ok 1 - v2 registry keeps ordinary text literal and checks built-in arguments before effects
+        ok 1 - /clear resets entries to initial banner without calling network
+        ok 2 - /help appends help entry locally without calling network
+    ok 1 - /clear and /help interception (T036, T037 - FR-008)
+        ok 1 - maintains up to 30 items in reverse chronological order
+        ok 2 - navigates with ArrowUp (older) and ArrowDown (newer), restoring empty string
+    ok 2 - 30-item command history ring buffer (T038 - FR-008)
+        ok 1 - triggers abort and transitions turn status to stopped
+    ok 3 - Esc abort handling (T039)
+ok 2 - AIHostChatTerminalCommands (T036, T037, T038, T039)
+ok 3 - named track search resolves the requested playable artist before a play or queue step
+ok 4 - executor rejects an expanded intent before reading even when done matches
+ok 5 - a plain ACK cannot complete a step or start its dependent write
+ok 6 - stop preserves verified in-flight results and never starts a later step
+ok 7 - retry uses the same journal and ignores already verified steps
+ok 8 - v2 buffers the plan until matching terminal done and deduplicates exact frames
+ok 9 - v2 rejects incomplete, conflicting, out-of-scope and old-format streams
+# tests 13
+# pass 13
+# fail 0
+# skipped 0
+# duration_ms 1674.3564
+
+PA5-AUTO-20261228-05
+Started 2026-12-28T13:15:49.8474227+07:00
+Directory src/frontend
+node --test --test-reporter=tap --test-concurrency=1 e2e/agentWorkflowConfirmation.spec.js e2e/agentWorkflowListenerActions.spec.js e2e/agentWorkflowPlayback.spec.js e2e/agentWorkflowPlaylist.spec.js e2e/agentWorkflowQueue.spec.js e2e/agentWorkflowResilience.spec.js
+Account selector in place. Original 8-second navigation timeout.
+Exit 1
+
+not ok 1 - cleanup Cancel and Confirm preserve the first occurrence and active audio
+Navigation failure: page.goto timed out after 8000 ms waiting for load.
+ok 2 - clear queue requires consent and refreshes stale previews after manual edits
+ok 3 - same-account likes, replay and qualified playback use the real owner paths
+ok 4 - discovery reads the ranked listener catalog without mutating the player
+ok 5 - album, artist, same-account library and authorized navigation read back from independently scoped APIs
+ok 6 - keyboard fills a quick command, sends once, and verifies real pause/resume
+ok 7 - a natural workflow verifies search, appends the results and plays first while preserving order
+ok 8 - compound queue action verifies volume and retains active playback
+ok 9 - playback errors verify the actual outcome and never select a substitute
+ok 10 - manual player change before start prompts for choice and Stop keeps chosen audio
+ok 11 - partial or lost playlist acknowledgement keeps one identity and reconciles only missing tracks
+ok 12 - Retry preserves compatible edits, inserts missing middle tracks and recomputes stale writes
+ok 13 - Retry asks before restoring a song manually removed from the original playlist
+ok 14 - private ownership is denied for both add and focus while active audio continues
+ok 15 - protected visibility and delete verify actual metadata and respect Cancel
+ok 16 - ambiguous 404 after lost delete acknowledgement stays unverified with no retry
+ok 17 - bulk additions preview saved membership and playlist playback supplies a control and real media
+ok 18 - focus accepts keyboard selection and explicit constraints, verifies ranked filter and preserves media
+ok 19 - QA-16 queue accepts confirmed instrumental and Indie Việt results while rejecting false and missing evidence
+ok 20 - playlist-sourced focus checks authorized membership with playlist order
+ok 21 - ordinal follows displayed rank rather than rerunning search
+ok 22 - queue read, single-occurrence edit and Play Next verify order without setting playback
+ok 23 - chat renders each text delta before done while audio and queue continue
+ok 24 - chat, catalog and Gemini failures retain audio and do not retransmit a planning POST
+ok 25 - QA-14 opening charts verifies navigation for Gemini and timeout fallback and retries a failed effect
+ok 26 - duplicate plan effects execute once and incomplete frames execute zero effects
+ok 27 - browser admission rejects added effects even after a correlated done
+ok 28 - SC-004 starts at least 19 of 20 from the expected personalized or trending fixture
+# tests 28
+# pass 27
+# fail 1
+# skipped 0
+# duration_ms 436577.6806
+
+PA5-AUTO-20261228-06
+Started 2026-12-28T13:25:37.4664082+07:00
+Directory src/frontend
+node --test --test-reporter=tap e2e/agentWorkflowConfirmation.spec.js
+Both confirmation cases retested after changing the navigation wait. No selector loader.
+Exit 0
+
+ok 1 - cleanup Cancel and Confirm preserve the first occurrence and active audio
+ok 2 - clear queue requires consent and refreshes stale previews after manual edits
+# tests 2
+# pass 2
+# fail 0
+# skipped 0
+# duration_ms 25692.4515

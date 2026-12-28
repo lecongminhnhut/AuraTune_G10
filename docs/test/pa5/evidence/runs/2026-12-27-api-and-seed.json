@@ -1,0 +1,384 @@
+{
+  "record": "PA5-RUN-M0-20261227",
+  "testedSha": "f9d5a390dad747785bb4a8109c38317564753c6c",
+  "startedAt": "2026-12-27T03:34:29.692Z",
+  "trace": {
+    "listeningAnalysis": [
+      "PA5-RUN-100-001-01-01",
+      "PA5-RUN-100-001-02-01"
+    ],
+    "personalizedRecommendations": [
+      "PA5-RUN-100-002-01-01",
+      "PA5-RUN-100-002-03-01",
+      "PA5-RUN-100-002-07-01"
+    ],
+    "moodRecommendations": [
+      "PA5-RUN-100-003-01-01",
+      "PA5-RUN-100-003-02-01"
+    ]
+  },
+  "seed": {
+    "alias": "PA5-05-tone-v1",
+    "catalog": [
+      {
+        "id": 77001,
+        "title": "PA5 Alpha Tone",
+        "genre": "RnB",
+        "plays": 500
+      },
+      {
+        "id": 77002,
+        "title": "PA5 Quiet Tone",
+        "genre": "RnB",
+        "plays": 350
+      },
+      {
+        "id": 77003,
+        "title": "PA5 Focus Tone",
+        "genre": "Soundtrack",
+        "plays": 200
+      },
+      {
+        "id": 77004,
+        "title": "PA5 Threshold Tone",
+        "genre": "Soundtrack",
+        "plays": 400
+      },
+      {
+        "id": 77005,
+        "title": "PA5 Current Tone",
+        "genre": "Pop",
+        "plays": 900
+      },
+      {
+        "id": 77006,
+        "title": "PA5 Queue Tone",
+        "genre": "Soundtrack",
+        "plays": 600
+      },
+      {
+        "id": 77007,
+        "title": "PA5 Alpha Tone",
+        "genre": "Pop",
+        "plays": 700
+      },
+      {
+        "id": 77008,
+        "title": "PA5 Partner Tone",
+        "genre": "RnB",
+        "plays": 100
+      }
+    ],
+    "listenerHistory": {
+      "A": [
+        {
+          "songId": "77001",
+          "seconds": 60,
+          "daysBeforeRun": 1,
+          "localDate": "2026-12-26"
+        },
+        {
+          "songId": "77002",
+          "seconds": 41,
+          "daysBeforeRun": 2,
+          "localDate": "2026-12-25"
+        },
+        {
+          "songId": "77003",
+          "seconds": 30,
+          "daysBeforeRun": 3,
+          "localDate": "2026-12-24"
+        },
+        {
+          "songId": "77004",
+          "seconds": 29,
+          "daysBeforeRun": 10,
+          "localDate": "2026-12-17"
+        }
+      ],
+      "B": [
+        {
+          "songId": "77003",
+          "seconds": 40,
+          "daysBeforeRun": 1,
+          "localDate": "2026-12-26"
+        },
+        {
+          "songId": "77004",
+          "seconds": 50,
+          "daysBeforeRun": 2,
+          "localDate": "2026-12-25"
+        },
+        {
+          "songId": "77006",
+          "seconds": 60,
+          "daysBeforeRun": 4,
+          "localDate": "2026-12-23"
+        }
+      ],
+      "C0": []
+    },
+    "rawSqlGenreTotals": {
+      "A": [
+        "RnB|101|2",
+        "Soundtrack|59|2"
+      ],
+      "B": [
+        "Soundtrack|150|3"
+      ],
+      "C0": []
+    }
+  },
+  "listeningAnalysis": [
+    {
+      "account": "A",
+      "request": "GET /api/v1/users/me/stats/listening-analysis?range=all",
+      "response": {
+        "status": 200,
+        "ms": 82,
+        "range": "all",
+        "sum": 131,
+        "plays": 3,
+        "formatted": "2 phút",
+        "genres": [
+          [
+            1,
+            "R&B",
+            101
+          ],
+          [
+            2,
+            "Soundtrack",
+            30
+          ]
+        ]
+      }
+    },
+    {
+      "account": "A",
+      "request": "GET /api/v1/users/me/stats/listening-analysis?range=7",
+      "response": {
+        "status": 200,
+        "ms": 33,
+        "range": "7",
+        "sum": 131,
+        "plays": 3,
+        "formatted": "2 phút",
+        "genres": [
+          [
+            1,
+            "R&B",
+            101
+          ],
+          [
+            2,
+            "Soundtrack",
+            30
+          ]
+        ]
+      }
+    },
+    {
+      "account": "B",
+      "request": "GET /api/v1/users/me/stats/listening-analysis?range=all",
+      "response": {
+        "status": 200,
+        "ms": 36,
+        "range": "all",
+        "sum": 150,
+        "plays": 3,
+        "formatted": "3 phút",
+        "genres": [
+          [
+            1,
+            "Soundtrack",
+            150
+          ]
+        ]
+      }
+    },
+    {
+      "account": "C0",
+      "request": "GET /api/v1/users/me/stats/listening-analysis?range=all",
+      "response": {
+        "status": 200,
+        "ms": 23,
+        "range": "all",
+        "sum": 0,
+        "plays": 0,
+        "formatted": "0 phút",
+        "genres": []
+      }
+    }
+  ],
+  "rankingRequestsToFastAPI": {
+    "A": {
+      "at": "2026-12-27T03:34:31.460Z",
+      "path": "/ai/recommend",
+      "request": {
+        "played_song_ids": [
+          "77001",
+          "77002",
+          "77003"
+        ],
+        "liked_song_ids": [
+          "77001"
+        ],
+        "followed_artist_ids": [],
+        "catalogCount": 8
+      },
+      "response": {
+        "status": 200,
+        "model": "catalog-affinity-v1",
+        "candidateIDs": [
+          "77001",
+          "77002",
+          "77008",
+          "77003",
+          "77006",
+          "77004"
+        ],
+        "ms": 20
+      }
+    },
+    "B": {
+      "at": "2026-12-27T03:34:31.560Z",
+      "path": "/ai/recommend",
+      "request": {
+        "played_song_ids": [
+          "77003",
+          "77004",
+          "77006"
+        ],
+        "liked_song_ids": [
+          "77006"
+        ],
+        "followed_artist_ids": [
+          "77102"
+        ],
+        "catalogCount": 8
+      },
+      "response": {
+        "status": 200,
+        "model": "catalog-affinity-v1",
+        "candidateIDs": [
+          "77006",
+          "77004",
+          "77003"
+        ],
+        "ms": 3
+      }
+    }
+  },
+  "personalizedRecommendations": {
+    "A": {
+      "status": 200,
+      "ms": 93,
+      "fallback": false,
+      "reason": null,
+      "ids": [
+        "77001",
+        "77002",
+        "77008",
+        "77003",
+        "77006"
+      ],
+      "sameGenre": [
+        "RnB",
+        "RnB",
+        "RnB",
+        "Soundtrack",
+        "Soundtrack"
+      ]
+    },
+    "B": {
+      "status": 200,
+      "ms": 61,
+      "fallback": false,
+      "reason": null,
+      "ids": [
+        "77006",
+        "77004",
+        "77003"
+      ],
+      "sameGenre": [
+        "Soundtrack",
+        "Soundtrack",
+        "Soundtrack"
+      ]
+    },
+    "C0": {
+      "status": 200,
+      "ms": 29,
+      "fallback": true,
+      "reason": "COLD_START",
+      "ids": [
+        "77005",
+        "77007",
+        "77006",
+        "77001",
+        "77004"
+      ],
+      "sameGenre": [
+        "Pop",
+        "Pop",
+        "Soundtrack",
+        "RnB",
+        "Soundtrack"
+      ]
+    }
+  },
+  "moodRecommendations": {
+    "chill": {
+      "status": 200,
+      "ms": 38,
+      "tag": "chill",
+      "degraded": false,
+      "ids": [
+        "77001",
+        "77002",
+        "77008"
+      ],
+      "genres": [
+        "RnB",
+        "RnB",
+        "RnB"
+      ]
+    },
+    "focus": {
+      "status": 200,
+      "ms": 45,
+      "tag": "focus",
+      "degraded": false,
+      "ids": [
+        "77006",
+        "77004",
+        "77003"
+      ],
+      "genres": [
+        "Soundtrack",
+        "Soundtrack",
+        "Soundtrack"
+      ]
+    }
+  },
+  "moodResponseOrderFixture": {
+    "runId": "PA5-RUN-100-003-05-01",
+    "beforeRelease": [
+      "Phát ngay bài hát PA5 Queue Tone",
+      "Phát ngay bài hát PA5 Threshold Tone",
+      "Phát ngay bài hát PA5 Focus Tone"
+    ],
+    "afterRelease": [
+      "Phát ngay bài hát PA5 Queue Tone",
+      "Phát ngay bài hát PA5 Threshold Tone",
+      "Phát ngay bài hát PA5 Focus Tone"
+    ],
+    "lateChillDelivered": true
+  },
+  "rangeStreamProbe": {
+    "status": 206,
+    "type": "audio/wav",
+    "ms": 11
+  }
+}

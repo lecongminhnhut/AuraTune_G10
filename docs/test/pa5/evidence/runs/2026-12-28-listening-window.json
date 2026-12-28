@@ -1,0 +1,142 @@
+{
+  "runId": "PA5-RUN-100-001-03-01",
+  "testedSha": "f112ba1dc0bf6f6ab3dc174ff2dc141469a1a775",
+  "startedAt": "2026-12-28T06:22:13.097Z",
+  "mode": "Live local Express and Supabase PostgREST with disposable PostgreSQL records",
+  "postgresVersion": "17.6",
+  "listenerAlias": "A",
+  "baseline": [
+    {
+      "songId": 77001,
+      "seconds": 60,
+      "daysAgo": 1,
+      "playedAt": "2026-12-27T06:22:13.097Z"
+    },
+    {
+      "songId": 77002,
+      "seconds": 41,
+      "daysAgo": 2,
+      "playedAt": "2026-12-26T06:22:13.097Z"
+    },
+    {
+      "songId": 77003,
+      "seconds": 30,
+      "daysAgo": 3,
+      "playedAt": "2026-12-25T06:22:13.097Z"
+    },
+    {
+      "songId": 77004,
+      "seconds": 29,
+      "daysAgo": 10,
+      "playedAt": "2026-12-18T06:22:13.097Z"
+    }
+  ],
+  "controls": [
+    {
+      "songId": 77004,
+      "seconds": 35,
+      "daysAgo": 10,
+      "playedAt": "2026-12-18T06:22:13.097Z"
+    },
+    {
+      "songId": 77005,
+      "seconds": 45,
+      "daysAgo": 366,
+      "playedAt": "2025-12-27T06:22:13.097Z"
+    }
+  ],
+  "rawSql": {
+    "rowCount": 6,
+    "durationSeconds": 240
+  },
+  "before": {
+    "week": {
+      "method": "GET",
+      "path": "/api/v1/users/me/stats/listening-analysis?range=7",
+      "status": 200,
+      "seconds": 131,
+      "plays": 3,
+      "genres": [
+        [
+          "R&B",
+          101
+        ],
+        [
+          "Soundtrack",
+          30
+        ]
+      ]
+    },
+    "all": {
+      "method": "GET",
+      "path": "/api/v1/users/me/stats/listening-analysis?range=all",
+      "status": 200,
+      "seconds": 131,
+      "plays": 3,
+      "genres": [
+        [
+          "R&B",
+          101
+        ],
+        [
+          "Soundtrack",
+          30
+        ]
+      ]
+    }
+  },
+  "after": {
+    "week": {
+      "method": "GET",
+      "path": "/api/v1/users/me/stats/listening-analysis?range=7",
+      "status": 200,
+      "seconds": 131,
+      "plays": 3,
+      "genres": [
+        [
+          "R&B",
+          101
+        ],
+        [
+          "Soundtrack",
+          30
+        ]
+      ]
+    },
+    "month": {
+      "method": "GET",
+      "path": "/api/v1/users/me/stats/listening-analysis?range=30",
+      "status": 200,
+      "seconds": 166,
+      "plays": 4,
+      "genres": [
+        [
+          "R&B",
+          101
+        ],
+        [
+          "Soundtrack",
+          65
+        ]
+      ]
+    },
+    "all": {
+      "method": "GET",
+      "path": "/api/v1/users/me/stats/listening-analysis?range=all",
+      "status": 200,
+      "seconds": 166,
+      "plays": 4,
+      "genres": [
+        [
+          "R&B",
+          101
+        ],
+        [
+          "Soundtrack",
+          65
+        ]
+      ]
+    }
+  },
+  "status": "Pass"
+}

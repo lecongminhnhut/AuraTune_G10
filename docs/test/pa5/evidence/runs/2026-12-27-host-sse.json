@@ -1,0 +1,409 @@
+{
+  "record": "PA5-RUN-M0-20261227",
+  "testedSha": "f9d5a390dad747785bb4a8109c38317564753c6c",
+  "browserBuild": {
+    "at": "2026-12-27T03:40:58.965Z",
+    "sha": "f9d5a390dad747785bb4a8109c38317564753c6c",
+    "entry": "assets/index-CCPMo6Ru.js"
+  },
+  "request": "POST /api/v1/agent/chat",
+  "apiStreaming": [
+    {
+      "runId": "PA5-RUN-120-001-02-01",
+      "status": 200,
+      "headersMs": 15,
+      "sequence": [
+        "thinking",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "text",
+        "done"
+      ],
+      "textFrames": 8,
+      "firstTextMs": 1974,
+      "doneFrames": 1,
+      "doneMs": 2209,
+      "outcome": "reply",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite"
+    },
+    {
+      "runId": "PA5-RUN-120-003-10-01",
+      "status": 200,
+      "headersMs": 7,
+      "sequence": [
+        "thinking",
+        "text",
+        "done"
+      ],
+      "textFrames": 1,
+      "firstTextMs": 454,
+      "doneFrames": 1,
+      "doneMs": 454,
+      "outcome": "unavailable",
+      "provider": "local_fallback",
+      "reason": "timeout"
+    }
+  ],
+  "browserStreaming": [
+    {
+      "runId": "PA5-RUN-120-001-02-01",
+      "at": "2026-12-27T03:41:11.098Z",
+      "http": 200,
+      "frames": [
+        {
+          "type": "thinking",
+          "ms": 1050
+        },
+        {
+          "type": "text",
+          "ms": 2042,
+          "length": 24
+        },
+        {
+          "type": "text",
+          "ms": 2054,
+          "length": 26
+        },
+        {
+          "type": "text",
+          "ms": 2123,
+          "length": 24
+        },
+        {
+          "type": "text",
+          "ms": 2131,
+          "length": 28
+        },
+        {
+          "type": "text",
+          "ms": 2205,
+          "length": 28
+        },
+        {
+          "type": "text",
+          "ms": 2212,
+          "length": 4
+        },
+        {
+          "type": "done",
+          "ms": 2214,
+          "outcome": "reply",
+          "source": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite"
+          }
+        }
+      ],
+      "before": {
+        "track": "77002",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 0.593,
+        "paused": false
+      },
+      "after": {
+        "track": "77002",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 3.806,
+        "paused": false
+      },
+      "intermediateDomLengths": [
+        342,
+        368,
+        392,
+        420,
+        448,
+        453
+      ]
+    },
+    {
+      "runId": "PA5-RUN-120-003-01-01",
+      "at": "2026-12-27T03:41:14.764Z",
+      "http": 200,
+      "frames": [
+        {
+          "type": "thinking",
+          "ms": 789
+        },
+        {
+          "type": "plan",
+          "ms": 1743,
+          "steps": [
+            {
+              "op": "catalog.search",
+              "args": {
+                "mode": "metadata",
+                "query": "PA5 Alpha Tone",
+                "artist": "PA5 Studio A"
+              }
+            },
+            {
+              "op": "player.play",
+              "args": {
+                "queuePolicy": "preserve_upcoming"
+              }
+            }
+          ]
+        },
+        {
+          "type": "done",
+          "ms": 1743,
+          "outcome": "ready",
+          "source": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite"
+          }
+        }
+      ],
+      "before": {
+        "track": "77002",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 3.815,
+        "paused": false
+      },
+      "m1": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 0.171,
+        "paused": false
+      },
+      "m2": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 0.594,
+        "paused": false
+      }
+    },
+    {
+      "runId": "PA5-RUN-120-003-02-01",
+      "at": "2026-12-27T03:41:18.505Z",
+      "http": 200,
+      "frames": [
+        {
+          "type": "thinking",
+          "ms": 1201
+        },
+        {
+          "type": "plan",
+          "ms": 2231,
+          "steps": [
+            {
+              "op": "catalog.search",
+              "args": {
+                "mode": "metadata",
+                "query": "PA5 Queue Tone",
+                "artist": "PA5 Studio B"
+              }
+            },
+            {
+              "op": "queue.add",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "type": "done",
+          "ms": 2231,
+          "outcome": "ready",
+          "source": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite"
+          }
+        }
+      ],
+      "before": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008"
+        ],
+        "time": 0.601,
+        "paused": false
+      },
+      "after": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 4.329,
+        "paused": false
+      }
+    },
+    {
+      "runId": "PA5-RUN-120-003-07-01",
+      "at": "2026-12-27T03:41:22.043Z",
+      "http": 200,
+      "frames": [
+        {
+          "type": "thinking",
+          "ms": 787
+        },
+        {
+          "type": "plan",
+          "ms": 2024,
+          "steps": [
+            {
+              "op": "queue.clear",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "type": "done",
+          "ms": 2025,
+          "outcome": "ready",
+          "source": {
+            "provider": "gemini",
+            "model": "gemini-3.5-flash-lite"
+          }
+        }
+      ],
+      "before": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 4.34,
+        "paused": false
+      },
+      "during": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 7.168,
+        "paused": false
+      },
+      "after": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 7.859,
+        "paused": false
+      },
+      "canceled": true
+    },
+    {
+      "runId": "PA5-RUN-120-003-10-01",
+      "at": "2026-12-27T03:41:23.437Z",
+      "http": 200,
+      "frames": [
+        {
+          "type": "thinking",
+          "ms": 642
+        },
+        {
+          "type": "text",
+          "ms": 644,
+          "length": 46
+        },
+        {
+          "type": "done",
+          "ms": 644,
+          "outcome": "unavailable",
+          "source": {
+            "provider": "local_fallback",
+            "reason": "timeout"
+          }
+        }
+      ],
+      "before": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 7.864,
+        "paused": false
+      },
+      "after": {
+        "track": "77001",
+        "upcoming": [
+          "77003",
+          "77008",
+          "77006"
+        ],
+        "time": 9.262,
+        "paused": false
+      }
+    }
+  ],
+  "directIntent": {
+    "122-explicit-corrected": {
+      "runId": "PA5-RUN-120-002-01-01",
+      "request": "POST /api/v1/agent/intent/analyze",
+      "at": "2026-12-27T03:40:46.661Z",
+      "status": "Pass",
+      "http": 200,
+      "ms": 14,
+      "intentType": "play_music",
+      "completenessStatus": "complete",
+      "entities": {
+        "songTitle": "PA5 Alpha Tone",
+        "artistName": "PA5 Studio A",
+        "controlAction": "play"
+      }
+    },
+    "122-vague-corrected": {
+      "runId": "PA5-RUN-120-002-05-01",
+      "request": "POST /api/v1/agent/intent/analyze",
+      "at": "2026-12-27T03:40:46.675Z",
+      "status": "Pass",
+      "http": 200,
+      "ms": 14,
+      "intentType": "play_music",
+      "completenessStatus": "missing_parameters",
+      "defaults": {
+        "default_source": "personalized_or_trending"
+      }
+    }
+  },
+  "clear": {
+    "runIds": [
+      "PA5-RUN-120-004-01-01",
+      "PA5-RUN-120-004-03-01"
+    ],
+    "at": "2026-12-27T03:43:19.847Z",
+    "status": "Pass",
+    "countBefore": 1,
+    "countAfter": 0,
+    "welcome": true,
+    "queuePreserved": true,
+    "track": "77002",
+    "timeA": 6.098,
+    "timeB": 8.493,
+    "recalledClear": "/clear",
+    "recalledHelp": "/help",
+    "chatPostsAfterClear": 0
+  }
+}
