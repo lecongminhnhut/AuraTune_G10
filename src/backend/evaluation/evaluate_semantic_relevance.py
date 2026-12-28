@@ -37,6 +37,8 @@ DEFAULT_SAMPLE_CATALOG = [
 ]
 
 MIN_SC001_QUERIES = 100
+MIN_APPROVED_SONGS = 51
+_SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _DISALLOWED_SNAPSHOT_SOURCES = {"", "sample", "sample_default", "unknown"}
 
 
@@ -72,21 +74,102 @@ def _catalog_sha256(catalog: list[dict]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def _is_approved_snapshot(snapshot: object) -> tuple[bool, str]:
+def _is_valid_sha256(value: object) -> bool:
+    return isinstance(value, str) and bool(_SHA256_RE.match(value.strip()))
+
+
+def _is_valid_song_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= MIN_APPROVED_SONGS
+
+
+def _validate_snapshot_fields(snapshot: object, *, require_source: bool = True) -> tuple[bool, str]:
     if not isinstance(snapshot, dict):
         return False, "missing catalog snapshot metadata"
     source = str(snapshot.get("source") or "").strip().lower()
-    snapshot_id = str(snapshot.get("snapshot_id") or "").strip()
-    sha256 = str(snapshot.get("sha256") or "").strip()
-    if source in _DISALLOWED_SNAPSHOT_SOURCES:
-        return False, f"disallowed catalog source '{source or 'missing'}'"
+    if require_source or "source" in snapshot:
+        if source in _DISALLOWED_SNAPSHOT_SOURCES:
+            return False, f"disallowed catalog source '{source or 'missing'}'"
     if snapshot.get("approved") is not True:
-        return False, "snapshot is not marked approved (pass --snapshot-id with an approved catalog)"
+        return False, "snapshot is not marked approved"
+    snapshot_id = str(snapshot.get("snapshot_id") or "").strip()
     if not snapshot_id:
         return False, "missing snapshot_id"
-    if not sha256:
-        return False, "missing catalog sha256"
-    return True, f"source={source}, snapshot_id={snapshot_id}, sha256={sha256[:12]}"
+    sha256 = snapshot.get("sha256")
+    if not _is_valid_sha256(sha256):
+        return False, "invalid or missing sha256 (expected 64 hex characters)"
+    song_count = snapshot.get("song_count")
+    if not _is_valid_song_count(song_count):
+        return False, f"invalid or missing song_count (expected integer >= {MIN_APPROVED_SONGS})"
+    return True, f"source={source or 'manifest'}, snapshot_id={snapshot_id}, sha256={sha256.strip().lower()[:12]}, song_count={song_count}"
+
+
+def _load_approved_manifest(path: str | None) -> tuple[dict | None, str]:
+    if not path:
+        return None, "missing --approved-snapshot manifest from PA5-11"
+    manifest_path = Path(path)
+    if not manifest_path.is_file():
+        return None, f"approved snapshot manifest not found: {path}"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return None, f"failed to read approved snapshot manifest: {error}"
+    ok, info = _validate_snapshot_fields(manifest, require_source=False)
+    if not ok:
+        return None, f"invalid approved snapshot manifest ({info})"
+    return manifest, info
+
+
+def _is_approved_snapshot(snapshot: object, manifest: dict | None) -> tuple[bool, str]:
+    ok, info = _validate_snapshot_fields(snapshot, require_source=True)
+    if not ok:
+        return False, info
+    if manifest is None:
+        return False, "missing approved snapshot manifest"
+    assert isinstance(snapshot, dict)
+    rep_id = snapshot["snapshot_id"].strip()
+    man_id = manifest["snapshot_id"].strip()
+    if rep_id != man_id:
+        return False, f"snapshot_id mismatch (report='{rep_id}', approved='{man_id}')"
+    rep_sha = snapshot["sha256"].strip().lower()
+    man_sha = manifest["sha256"].strip().lower()
+    if rep_sha != man_sha:
+        return False, f"sha256 mismatch (report='{rep_sha[:12]}', approved='{man_sha[:12]}')"
+    rep_count = snapshot["song_count"]
+    man_count = manifest["song_count"]
+    if rep_count != man_count:
+        return False, f"song_count mismatch (report={rep_count}, approved={man_count})"
+    return True, info
+
+
+def _build_snapshot_metadata(
+    catalog: list[dict],
+    *,
+    using_sample_catalog: bool,
+    snapshot_id: str | None = None,
+    approved_manifest: dict | None = None,
+) -> tuple[dict, str]:
+    clean_id = (snapshot_id or "").strip() or None
+    source = "sample_default" if using_sample_catalog else "supabase"
+    sha256 = _catalog_sha256(catalog)
+    song_count = len(catalog)
+    snapshot = {
+        "source": source,
+        "snapshot_id": clean_id or (approved_manifest["snapshot_id"].strip() if approved_manifest else None),
+        "sha256": sha256,
+        "song_count": song_count,
+        "approved": False,
+    }
+    if using_sample_catalog:
+        return snapshot, "sample catalog cannot be approved for SC-001"
+    if approved_manifest is None:
+        return snapshot, "missing --approved-snapshot manifest from PA5-11"
+    if clean_id and clean_id != approved_manifest["snapshot_id"].strip():
+        return snapshot, f"--snapshot-id '{clean_id}' does not match manifest '{approved_manifest['snapshot_id'].strip()}'"
+    candidate = {**snapshot, "approved": True}
+    ok, info = _is_approved_snapshot(candidate, approved_manifest)
+    if not ok:
+        return snapshot, info
+    return candidate, info
 
 
 def _extract_report_parts(raw: object) -> tuple[dict | None, list | None]:
@@ -122,7 +205,7 @@ def _has_valid_result(top_results: object) -> bool:
     return isinstance(top_results, list) and any(_is_valid_result_item(item) for item in top_results)
 
 
-def summarize_scored(path: str) -> None:
+def summarize_scored(path: str, approved_snapshot_path: str | None = None) -> None:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     snapshot, records = _extract_report_parts(raw)
     if not isinstance(records, list):
@@ -179,10 +262,18 @@ def summarize_scored(path: str) -> None:
         f"non_semantic_or_unknown={non_semantic}, invalid_records={invalid_records}"
     )
 
-    snapshot_ok, snapshot_info = _is_approved_snapshot(snapshot)
+    manifest, manifest_info = _load_approved_manifest(approved_snapshot_path)
+    if manifest is None:
+        print(
+            f"SC-001 Status: INCOMPLETE — cannot evaluate SC-001 without an approved PA5-11 snapshot manifest "
+            f"({manifest_info})."
+        )
+        raise SystemExit(1)
+
+    snapshot_ok, snapshot_info = _is_approved_snapshot(snapshot, manifest)
     if not snapshot_ok:
         print(
-            f"SC-001 Status: INCOMPLETE — cannot evaluate SC-001 without an approved catalog snapshot "
+            f"SC-001 Status: INCOMPLETE — report snapshot does not match approved PA5-11 snapshot "
             f"({snapshot_info})."
         )
         raise SystemExit(1)
@@ -218,30 +309,36 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run SC-001 semantic search relevance evaluation.")
     parser.add_argument("--queries", help="Path to newline-delimited query file (no 100-query cap before filtering).")
     parser.add_argument("--output", default="sc001-eval-output.json", help="Output JSON path for human scoring.")
-    parser.add_argument("--snapshot-id", help="Approved catalog snapshot identifier for official SC-001 runs.")
+    parser.add_argument("--snapshot-id", help="Catalog snapshot identifier (must match --approved-snapshot for approved runs).")
+    parser.add_argument("--approved-snapshot", help="Path to PA5-11 approved catalog snapshot manifest JSON (snapshot_id, sha256, song_count>=51, approved=true).")
     parser.add_argument("--score-report", help="Compute SC-001 pass rate from an annotated JSON report.")
     parser.add_argument("--chroma-dir", help="Optional dedicated ChromaDB directory for evaluation.")
     args = parser.parse_args()
 
     if args.score_report:
-        summarize_scored(args.score_report)
+        summarize_scored(args.score_report, args.approved_snapshot)
         return
 
     from main import semantic_catalog  # noqa: E402
     from semantic_engine import SemanticEngine  # noqa: E402
 
+    manifest = None
+    manifest_note = ""
+    if args.approved_snapshot:
+        manifest, manifest_note = _load_approved_manifest(args.approved_snapshot)
+
     queries = load_queries(args.queries)
     live_catalog = semantic_catalog()
     using_sample_catalog = not live_catalog
     catalog = live_catalog if live_catalog else DEFAULT_SAMPLE_CATALOG
-    snapshot_id = (args.snapshot_id or "").strip() or None
-    snapshot = {
-        "source": "sample_default" if using_sample_catalog else "supabase",
-        "snapshot_id": snapshot_id,
-        "sha256": _catalog_sha256(catalog),
-        "song_count": len(catalog),
-        "approved": bool(not using_sample_catalog and snapshot_id),
-    }
+    snapshot, snapshot_reason = _build_snapshot_metadata(
+        catalog,
+        using_sample_catalog=using_sample_catalog,
+        snapshot_id=args.snapshot_id,
+        approved_manifest=manifest,
+    )
+    if args.approved_snapshot and manifest is None:
+        snapshot_reason = manifest_note
     by_id = {str(row["song_id"]): row for row in catalog}
 
     def run_eval(chroma_dir: str) -> None:
@@ -284,7 +381,7 @@ def main() -> None:
         )
         if not snapshot["approved"]:
             print(
-                "Note: dry-run output only (sample catalog or missing --snapshot-id); "
+                f"Note: dry-run output only ({snapshot_reason}); "
                 "cannot be used to conclude SC-001."
             )
 
