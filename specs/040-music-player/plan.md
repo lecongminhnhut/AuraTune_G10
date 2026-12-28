@@ -17,7 +17,7 @@ The five features share one engine, so this plan covers the whole group instead 
 **Primary Dependencies**: No new packages. The design uses `HTMLAudioElement`, the Media Session API, Node streams, and the existing Supabase client.
 
 **Storage**:
-- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, shuffle/repeat state and Play Next pins. Volume is deliberately not stored.
+- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, shuffle/repeat state and Play Next pins. Volume and mute are kept in `sessionStorage` (`auratune:volume`), so they last for the tab.
 - Backend: the Supabase `songs` table when it exists, falling back to a demo catalog that matches the frontend mock tracks.
 - Audio sources: a remote `audio_url`, local files in `MEDIA_DIR`, or (outside production) synthesized demo audio.
 
@@ -114,7 +114,7 @@ src/frontend/src/
 | 041-FR-014 play event | `listened`/`playCounted` → `recordPlay` in `App.jsx` |
 | 042-FR-001..004 progress, seek, clamp | `duration` from media metadata; `seek` clamps |
 | 042-FR-005 buffering | `waiting`/`seeking` → `isBuffering` (spinner, `aria-busy`) |
-| 042-FR-006..010 volume and mute | `setVolume` (0–100, unmutes), `setMuted`; state survives track changes |
+| 042-FR-006..010 volume and mute | `setVolume` (0–100, unmutes), `setMuted`; state survives track changes and, through `saveVolume`/`loadVolume`, a reload of the tab |
 | 042-FR-011/012 input and accessibility | Native range inputs; `aria-valuetext` with elapsed and total time |
 | 043-FR-001..012 shuffle and repeat | `pickAdjacentTrack`; repeat-one handled first in `ended`; `playCollection({ shuffle })` keeps display order |
 | 044-FR-001..009 lyrics | `LyricsPanel`: synced, plain, or notice; follows `elapsed` |

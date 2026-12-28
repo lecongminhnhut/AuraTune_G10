@@ -25,7 +25,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ## 2. Description
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-A guest or listener changes the playback volume or mutes the audio from the mini player or the full player so that it suits their environment. Mute remembers the previous level, and the volume stays the same when the track changes.
+A guest or listener changes the playback volume or mutes the audio from the mini player or the full player so that it suits their environment. Mute remembers the previous level, and the volume stays the same when the track changes or the page is reloaded.
 
 ---
 
@@ -106,7 +106,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ### Success
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - Audio plays at the selected level, or is muted with the previous level remembered.
-- The level is kept for later tracks in the same session.
+- The level is kept for later tracks and after a page reload in the same tab.
 
 ### Failure
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
@@ -118,7 +118,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 - **Accessibility**: The volume and mute controls are operable by mouse, keyboard, and touch, and have accessible names (`042-FR-011`).
-- **Session Scope**: The volume applies to the current session and is not required to survive a page reload (042 Clarifications).
+- **Session Scope**: The level and mute state apply to the current tab and survive a page reload. A new tab starts at the default level (`042-FR-010`, 042 Clarifications 2026-12-28).
 
 ---
 

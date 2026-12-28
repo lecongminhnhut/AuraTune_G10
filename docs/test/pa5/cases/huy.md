@@ -165,7 +165,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-002-07"></a>`PA5-TC-040-002-07` | Dịch vụ thật | Chuyển bài sau khi chỉnh | Mức âm lượng nhất quán. |
 | <a id="pa5-tc-040-002-08"></a>`PA5-TC-040-002-08` | Dịch vụ thật | Thao tác tăng/giảm bằng bàn phím | Đúng giá trị và focus còn trên điều khiển. |
 | <a id="pa5-tc-040-002-09"></a>`PA5-TC-040-002-09` | Dịch vụ thật | Dùng thao tác cảm ứng ở màn nhỏ | Kéo đến 80 bằng cảm ứng. Giá trị đọc lại bằng 80, không gây tua hoặc chuyển bài. |
-| <a id="pa5-tc-040-002-10"></a>`PA5-TC-040-002-10` | Dịch vụ thật | Reload sau khi chỉnh | Sau F5, âm lượng về mức mặc định 68 và không tắt tiếng, kể cả khi trước đó đang phát ở mức 40. Theo phần Clarifications của 042, âm lượng chỉ áp dụng trong phiên. |
+| <a id="pa5-tc-040-002-10"></a>`PA5-TC-040-002-10` | Dịch vụ thật | Reload sau khi chỉnh | Theo 042-FR-010 (sửa 28/12): sau F5 âm lượng vẫn là 40, dù trước đó đang phát hay tạm dừng. Đang tắt tiếng thì vẫn tắt tiếng, bật lại về 40. Mở tab mới thì về mức mặc định 68. |
 
 ## UC-040-003 · Tua tới vị trí trong bài
 

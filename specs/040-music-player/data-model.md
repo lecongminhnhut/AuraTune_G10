@@ -25,7 +25,7 @@ Values derived and exposed through `PlayerContext`:
 | `listened` | Seconds of continuous listening in the current session |
 | `playCounted` | Whether the session has reached the play threshold |
 | `upcoming` | Queue tracks after the current one |
-| `volume`, `muted` | Current volume level and mute state |
+| `volume`, `muted` | Current volume level and mute state, kept in `sessionStorage` (`auratune:volume`) for the tab |
 
 Actions:
 - Playback: `togglePlayback`, `retry`, `seek`, `playFrom`, `nextTrack`, `previousTrack`, `toggleShuffle`, `cycleRepeat`, `playTrack`, `playCollection`.
