@@ -1,0 +1,20 @@
+✔ 110-001 user directory passes actor, filters and paging to the expected RPC (2.877469ms)
+✔ 110-002/003 ban and unban delegate target and state without inventing success (0.365378ms)
+✔ Admin user RPC failures map to safe errors, not result data (0.925596ms)
+✔ 110-005 explicit moderation actions preserve actor, target and reason (0.59609ms)
+✔ 110-005 rejected or missing target does not masquerade as successful moderation (0.700146ms)
+✔ 110-007 trusted zero and unavailable metric remain distinct (0.512965ms)
+✔ 110-007 all metrics unavailable or RPC denial fails closed (0.661145ms)
+✔ 090-002/003 follow RPC dispatch preserves initiating account and target (1.214639ms)
+✔ 090-002 denied follow and storage errors remain errors (1.103686ms)
+✔ 090-006/007/008 Studio service delegates actor and requested action unchanged (0.51802ms)
+✔ 090-005 byte-range parser supports bounded, open-ended and suffix ranges (0.572023ms)
+✔ 090-005 byte-range parser distinguishes unsatisfiable and unsupported syntax (0.287287ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 280.307699

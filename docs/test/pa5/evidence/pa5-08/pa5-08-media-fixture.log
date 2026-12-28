@@ -1,0 +1,24 @@
+Generated locally: synthetic silent fixture, no copyrighted audio, no external provider
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "mp3",
+            "sample_rate": "44100",
+            "channels": 1
+        }
+    ],
+    "format": {
+        "duration": "1.044898",
+        "size": "17179"
+    }
+}
+FFmpeg decode: PASS
+6437f57616b26a3cd5ac29f7b8ce03611e460aac15711efa6667a03890a34dd7  audit-fixtures/pa5-08-synthetic.mp3
+Range parser with actual local file: first 16 bytes, last 16 bytes, out of bounds: PASS
+No network request; no HTTP status or real Studio upload tested

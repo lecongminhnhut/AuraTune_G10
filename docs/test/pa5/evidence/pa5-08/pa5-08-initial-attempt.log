@@ -1,0 +1,65 @@
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'file-type' imported from /workspace/scratch/3dd53cb6bf97/audit-src/src/backend/utils/mp3Validation.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.24.0
+✖ tests/studio-audio-decode.test.js (147.708ms)
+✔ duration exact full string (1.910785ms)
+✔ title Unicode limits apply only to edits (0.430114ms)
+✔ genre and preference exact values (0.390018ms)
+✔ album ID syntax is lossless (0.410487ms)
+✔ metadata adapter rejects protected and unknown fields (1.466859ms)
+✔ rights confirmation is explicit (0.277464ms)
+✔ recorded rights cases require explicit declarations (0.336775ms)
+node:internal/modules/package_json_reader:331
+  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+        ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'file-type' imported from /workspace/scratch/3dd53cb6bf97/audit-src/src/backend/utils/mp3Validation.js
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+    at packageResolve (node:internal/modules/esm/resolve:784:25)
+    at moduleResolve (node:internal/modules/esm/resolve:873:18)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v24.24.0
+✖ tests/studio-upload-validation.test.js (136.729953ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 7
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 169.504997
+
+✖ failing tests:
+
+test at tests/studio-audio-decode.test.js:1:1
+✖ tests/studio-audio-decode.test.js (147.708ms)
+  'test failed'
+
+test at tests/studio-upload-validation.test.js:1:1
+✖ tests/studio-upload-validation.test.js (136.729953ms)
+  'test failed'
