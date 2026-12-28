@@ -11,9 +11,6 @@ AI_SERVICE_DIR = Path(__file__).resolve().parents[2] / "ai-service"
 if str(AI_SERVICE_DIR) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_DIR))
 
-from main import semantic_catalog  # noqa: E402
-from semantic_engine import SemanticEngine  # noqa: E402
-
 SAMPLE_QUERIES = [
     "i feel sad",
     "nhạc buồn trời mưa",
@@ -44,15 +41,45 @@ def load_queries(path: str | None) -> list[str]:
     return lines[:100]
 
 
+MIN_SC001_QUERIES = 100
+
+
 def summarize_scored(path: str) -> None:
     records = json.loads(Path(path).read_text(encoding="utf-8"))
-    scored = [r for r in records if isinstance(r.get("human_score_1_to_5"), (int, float))]
-    if not scored:
-        print("No human_score_1_to_5 entries found.")
-        return
-    relevant = sum(1 for r in scored if r["human_score_1_to_5"] >= 4)
-    rate = relevant / len(scored) * 100.0
-    print(f"SC-001 Relevant (>=4): {relevant}/{len(scored)} ({rate:.1f}%) — Target >= 80.0%")
+    if not isinstance(records, list):
+        print("Invalid report format: expected a JSON array of query records.")
+        raise SystemExit(1)
+
+    total = len(records)
+    valid_scored = [
+        r for r in records
+        if isinstance(r.get("human_score_1_to_5"), (int, float))
+        and not isinstance(r.get("human_score_1_to_5"), bool)
+        and 1 <= r["human_score_1_to_5"] <= 5
+    ]
+    semantic_scored = [r for r in valid_scored if r.get("search_mode") == "semantic"]
+    non_semantic_scored = len(valid_scored) - len(semantic_scored)
+    unscored = total - len(valid_scored)
+
+    print(
+        f"Records: {total} | Scored (1-5): {len(valid_scored)} "
+        f"(semantic={len(semantic_scored)}, non_semantic_or_unknown={non_semantic_scored}) | "
+        f"Unscored: {unscored}"
+    )
+
+    if len(semantic_scored) < MIN_SC001_QUERIES:
+        print(
+            f"SC-001 Status: INCOMPLETE — requires at least {MIN_SC001_QUERIES} scored "
+            f"semantic mood/context queries (found {len(semantic_scored)}). Threshold 80.0% not evaluated."
+        )
+        raise SystemExit(1)
+
+    relevant = sum(1 for r in semantic_scored if r["human_score_1_to_5"] >= 4)
+    rate = relevant / len(semantic_scored) * 100.0
+    status = "PASS" if rate >= 80.0 else "FAIL"
+    print(f"SC-001 Relevant (>=4, semantic only): {relevant}/{len(semantic_scored)} ({rate:.1f}%) — Target >= 80.0% [{status}]")
+    if status != "PASS":
+        raise SystemExit(1)
 
 
 def main() -> None:
@@ -67,6 +94,9 @@ def main() -> None:
         summarize_scored(args.score_report)
         return
 
+    from main import semantic_catalog  # noqa: E402
+    from semantic_engine import SemanticEngine  # noqa: E402
+
     queries = load_queries(args.queries)
     catalog = semantic_catalog() or DEFAULT_SAMPLE_CATALOG
     by_id = {str(row["song_id"]): row for row in catalog}
@@ -80,6 +110,7 @@ def main() -> None:
         for idx, query in enumerate(queries, start=1):
             t0 = time.perf_counter()
             results = engine.search(query, catalog, limit=5, offset=0)
+            search_mode = getattr(engine, "last_search_mode", "semantic" if engine.vector_enabled else "keyword_fallback")
             dt_ms = (time.perf_counter() - t0) * 1000.0
             latencies.append(dt_ms)
             records.append({
@@ -87,6 +118,7 @@ def main() -> None:
                 "query": query,
                 "latency_ms": round(dt_ms, 2),
                 "vector_enabled": engine.vector_enabled,
+                "search_mode": search_mode,
                 "top_results": [
                     {
                         "id": item["id"],
