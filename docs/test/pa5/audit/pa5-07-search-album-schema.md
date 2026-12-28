@@ -1,0 +1,186 @@
+# PA5-07: Search, Album, and Schema Testing Audit
+
+**Performed by:** Nguyễn Khánh Đăng (TV3)  
+**Reviewed by:** Lê Công Minh Nhựt (pending review)  
+**Edited by:** Nguyễn Khánh Đăng  
+
+| Metadata | Value |
+| --- | --- |
+| **Task ID** | `PA5-07` · Milestone `M0` · Priority `P0` |
+| **Rubric / Deliverables** | `A3` (`D-30`, `D-32`) |
+| **Baseline Commit (HEAD)** | `394a502` (`Merge pull request #131`) |
+| **Referenced PRs Audited** | `#99` (`9cf529e`), `#119` (`c27a38c`), `#120` (`17f228e`), `#121` (`0f58c94`) |
+| **Scope** | Group `030` (`031`–`033`, 4 UCs, 40 planned cases) · Group `080` (`081`–`083`, 3 UCs, 30 planned cases) · Related schema & migrations |
+| **Date** | 2026-12-28 (UTC+7) |
+
+---
+
+## 1. Purpose and Scope
+
+This M0 baseline audit locks expectations for **Group 030 (Search)** and **Group 080 (Album Interaction)** before writing the 70 detailed PA5 test cases (`PA5-16`), building the disposable test catalog and migration sequence (`PA5-11`), and resolving confirmed defects (`PA5-21`).
+
+Specifically, this document delivers:
+
+1. A **Contract vs. Implementation Audit Matrix** with exact source lines, reproduction evidence, and proposed resolutions.
+2. **Decision gates** requiring sign-off from Nhựt and Huy before test execution.
+3. **Automated verification and reproduction logs** collected at commit `394a502`.
+4. A standalone **SC-001 Evaluation Plan** for Feature `033` (≥ 100 queries, 1–5 relevance scale, ≥ 80% pass threshold), kept separate from the 70 UC test cases.
+5. A **030/080 Test Case Inventory** reconciling PA3/PA4 Spec Kit quickstarts with the 70 planned `PA5-TC-*` cases (`Keep` / `Update` / `Add`).
+6. A **Schema and Migration Dependency Audit** flagging duplicate numeric migration prefixes and `er-diagram.md` drift to unblock `PA5-11`.
+
+---
+
+## 2. Contract vs. Implementation Audit Matrix
+
+| ID | Feature / Ref | Spec / Contract Expectation | Current Code Behavior (`394a502`) | Impact / Severity | Proposed Resolution |
+| --- | --- | --- | --- | --- | --- |
+| `DISC-01` | `032` · `FR-002` | `specs/030-search/032-ai-lyrics-search/spec.md` requires `POST /ai/search/lyrics` to perform **semantic analysis** against lyrics. | `src/ai-service/main.py` (lines 284–309) returns `meta.search_mode: "ai"`, but ranks solely by normalized exact-phrase match (`int(query in lyric)`) and word-overlap count (`len(words.intersection(lyric.split()))`), then `total_plays` and `song_id`. No embedding/vector step exists. | **High** (Spec vs. runtime mismatch; risk `R03`) | **DECIDED (`DG-1` · 2026-12-28): Option A — Upgrade to real semantic search.** Reuse the existing MiniLM + ChromaDB `songs_lyrics` collection (`semantic_engine.py`) in `POST /ai/search/lyrics` during `PA5-21`; keep normalized lexical matching strictly as automatic fallback when vector is unavailable or times out (> 3s), with honest `meta.search_mode` reporting. |
+| `DISC-02` | `032` · Timeout & Assumptions | Clarification `2026-11-01` and `FR-008` specify a **3-second** unified timeout before automatic keyword fallback; `Assumptions` (line 149) still states **5 seconds**. | `src/backend/services/lyricsAiClient.js` (line 7) defaults to **`timeoutMs = 10000`** (10 seconds). | **High** (Runtime exceeds both 3s and 5s limits) | Update `lyricsAiClient.js` default to `3000` ms in `PA5-21` and fix stale `5-second` text in `spec.md` line 149. |
+| `DISC-03` | `033` · Timeout Policy | `specs/030-search/033-semantic-vector-search/contracts/semantic-search.md` requires keyword fallback at **1,500 ms** (`FR-016` / `SC-003a`). | `src/backend/services/semanticAiClient.js` (line 5) defaults to `Number(process.env.SEMANTIC_AI_TIMEOUT_MS) \|\| 10000` (**10 seconds** when the env var is unset). | **High** (Fallback delayed by 8.5s when env var is omitted) | Set `1500` ms as the code default in `PA5-21` (or enforce `SEMANTIC_AI_TIMEOUT_MS=1500` in every environment and add a default test). |
+| `DISC-04` | `033` · Access Control | `docs/requirements/use-case-model.md` (lines 152, 481) restricts `UC-030-003` to **Listener (`ACT-02`)** only; planned case `PA5-TC-030-003-05` expects guest rejection without calling the vector service. | `semantic-search.md` and `src/backend/controllers/searchController.js` (lines 14–34) allow **Public/Guest** access; `Authorization: Bearer` is optional and used only to load profile info for the Privacy Guard. | **High** (Auth boundary mismatch) | **DECIDED (`DG-2` · 2026-12-28): Require Listener login.** Enforce authentication on `GET /api/v1/search?mode=semantic` so guests are rejected without calling the vector service (`PA5-21`), keep `PA5-TC-030-003-05` as guest-rejection test (`PA5-16`), and update `semantic-search.md` (`PA5-43`). |
+| `DISC-05` | `033` · Validator Shape | Older PA3/PA4 references mention a boolean `valid` property. | Frontend `src/frontend/src/utils/semanticQuery.js` returns `{ query, error }`; backend `src/backend/utils/semanticQuery.js` returns `{ query, details }`. | **Low** (Doc drift only) | Update `PA5-16` test assertions to assert `error === null` (FE) and `details.length === 0` (BE). Already verified passing. |
+| `DISC-06` | `033` · Quickstart Tooling | `specs/030-search/033-semantic-vector-search/quickstart.md` states no semantic-search test runner exists. | PR `#99` (`9cf529e`) added `src/ai-service/tests/test_semantic_search.py`, `src/backend/tests/semantic-ranking.test.js`, `src/backend/tests/semantic-search-route.test.js`, and `src/backend/evaluation/evaluate_semantic_relevance.py`. | **Low** (Stale quickstart) | Update `quickstart.md` references during `PA5-43` and map assertions in `PA5-16`. |
+| `DISC-07` | `082` · `Play Album` Queue Policy | `specs/080-album-interaction/082-album-tracklist/spec.md` contradicts itself: `US2-5` / `FR-004` say **replace the queue**, while `US2-9` / `FR-012` / `PA4-D03` (`use-case-model.md` line 675) say **preserve unrelated tracks after the album**. | `src/frontend/src/hooks/useAudioPlayer.js` (`playAlbum`, lines 242–259) sets `otherTracks = []` unless `previouslyQueued` is `true` (so playing a *new* album drops unrelated queued tracks). When `previouslyQueued` is `true` and `firstAlbumIndex > 0`, it builds `[albumSegment[0], ...otherTracks.slice(0, insertAt), ...albumSegment.slice(1), ...otherTracks.slice(insertAt)]`, interleaving tracks instead of placing all unrelated tracks *after* the album. | **High** (Queue behavior mismatch vs. `PA5-TC-080-002-04` and `PA4-D03`) | **Decision Gate DG-3** (Huy + Đăng): confirm exact rule for both fresh album play and re-play, then align `useAudioPlayer.js` and `spec.md` in `PA5-21`. |
+| `DISC-08` | `082` · Guest Playback Access | `docs/requirements/use-case-model.md` (lines 331, 524) assigns `UC-080-002` to **Listener (`ACT-02`)**. | `src/frontend/src/pages/Album/AlbumPage.jsx` allows unauthenticated visitors to trigger `player.playAlbum(...)`. | **Medium** (Actor mismatch; tracked by `PA5-TC-080-002-10`) | Confirm against Vision/approved policy with Nhựt & Huy during `PA5-16`. |
+| `DISC-09` | `082` · `createCardPlayback` Signature | `useAudioPlayer.js` `playAlbum(collectionTracks, albumTracks)` calls `albumTracks.map(...)` without a default parameter. | `src/frontend/src/utils/collectionPlayback.js` line 47 (`createCardPlayback.playAlbum`) calls `player.playAlbum(tracks)` with only **1 argument**. (Safe on `AlbumPage` and `createCollectionPlayback`, which default `albumTracks = collectionTracks`, but risky if invoked directly via `PlayerContext` from See-All album cards.) | **Medium** (Potential runtime `TypeError` on card playback) | Pass `(tracks, tracks)` in `createCardPlayback.playAlbum` and/or add default `albumTracks = collectionTracks` in `useAudioPlayer.js` during `PA5-21`. |
+| `DISC-10` | `083` · Share Controls & Spec Duplication | `specs/080-album-interaction/083-save-and-share-album/spec.md` contains **two concatenated specs** (lines 1–85 describe the single Share button; lines 86+ require Copy Link, Facebook, Instagram, X, and Zalo). `quickstart.md` line 48 also lists 5 destinations. | PR `#121` (`0f58c94`) intentionally standardized `AlbumPage.jsx` (lines 126–163) to **one Share button** (`shareLink('/album/...')` using Web Share API with clipboard fallback). | **Medium** (Spec contradicts PR `#121`) | Deduplicate `083/spec.md` and update `083/quickstart.md` to match the approved single Share button in `PA5-43` (or confirm if 5 social destinations remain out of scope). |
+| `DISC-11` | `030` / `080` · `use-case-model.md` Status | Lines 714 and 719 still note mock `utils/searchEngine.js` and pending review of `albumRoutes.js`. | Both `src/backend/routes/searchRoutes.js`, `lyricsSearchRoutes.js`, and `albumRoutes.js` are implemented and wired to Supabase repositories. | **Low** (Doc drift) | Refresh `use-case-model.md` implementation notes in `PA5-43`. |
+| `DISC-12` | `033` · AI Offline Startup | Service should degrade gracefully to lexical mode without blocking startup when external model download is unavailable. | Importing `src/ai-service/main.py` triggers `SemanticEngine()`, which attempts `GET https://huggingface.co/.../paraphrase-multilingual-MiniLM-L12-v2/...` with 5 retries when offline, delaying startup/tests. | **Low / Operational** | Use `HF_HUB_OFFLINE=1` for offline CI/test runs and document model pre-caching requirement for `PA5-11` / `PA5-55`. |
+
+---
+
+## 3. Decision Gates Required Before `PA5-16` / `PA5-21`
+
+1. **DG-1 (`032` FR-002 Semantic Lyrics — DECIDED 2026-12-28):** **Option A — Upgrade to real semantic search** (confirmed by Nguyễn Khánh Đăng; pending Nhựt's review confirmation).
+   - `PA5-21`: integrate `POST /ai/search/lyrics` with the existing MiniLM + ChromaDB `songs_lyrics` index (`src/ai-service/semantic_engine.py`), enforce the 3s timeout (`DISC-02`), keep normalized lexical matching only as fallback (`vector_enabled=False`, error, or timeout), and ensure `meta.search_mode` reflects the actual execution mode.
+   - `PA5-16`: keep `PA5-TC-030-002-02` testing low-lexical-overlap paraphrases against real semantic mode and verify rank + actual mode separately from fallback.
+   - `PA5-43`: align `specs/030-search/032-ai-lyrics-search/spec.md` (`Assumptions` 5s → 3s) and contract notes on semantic vs. fallback mode.
+2. **DG-2 (`033` Guest vs. Listener Access — DECIDED 2026-12-28):** **Require Listener login** (confirmed by Nguyễn Khánh Đăng; pending Nhựt's review confirmation).
+   - `PA5-21`: enforce auth middleware / `401` rejection on `GET /api/v1/search?mode=semantic` for unauthenticated requests **before** invoking Privacy Guard or the vector service, and update frontend UX + backend route tests accordingly.
+   - `PA5-16`: keep `PA5-TC-030-003-05` asserting Guest cannot invoke semantic vector search.
+   - `PA5-43`: update `specs/030-search/033-semantic-vector-search/contracts/semantic-search.md` to match `UC-030-003` (Listener only).
+3. **DG-3 (`082` Album Queue Preservation — Owner: Huy & Đăng):** Confirm exact behavior for both (a) playing an album while unrelated tracks are queued (album never queued before) and (b) re-playing an already queued album, relative to `PA4-D03` and `PA5-TC-080-002-04`.
+
+---
+
+## 4. Verified Baseline Checks & Discrepancy Reproduction
+
+### 4.1 Automated Test Suites Executed at `394a502`
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| **Backend `030` Search / Lyrics / Semantic** | `node --test src/backend/tests/search.test.js src/backend/tests/lyricsSearch.integration.test.js src/backend/tests/lyrics-search-visibility.test.js src/backend/tests/semantic-ranking.test.js src/backend/tests/semantic-fallback.test.js src/backend/tests/semantic-search-route.test.js src/backend/tests/semanticPrivacy.test.js src/backend/tests/semanticPrivacyBoundary.test.js` | **36 passed, 0 failed** (duration `6.6 s`) |
+| **Frontend `030` / `080` Search, Playback, Queue, Share** | `node --import ./src/frontend/tests/register-loader.js --test src/frontend/tests/search/metadata-search.test.js src/frontend/src/utils/searchHistory.test.js src/frontend/src/services/aiLyricsSearchApi.test.js src/frontend/src/utils/lyricsFallbackSearch.test.js src/frontend/src/utils/semanticSearchAdapter.test.js src/frontend/src/utils/__tests__/semanticQuery.test.js src/frontend/src/components/search/__tests__/SemanticSearch.test.jsx src/frontend/src/pages/Search/__tests__/SearchPage.test.jsx src/frontend/src/components/player/AlbumSongs.test.jsx src/frontend/src/utils/collectionPlayback.test.js src/frontend/src/utils/cardPlayback.test.js src/frontend/src/utils/queue.test.js src/frontend/src/utils/share.test.js src/frontend/src/hooks/useAudioPlayer.reload.test.js` | **66 passed, 0 failed** (duration `5.5 s`) |
+| **AI Service (`033`) Python Tests** | `$env:HF_HUB_OFFLINE="1"; .venv\Scripts\python.exe -m pytest src/ai-service/tests/test_semantic_search.py -q` | **18 passed, 0 failed** (`42.55 s`, 2 FastAPI `on_event` deprecation warnings; note `HF_HUB_OFFLINE=1` avoids Hugging Face retry delays when offline, see `DISC-12`) |
+
+> Note: Existing test runs verified baseline assertions pass, including metadata normalization, semantic 30/40/30 ensemble and re-normalization, privacy guard blocking email/PII, client abort handling, fallback mode propagation, queue capacity (50 items), reload resume, and single-share-link fallback.
+
+### 4.2 Targeted Discrepancy Probes
+
+1. **`032` FR-002 Lexical-Only Reproduction** (exact `_normalize_lyrics` + overlap logic from `src/ai-service/main.py` lines 295–309):
+   - Lyric sample: `"Thanh pho ngu chi con tieng mua roi ben khung cua"`
+   - Query `"tieng mua roi"` → `exact=1, matched_words=3, returned=True, reported_mode=ai`
+   - Paraphrased query `"canh dem co don buon ba"` (0 overlapping words) → `exact=0, matched_words=0, returned=False, reported_mode=ai`
+2. **`033` Validator Contract & Timeout Probe**:
+   - Frontend `validateSemanticQuery('lofi chill de code')` → `{ query: 'lofi chill de code', error: null }`
+   - Frontend `validateSemanticQuery('   ')` → `{ query: '', error: 'Enter a meaningful search description.' }`
+   - Backend `validateSemanticQuery('   ')` → `{ query: '', details: [{ field: 'q', issue: 'Must contain at least one meaningful alphanumeric token' }] }`
+   - `lyricsAiClient.js` default timeout: **`timeoutMs = 10000`** (spec `032` requires `3000` ms)
+   - `semanticAiClient.js` default timeout: **`Number(process.env.SEMANTIC_AI_TIMEOUT_MS) || 10000`** (contract `033` requires `1500` ms); `SEMANTIC_AI_TIMEOUT_MS` was `<unset>` in the shell environment.
+3. **`082` Album Track Ordering Probe** (`compareAlbumTracks` from `src/backend/services/homeChartService.js`):
+   - Input: `[{id:'10', n:null}, {id:'2', n:null}, {id:'30', n:2}, {id:'5', n:1}]`
+   - Output: `[{id:'5', n:1}, {id:'30', n:2}, {id:'2', n:null}, {id:'10', n:null}]` — matches `track_number ASC NULLS LAST`, tie-broken numerically by `song_id`.
+4. **`081` Race-Condition Guard Inspection** (`src/frontend/src/context/AppStore.jsx`, lines 595–629):
+   - Verified `albumRequestSequence` + `albumRequestIds.current.get(albumId) !== requestId` prevents stale responses for the *same* `albumId` from overwriting newer requests. Switching album A → B renders keyed by `albumDetailsById[albumId]`, so late responses for A cannot overwrite B's entry. (Confirm via controlled UI test in `PA5-TC-080-001-08`.)
+5. **`081`/`083` Verified Non-Issues (checked during audit)**:
+   - `albumRepository.js` returns `artist.is_public`, and `albumDetailsService.js` (line 24) maps it cleanly to `isPublic` consumed by `AlbumPage.jsx`.
+   - `AlbumPage.jsx` enforces a single Share button (PR `#121`) and persists album saves through `public.user_saved_albums` (migration `011`, RLS enabled, `service_role` only).
+
+---
+
+## 5. SC-001 Evaluation Plan (`033` Semantic Vector Search)
+
+Kept **strictly separate** from the 70 UC test cases (`PA5-16` / `PA5-30`):
+
+| Parameter | Baseline Decision |
+| --- | --- |
+| **Runner Script** | `src/backend/evaluation/evaluate_semantic_relevance.py` (added in PR `#99`). Currently defaults to 10 sample queries and a 6-song fallback catalog. |
+| **Catalog Snapshot** | Pin the disposable Supabase catalog prepared in `PA5-11` (≥ 51 playable songs across Vietnamese/English moods, genres, sparse metadata, and hidden/restricted controls). Record snapshot ID & SHA before running. |
+| **Query Set** | Expand to **≥ 100 PII-free queries** covering: Vietnamese mood/context (diacritics + no diacritics), English mood/context, instrumental/duration intent, low-lexical-overlap paraphrases, and negative/out-of-domain probes. Store newline-delimited under version control (no user emails/names). |
+| **Vector Index** | Run with real MiniLM (`paraphrase-multilingual-MiniLM-L12-v2`) + ChromaDB (`vector_enabled: true`); record model name, index directory, and per-query latency (`ms`). Do **not** count lexical fallback runs toward SC-001. |
+| **Scoring Scale** | Human rating `1–5` per query based on top-5 results (`4` = clearly relevant, `5` = strong match satisfying stated intent; multiple valid interpretations allowed). |
+| **Pass Threshold** | **≥ 80.0%** of scored queries with rating **≥ 4** (reported via `--score-report`). |
+| **Proposed Evaluators** | Primary: **Nguyễn Khánh Đăng** · Cross-check sample (≥ 20 queries): **Lê Công Minh Nhựt** (to confirm before `PA5-16`). |
+
+---
+
+## 6. Test Case Inventory & Spec Kit Reconciliation (7 UCs · 70 Planned Cases)
+
+| UC | Feature | Planned Wave & IDs | Spec Kit / Quickstart Source | Reconciliation Decision (`Keep` / `Update` / `Add`) |
+| --- | --- | --- | --- | --- |
+| `UC-030-001` | `031` Metadata Search | Wave 1 · `PA5-TC-030-001-01..10` | `specs/030-search/031-metadata-search/quickstart.md` (API + UI 1–6) | **Keep** title/artist/album/playlist, filter, sort, pagination, empty & error states. **Add** explicit minimum-length boundary, deduplicated pagination fixture, and stale-data prevention when search service disconnects (`-06`, `-08`, `-10`). |
+| `UC-030-002` | `032` AI Lyrics Search | Wave 2 · `PA5-TC-030-002-01..10` | `specs/030-search/032-ai-lyrics-search/quickstart.md` (Scenarios 1–10) | **Update** timeout reference from 5s → 3s (`-09`); **Update** expectation notes for `DG-1` Option A (`-02`: low-lexical-overlap paraphrase must be validated against real vector ranking + actual `search_mode`, never mode label alone). **Add** 200/201-char trim boundary, >20 items + restricted song exclusion, and out-of-order response guard (`-05`, `-07`, `-10`). |
+| `UC-030-003` | `033` Semantic Vector Search | Wave 2 · `PA5-TC-030-003-01..10` | `specs/030-search/033-semantic-vector-search/quickstart.md` (Scenarios 1–13) | **Update** validator assertions from legacy `valid` to `error`/`details` (`-06`); **Keep** guest-rejection/Listener-only check (`-05`, locked by `DG-2`). **Keep** 1,500 ms fallback, malformed response, Vietnamese mood + emoji, sparse metadata, dedupe/visibility filter (`-01..04`, `-07..10`). **Separate** `SC-001` 100-query evaluation into Section 5. |
+| `UC-030-004` | `031` Local Search History | Wave 1 · `PA5-TC-030-004-01..10` | `specs/030-search/031-metadata-search/spec.md` (`FR-019`), `quickstart.md` (UI 4) | **Keep** save, dedupe/recency, replay, single delete, clear all, reload persistence. **Add** browser-context isolation, invalid/empty rejection, 10-item cap eviction, and LocalStorage write-failure resilience (`-07..10`). |
+| `UC-080-001` | `081` View Album Details | Wave 1 · `PA5-TC-080-001-01..10` | `specs/080-album-interaction/081-album-details/quickstart.md` (Walkthrough 1–6) | **Keep** catalog open, direct URL, empty album, missing cover/metadata, 404, retry, race condition. **Add** hidden-track ordering verification (`track_number` + `song_id`), Back navigation restore, and progressive track loading (`-05`, `-06`, `-09`). |
+| `UC-080-002` | `082` Play Album Tracklist | Wave 2 · `PA5-TC-080-002-01..10` | `specs/080-album-interaction/082-album-tracklist/quickstart.md` (Walkthrough 1–10) | **Update** queue preservation expectation pending `DG-3` (`-04`); **Update** guest playback expectation pending `DISC-08` (`-10`). **Keep** play all, middle track, add all, skip unavailable, empty album, mid-queue revocation, >50 queue limit, reload resume (`-01..03`, `-05..09`). |
+| `UC-080-003` | `083` Save and Share Album | Wave 2 · `PA5-TC-080-003-01..10` | `specs/080-album-interaction/083-save-and-share-album/quickstart.md` (Walkthrough 1–8) | **Update** share control check from 5 social buttons to the **single Share button** per PR `#121` (`-06`). **Keep** save/unsave persistence via migration `011`, cross-account isolation, guest login gate, share link opening album, unavailable link, API failure rollback, and clipboard fallback (`-01..05`, `-07..10`). |
+
+---
+
+## 7. Schema and Migration Dependency Audit (Handoff to `PA5-11`)
+
+### 7.1 Migrations Directly Governing `030` / `080`
+
+```mermaid
+flowchart LR
+    M001["001_auth_tables.sql"] --> M011["011_saved_albums.sql"]
+    M003["003_artist_visibility.sql"] --> M019["019_playable_catalog.sql"]
+    M021["021_listening_history_event_idempotency.sql"] --> M022["022_public_play_count_events.sql"]
+    M022 --> M029["029_song_total_plays.sql"]
+    M019 --> M023["023_artist_names_and_album_track_order.sql"]
+    M020["020_public_song_credits.sql"] --> M023
+    M023 --> API["albumRepository / searchRepository / semantic_catalog"]
+    M029 --> API
+    M011 --> SAVE["savedAlbumRepository (user_saved_albums)"]
+```
+
+| Migration File | Schema Object(s) | Dependency / Note |
+| --- | --- | --- |
+| `011_saved_albums.sql` | `public.user_saved_albums` (`user_id text`, `album_id text`) | References `public.users(id)` `ON DELETE CASCADE`; RLS enabled; `service_role` only. |
+| `019_playable_catalog.sql` | View `public.playable_catalog_songs` (`security_invoker = true`) | Depends on `public.songs` moderation columns + `public.artist_profile_public`; filters eligibility before `LIMIT/OFFSET`. |
+| `020_public_song_credits.sql` | Public song credit helper/table | Used alongside `023` for `addSongCredits`. |
+| `021_listening_history_event_idempotency.sql` + `022_public_play_count_events.sql` | `public.public_play_events` | Strict prerequisite for `029_song_total_plays.sql` (explicit `RAISE EXCEPTION` guard if `022` is missing). |
+| `023_artist_names_and_album_track_order.sql` | `songs.track_number integer`, updates `playable_catalog_songs`, RPCs `catalog_song_artist_credit_roles` & `artist_profile_song_candidates` | Must run **after** `019_playable_catalog.sql` and `020_public_song_credits.sql`; required for deterministic album ordering (`PR #120`). |
+| `029_song_total_plays.sql` | Trigger `public_play_events_count_song_play` on `songs.total_plays` | Drives `total_plays` tie-breaking in `031`, `032`, `033`, and album play counts (`PR #119`). |
+
+### 7.2 Duplicate Numeric Migration Prefixes (Risk `R05`)
+
+Ten numeric prefixes appear more than once in `src/database/migrations/`. Any automated runner sorting purely by prefix must use the **full filename and explicit dependency manifest** in `PA5-11`:
+
+- `003`: `003_artist_visibility.sql`, `003_playlist_management.sql`
+- `009`: `009_playlist_collaboration_preserve_visibility.sql`, `009_song_comments.sql`
+- `012`: `012_artist_studio_metadata.sql`, `012_playlist_collaboration_reorder_serialization.sql`, `012_playlist_workflows.sql`
+- `013`: `013_artist_studio_lifecycle.sql`, `013_catalog_workflow_filters.sql`
+- `019`: `019_admin_platform_statistics.sql`, `019_playable_catalog.sql`
+- `021`: `021_listening_history_event_idempotency.sql`, `021_playlist_idempotent_saves.sql`, `021_song_featured_artist.sql`
+- `022`: `022_catalog_song_artist_roles.sql`, `022_public_play_count_events.sql`
+- `023`: `023_artist_names_and_album_track_order.sql`, `023_playlist_invitations.sql`
+- `024`: `024_artist_profile_track_list.sql`, `024_playlist_invitation_and_history_retry_fixes.sql`
+- `025`: `025_public_listener_and_follower_counts.sql`, `025_song_comment_replies.sql`
+
+### 7.3 `docs/design/database/er-diagram.md` Drift
+
+`er-diagram.md` requires updates in `PA5-43` because it:
+
+1. Lists `users.user_id`, whereas `011_saved_albums.sql` references `public.users(id)`.
+2. Omits `user_saved_albums` (`011`), `playable_catalog_songs` (`019`/`023`), `artist_profile_public`, `artist_song_credits`, `public_play_events` (`022`), `songs.track_number` (`023`), and `songs.total_plays` (`029`).
+
+---
+
+## 8. Handoff Checklist
+
+- [ ] **Lê Công Minh Nhựt (Reviewer):** Review this audit, confirm `DG-1` (`032` Option A: semantic `songs_lyrics` upgrade) and `DG-2` (`033` Listener-only), both locked by Đăng, and confirm evaluator support for `SC-001`.
+- [ ] **Nguyễn Thanh Huy:** Confirm `DG-3` (`082` `playAlbum` queue policy vs. `PA4-D03`) and incorporate baseline conditions into `PA5-13` Test Plan.
+- [ ] **Thái Hoàng (Jira):** Link `PA5-07` evidence (`394a502`) and open/track follow-up items for `PA5-21` (`DISC-01`, `DISC-02`, `DISC-03`, `DISC-07`, `DISC-09`) and `PA5-43` (`DISC-06`, `DISC-10`, `DISC-11`, ER diagram).
+- [ ] **Next for Đăng:** Execute `PA5-11` using the migration dependency graph (Section 7.1) and duplicate-prefix warnings (Section 7.2); resolve `DG-3` with Huy, then draft 70 detailed cases in `docs/test/pa5/cases/dang.md` (`PA5-16`) and implement `DG-1`/`DG-2` fixes in `PA5-21`.

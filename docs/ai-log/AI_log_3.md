@@ -49,6 +49,7 @@
 | 45 | 2026-12-17 | Thiết kế trích xuất tín hiệu âm thanh hai phía (chiều `audio` 30%), bổ sung unit test `pytest` và script đánh giá `SC-001` | 030 Search |
 | 46 | 2026-12-17 | Chạy web AuraTune và kiểm thử thực tế Semantic Search (gõ từng ký tự vs dán câu, phân tích lỗi `keyword_fallback`) | 030 Search |
 | 47 | 2026-12-17 | Tối ưu hiệu năng và concurrency Semantic Search (debounce 350ms, hủy request Express bằng `AbortController`, TTL cache 45s) | 030 Search |
+| 48 | 2026-12-28 | Đọc kế hoạch PA5 của nhóm, trích xuất yêu cầu nhiệm vụ `PA5-07` | 030/080 |
 
 ---
 
@@ -4284,3 +4285,44 @@ Task: Hãy suy nghĩ từng bước trước khi sửa code và hoàn thiện đ
 - [x] Chạy Frontend semantic tests (`node --import ./tests/register-loader.js --test ...`): 6/6 PASS.
 - [x] Chạy Python AI Service tests (`pytest tests -v`): 51 passed, 1 skipped.
 - [x] Đo trực tiếp trên `localhost:5000` và `localhost:8000`: `"i feel happy"` cache miss `3,172 ms`, các lần cache hit `"i feel sad"` / `"i feel happy"` đạt `31–32 ms` (Backend) và `20 ms` (AI Service).
+
+
+---
+
+## Mục 48: Phân tích yêu cầu, đầu ra và hướng giải quyết nhiệm vụ PA5-07
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-28 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search (`031`–`033`) & 080 Album Interaction (`081`–`083`) · PA5-07 (M0) |
+| Công cụ AI | Gemini Helium (High) |
+| Mục đích | Đọc kế hoạch PA5 của nhóm, trích xuất yêu cầu nhiệm vụ `PA5-07` (Nguyễn Khánh Đăng), đối chiếu sơ bộ với đặc tả/mã nguồn hiện hành và xây dựng hướng tiếp cận thực hiện nhiệm vụ. |
+
+### Prompt đã dùng
+
+```text
+Hãy phân tích nội dung thư mục pa5 và rà soát chi tiết nhiệm vụ PA5-07 được phân công cho Nguyễn Khánh Đăng. Trên cơ sở đối chiếu với tài liệu đặc tả và mã nguồn hiện hành trong repository, hãy trình bày: (1) phạm vi và các công việc cụ thể cần thực hiện, (2) danh mục đầu ra và tiêu chí nghiệm thu bắt buộc, và (3) lộ trình giải quyết nhiệm vụ theo từng bước.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tổng hợp thông tin cơ bản của `PA5-07` từ `pa5/pa5/ke-hoach/dang.md` và `pa5/pa5/ke-hoach.md`: Milestone `M0`, ưu tiên `P0`, rubric `A3` (`D-30`, `D-32`), hạn `28/12/2026 · 18:00`, reviewer Lê Công Minh Nhựt, phụ thuộc và các nhiệm vụ kế tiếp (`PA5-11`, `PA5-13`, `PA5-16`, `PA5-21`, `PA5-24`).
+- Phân tách chi tiết công việc theo 4 mảng: (a) tìm kiếm metadata & lời bài hát bằng AI (`031`, `032`), (b) tìm kiếm ngữ nghĩa & kế hoạch `SC-001` (`033`), (c) tương tác album, lưu/chia sẻ & hàng chờ (`081`–`083`, đối chiếu PR `#99`/`#119`/`#120`/`#121`), và (d) ghi chú schema/migration.
+- Chỉ ra sớm các điểm lệch cụ thể trong repo tại commit `394a502`: `032` `FR-002` mới khớp từ/cụm từ chuẩn hóa dù trả `meta.search_mode: "ai"`, `spec.md` `032` còn mâu thuẫn timeout `3s`/`5s`, `semanticAiClient.js` mặc định `10000 ms` so với hợp đồng `1500 ms`, hợp đồng validator `error`/`details` vs `valid`, khác biệt quyền Guest/Listener ở `033`, quy tắc `playAlbum` trong `useAudioPlayer.js` và các file migration trùng prefix số.
+- Đề xuất lộ trình 6 bước thực hiện `PA5-07` gắn với mốc bàn giao, danh mục đầu ra và minh chứng cần nộp.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Bảng tổng quan `PA5-07`, danh sách đầu ra và tiêu chí nghiệm thu | Dùng | Khớp đúng kế hoạch gốc trong `pa5/pa5/ke-hoach/dang.md` và `ke-hoach.md`. |
+| Các điểm lệch sơ bộ (`032` FR-002, timeout mặc định `semanticAiClient.js`, validator `033`, `playAlbum`, prefix migration trùng) | Dùng | Giúp khóa đúng trọng tâm rà soát trước khi viết ca (`PA5-16`) và sửa lỗi (`PA5-21`). |
+| Cảnh báo ban đầu về `artist.is_public` vs `artist.isPublic` và `createCollectionPlayback.playAlbum` | Bỏ | Kiểm tra lại mã nguồn xác nhận `albumDetailsService.js` đã ánh xạ `is_public → isPublic` và `createCollectionPlayback` đã có tham số mặc định `albumTracks = collectionTracks`. |
+| Đề xuất lộ trình 6 bước thực hiện | Dùng | Cung cấp thứ tự triển khai rõ ràng, bám sát deadline `28/12/2026 · 18:00` và phân công review/bàn giao. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu lại các trường thông tin `PA5-07` (mã việc, deadline, rubric, phụ thuộc, reviewer, đầu ra) trực tiếp trong `pa5/pa5/ke-hoach/dang.md` và `pa5/pa5/ke-hoach.md`.
+- [x] Kiểm tra trực tiếp các tệp được trích dẫn tại commit `394a502`: `src/ai-service/main.py`, `src/ai-service/semantic_engine.py`, `src/backend/services/semanticAiClient.js`, `src/backend/repositories/albumRepository.js`, `src/backend/repositories/savedAlbumRepository.js`, `src/frontend/src/hooks/useAudioPlayer.js`, `src/frontend/src/pages/Album/AlbumPage.jsx`, và `src/database/migrations/`.
+- [x] Xác nhận `git show --stat` cho bốn PR liên quan (`#99` `9cf529e`, `#119` `c27a38c`, `#120` `17f228e`, `#121` `0f58c94`).
