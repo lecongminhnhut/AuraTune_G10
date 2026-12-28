@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import { AlbumArtwork, AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
@@ -48,7 +48,9 @@ export default function HomePage() {
   // Ranked songs become known tracks, so they can be played even before the catalog arrives.
   useEffect(() => { if (popular.data?.items?.length) rememberTracks(popular.data.items) }, [popular.data, rememberTracks])
 
-  const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [popular.data, findTrack, isPlayable])
+  // A week without plays is ranked by all-time plays: show those numbers and say so, as Charts does.
+  const rankedBy = popular.data?.ranked_by === 'total' ? 'total' : 'period'
+  const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable, rankedBy }), [popular.data, findTrack, isPlayable, rankedBy])
   const albums = useMemo(() => (newAlbums.data?.items ?? []).map(toAlbumCard), [newAlbums.data])
   const artists = useMemo(() => (featured.data?.items ?? []).map(toArtistCard), [featured.data])
   const playlists = useMemo(() => (publicPlaylists.data ?? []).slice(0, HOME_PREVIEW_LIMIT).map(fromApiPlaylist), [publicPlaylists.data])
@@ -80,7 +82,8 @@ export default function HomePage() {
   const likes = store.likedPlaylist ?? { id: 'liked', title: 'Bài hát đã thích', cover: 'rose' }
   const nowPlaying = (player.isPlaying || player.playKey > 0) && trackArtwork(player.track) ? player.track : null
   const spotlightTrack = nowPlaying ?? trending.find(trackArtwork) ?? publicTracks.find(trackArtwork) ?? publicTracks[0]
-  const recommendedTitle = currentUser && aiAvailable
+  const [recommendationsUnavailable, setRecommendationsUnavailable] = useState(false)
+  const recommendedTitle = currentUser && aiAvailable && !recommendationsUnavailable
     ? 'Có thể bạn sẽ thích'
     : trending.length ? 'Phổ biến trên AuraTune' : 'Gợi ý từ kho nhạc'
 
@@ -97,7 +100,7 @@ export default function HomePage() {
         <>
           <section data-aura-reveal className="home-discovery-section mt-8">
             <SectionHeading title={recommendedTitle} action="Xem tất cả" actionTo="/explore" />
-            <RecommendationFeed className="mt-4" limit={HOME_PREVIEW_LIMIT} type="song" fallbackTracks={trending.length ? trending : publicTracks} />
+            <RecommendationFeed className="mt-4" limit={HOME_PREVIEW_LIMIT} type="song" fallbackTracks={trending.length ? trending : publicTracks} onUnavailableChange={setRecommendationsUnavailable} />
           </section>
 
           <section data-aura-reveal className="home-discovery-section mt-9">
@@ -146,7 +149,7 @@ export default function HomePage() {
           </section>
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={popular.status === 'loading'}>
-            <SectionHeading title="Đang được yêu thích" subtitle="Lượt nghe trên AuraTune trong 7 ngày qua" action="Bảng xếp hạng" actionTo="/charts" />
+            <SectionHeading title="Đang được yêu thích" subtitle={rankedBy === 'total' ? 'Chưa có lượt nghe trong 7 ngày qua, đang xếp theo tổng lượt nghe' : 'Lượt nghe trên AuraTune trong 7 ngày qua'} action="Bảng xếp hạng" actionTo="/charts" />
             {popular.status === 'loading' && <SectionSkeleton variant="rows" label="Đang tải bài hát phổ biến" />}
             {popular.status === 'error' && <SectionError message="Không tải được bài hát phổ biến." onRetry={popular.retry} />}
             {popular.status === 'ready' && (trending.length ? (
@@ -157,7 +160,7 @@ export default function HomePage() {
           </section>
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={featured.status === 'loading'}>
-            <SectionHeading title="Nghệ sĩ nổi bật" subtitle="Nhiều lượt nghe nhất trên AuraTune" action={(featured.data?.total ?? 0) > artists.length ? 'Xem thêm' : undefined} actionTo="/search?type=artists" />
+            <SectionHeading title="Nghệ sĩ nổi bật" subtitle="Nhiều lượt nghe nhất trên AuraTune" action={(featured.data?.total ?? 0) > artists.length ? 'Xem thêm' : undefined} actionTo={SEE_ALL_PATHS.artists} />
             {featured.status === 'loading' && <SectionSkeleton variant="avatars" label="Đang tải nghệ sĩ nổi bật" />}
             {featured.status === 'error' && <SectionError message="Không tải được nghệ sĩ nổi bật." onRetry={featured.retry} />}
             {featured.status === 'ready' && (artists.length ? (

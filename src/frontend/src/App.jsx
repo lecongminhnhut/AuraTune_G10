@@ -134,6 +134,18 @@ function AppShell() {
     }
   }, [playSessionKey, scope, userId, player.playCounted, player.listened, player.duration, player.track.id, recordPlay, updateListened])
 
+  // A queue that came from the listener's own playlist or liked songs must not stay for the next
+  // person who uses this browser. `activePlaylist` is known only while its owner is signed in.
+  const ownCollection = useRef(null)
+  if (userId && activePlaylist) ownCollection.current = { userId, playlistId: player.playlistId }
+  const { playlistId: playingFrom, leaveCollection } = player
+  useEffect(() => {
+    const own = ownCollection.current
+    if (!own || own.userId === userId) return
+    ownCollection.current = null
+    if (own.playlistId === playingFrom) leaveCollection()
+  }, [userId, playingFrom, leaveCollection])
+
   // Bài từ danh mục Supabase (vd. phát từ Tìm kiếm) được ghi nhớ để Lịch sử và việc khôi phục trình phát nhận ra.
   useEffect(() => {
     if (player.track?.id && !store.findTrack(player.track.id)) rememberTracks([player.track])

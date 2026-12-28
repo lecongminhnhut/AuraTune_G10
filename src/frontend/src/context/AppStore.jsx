@@ -40,6 +40,16 @@ const createInitialState = () => ({
 })
 
 const MAX_KNOWN_TRACKS = 300
+
+// Signing out leaves nothing of the listener in this browser (UC-040-006 EF-02): the state is also
+// what goes to localStorage, so the profile and the personal library go with the session.
+export const withoutSession = (state) => {
+  const userId = state.session?.userId
+  if (!userId) return { ...state, session: null }
+  const { [userId]: _library, ...libraries } = state.libraries
+  return { ...state, session: null, users: state.users.filter((user) => user.id !== userId), libraries }
+}
+
 const FALLBACK_COVERS = ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet']
 const fallbackCoverFor = (id) => {
   let hash = 2166136261
@@ -225,7 +235,7 @@ export const formatTotalDuration = (seconds) => {
           }
         },
         onSessionRevoked: () => {
-          setState((previous) => ({ ...previous, session: null }))
+          setState(withoutSession)
         },
       })
 
@@ -338,7 +348,7 @@ export const formatTotalDuration = (seconds) => {
             )
           )
         ) {
-          return { ...previous, session: null }
+          return withoutSession(previous)
         }
 
         return previous
@@ -532,7 +542,7 @@ export const formatTotalDuration = (seconds) => {
       return true
     } catch (error) {
       if (requestId !== historyLoadSequence.current || stateRef.current.session?.userId !== ownerId) return false
-      toast(error.message || 'KhÃ´ng táº£i thÃªm Ä‘Æ°á»£c lá»‹ch sá»­ nghe.', 'error')
+      toast(error.message || 'Không tải thêm được lịch sử nghe.', 'error')
       return false
     } finally {
       setRemoteHistoryLoadingMore(false)
@@ -748,7 +758,7 @@ export const formatTotalDuration = (seconds) => {
   }, [])
   const logout = useCallback(async () => {
     await Promise.allSettled([authApi.logout(), logoutFirebase()])
-    setState((previous) => ({ ...previous, session: null }))
+    setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
@@ -758,7 +768,7 @@ export const formatTotalDuration = (seconds) => {
       token ? authApi.logoutAll(token) : Promise.resolve(),
       logoutFirebase(),
     ])
-    setState((previous) => ({ ...previous, session: null }))
+    setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 

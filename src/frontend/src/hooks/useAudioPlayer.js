@@ -64,10 +64,16 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   // Session whose playback is still waiting for its eligibility result. While set, nothing
   // in that session may reach audio.play(): a seek restarts the check instead.
   let awaitingVerification = null
+  // Where the listener was before a seek that has not finished yet (UC-040-003 EF-02).
+  let seekOrigin = null
 
   const resetListen = (state) => {
     listenRef.current = { key: sessionKey(state), seconds: 0, reported: 0, last: state.elapsed, counted: false }
     setListen({ seconds: 0, counted: false })
+  }
+
+  const rememberSeekOrigin = () => {
+    if (loadedKeyRef.current === sessionKey(stateRef.current)) seekOrigin ??= stateRef.current.elapsed
   }
 
   const applySeek = (seconds) => {
@@ -119,6 +125,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       resetListen(next)
       setError(null)
       setStatus('idle')
+      seekOrigin = null
     }
     if (!audio || !changedPlayback && !forceMedia) return
 
@@ -189,12 +196,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     // 042-FR-003/004: tua trong khoảng [0, thời lượng].
     seek(seconds) {
       const target = Math.max(0, Math.min(durationRef.current, Number(seconds) || 0))
+      rememberSeekOrigin()
       commit({ ...stateRef.current, elapsed: target }, { seekTo: target })
     },
 
     // 044-FR-012: chạm vào một dòng lời để tua tới đó và tiếp tục phát.
     playFrom(seconds) {
       const target = Math.max(0, Math.min(durationRef.current, Number(seconds) || 0))
+      rememberSeekOrigin()
       commit({ ...stateRef.current, elapsed: target, isPlaying: true }, { seekTo: target })
     },
 
@@ -202,6 +211,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const state = stateRef.current
       const next = pickAdjacentTrack(state, 1, optionsRef.current)
       return next ? commit(startTrack(state, next)) : stopAtEnd(state)
+    },
+
+    // 041-FR-009: "Bỏ qua" on a playback error starts the next song. The error had stopped playback,
+    // so nextTrack() alone would only show the next title.
+    skipTrack() {
+      const state = stateRef.current
+      const next = pickAdjacentTrack(state, 1, optionsRef.current)
+      return next ? commit(startTrack(state, next, { isPlaying: true })) : stopAtEnd(state)
     },
 
     previousTrack() {
@@ -249,10 +266,11 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const previouslyQueued = (state.playKey > 0 || state.queueRevision > 1 || state.pinnedNextIds.some((id) => albumIds.has(id))) &&
         (inAlbum(state.track) || upcoming.some(inAlbum))
       const otherTracks = previouslyQueued ? upcoming.filter((track) => !inAlbum(track)) : []
-      const firstAlbumIndex = upcoming.findIndex(inAlbum)
-      const insertAt = firstAlbumIndex >= 0 ? firstAlbumIndex : 0
+      // PA4-D03: the album plays through and the other queued songs follow it. Only songs that the
+      // listener chose with "Phát tiếp theo" keep their place right after the first song (054-FR-009).
+      const chosenNext = (track) => state.pinnedNextIds.includes(track.id)
       const albumSegment = album.slice(0, MAX_QUEUE_ITEMS - otherTracks.length)
-      const queue = [albumSegment[0], ...otherTracks.slice(0, insertAt), ...albumSegment.slice(1), ...otherTracks.slice(insertAt)]
+      const queue = [albumSegment[0], ...otherTracks.filter(chosenNext), ...albumSegment.slice(1), ...otherTracks.filter((track) => !chosenNext(track))]
       const pinnedNextIds = state.pinnedNextIds.filter((id) => otherTracks.some((track) => track.id === id))
       commit(startTrack(state, queue[0], { isPlaying: true, playlistId: null, queue, shuffle: false, pinnedNextIds }))
       return albumSegment.length
@@ -332,6 +350,12 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     moveInQueue(from, to) {
       const entry = upcomingOf(stateRef.current)[from]
       return entry ? actions.moveQueueTrack(entry.occurrenceId ?? entry.id, to) : false
+    },
+
+    // UC-040-006 EF-02: at sign-out the current public song stays, the listener's own list does not.
+    leaveCollection() {
+      const state = stateRef.current
+      commit({ ...state, playlistId: null, queue: state.queue.slice(Math.max(0, activeIndex(state)), activeIndex(state) + 1), pinnedNextIds: [] })
     },
 
     clearUpcoming() {
@@ -495,9 +519,13 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     waiting: () => setStatus('buffering'),
     seeking() {
       listenRef.current.last = audio.currentTime
-      window.setTimeout(() => { if (audio.seeking) setStatus('buffering') }, 150)
+      // A failed load can leave `seeking` true: the error message must stay.
+      window.setTimeout(() => { if (audio.seeking && !audio.error) setStatus('buffering') }, 150)
     },
-    seeked: () => setStatus((status) => (status === 'buffering' ? 'ready' : status)),
+    seeked() {
+      seekOrigin = null
+      setStatus((status) => (status === 'buffering' ? 'ready' : status))
+    },
     canplay: () => setStatus((status) => (status === 'error' ? status : 'ready')),
     playing: () => setStatus('ready'),
     ended() {
@@ -512,8 +540,11 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       loadedKeyRef.current = null
       setError(ERROR_MESSAGES[audio.error?.code] ?? ERROR_MESSAGES[4])
       setStatus('error')
-      if (stateRef.current.isPlaying) {
-        stateRef.current = { ...stateRef.current, isPlaying: false }
+      // The position asked for never loaded: show, and retry from, the one before the seek.
+      const elapsed = seekOrigin ?? stateRef.current.elapsed
+      seekOrigin = null
+      if (stateRef.current.isPlaying || elapsed !== stateRef.current.elapsed) {
+        stateRef.current = { ...stateRef.current, isPlaying: false, elapsed }
         setState(stateRef.current)
       }
     },

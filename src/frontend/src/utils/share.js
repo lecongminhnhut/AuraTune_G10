@@ -13,7 +13,10 @@ function legacyCopy(doc, text) {
   field.setAttribute('readonly', '')
   field.setAttribute('aria-hidden', 'true')
   Object.assign(field.style, { position: 'fixed', top: '0', left: '0', opacity: '0', pointerEvents: 'none' })
-  doc.body.appendChild(field)
+  // A modal dialog makes the rest of the page inert: outside it the field cannot be selected, and the
+  // browser reports a copy that never happened.
+  const host = previousFocus?.closest?.('dialog[open]') ?? doc.body
+  host.appendChild(field)
   try {
     field.select()
     return doc.execCommand('copy') === true

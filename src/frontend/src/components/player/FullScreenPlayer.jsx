@@ -8,11 +8,9 @@ import { QueueContent } from './QueuePanel.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
 import useTrackLyrics from '../../hooks/useTrackLyrics.js'
-import { formatTime, getDurationSeconds } from '../../utils/playback.js'
+import { formatTime, getDurationSeconds, repeatLabels } from '../../utils/playback.js'
 import { useStore } from '../../context/AppStore.jsx'
 import { getPersonalizedRecommendations } from '../../services/recommendationService.js'
-
-const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
 export default function FullScreenPlayer({ isOpen, inert, tracks = [], onClose, player, playlistContext, liked, onToggleLike, onAddToPlaylist, onAddToQueue, onSaveQueueAsPlaylist, onShare }) {
   const [panel, setPanel] = useState('lyrics')
@@ -66,7 +64,7 @@ export default function FullScreenPlayer({ isOpen, inert, tracks = [], onClose, 
               {playlistContext && <p className="mt-1 text-xs text-white/60">Đang phát từ {playlistContext}</p>}
             </div>
             <div className="now-playing-controls">
-              {status === 'error' && <div className="mb-2"><PlaybackAlert message={error} onRetry={player.retry} onSkip={player.nextTrack} /></div>}
+              {status === 'error' && <div className="mb-2"><PlaybackAlert message={error} onRetry={player.retry} onSkip={player.skipTrack} /></div>}
               <PlayerProgress track={track} elapsed={elapsed} duration={duration} buffering={isBuffering} onSeek={player.seek} />
               <div className="now-playing-transport mt-1 flex items-center justify-center gap-2.5 sm:gap-4">
                 <AuraIconButton icon="shuffle" onClick={player.toggleShuffle} label="Phát ngẫu nhiên" aria-pressed={shuffle} className="player-icon-button aura-player-toggle" />

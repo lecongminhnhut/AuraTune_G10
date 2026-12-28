@@ -20,6 +20,8 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
       toast('Album chưa có bài hát phát được.', 'error')
       return 0
     }
+    // 051-FR-013, UC-020-005 AF-04: say how many songs of a long album fit in the queue.
+    if (count < playable.length) toast(`Danh sách chờ giữ tối đa ${maxQueueItems} bài, nên chỉ ${count} bài đầu của album được đưa vào.`)
     if (openPlayer) openFullScreen()
     return count
   }

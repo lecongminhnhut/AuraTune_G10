@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import SongTable from '../../components/song/SongTable.jsx'
 import { ArtistAvatar } from '../../components/playlist/MediaCards.jsx'
 import { PageHeader, SectionHeading } from '../../components/common/ui.jsx'
@@ -40,8 +40,15 @@ export default function ChartsPage() {
   const genreOptions = useMemo(() => chartGenreChips(apiGenres, selectedGenre), [apiGenres, selectedGenre])
   const genreLabel = genreOptions.find((item) => item.id === selectedGenre)?.name ?? genre
 
+  // "Xem thêm" of the featured artists on Home opens the artist ranking of this page.
+  const artistSection = useRef(null)
+  const showArtists = getQueryParam(search, 'view') === 'artists'
+  const chartsSettled = chart.status !== 'loading' && artistChart.status !== 'loading'
+  useEffect(() => { if (showArtists && chartsSettled) artistSection.current?.scrollIntoView({ block: 'start' }) }, [showArtists, chartsSettled])
+
   const setFilter = (next) => {
     const params = new URLSearchParams(search)
+    params.delete('view')
     for (const [key, value] of Object.entries(next)) {
       if (!value || (key === 'period' && value === DEFAULT_CHART_PERIOD)) params.delete(key)
       else params.set(key, value)
@@ -68,7 +75,7 @@ export default function ChartsPage() {
             ? <div className="aura-chart-update"><SongTable songs={ranked} showPlays onPlayTrack={(track, options) => player.playTrack(track, ranked, null, options)} /></div>
             : <SectionEmpty>{genre ? `Chưa có bài hát thuộc ${genreLabel}.` : 'Chưa có bài hát nào để xếp hạng.'}</SectionEmpty>)}
         </div>
-        <section className="mt-10" aria-busy={artistChart.status === 'loading'}>
+        <section ref={artistSection} className="mt-10" aria-busy={artistChart.status === 'loading'}>
           <SectionHeading title="Top nghệ sĩ AuraTune" subtitle={`Lượt nghe ${periodInfo.phrase} trên tất cả thể loại`} />
           {artistChart.status === 'loading' && <SectionSkeleton variant="rows" count={5} label="Đang tải xếp hạng nghệ sĩ" />}
           {artistChart.status === 'error' && <SectionError message="Không tải được xếp hạng nghệ sĩ." onRetry={artistChart.retry} />}

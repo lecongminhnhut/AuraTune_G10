@@ -5,13 +5,13 @@ import { createCardPlayback, createCollectionPlayback } from './collectionPlayba
 const tracks = [{ id: '1' }, { id: '2' }, { id: '3' }]
 const playlist = { id: 'pl-9', title: 'Đi làm' }
 
-function setup({ playlistId = null, isPlaying = false, playable = () => true } = {}) {
+function setup({ playlistId = null, isPlaying = false, playable = () => true, fits = 50 } = {}) {
   const calls = []
   const player = {
     playlistId,
     isPlaying,
     playCollection: (...args) => calls.push(['playCollection', ...args]),
-    playAlbum: (items) => { calls.push(['playAlbum', items.map((track) => track.id)]); return items.length },
+    playAlbum: (items) => { calls.push(['playAlbum', items.map((track) => track.id)]); return Math.min(items.length, fits) },
     togglePlayback: () => calls.push(['togglePlayback']),
   }
   const actions = createCollectionPlayback({
@@ -53,6 +53,12 @@ describe('playlist and album Play/Shuffle buttons play in the bottom player', ()
     assert.equal(actions.playAlbum(tracks, tracks), 3)
     assert.deepEqual(calls, [['playAlbum', ['1', '2', '3']]])
     assert.equal(opened(), false)
+  })
+
+  test('an album that does not fit in the queue says how many of its songs were added', () => {
+    const { actions, calls } = setup({ fits: 2 })
+    assert.equal(actions.playAlbum(tracks, tracks), 2)
+    assert.deepEqual(calls.at(-1), ['toast', 'Danh sách chờ giữ tối đa 50 bài, nên chỉ 2 bài đầu của album được đưa vào.'])
   })
 
   test('Shuffle on an album page (a shuffled collection with openPlayer: false) stays in the bottom player', () => {
