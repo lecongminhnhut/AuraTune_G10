@@ -13,7 +13,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. Phạm vi 22 
 | `ac2b717` | Playwright lần đầu | 13 qua, 4 lỗi, 2 bỏ qua. Hai lỗi thứ tự focus, một selector hàng chờ cũ và một phép đo chỉ chấp nhận lời nằm phía trên nút phát. |
 | `309c8ca` | PA5-23, chạy lại | 4/4 ca vừa sửa qua khi chạy riêng. Toàn bộ 18 qua, 0 lỗi, bỏ qua QA-26. Đã cài thêm WebKit. |
 
-Bốn lỗi thuộc mã kiểm thử sau khi giao diện đổi bố cục. Kiểm Shift+Tab tới tab cuối và Tab quay lại nút thu nhỏ ở 320×568 và 1366×768. Tách bảng hàng chờ nổi khỏi tab nhúng, mở lưu, hủy, xác nhận vẫn giữ URL và kiểm bảng còn mở sau thu nhỏ. Đo hai vùng có diện tích dương và không giao nhau ở 1920×1080, 1366×768, 820×1180 và 390×844. Không sửa mã phát nhạc.
+Bốn lỗi thuộc mã kiểm thử sau khi giao diện đổi bố cục. Kiểm Shift+Tab tới tab cuối và Tab quay lại nút thu nhỏ ở 320×568 và 1366×768. Tách bảng hàng chờ nổi khỏi tab nhúng, mở lưu, hủy, xác nhận vẫn giữ URL và kiểm bảng còn mở sau thu nhỏ. Đo hai vùng có diện tích dương và không giao nhau ở 1920×1080, 1366×768, 820×1180 và 390×844. Không sửa mã phát nhạc ở bước này. Các lỗi tìm được sau đó khi [chạy thử 220 ca](../evidence/pa5-23-trial-run.md) nằm trong [báo cáo lỗi](../bugs/huy.md).
 
 Chỉ QA-01 kiểm trực tiếp URL album và khôi phục trên cả Chromium, Firefox và WebKit. Các ca còn lại dùng Chromium headless, dữ liệu mạng mô phỏng, không đại diện cho Chrome cài trên máy, loa thật hay Safari iOS. QA-26 cần hai phiên và API playlist thật. QA-26 và E15 là hai phép thử quyền khác nhau.
 

@@ -1,0 +1,417 @@
+# PA5-23 · Báo cáo lỗi Home, trình phát và hàng chờ
+
+Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
+
+25 lỗi tìm được khi chạy thử 220 ca, 22 đã sửa và 3 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`.
+
+| Lỗi | Mã ca | Mô tả | Mức độ | Trạng thái |
+| --- | --- | --- | --- | --- |
+| [020-001](#pa5-bug-020-001) | [020-002-09](../cases/huy.md#pa5-tc-020-002-09) | Dịch vụ gợi ý lỗi nhưng Home vẫn ghi “Có thể bạn sẽ thích” | Medium | Đã sửa |
+| [020-002](#pa5-bug-020-002) | [020-004-09](../cases/huy.md#pa5-tc-020-004-09) | Home xếp theo tổng lượt nhưng ghi 0 lượt nghe | Low | Đã sửa |
+| [020-003](#pa5-bug-020-003) | [020-001-04](../cases/huy.md#pa5-tc-020-001-04) | “Xem thêm” của Nghệ sĩ nổi bật mở trang tìm kiếm trống | Medium | Đã sửa |
+| [020-004](#pa5-bug-020-004) | [020-003-02](../cases/huy.md#pa5-tc-020-003-02), [020-004-07](../cases/huy.md#pa5-tc-020-004-07) | Lần đầu bấm Play ở bài nạp sẵn thì hàng chờ là kho nhạc | Medium | Đã sửa |
+| [020-005](#pa5-bug-020-005) | [020-005-04](../cases/huy.md#pa5-tc-020-005-04) | Bài khác chen vào giữa album khi phát album | Medium | Đã sửa |
+| [020-006](#pa5-bug-020-006) | [020-005-06](../cases/huy.md#pa5-tc-020-005-06) | Album dài hơn 50 bài bị cắt mà không báo | Medium | Đã sửa |
+| [020-007](#pa5-bug-020-007) | [020-001-02](../cases/huy.md#pa5-tc-020-001-02) | Home không chào theo tên và khối lối tắt nằm sau mục gợi ý | Low | Chờ chốt |
+| [020-008](#pa5-bug-020-008) | [020-003-08](../cases/huy.md#pa5-tc-020-003-08) | Lỗi tải lịch sử chỉ hiện bằng thông báo tự ẩn | Low | Chờ chốt |
+| [040-001](#pa5-bug-040-001) | [040-007-08](../cases/huy.md#pa5-tc-040-007-08) | Báo đã sao chép liên kết dù bộ nhớ tạm không đổi | Medium | Đã sửa |
+| [040-002](#pa5-bug-040-002) | [040-001-10](../cases/huy.md#pa5-tc-040-001-10) | Bấm Bỏ qua sau lỗi phát không phát bài kế | Medium | Đã sửa |
+| [040-003](#pa5-bug-040-003) | [040-003-10](../cases/huy.md#pa5-tc-040-003-10) | Tua tới đoạn tải lỗi làm mất thông báo lỗi hoặc hiện sai vị trí | Medium | Đã sửa |
+| [040-004](#pa5-bug-040-004) | [040-006-10](../cases/huy.md#pa5-tc-040-006-10) | Đăng xuất để lại hồ sơ và danh sách riêng trong trình duyệt | Medium | Đã sửa |
+| [040-005](#pa5-bug-040-005) | [040-004-03](../cases/huy.md#pa5-tc-040-004-03) | Nút lặp ở thanh dưới cùng nhãn cho hai chế độ | Low | Đã sửa |
+| [040-006](#pa5-bug-040-006) | [040-008-08](../cases/huy.md#pa5-tc-040-008-08) | Chỉ đọc được 50 bình luận mới nhất | Medium | Đã sửa |
+| [040-007](#pa5-bug-040-007) | [040-010-08](../cases/huy.md#pa5-tc-040-010-08) | Xóa bình luận đã bị xóa ở nơi khác làm ẩn phản hồi của người khác | Low | Đã sửa |
+| [040-008](#pa5-bug-040-008) | [040-009-06](../cases/huy.md#pa5-tc-040-009-06) | Bình luận 300 ký tự có emoji bị cắt | Low | Đã sửa |
+| [040-009](#pa5-bug-040-009) | [040-009-09](../cases/huy.md#pa5-tc-040-009-09) | Gửi lại sau khi mất phản hồi tạo hai bình luận | Medium | Đã sửa |
+| [040-010](#pa5-bug-040-010) | [040-009-08](../cases/huy.md#pa5-tc-040-009-08) | Bản nháp của A hiện trong ô nhập của B | Medium | Đã sửa |
+| [040-011](#pa5-bug-040-011) | Ngoài bộ ca | Bình luận hiện hai lần khi đổi bài trong lúc gửi | Low | Đã sửa |
+| [050-001](#pa5-bug-050-001) | [050-001-10](../cases/huy.md#pa5-tc-050-001-10) | Phím Escape không đóng bảng hàng chờ trên trang | Medium | Đã sửa |
+| [050-002](#pa5-bug-050-002) | [050-001-09](../cases/huy.md#pa5-tc-050-001-09) | Chọn bài vừa bị ẩn trong hàng chờ làm ngắt bài đang nghe | Medium | Đã sửa |
+| [050-003](#pa5-bug-050-003) | [050-003-10](../cases/huy.md#pa5-tc-050-003-10) | Lựa chọn Phát tiếp theo mất ưu tiên sau F5 | Low | Đã sửa |
+| [050-004](#pa5-bug-050-004) | [050-007-08](../cases/huy.md#pa5-tc-050-007-08) | Thông báo lưu hàng chờ ghi sai số bài | Medium | Đã sửa |
+| [050-005](#pa5-bug-050-005) | [050-003-06](../cases/huy.md#pa5-tc-050-003-06) | Phát tiếp theo nhận bài vừa bị ẩn trên máy chủ | Low | Chờ chốt |
+| [060-001](#pa5-bug-060-001) | Ngoài bộ ca | Khách mở thẳng link playlist công khai phải chờ khoảng 10 giây | Medium | Đã sửa |
+
+<a id="pa5-bug-020-001"></a>
+
+## PA5-BUG-020-001 · Dịch vụ gợi ý lỗi nhưng Home vẫn ghi “Có thể bạn sẽ thích”
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-002-09](../cases/huy.md#pa5-tc-020-002-09) |
+| Bước tái hiện | Đăng nhập A, cho `GET /recommendations/personalized` trả 503 hoặc mất mạng, mở Home. |
+| Kết quả mong đợi | Hiện nội dung phổ biến, tiêu đề “Phổ biến trên AuraTune” và một thông báo ngắn. |
+| Căn cứ | 022-FR-007, UC-020-002 EF-01 |
+| Kết quả thực tế | Nội dung đổi sang bài phổ biến nhưng tiêu đề không đổi, không có thông báo khi API trả 503 hoặc mất mạng. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `RecommendationFeed.jsx`, `HomePage.jsx` |
+
+<a id="pa5-bug-020-002"></a>
+
+## PA5-BUG-020-002 · Home xếp theo tổng lượt nhưng ghi 0 lượt nghe
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-004-09](../cases/huy.md#pa5-tc-020-004-09) |
+| Bước tái hiện | Chỉ có lượt nghe cũ hơn 30 ngày, mở Home. |
+| Kết quả mong đợi | Ghi tổng lượt và cho biết đang xếp theo tổng lượt, như trang Charts. |
+| Căn cứ | Hàng ca, 024-FR-006 |
+| Kết quả thực tế | Năm dòng đều ghi 0 lượt nghe, phụ đề vẫn là 7 ngày qua. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `HomePage.jsx` |
+
+<a id="pa5-bug-020-003"></a>
+
+## PA5-BUG-020-003 · “Xem thêm” của Nghệ sĩ nổi bật mở trang tìm kiếm trống
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-001-04](../cases/huy.md#pa5-tc-020-001-04) |
+| Bước tái hiện | API trả nhiều hơn 5 nghệ sĩ, bấm “Xem thêm”. |
+| Kết quả mong đợi | Mở trang có danh sách nghệ sĩ đầy đủ. |
+| Căn cứ | 021-FR-005, SC-002, UC-020-001 AF-01 |
+| Kết quả thực tế | Mở `/search?type=artists` không có từ khóa nên không có nghệ sĩ nào. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `HomePage.jsx`, `ChartsPage.jsx` (mở bảng xếp hạng nghệ sĩ) |
+
+<a id="pa5-bug-020-004"></a>
+
+## PA5-BUG-020-004 · Lần đầu bấm Play ở bài nạp sẵn thì hàng chờ là kho nhạc
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-003-02](../cases/huy.md#pa5-tc-020-003-02), [020-004-07](../cases/huy.md#pa5-tc-020-004-07) |
+| Bước tái hiện | Trình duyệt chưa có dữ liệu phát. Bấm Play ở dòng T1 trong Nghe gần đây hoặc bảng xếp hạng. |
+| Kết quả mong đợi | Hàng chờ lấy từ danh sách đang hiển thị. |
+| Căn cứ | 023-FR-006, 024-FR-010 |
+| Kết quả thực tế | T1 phát nhưng hàng chờ là T1–T50 của kho nhạc. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `cardPlayback.js` |
+
+<a id="pa5-bug-020-005"></a>
+
+## PA5-BUG-020-005 · Bài khác chen vào giữa album khi phát album
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-005-04](../cases/huy.md#pa5-tc-020-005-04) |
+| Bước tái hiện | Đang phát danh sách có T4, bấm phát Album Q (T4, T5). |
+| Kết quả mong đợi | T4 rồi T5, các bài khác đứng sau album. Bài đã chọn Phát tiếp theo vẫn được ưu tiên. |
+| Căn cứ | PA4-D03, 025-FR-007/008 |
+| Kết quả thực tế | Hàng chờ là T4, T1, … rồi mới tới T5. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js` (`playAlbum`). Cũng là DISC-07 của PA5-07. |
+
+<a id="pa5-bug-020-006"></a>
+
+## PA5-BUG-020-006 · Album dài hơn 50 bài bị cắt mà không báo
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-005-06](../cases/huy.md#pa5-tc-020-005-06) |
+| Bước tái hiện | Phát Album Dài 51 bài từ thẻ. |
+| Kết quả mong đợi | Có thông báo hàng chờ giữ tối đa 50 bài. |
+| Căn cứ | UC-020-005 AF-04, 051-FR-013 |
+| Kết quả thực tế | Hàng chờ đúng 50 bài nhưng không có thông báo. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `collectionPlayback.js` |
+
+<a id="pa5-bug-020-007"></a>
+
+## PA5-BUG-020-007 · Home không chào theo tên và khối lối tắt nằm sau mục gợi ý
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-001-02](../cases/huy.md#pa5-tc-020-001-02) |
+| Bước tái hiện | Đăng nhập A, mở Home. |
+| Kết quả mong đợi | Có lời chào theo tên. Lối tắt nằm cùng phần đầu trang. |
+| Căn cứ | 021-FR-002, 021-FR-003 |
+| Kết quả thực tế | Khách và A thấy cùng nội dung “Tối nay, nghe gì?”. Lối tắt đứng sau mục gợi ý và tâm trạng. |
+| Mức độ | Low |
+| Trạng thái | Chờ chốt |
+| Cần quyết định | Thay đổi có chủ ý ở `d518b27`. Nhựt chốt sửa giao diện hay sửa đặc tả. |
+
+<a id="pa5-bug-020-008"></a>
+
+## PA5-BUG-020-008 · Lỗi tải lịch sử chỉ hiện bằng thông báo tự ẩn
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [020-003-08](../cases/huy.md#pa5-tc-020-003-08) |
+| Bước tái hiện | Cho `GET /users/me/history` trả 503, mở Home, chờ hơn 4 giây. |
+| Kết quả mong đợi | Còn trạng thái lỗi sau khi thông báo ẩn (theo hàng ca). |
+| Căn cứ | Chỉ có hàng ca. 023-FR-010 và UC-020-003 EF-01 đã đạt |
+| Kết quả thực tế | Thông báo ẩn sau 3,2 giây, sau đó Home giống tài khoản chưa có lịch sử. |
+| Mức độ | Low |
+| Trạng thái | Chờ chốt |
+| Cần quyết định | Khoa chốt kỳ vọng khi duyệt ca. |
+
+<a id="pa5-bug-040-001"></a>
+
+## PA5-BUG-040-001 · Báo đã sao chép liên kết dù bộ nhớ tạm không đổi
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-007-08](../cases/huy.md#pa5-tc-040-007-08) |
+| Bước tái hiện | Từ chối quyền clipboard, bấm Chia sẻ trong trình phát đầy đủ. |
+| Kết quả mong đợi | Sao chép được bằng cách dự phòng, hoặc báo không chia sẻ được. |
+| Căn cứ | 046-FR-003, UC-040-007 EF-01 |
+| Kết quả thực tế | Hiện “Đã sao chép liên kết vào bộ nhớ tạm.” nhưng bộ nhớ tạm vẫn giữ liên kết cũ. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `share.js` |
+
+<a id="pa5-bug-040-002"></a>
+
+## PA5-BUG-040-002 · Bấm Bỏ qua sau lỗi phát không phát bài kế
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-001-10](../cases/huy.md#pa5-tc-040-001-10) |
+| Bước tái hiện | Cho nguồn T2 trả 503, bấm Bỏ qua. |
+| Kết quả mong đợi | T3 phát từ đầu. |
+| Căn cứ | 041-FR-009, UC-040-001 EF-02 |
+| Kết quả thực tế | Tiêu đề đổi sang T3 nhưng trình phát vẫn dừng. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js` (`skipTrack`) |
+
+<a id="pa5-bug-040-003"></a>
+
+## PA5-BUG-040-003 · Tua tới đoạn tải lỗi làm mất thông báo lỗi hoặc hiện sai vị trí
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-003-10](../cases/huy.md#pa5-tc-040-003-10) |
+| Bước tái hiện | T2 có sẵn 20 giây đầu, đang ở giây 10, tua tới 60 khi Range trả 503. |
+| Kết quả mong đợi | Giữ thông báo lỗi, Thử lại và vị trí giây 10. |
+| Căn cứ | UC-040-003 EF-02, 041-FR-009 |
+| Kết quả thực tế | Lỗi đến trong 150 ms thì thông báo biến mất, thanh tua kẹt ở “đang tải”. Lỗi đến chậm hơn thì hiện 1:00. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js` |
+
+<a id="pa5-bug-040-004"></a>
+
+## PA5-BUG-040-004 · Đăng xuất để lại hồ sơ và danh sách riêng trong trình duyệt
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-006-10](../cases/huy.md#pa5-tc-040-006-10) |
+| Bước tái hiện | A phát Bài hát đã thích rồi đăng xuất. |
+| Kết quả mong đợi | Không còn dữ liệu của A. Bài công khai đang phát được tiếp tục. |
+| Căn cứ | UC-040-006 EF-02, spec 045 mục Edge Cases |
+| Kết quả thực tế | `localStorage` còn id, email, tên của A. Khách thấy hàng chờ lấy từ Bài hát đã thích. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `AppStore.jsx`, `App.jsx`. Phần đăng nhập thuộc nhóm 010, cần Khoa duyệt. |
+
+<a id="pa5-bug-040-005"></a>
+
+## PA5-BUG-040-005 · Nút lặp ở thanh dưới cùng nhãn cho hai chế độ
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-004-03](../cases/huy.md#pa5-tc-040-004-03) |
+| Bước tái hiện | Bấm nút lặp hai lần, đọc nhãn sau mỗi lần. |
+| Kết quả mong đợi | Nhãn khớp chế độ như trình phát đầy đủ. |
+| Căn cứ | Hàng ca, 043-FR-010 |
+| Kết quả thực tế | Nhãn luôn là “Lặp lại”. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `BottomPlayer.jsx` |
+
+<a id="pa5-bug-040-006"></a>
+
+## PA5-BUG-040-006 · Chỉ đọc được 50 bình luận mới nhất
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-008-08](../cases/huy.md#pa5-tc-040-008-08) |
+| Bước tái hiện | T1 có 55 bình luận gốc, cuộn đến cuối. |
+| Kết quả mong đợi | Đọc được đủ 55, không mất hoặc lặp ở ranh giới trang. |
+| Căn cứ | UC-040-008 mục Success, 046-FR-006 |
+| Kết quả thực tế | Dừng ở 50, không có cách xem tiếp. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | API thêm `before` và `next_before`, giao diện thêm “Xem bình luận cũ hơn”. Không cần migration. |
+
+<a id="pa5-bug-040-007"></a>
+
+## PA5-BUG-040-007 · Xóa bình luận đã bị xóa ở nơi khác làm ẩn phản hồi của người khác
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-010-08](../cases/huy.md#pa5-tc-040-010-08) |
+| Bước tái hiện | Hai cửa sổ cùng mở. Xóa ở cửa sổ 1 rồi xóa ở cửa sổ 2. |
+| Kết quả mong đợi | Phản hồi của B vẫn hiện. |
+| Căn cứ | `comments-api.md` mục DELETE |
+| Kết quả thực tế | Cả chuỗi biến mất ở cửa sổ 2 cho tới khi đọc lại. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useTrackComments.js` |
+
+<a id="pa5-bug-040-008"></a>
+
+## PA5-BUG-040-008 · Bình luận 300 ký tự có emoji bị cắt
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-009-06](../cases/huy.md#pa5-tc-040-009-06) |
+| Bước tái hiện | Nhập 299 chữ và một emoji. |
+| Kết quả mong đợi | Nhận đủ 300 ký tự. |
+| Căn cứ | 046-FR-009, `comments-api.md` |
+| Kết quả thực tế | Ô nhập bỏ emoji vì đếm nó thành hai. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `CommentThread.jsx` |
+
+<a id="pa5-bug-040-009"></a>
+
+## PA5-BUG-040-009 · Gửi lại sau khi mất phản hồi tạo hai bình luận
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-009-09](../cases/huy.md#pa5-tc-040-009-09) |
+| Bước tái hiện | Máy chủ đã lưu nhưng mạng mất trước khi phản hồi về, bấm gửi lại. |
+| Kết quả mong đợi | Chỉ có một bình luận. |
+| Căn cứ | Hàng ca |
+| Kết quả thực tế | Có hai bình luận giống nhau. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useTrackComments.js` đọc lại danh sách trước khi gửi lại. |
+
+<a id="pa5-bug-040-010"></a>
+
+## PA5-BUG-040-010 · Bản nháp của A hiện trong ô nhập của B
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-009-08](../cases/huy.md#pa5-tc-040-009-08) |
+| Bước tái hiện | A soạn dở, phiên hết hạn, B đăng nhập trên cùng máy. |
+| Kết quả mong đợi | Ô nhập của B trống. A đăng nhập lại thì còn bản nháp. |
+| Căn cứ | Hàng ca, UC-040-009 EF-04 |
+| Kết quả thực tế | Ô nhập của B có sẵn lời của A. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `CommentThread.jsx` |
+
+<a id="pa5-bug-040-011"></a>
+
+## PA5-BUG-040-011 · Bình luận hiện hai lần khi đổi bài trong lúc gửi
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | Ngoài bộ ca |
+| Bước tái hiện | Gửi ở T1, sang T3 rồi về T1 trước khi có phản hồi. |
+| Kết quả mong đợi | Hiện một lần. |
+| Căn cứ | UC-040-009 bước 5 |
+| Kết quả thực tế | Hiện hai lần cho tới khi đọc lại. Máy chủ chỉ có một bản ghi. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useTrackComments.js` |
+
+<a id="pa5-bug-050-001"></a>
+
+## PA5-BUG-050-001 · Phím Escape không đóng bảng hàng chờ trên trang
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-001-10](../cases/huy.md#pa5-tc-050-001-10) |
+| Bước tái hiện | Mở bảng hàng chờ, nhấn Escape. |
+| Kết quả mong đợi | Bảng đóng, nhạc vẫn phát. |
+| Căn cứ | 051-FR-008 |
+| Kết quả thực tế | Bảng vẫn mở. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `QueuePanel.jsx` |
+
+<a id="pa5-bug-050-002"></a>
+
+## PA5-BUG-050-002 · Chọn bài vừa bị ẩn trong hàng chờ làm ngắt bài đang nghe
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-001-09](../cases/huy.md#pa5-tc-050-001-09) |
+| Bước tái hiện | Ẩn T2 trên máy chủ, bấm phát T2 trong bảng. |
+| Kết quả mong đợi | Báo không khả dụng, T1 phát tiếp. |
+| Căn cứ | UC-040-001 EF-01, 041-FR-008 |
+| Kết quả thực tế | T1 dừng, app nhảy sang T3 và không báo. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js`, `App.jsx`. Bài bị bỏ qua khi tới lượt cũng có thông báo. |
+
+<a id="pa5-bug-050-003"></a>
+
+## PA5-BUG-050-003 · Lựa chọn Phát tiếp theo mất ưu tiên sau F5
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-003-10](../cases/huy.md#pa5-tc-050-003-10) |
+| Bước tái hiện | Chọn Phát tiếp theo cho T4, F5, bật shuffle, bấm Next. |
+| Kết quả mong đợi | T4 phát trước. |
+| Căn cứ | 054-FR-009, UC-050-003 mục Postconditions |
+| Kết quả thực tế | Chuyển sang bài ngẫu nhiên. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js` (`setCatalog`) |
+
+<a id="pa5-bug-050-004"></a>
+
+## PA5-BUG-050-004 · Thông báo lưu hàng chờ ghi sai số bài
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-007-08](../cases/huy.md#pa5-tc-050-007-08) |
+| Bước tái hiện | Ẩn T3 rồi lưu hàng T1, T2, T3. |
+| Kết quả mong đợi | Báo đã lưu 2 bài, 1 bài bị bỏ. |
+| Căn cứ | UC-050-007 EF-04 |
+| Kết quả thực tế | Ghi “Đã lưu 3 bài”. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `PlaylistDialogs.jsx`, `AppStore.jsx` |
+
+<a id="pa5-bug-050-005"></a>
+
+## PA5-BUG-050-005 · Phát tiếp theo nhận bài vừa bị ẩn trên máy chủ
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-003-06](../cases/huy.md#pa5-tc-050-003-06) |
+| Bước tái hiện | Ẩn T4 khi dòng còn trên màn hình, chọn Phát tiếp theo. |
+| Kết quả mong đợi | Từ chối ngay, hàng chờ giữ nguyên. |
+| Căn cứ | 054-FR-008 |
+| Kết quả thực tế | T4 vào hàng chờ. Khi tới lượt, app bỏ qua T4, có thông báo và không tải nguồn. |
+| Mức độ | Low |
+| Trạng thái | Chờ chốt |
+| Cần quyết định | Khoa chốt: hỏi máy chủ ngay khi xếp hàng, hay kiểm khi tới lượt như hiện nay. |
+
+<a id="pa5-bug-060-001"></a>
+
+## PA5-BUG-060-001 · Khách mở thẳng link playlist công khai phải chờ khoảng 10 giây
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | Ngoài bộ ca |
+| Bước tái hiện | Phiên khách, mở `/playlist/71` từ thanh địa chỉ. |
+| Kết quả mong đợi | Hiện ngay khi API trả lời. |
+| Căn cứ | So với tài khoản A trên cùng dữ liệu (0,5 giây) |
+| Kết quả thực tế | Tiêu đề hiện sau 10,8 giây. |
+| Mức độ | Medium |
+| Trạng thái | Đã sửa |
+| Phần sửa | `AppStore.jsx` thiếu `sessionRestoring` trong context. Trang nhóm 060, cần Khoa duyệt. |
+
+## Ghi nhận thêm, chưa sửa
+
+- Khi không chia sẻ được, câu báo khuyên chép liên kết từ thanh địa chỉ. Ở trình phát đầy đủ, địa chỉ đó không phải liên kết của bài.
+- Liên kết chia sẻ dùng tên bài làm từ khóa. Trang tìm kiếm chặn từ khóa trên 100 ký tự, còn Studio cho đặt tên tới 200 ký tự.
+- UC-040-007 bước 2 ghi bài thuộc album thì mở trang album. Mã đang chủ ý dùng liên kết tìm kiếm.
+- Nhấp đúp vào nút bỏ một bài trong hàng chờ có thể bỏ luôn bài kế tiếp. Sau khi bỏ bài bằng bàn phím, tiêu điểm không còn ở trong bảng.
+- Lưu hàng chờ xong, ứng dụng mở luôn trang playlist. UC-050-007 bước 6 mô tả thông báo có liên kết.
+- Ca 040-009-05 ghi “Báo lỗi”, nhưng UC-040-009 EF-02 yêu cầu khóa nút gửi. Ca 040-010-03 và 040-010-07 nhắc hộp thoại xác nhận mà UC-040-010 không có. Đề nghị sửa chữ khi duyệt ca.

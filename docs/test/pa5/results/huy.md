@@ -1,6 +1,6 @@
 # PA5-32 · Theo dõi ca của Nguyễn Thanh Huy
 
-Bản chuẩn bị ngày 28/12/2026. Chưa mở đợt chính thức. 220 mã chờ chạy, chưa có lượt Pass hoặc Fail. [Audit M0](../audit/pa5-09-home-player-queue.md) ghi riêng các lần chạy chuẩn bị. Không quy đổi số test của npm sang số ca PA5.
+Bản chuẩn bị ngày 28/12/2026. Chưa mở đợt chính thức. 220 mã chờ chạy, chưa có lượt Pass hoặc Fail. [Audit M0](../audit/pa5-09-home-player-queue.md) ghi riêng các lần chạy chuẩn bị. Không quy đổi số test của npm sang số ca PA5. [Lượt chạy thử bằng dữ liệu mẫu](../evidence/pa5-23-trial-run.md) dùng để tìm lỗi trước, không tính vào bảng này.
 
 Mỗi lần thực thi thêm một dòng theo [mẫu](../../../management/templates/pa5/test-execution.md), bỏ dòng tương ứng khỏi bảng chờ. Nếu thiếu điều kiện khi tới lượt, đổi sang Bị chặn, ghi lý do thực tế, đầu mối và mốc kiểm lại. Mỗi lần Fail dẫn tới bug. Giữ các lượt trước khi chạy lại.
 
