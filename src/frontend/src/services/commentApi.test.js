@@ -28,7 +28,17 @@ describe('commentApi', () => {
     assert.deepEqual(result, {
       comments: [{ id: '5', parentId: null, userId: 'u1', author: 'Minh Anh', avatarUrl: null, text: 'Hay quá', createdAt: '2026-11-25T01:00:00.000Z', deleted: false, canDelete: true, replies: [], replyCount: 0, replyCursor: null }],
       hasMore: true,
+      nextBefore: null,
     })
+  })
+
+  test('list reads an older page and returns where the next one starts', async () => {
+    const page = (pagination) => jsonResponse(200, { success: true, data: [], pagination })
+    const { calls, fetchImpl } = fakeFetch([page({ has_more: true, next_before: '12' }), page({ has_more: false, next_before: null })])
+    const api = createCommentApi(fetchImpl)
+    assert.equal((await api.list('17', { before: '40' })).nextBefore, '12')
+    assert.equal(calls[0].url, '/songs/17/comments?limit=50&before=40')
+    assert.equal((await api.list('17')).nextBefore, null)
   })
 
   test('list maps the replies of each comment', async () => {

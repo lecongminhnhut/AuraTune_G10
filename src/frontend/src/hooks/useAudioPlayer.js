@@ -57,7 +57,7 @@ const startTrack = (state, track, overrides = {}) => ({
   ...overrides,
 })
 
-export function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, verifyStart = verifyPlaybackStart }) {
+export function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, verifyStart = verifyPlaybackStart, onUnavailable = () => {} }) {
   const { stateRef, optionsRef, durationRef, listenRef, loadedKeyRef, loadedTrackRef, pendingSeekRef, ignorePauseUntilRef } = refs
   const audio = typeof Audio === 'undefined' ? null : new Audio()
   if (audio) audio.preload = 'metadata'
@@ -66,6 +66,8 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   let awaitingVerification = null
   // Where the listener was before a seek that has not finished yet (UC-040-003 EF-02).
   let seekOrigin = null
+  // The latest "play now" choice in the queue panel; an older one still being checked is dropped.
+  let queueChoice = 0
 
   const resetListen = (state) => {
     listenRef.current = { key: sessionKey(state), seconds: 0, reported: 0, last: state.elapsed, counted: false }
@@ -148,6 +150,8 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
           if(stateRef.current.generation!==generation)return false
           if(awaitingVerification===verifiedKey)awaitingVerification=null
           if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true,preserveGeneration:true})
+          // 041-FR-008: say it once, however many songs are skipped after this one.
+          if(skipUnavailable&&!unavailableIds.size)onUnavailable(next.track)
           unavailableIds.add(next.track.id)
           const candidate=skipUnavailable && pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
           if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(stateRef.current,candidate,{isPlaying:true}),{unavailableIds})
@@ -291,6 +295,8 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const elapsed = currentIsValid ? state.elapsed : (restored?.elapsed ?? 0)
       commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
         playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null),
+        // 054-FR-009: a Play Next choice is part of the queue and survives F5; shuffle and repeat do not (043).
+        pinnedNextIds: currentIsValid ? state.pinnedNextIds : (restored?.pinnedNextIds ?? []),
         elapsed: resumePlaying && Math.floor(resume.elapsed) === elapsed ? Number(resume.elapsed) : elapsed,
         isPlaying: Boolean(resumePlaying || (currentIsValid && state.isPlaying)) }, { skipUnavailable: !resumePlaying })
     },
@@ -366,7 +372,18 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     playFromQueue(trackId) {
       const state = stateRef.current
       const track = state.queue.find(item => item.occurrenceId === trackId) ?? state.queue.find(item => item.id === trackId)
-      if (track) commit(startTrack(state, track, { isPlaying: true }))
+      if (!track) return undefined
+      // UC-040-001 EF-01: a song that was withdrawn meanwhile is refused and the current one plays on.
+      const choice = ++queueChoice
+      return verifyStart(track).then((allowed) => {
+        if (choice !== queueChoice) return false
+        if (!allowed) { onUnavailable(track); return false }
+        const current = stateRef.current
+        const target = current.queue.find(item => item.occurrenceId === track.occurrenceId)
+        if (!target) return false
+        commit(startTrack(current, target, { isPlaying: true }), { eligibilityChecked: true })
+        return true
+      })
     },
 
     replaceUpcoming(expectedRevision, upcoming, { pinId } = {}) {
@@ -562,7 +579,9 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   return { audio, actions, handlers }
 }
 
-export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = [], catalogReady = true } = {}) {
+export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = [], catalogReady = true, onUnavailable } = {}) {
+  const notifyUnavailable = useRef(onUnavailable)
+  notifyUnavailable.current = onUnavailable
   const options = { findTrack: findTrack ?? defaultFindTrack, isPlayable: isPlayable ?? (() => true), catalogTracks }
   const [state, setState] = useState(() => initialState(options))
   const [status, setStatus] = useState('idle') // idle | loading | buffering | ready | error
@@ -587,7 +606,7 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   refs.optionsRef.current = options
   refs.durationRef.current = duration
 
-  const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration }))
+  const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, onUnavailable: (track) => notifyUnavailable.current?.(track) }))
   const { audio, actions, handlers } = engine
 
   const firstCatalog = useRef(true)

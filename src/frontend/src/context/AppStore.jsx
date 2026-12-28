@@ -983,7 +983,7 @@ export const formatTotalDuration = (seconds) => {
 
   // `requestKey` identifies one save, songs included: sending it again returns the playlist it
   // stored and changes nothing (backend createPlaylist).
-  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey }) => {
+  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey, onCreated }) => {
     if (stateRef.current.session?.source === 'backend') {
       // One request creates the playlist with its songs; it is never rolled back with DELETE,
       // because a lost response does not mean the save failed (see saveNewPlaylist).
@@ -1001,6 +1001,7 @@ export const formatTotalDuration = (seconds) => {
       // Carry the requested track ids if the response lists no songs (051-FR-012 saves a whole queue).
       const created = trackIds.length && !playlist.trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
       setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
+      onCreated?.(created)
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.
       // Prefer the refreshed copy (it has the songs); retain the created item only when the refresh missed it.
@@ -1360,7 +1361,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, sessionRestoring, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider, updateDisplayName,

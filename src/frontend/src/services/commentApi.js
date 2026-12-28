@@ -43,9 +43,13 @@ export function createCommentApi(fetchImpl = apiFetch) {
   }
 
   return {
-    async list(songId, { limit = 50, signal } = {}) {
-      const payload = await request(`/songs/${encodeURIComponent(songId)}/comments?limit=${limit}`, { signal })
-      return { comments: (payload.data ?? []).map(fromApiComment), hasMore: Boolean(payload.pagination?.has_more) }
+    // `before`: the `nextBefore` of the previous page; null on the newest page and after the oldest one.
+    async list(songId, { limit = 50, before = null, signal } = {}) {
+      const query = new URLSearchParams({ limit: String(limit) })
+      if (before) query.set('before', String(before))
+      const payload = await request(`/songs/${encodeURIComponent(songId)}/comments?${query}`, { signal })
+      const { has_more: hasMore, next_before: nextBefore } = payload.pagination ?? {}
+      return { comments: (payload.data ?? []).map(fromApiComment), hasMore: Boolean(hasMore), nextBefore: hasMore && nextBefore ? String(nextBefore) : null }
     },
     // With `parentId` the comment is a reply; the backend attaches replies to replies to the top-level comment.
     async create(songId, content, { parentId = null } = {}) {

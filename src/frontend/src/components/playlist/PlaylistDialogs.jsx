@@ -51,9 +51,12 @@ export function PlaylistFormDialog() {
     } else {
       try {
         const content = { title, description, cover, trackIds: initialTrackIds }
-        const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content) })
+        // The server leaves out songs that were withdrawn meanwhile: report what it stored (UC-050-007 EF-04).
+        let saved = initialTrackIds.length
+        const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content), onCreated: (playlist) => { saved = playlist.trackIds.length } })
+        const skipped = initialTrackIds.length - saved
         store.toast(fromQueue
-          ? `Đã lưu ${initialTrackIds.length} bài từ danh sách chờ vào “${title.trim()}”.`
+          ? `Đã lưu ${saved} bài từ danh sách chờ vào “${title.trim()}”.${skipped > 0 ? ` ${skipped} bài không còn khả dụng nên không được lưu.` : ''}`
           : initialTrackIds.length ? `Đã tạo “${title.trim()}” và thêm bài hát.` : `Đã tạo playlist “${title.trim()}”.`)
         navigate(`/playlist/${id}`)
       } catch (submitError) { setError(submitError.message); return }

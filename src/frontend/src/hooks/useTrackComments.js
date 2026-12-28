@@ -6,12 +6,22 @@ import { commentApi as defaultApi } from '../services/commentApi.js'
 // the delete actions match the new viewer (FR-011). Comments are top-level threads with `replies`.
 // A top-level comment goes first; a reply goes at the end of its thread and counts in its
 // `replyCount`. A reply whose thread is not loaded is not shown (it will appear on the next read).
+// A comment that a read brought in before its own answer arrived is not added twice.
 export function addComment(comments, comment) {
+  if (comments.some((thread) => thread.id === comment.id || thread.replies?.some((reply) => reply.id === comment.id))) return comments
   if (!comment.parentId) return [{ ...comment, replies: comment.replies ?? [], replyCount: comment.replyCount ?? 0 }, ...comments]
   return comments.map((thread) => (thread.id === comment.parentId
     ? { ...thread, replies: [...(thread.replies ?? []), comment], replyCount: (thread.replyCount ?? thread.replies?.length ?? 0) + 1 }
     : thread))
 }
+
+// Adds the next page of older threads.
+export function appendOlder(comments, page) {
+  const known = new Set(comments.map((thread) => thread.id))
+  return [...comments, ...page.filter((thread) => !known.has(thread.id))]
+}
+
+const idsOf = (comments) => new Set((comments ?? []).flatMap((thread) => [thread.id, ...(thread.replies ?? []).map((reply) => reply.id)]))
 
 const byNumericId = (a, b) => Number(a.id) - Number(b.id)
 
@@ -55,6 +65,9 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   const [posting, setPosting] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
   const [loadingRepliesId, setLoadingRepliesId] = useState(null)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  // A post whose answer was lost: the server may have stored it.
+  const uncertain = useRef(null)
   const latest = useRef(state)
   latest.current = state
   const [attempt, setAttempt] = useState(0)
@@ -64,9 +77,9 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   useEffect(() => {
     if (!enabled || !songId) return undefined
     const controller = new AbortController()
-    setState((previous) => ({ songId, status: 'loading', comments: previous.songId === songId ? previous.comments : [], error: null }))
+    setState((previous) => ({ songId, status: 'loading', comments: previous.songId === songId ? previous.comments : [], nextBefore: null, error: null }))
     api.list(songId, { signal: controller.signal })
-      .then(({ comments }) => setState({ songId, status: 'ready', comments, error: null }))
+      .then(({ comments, nextBefore = null }) => setState({ songId, status: 'ready', comments, nextBefore, error: null }))
       .catch((error) => {
         if (error?.name !== 'AbortError') setState({ songId, status: 'error', comments: [], error: error.message })
       })
@@ -79,19 +92,41 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   // With `parentId` the comment is a reply and is added at the end of its thread.
   const post = useCallback(async (text, { parentId = null } = {}) => {
     const targetSong = songId
-    setPosting(true)
-    try {
-      const comment = await api.create(targetSong, text, { parentId })
+    const show = (comment) => {
       if (currentSong.current === targetSong) {
         setState((previous) => (previous.songId === targetSong ? { ...previous, status: 'ready', comments: addComment(previous.comments, comment) } : previous))
       }
       return null
+    }
+    // Looks for a comment of this listener with this text that was not there before the first try.
+    const findStored = async ({ known, after }) => {
+      try {
+        const found = parentId ? (await api.listReplies(parentId, { after })).replies : (await api.list(targetSong)).comments
+        return found.find((item) => item.userId === viewerKey && item.text === text && !known.has(item.id)) ?? null
+      } catch { return null }
+    }
+    const loaded = latest.current.songId === targetSong ? latest.current.comments : []
+    const key = [targetSong, parentId, viewerKey, text].join('|')
+    const attempt = uncertain.current?.key === key ? uncertain.current
+      : { key, known: idsOf(loaded), after: loaded.find((thread) => thread.id === parentId)?.replyCursor ?? null }
+    setPosting(true)
+    try {
+      if (attempt === uncertain.current) {
+        const stored = await findStored(attempt)
+        if (stored) { uncertain.current = null; return show(stored) }
+      }
+      const comment = await api.create(targetSong, text, { parentId })
+      uncertain.current = null
+      return show(comment)
     } catch (error) {
-      return error.message
+      if (error.status !== 0) return error.message
+      const stored = await findStored(attempt)
+      uncertain.current = stored ? null : attempt
+      return stored ? show(stored) : error.message
     } finally {
       setPosting(false)
     }
-  }, [api, songId])
+  }, [api, songId, viewerKey])
 
   // Resolves to null on success, or to the error message.
   const remove = useCallback(async (commentId) => {
@@ -102,7 +137,10 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
       return null
     } catch (error) {
       if (error.status === 404) {
-        setState((previous) => ({ ...previous, comments: removeComment(previous.comments, commentId) }))
+        // Already deleted elsewhere. Replies under it are kept by the server, so they stay here too.
+        setState((previous) => ({ ...previous, comments: removeComment(previous.comments, commentId, {
+          softDeleted: previous.comments.some((thread) => thread.id === commentId && (thread.replyCount ?? thread.replies?.length ?? 0) > 0),
+        }) }))
         return null
       }
       return error.message
@@ -130,8 +168,26 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
     }
   }, [api, songId])
 
+  // Reads the next page of older comments. Resolves to null on success, or to the error message.
+  const loadOlder = useCallback(async () => {
+    const { songId: loadedSong, nextBefore } = latest.current
+    if (loadedSong !== songId || !nextBefore) return null
+    setLoadingOlder(true)
+    try {
+      const page = await api.list(songId, { before: nextBefore })
+      // The list may have been read again, or another song opened, while this page was on its way.
+      setState((previous) => (previous.songId === songId && previous.nextBefore === nextBefore
+        ? { ...previous, comments: appendOlder(previous.comments, page.comments), nextBefore: page.nextBefore ?? null } : previous))
+      return null
+    } catch (error) {
+      return error.message
+    } finally {
+      setLoadingOlder(false)
+    }
+  }, [api, songId])
+
   const current = state.songId === songId ? state : { status: enabled && songId ? 'loading' : 'idle', comments: [], error: null }
-  return { ...current, posting, deletingId, loadingRepliesId, retry, post, remove, loadReplies }
+  return { ...current, posting, deletingId, loadingRepliesId, loadingOlder, hasOlder: Boolean(current.nextBefore), retry, post, remove, loadReplies, loadOlder }
 }
 
 export default useTrackComments

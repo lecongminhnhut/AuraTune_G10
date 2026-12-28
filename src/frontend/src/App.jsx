@@ -50,7 +50,8 @@ export default function App() {
 function AppShell() {
   const store = useStore()
   const catalogReady = store.catalogLoaded && !store.catalogError
-  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady })
+  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady,
+    onUnavailable: (track) => store.toast(`“${track.title}” hiện không khả dụng.`, 'error') })
   const [catalogReadyForPlayback, setCatalogReadyForPlayback] = useState(false)
   useEffect(() => {
     // The player applies the catalog in its own effect. Publish readiness on the next render.

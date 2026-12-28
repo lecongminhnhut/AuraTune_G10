@@ -113,11 +113,12 @@ export function createCommentRepository(client = defaultClient) {
   return {
     // Top-level comments newest first. Reads one extra row so the caller can tell whether older
     // comments exist. `replies` holds the oldest replies of each comment, `replyCounts` the true
-    // number of replies per comment id.
-    async listBySong(songId, limit) {
+    // number of replies per comment id. `before` reads the page after that comment id.
+    async listBySong(songId, limit, { before = null } = {}) {
       const { data, level } = await withColumns(ALL, (columns, columnLevel) => {
         let query = table().select(columns).eq('song_id', songId);
         if (columnLevel >= 25) query = query.is('parent_id', null);
+        if (before !== null) query = query.lt('comment_id', before);
         return query.order('comment_id', { ascending: false }).limit(limit + 1);
       });
       const rows = (data ?? []).slice(0, limit);

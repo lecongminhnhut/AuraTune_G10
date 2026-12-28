@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addComment, mergeReplies, removeComment } from './useTrackComments.js'
+import { addComment, appendOlder, mergeReplies, removeComment } from './useTrackComments.js'
 
 // Feature 046: how a posted, loaded or deleted comment changes the loaded threads.
 
@@ -23,6 +23,15 @@ describe('useTrackComments thread updates', () => {
     assert.equal(next[1].replyCount, 6)
     assert.equal(next[1].replyCursor, '3', 'the next page still starts after the last reply read from the server')
     assert.deepEqual(addComment(threads(), { id: '9', parentId: 'gone' }), threads(), 'a reply to an unloaded thread is not shown')
+  })
+
+  test('a comment that is already loaded is not added twice', () => {
+    assert.deepEqual(addComment(threads(), { id: '2', parentId: null, text: 'newest' }), threads())
+    assert.deepEqual(addComment(threads(), { id: '3', parentId: '1', text: 'reply' }), threads())
+  })
+
+  test('older comments go after the loaded ones, once', () => {
+    assert.deepEqual(appendOlder(threads(), [{ id: '1' }, { id: '0' }]).map((thread) => thread.id), ['2', '1', '0'])
   })
 
   test('mergeReplies adds a page in order, once, and settles the count on the last page', () => {

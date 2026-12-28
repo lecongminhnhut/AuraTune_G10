@@ -93,8 +93,8 @@ function parseParentId(value) {
   return typeof text === 'string' && CATALOG_ID_PATTERN.test(text) ? text : false;
 }
 
-// undefined = from the first reply; otherwise a reply id, or false when it is malformed.
-function parseAfter(value) {
+// undefined = from the start of the list; otherwise a comment id, or false when it is malformed.
+function parseCursor(value) {
   if (value === undefined) return null;
   return typeof value === 'string' && CATALOG_ID_PATTERN.test(value) ? value : false;
 }
@@ -138,20 +138,24 @@ export function createCommentController({ repository, findSong }) {
   };
 
   return {
-    // GET /api/v1/songs/:id/comments?limit= — public; top-level comments newest first,
-    // each with `replies` (oldest first) and `reply_count`. `limit` counts top-level comments.
+    // GET /api/v1/songs/:id/comments?limit=&before= — public; top-level comments newest first,
+    // each with `replies` (oldest first) and `reply_count`. `limit` counts top-level comments;
+    // `before` is the `next_before` of the previous page.
     async list(req, res) {
       try {
         const limit = parseLimit(req.query.limit);
         if (limit === null) return sendError(res, 400, 'invalid_limit', `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);
+        const before = parseCursor(req.query.before);
+        if (before === false) return sendError(res, 400, 'invalid_before', 'before phải là mã bình luận hợp lệ.');
         const song = await requireSong(req, res);
         if (!song) return undefined;
-        const { rows, replies = [], replyCounts, hasMore } = await repository.listBySong(song.song_id, limit);
+        const { rows, replies = [], replyCounts, hasMore } = await repository.listBySong(song.song_id, limit, { before });
         return res.json({
           success: true,
           message: 'Comments retrieved',
           data: groupComments(rows, replies, req.user, replyCounts),
-          pagination: { limit, has_more: hasMore },
+          // Taken from the rows, not from `data`: a deleted comment without replies is not listed.
+          pagination: { limit, has_more: hasMore, next_before: hasMore ? String(rows.at(-1).id) : null },
         });
       } catch (error) {
         return fail(res, error);
@@ -205,7 +209,7 @@ export function createCommentController({ repository, findSong }) {
       try {
         const commentId = String(req.params.id ?? '');
         if (!CATALOG_ID_PATTERN.test(commentId)) return sendError(res, 400, 'invalid_comment_id', 'Mã bình luận không hợp lệ.');
-        const after = parseAfter(req.query.after);
+        const after = parseCursor(req.query.after);
         if (after === false) return sendError(res, 400, 'invalid_after', 'after phải là mã phản hồi hợp lệ.');
         const limit = parseLimit(req.query.limit);
         if (limit === null) return sendError(res, 400, 'invalid_limit', `limit phải là số nguyên từ 1 đến ${MAX_LIMIT}.`);

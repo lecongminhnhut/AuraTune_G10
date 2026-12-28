@@ -6,7 +6,7 @@ import { createEngine } from './useAudioPlayer.js'
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 const track = (id, albumId = null) => ({ id, title: `Song ${id}`, duration: '2:00', albumId })
 
-function setup(t, queue) {
+function setup(t, queue, { hidden = new Set() } = {}) {
   const original = { Audio: globalThis.Audio, window: globalThis.window }
   const timers = []
   globalThis.Audio = class extends EventTarget {
@@ -29,11 +29,12 @@ function setup(t, queue) {
     loadedKeyRef: { current: null }, loadedTrackRef: { current: null }, pendingSeekRef: { current: null }, ignorePauseUntilRef: { current: 0 },
   }
   let status = 'idle'
-  const engine = createEngine({ refs, verifyStart: async () => true, setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
+  const notices = []
+  const engine = createEngine({ refs, verifyStart: async (item) => !hidden.has(item.id), onUnavailable: (item) => notices.push(item.id), setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
     setStatus: (next) => { status = typeof next === 'function' ? next(status) : next } })
   const play = async () => { engine.actions.playTrack(queue[0], { queue }); await settle() }
   const fail = () => { engine.audio.error = { code: 2 }; engine.handlers.error() }
-  return { ...engine, play, fail, timers, state: () => refs.stateRef.current, status: () => status }
+  return { ...engine, notices, play, fail, timers, state: () => refs.stateRef.current, status: () => status }
 }
 const ids = ({ queue }) => queue.map((item) => item.id)
 
@@ -82,4 +83,32 @@ test('Play Album keeps the album together, after songs chosen with Play Next and
   app.actions.playNext(e)
   app.actions.playAlbum([c, d], [c, d])
   assert.deepEqual(ids(app.state()), ['3', '5', '4', '2'])
+})
+
+test('choosing a withdrawn song in the queue is refused and the current song plays on', async (t) => {
+  const hidden = new Set(['2'])
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)), { hidden })
+  await app.play()
+  const before = app.state()
+  assert.equal(await app.actions.playFromQueue('2'), false)
+  assert.equal(app.state(), before)
+  assert.deepEqual([app.audio.paused, app.notices], [false, ['2']])
+  assert.equal(await app.actions.playFromQueue('3'), true)
+  await settle()
+  assert.deepEqual([app.state().track.id, app.audio.paused], ['3', false])
+})
+
+test('of two quick choices in the queue only the last one plays', async (t) => {
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)))
+  await app.play()
+  assert.deepEqual(await Promise.all([app.actions.playFromQueue('2'), app.actions.playFromQueue('3')]), [false, true])
+  assert.equal(app.state().track.id, '3')
+})
+
+test('withdrawn songs are skipped with one message', async (t) => {
+  const app = setup(t, ['1', '2', '3', '4'].map((id) => track(id)), { hidden: new Set(['2', '3']) })
+  await app.play()
+  app.handlers.ended()
+  for (let i = 0; i < 4; i += 1) await settle()
+  assert.deepEqual([app.state().track.id, app.notices], ['4', ['2']])
 })

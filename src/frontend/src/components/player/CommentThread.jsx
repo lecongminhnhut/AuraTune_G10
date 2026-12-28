@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CornerDownRight, Loader2, RotateCw, Send, Trash2, X } from '../icons/index.jsx'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { MAX_COMMENT_LENGTH } from '../../services/commentApi.js'
@@ -7,6 +7,9 @@ import { formatRelativeTime } from '../../utils/relativeTime.js'
 const COUNTER_FROM = MAX_COMMENT_LENGTH - 50
 // Replies shown under a comment before "Xem thêm phản hồi".
 export const REPLY_PREVIEW_COUNT = 2
+
+// The limit counts characters, as the server does. `maxLength` would count an emoji twice.
+export const limitText = (value) => [...value].slice(0, MAX_COMMENT_LENGTH).join('')
 
 export const initialOf = (name) => ([...String(name ?? '').trim()][0] ?? '?').toUpperCase()
 
@@ -69,6 +72,7 @@ export default function CommentThread({
   error = null,
   onRetry,
   signedIn,
+  viewerId = null,
   canPost,
   posting = false,
   deletingId = null,
@@ -77,6 +81,8 @@ export default function CommentThread({
   onNavigateAway,
   onLoadReplies = null,
   loadingRepliesId = null,
+  onLoadOlder = null,
+  loadingOlder = false,
   now = Date.now(),
   // Initial UI state, used by server-rendered tests: thread ids shown with all replies, and the reply target.
   initialExpanded = [],
@@ -87,6 +93,14 @@ export default function CommentThread({
   const [replyTo, setReplyTo] = useState(initialReplyTo) // { parentId, author }
   const [expanded, setExpanded] = useState(() => new Set(initialExpanded))
   const inputRef = useRef(null)
+  // The draft survives an expired session for the listener who wrote it, never for someone else
+  // who signs in on the same browser.
+  const [draftOwner, setDraftOwner] = useState(null)
+  useEffect(() => {
+    if (!viewerId || viewerId === draftOwner) return
+    if (draftOwner) { setText(''); setReplyTo(null); setPostError(null) }
+    setDraftOwner(viewerId)
+  }, [viewerId, draftOwner])
   const length = [...text].length
   // The thread being answered may have been deleted meanwhile.
   const activeReply = replyTo && comments.some((comment) => comment.id === replyTo.parentId) ? replyTo : null
@@ -196,6 +210,11 @@ export default function CommentThread({
             </div>
           )
         })}
+        {status === 'ready' && onLoadOlder && (
+          <button type="button" onClick={onLoadOlder} disabled={loadingOlder} aria-busy={loadingOlder || undefined} className="mx-auto flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/70 transition hover:text-white disabled:opacity-60">
+            {loadingOlder ? <><Loader2 size={12} className="animate-spin" aria-hidden="true" /> Đang tải bình luận…</> : 'Xem bình luận cũ hơn'}
+          </button>
+        )}
       </div>
       {canPost ? (
         <form onSubmit={submit} className="mt-3">
@@ -209,9 +228,8 @@ export default function CommentThread({
             <input
               ref={inputRef}
               value={text}
-              onChange={(event) => { setText(event.target.value); if (postError) setPostError(null) }}
+              onChange={(event) => { setText(limitText(event.target.value)); if (postError) setPostError(null) }}
               onKeyDown={(event) => { if (event.key === 'Escape' && activeReply) { event.preventDefault(); setReplyTo(null) } }}
-              maxLength={MAX_COMMENT_LENGTH}
               placeholder={activeReply ? `Trả lời ${activeReply.author}…` : 'Viết bình luận…'}
               aria-label={activeReply ? `Trả lời ${activeReply.author}` : 'Viết bình luận'}
               aria-invalid={postError ? true : undefined}
