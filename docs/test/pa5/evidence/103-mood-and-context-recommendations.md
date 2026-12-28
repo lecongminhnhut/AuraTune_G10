@@ -10,11 +10,13 @@ The test seeded `songs.genre` and used the genre match for both tags. The catalo
 
 ## Representative cases
 
-| Case | Time | Mode and action | Expected | Observed | Status |
-| --- | --- | --- | --- | --- | --- |
-| `PA5-TC-100-003-01` | 10:34:31 and 10:41:38 | Live local API and Chromium. Selected `chill` as A and played the `77001` card. | The IDs match the `chill` catalog and the selected track plays. | HTTP 200 with `tag:chill` and `[77001,77002,77008]`. All three records returned genre `RnB`. Chromium played the synthetic media for `77001`. | Pass |
-| `PA5-TC-100-003-02` | 10:34:31 and 10:41:28 | Live local API and Chromium. Switched to `focus`. | A different list containing the `focus` catalog IDs. | HTTP 200 with `tag:focus` and `[77006,77004,77003]`. All three records returned genre `Soundtrack`. Chromium showed the three corresponding cards. | Pass |
-| `PA5-TC-100-003-05` | 10:41:36 | Chromium timing fixture. Held the real `chill` response, selected `focus`, then released `chill` after the `focus` cards appeared. | The selected tag and visible results stay on `focus`. | The same three `focus` cards appeared in the same order before and after the delayed response. | Pass |
+These records belong to [PA5-RUN-M0-20261227](pa5-05-test-runs.md#original-m0-run).
+
+| Case | Run ID | Time | Mode and action | Expected | Observed | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PA5-TC-100-003-01` | `PA5-RUN-100-003-01-01` | 10:34:31 and 10:41:38 | Live local API and Chromium. Selected `chill` as A and played the `77001` card. | The IDs match the `chill` catalog and the selected track plays. | HTTP 200 with `tag:chill` and `[77001,77002,77008]`. All three records returned genre `RnB`. Chromium played the synthetic media for `77001`. | Pass |
+| `PA5-TC-100-003-02` | `PA5-RUN-100-003-02-01` | 10:34:31 and 10:41:28 | Live local API and Chromium. Switched to `focus`. | A different list containing the `focus` catalog IDs. | HTTP 200 with `tag:focus` and `[77006,77004,77003]`. All three records returned genre `Soundtrack`. Chromium showed the three corresponding cards. | Pass |
+| `PA5-TC-100-003-05` | `PA5-RUN-100-003-05-01` | 10:41:36 | Chromium timing fixture. Held the real `chill` response, selected `focus`, then released `chill` after the `focus` cards appeared. | The selected tag and visible results stay on `focus`. | The same three `focus` cards appeared in the same order before and after the delayed response. | Pass |
 
 ## Follow-up
 

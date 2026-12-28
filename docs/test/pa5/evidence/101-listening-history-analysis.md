@@ -16,10 +16,12 @@ A had `77001/60s` and `77002/41s` with stored genre `RnB`, then `77003/30s` and 
 
 ## Representative cases
 
-| Case | Time | Mode and action | Expected | Observed | Status |
-| --- | --- | --- | --- | --- | --- |
-| `PA5-TC-100-001-01` | 10:34:29–10:34:37 | Live local API. Called `GET /api/v1/users/me/stats/listening-analysis` for A with `range=all` and `range=7`. | 131 seconds and three eligible plays in both windows. | Both returned HTTP 200, 131 seconds, three plays and `2 phút`. B returned 150 seconds over three plays. C0 returned zero. | Pass |
-| `PA5-TC-100-001-02` | Same run | Live local API. Compared A's `topGenres` with the seeded ledger. | R&B first with 101 seconds, Soundtrack second with 30 seconds. | Both responses returned `[[1,"R&B",101],[2,"Soundtrack",30]]`. | Pass |
+These records belong to [PA5-RUN-M0-20261227](pa5-05-test-runs.md#original-m0-run).
+
+| Case | Run ID | Time | Mode and action | Expected | Observed | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PA5-TC-100-001-01` | `PA5-RUN-100-001-01-01` | 10:34:29–10:34:37 | Live local API. Called `GET /api/v1/users/me/stats/listening-analysis` for A with `range=all` and `range=7`. | 131 seconds and three eligible plays in both windows. | Both returned HTTP 200, 131 seconds, three plays and `2 phút`. B returned 150 seconds over three plays. C0 returned zero. | Pass |
+| `PA5-TC-100-001-02` | `PA5-RUN-100-001-02-01` | Same run | Live local API. Compared A's `topGenres` with the seeded ledger. | R&B first with 101 seconds, Soundtrack second with 30 seconds. | Both responses returned `[[1,"R&B",101],[2,"Soundtrack",30]]`. | Pass |
 
 ## Automated checks
 
@@ -35,6 +37,20 @@ The combined metadata-ranking and agent-stream suite ran from `src/ai-service` w
 py -3.13 -B -m pytest -p no:cacheprovider -q tests/test_recommendations.py tests/test_agent_stream.py
 ```
 
+## Date-window follow-up
+
+On 27 December, the only row outside seven days lasted 29 seconds. Both windows returned 131 seconds, so the original seed could verify the duration threshold without isolating the date filter.
+
+`PA5-RUN-100-001-03-01` ran the Express stats route against disposable Supabase PostgREST on 28 December at checkout `f112ba1`. The run re-created A's original four plays, then inserted `77004/35s` from 10 days earlier and `77005/45s` from 366 days earlier. SQL confirmed all six rows existed and totaled 240 seconds before the API filter.
+
+| Range | Before the two controls | After the two controls |
+| --- | --- | --- |
+| `7` | HTTP 200, 131 seconds and 3 plays | HTTP 200, 131 seconds and 3 plays |
+| `30` | Not called | HTTP 200, 166 seconds and 4 plays |
+| `all` | HTTP 200, 131 seconds and 3 plays | HTTP 200, 166 seconds and 4 plays |
+
+The 35-second control increased Soundtrack from 30 to 65 seconds for `all`. The 29-second and 366-day controls were excluded. `101-FR-013` covers all available eligible history. Feature 071 defines the available retention window as 365 days, and Feature 072 applies that rule to the all-time summary. Migration 010 schedules expired-history cleanup where supported. The read path applies the same limit even while an expired row is still present. [Live request and response](runs/2026-12-28-listening-window.json), [071 retention policy](../../../../specs/070-listening-history/071-listening-history/spec.md#functional-requirements), [072 analytics contract](../../../../specs/070-listening-history/072-listening-duration-analytics/contracts/listening-analytics.md), [retention migration](../../../../src/database/migrations/010_listening_history_retention_pagination.sql).
+
 ## Follow-up
 
-Validate the statistics and genre order on the demo UI using its approved listener history. For PA5-14, add a play of at least 30 seconds outside the seven-day window so the tests distinguish age filtering from the duration threshold.
+Carry the date-window control into PA5-14 and repeat the statistics and genre assertions on the demo UI with approved listener history. Scenario 5 in the listening quickstart also covers the seven-day window, the 365-day limit and the duration threshold with a fixture. [Listening quickstart tests](../../../../src/backend/tests/integration/listeningQuickstartScenarios.test.js).

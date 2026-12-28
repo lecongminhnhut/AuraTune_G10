@@ -14,11 +14,13 @@ The successful streamed turn confirmed the provider path. Both the API and Chrom
 
 ## Representative cases
 
-| Case | Time | Mode and action | Expected | Observed | Status |
-| --- | --- | --- | --- | --- | --- |
-| `PA5-TC-120-001-02` | 10:34:31–10:34:33 and 10:41:11 | Live Gemini over the SSE API and Chromium. Asked for a multi-line reply with `77002` playing and `[77003,77008]` queued. | Text appears before the single `done`. The current track and queue keep the same IDs and order. | API returned eight `text` frames, first at 1974 ms, and one `done` at 2209 ms. Chromium returned six `text` frames, first at 2042 ms, and one `done` at 2214 ms. Chat grew before `done`, and `77002` advanced from 0.593 to 3.806 s with the queue unchanged. | Pass |
-| `PA5-TC-120-004-01` | 10:43:19 | Chromium UI on the live local stack. Ran `/clear` after a workflow and `/help`. | Clear the visible transcript and restore the welcome view while playback continues. | Visible workflows went from one to zero and the welcome view returned. The command sent zero chat POSTs. `77002` advanced from 6.098 to 8.493 s and the queue kept its order and occurrence IDs. | Pass |
-| `PA5-TC-120-004-03` | 10:43:19 | Chromium UI on the live local stack. Recalled commands with ArrowUp, dismissed the suggestions with Escape and continued from the start of the input. | Recall `/clear`, `/help` and the preceding prompt after clearing the transcript. | All three entries were recalled. When suggestions were open, ArrowUp navigated the suggestion list and kept `/clear` in the input. | Pass |
+These records belong to [PA5-RUN-M0-20261227](pa5-05-test-runs.md#original-m0-run).
+
+| Case | Run ID | Time | Mode and action | Expected | Observed | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `PA5-TC-120-001-02` | `PA5-RUN-120-001-02-01` | 10:34:31–10:34:33 and 10:41:11 | Live Gemini over the SSE API and Chromium. Asked for a multi-line reply with `77002` playing and `[77003,77008]` queued. | Text appears before the single `done`. The current track and queue keep the same IDs and order. | API returned eight `text` frames, first at 1974 ms, and one `done` at 2209 ms. Chromium returned six `text` frames, first at 2042 ms, and one `done` at 2214 ms. Chat grew before `done`, and `77002` advanced from 0.593 to 3.806 s with the queue unchanged. | Pass |
+| `PA5-TC-120-004-01` | `PA5-RUN-120-004-01-01` | 10:43:19 | Chromium UI on the live local stack. Ran `/clear` after a workflow and `/help`. | Clear the visible transcript and restore the welcome view while playback continues. | Visible workflows went from one to zero and the welcome view returned. The command sent zero chat POSTs. `77002` advanced from 6.098 to 8.493 s and the queue kept its order and occurrence IDs. | Pass |
+| `PA5-TC-120-004-03` | `PA5-RUN-120-004-03-01` | 10:43:19 | Chromium UI on the live local stack. Recalled commands with ArrowUp, dismissed the suggestions with Escape and continued from the start of the input. | Recall `/clear`, `/help` and the preceding prompt after clearing the transcript. | All three entries were recalled. When suggestions were open, ArrowUp navigated the suggestion list and kept `/clear` in the input. | Pass |
 
 ## Automated checks
 
@@ -47,4 +49,4 @@ The original Chromium run of `agentWorkflowResilience.spec.js`, `agentWorkflowPl
 
 ## Follow-up
 
-Update the sign-in checkpoint and distinguish transcript clearing from command recall in PA5-14. Repeat the live-provider case on the pinned demo build. The historical provider 404 scenario still needs a dedicated run. The old single-frame symptom did not reproduce on this SHA.
+The shared Chromium fixture now waits for the account button with the test listener's name. PA5-14 can use the normal browser suite and keep separate assertions for transcript clearing and command recall. Repeat the live-provider case on the pinned demo build. The historical provider 404 scenario still needs a dedicated live run. The old single-frame symptom did not reproduce on the tested local build. [Official sign-in fixture](../../../../src/frontend/e2e/fixtures/agentWorkflowBrowser.js), [test run index](pa5-05-test-runs.md).

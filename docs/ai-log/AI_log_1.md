@@ -80,6 +80,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 74  | 2026-12-26 | Hoàn thiện constitution và sửa liên kết trong PDF Use-Case Model                                                                          | Quản lý dự án / Tài liệu yêu cầu (010–120)                                                                |
 | 75  | 2026-12-27 | Rà kiểm thử AI Recommendations và AI Host cho PA5-05                                                                                      | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 | 76  | 2026-12-28 | Sửa minh chứng PA5-05 theo review của Nguyễn Khánh Đăng                                                                                   | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
+| 77  | 2026-12-28 | Bổ sung minh chứng theo review PR #133                                                                                                    | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 
 ---
 
@@ -9902,3 +9903,41 @@ Fix lỗi ở PR 133 dựa trên review của Đăng
 - [x] Dùng seed và response đã lưu để chạy lại hàm chọn ứng viên cho `chill` và `focus`. Hai danh sách ID trùng kết quả ngày 27/12 trên `f9d5a39`.
 - [x] Chạy `node --test tests/integration/moodQuickstartScenarios.test.js` trong `src/backend` với URL FastAPI cục bộ không có dịch vụ. Cả bốn ca fixture đạt.
 - [x] Đối chiếu 17 mã ca và trạng thái với bản trước khi sửa. Kiểm 54 liên kết nội bộ trong sáu tệp minh chứng.
+
+---
+
+## Mục 77: Bổ sung minh chứng theo review PR #133
+
+| Trường                   | Nội dung                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-28                                                                                        |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                 |
+| Nhóm tính năng liên quan | 10 – AI Recommendations (101–103), 12 – AI Conversational Agent (121–123)                         |
+| Công cụ AI               | Codex (GPT-6)                                                                                     |
+| Mục đích                 | Xử lý góp ý còn lại trên PR #133 và lưu minh chứng kiểm thử có thể đối chiếu.                      |
+
+### Prompt đã dùng
+
+```text
+Hãy fix lỗi PR 133 theo các comment của Khoa và Hoàng nữa, tất cả góp ý của PR.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex lấy ba lượt của B từ seed gốc và đối chiếu payload FastAPI. Ba lượt 40, 50 và 60 giây cộng thành 150 giây. [Góp ý của Mai Đăng Khoa](https://github.com/lecongminhnhut/AuraTune_G10/pull/133#issuecomment-8140826304).
+- Lượt đối chứng trên Express và Supabase cục bộ thêm 35 giây ở mốc 10 ngày và 45 giây ở mốc 366 ngày. API trả 131 giây cho `range=7` và 166 giây cho `range=30` và `range=all`. Đặc tả 071/072 giải thích giới hạn lưu lịch sử 365 ngày. [Góp ý của Thái Hoàng](https://github.com/lecongminhnhut/AuraTune_G10/pull/133#issuecomment-8140635246).
+- Đổi mốc đăng nhập của fixture Chromium sang nút tài khoản. Gắn mã lượt chạy và lưu seed, payload, SSE, kết quả API và trích đoạn kết quả tự động đã lược thông tin nhạy cảm. Mô tả nguồn catalog theo review của Đăng nằm ở mục 76.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                         | Quyết định                     | Lý do                                                                                                                         |
+| ---------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Lịch sử B và phạm vi 7 ngày   | Bổ sung dữ liệu và phép kiểm    | Có thể tự cộng 150 giây và phân biệt bộ lọc ngày với ngưỡng thời lượng. [Minh chứng 101](../test/pa5/evidence/101-listening-history-analysis.md) · [Minh chứng 102](../test/pa5/evidence/102-personalized-recommendations.md). |
+| Selector của fixture Chromium | Cập nhật trong fixture dùng chung | Chờ nút tài khoản sau khi tài liệu tải. Lượt kiểm lại dùng lệnh thông thường. [Fixture](../../src/frontend/e2e/fixtures/agentWorkflowBrowser.js). |
+| Kết quả 17 ca M0 và test chạy lại | Ghi riêng theo lượt và chế độ | Test Summary có thể đếm mã ca và đối chiếu từng test tự động. [Danh mục lượt chạy và minh chứng](../test/pa5/evidence/pa5-05-test-runs.md). |
+
+### Cách kiểm chứng
+
+- [x] Đọc lại hai cửa sổ và `range=all` trước, sau khi thêm đối chứng vào Supabase thử. Đối chiếu SQL thô, tổng giây, số lượt và thứ hạng thể loại. [Kết quả API](../test/pa5/evidence/runs/2026-12-28-listening-window.json).
+- [x] Hai nhóm Node backend qua 14 và 22 test. Pytest qua 10, nhóm frontend qua 13. Bộ Chromium qua 27/28 ca trước khi chỉnh bước tải trang. Hai ca confirmation qua khi chạy lại bằng fixture chính thức. [Kết quả tự động](../test/pa5/evidence/runs/2026-12-28-automated-results.txt).
+- [x] Đối chiếu trạng thái 17 ca ngày 27/12 và mã lượt trong các tệp minh chứng. Giữ riêng lượt đối chứng ngày 28/12.
