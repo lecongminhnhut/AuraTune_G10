@@ -148,4 +148,29 @@ describe('Quickstart Scenarios Validation (T029 - specs/100-ai-recommendations/1
     const hasChill = afterBody.data.topGenres.some((g) => g.genreId === 'chill');
     assert.equal(hasChill, true);
   });
+
+  test('Scenario 5: Summary windows separate the seven-day range from retained history (FR-013)', async () => {
+    const now = Date.now();
+    const dayMs = 86_400_000;
+    historyRepo.setInMemoryHistory([
+      { id: 'h-week', user_id: 'u-demo', song_id: 't1', listened_duration: 60, played_at: new Date(now - dayMs).toISOString() },
+      { id: 'h-retained', user_id: 'u-demo', song_id: 't8', listened_duration: 35, played_at: new Date(now - 10 * dayMs).toISOString() },
+      { id: 'h-expired', user_id: 'u-demo', song_id: 't9', listened_duration: 45, played_at: new Date(now - 366 * dayMs).toISOString() },
+      { id: 'h-short', user_id: 'u-demo', song_id: 't10', listened_duration: 29, played_at: new Date(now - 2 * dayMs).toISOString() },
+    ]);
+    const headers = { Authorization: `Bearer ${tokenUserDemo}` };
+    const week = await fetch(`${baseUrl}/listening-analysis?range=7`, { headers });
+    const all = await fetch(`${baseUrl}/listening-analysis?range=all`, { headers });
+
+    assert.equal(week.status, 200);
+    assert.equal(all.status, 200);
+    const { data: weekStats } = await week.json();
+    const { data: allStats } = await all.json();
+    assert.equal(weekStats.totalDurationSeconds, 60);
+    assert.equal(weekStats.totalPlays, 1);
+    assert.deepEqual(weekStats.topGenres.map(({ genreId }) => genreId), ['ballad']);
+    assert.equal(allStats.totalDurationSeconds, 95);
+    assert.equal(allStats.totalPlays, 2);
+    assert.deepEqual(allStats.topGenres.map(({ genreId }) => genreId), ['ballad', 'lo-fi']);
+  });
 });
