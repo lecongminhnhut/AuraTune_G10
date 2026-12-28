@@ -25,7 +25,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ## 2. Description
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-A guest or listener opens the queue panel from the player to see the track that is playing now and the ordered list of tracks that will play next, without interrupting playback. The actor can play any upcoming track immediately. The queue is kept in local browser storage, so it is restored in a paused state after a page reload.
+A guest or listener opens the queue panel from the player to see the track that is playing now and the ordered list of tracks that will play next, without interrupting playback. The actor can play any upcoming track immediately. The queue is kept in local browser storage, so it is restored after a page reload.
 
 ---
 
@@ -80,7 +80,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - **Starting step:** Step 1 of the Basic Flow.
 - **Condition:** The actor reloaded the page while a queue existed (`051-FR-011`).
-1. **System:** Restores the current track and upcoming tracks from local browser storage in a paused state.
+1. **System:** Restores the current track and upcoming tracks from local browser storage in the same order. Playback continues if the track was playing before the reload and stays paused otherwise (`045-FR-012`).
 2. **Actor:** Opens the queue panel.
 - **Continuation:** Resumes at Step 2 of the Basic Flow.
 
@@ -171,7 +171,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 *[Prototype Pending - To be generated during UI implementation]*  
-*Planned Interface: Player and queue restored in a paused state after a page reload. The current prototype resets the queue on reload.*
+*Planned Interface: Player and queue restored after a page reload. The current prototype resets the queue on reload.*
 
 ### Alternative Flow – AF-05 (Collection Longer Than 50 Tracks)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

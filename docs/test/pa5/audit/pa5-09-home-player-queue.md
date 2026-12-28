@@ -55,7 +55,7 @@ Cột test dẫn tới điểm bắt đầu kiểm tra, có thể chỉ bao ph�
 ## Kỳ vọng đã chốt và điểm cần duyệt
 
 1. 043-FR-003 giữ thứ tự hiển thị khi shuffle. Đã sửa kỳ vọng ở 040-004-01 theo Spec Kit.
-2. 045-FR-012 yêu cầu F5 trở về tạm dừng, 042 yêu cầu âm lượng chỉ giữ trong phiên. Khi đang phát mà F5, ứng dụng hiện tự phát tiếp và giữ mức âm lượng cũ. Đây là sai lệch so với đặc tả: 040-006-07 và 040-002-10 chấm Fail cho tới khi nhóm sửa ứng dụng hoặc duyệt đổi đặc tả.
+2. 045-FR-012 trước đây yêu cầu F5 trở về tạm dừng. Ngày 28/12 Huy, người phụ trách nhóm 040, quyết định đổi đặc tả: đang nghe mà F5 thì nhạc phát tiếp từ vị trí cũ, đúng với ứng dụng hiện tại. Đặc tả 045, 051 đến 054, UC-040-006, UC-050-001 và ca 040-006-07 đã sửa theo, chờ Khoa và Nhựt duyệt trong PR này. Âm lượng chưa đổi quy định: 042 chỉ giữ trong phiên nhưng ứng dụng giữ mức cũ khi phát tiếp, nên 040-002-10 vẫn là sai lệch.
 3. 051-FR-008 yêu cầu bấm ngoài đóng bảng. Giao diện hiện giữ bảng mở, `qa-regressions` cũng kiểm hành vi này. Đây là sai lệch: 050-001-01 chấm Fail cho tới khi nhóm quyết định.
 4. 022 cần so số mục và ID với API đề xuất, đồng thời kiểm nội dung phổ biến khi lỗi. Ghi riêng hai chế độ. 050-007-08 theo UC-050-007 EF-04, chờ Khoa duyệt phần bổ sung hợp đồng 061. 050-007-09 dựa trên `requestKey` của `POST /playlists`, đã có trong `playlistService.js`, migration 030 và [playlist-save-idempotency.test.js](../../../../src/backend/tests/playlist-save-idempotency.test.js) nhưng hợp đồng chưa ghi.
 
