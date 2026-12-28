@@ -1,0 +1,264 @@
+short_commit,author_as_exported,timestamp_utc_plus_7,subject_as_exported
+38c9612,24120171,2026-11-07T14:28:26+07:00,docs(030-search): Update ai-log
+c9e58b4,24120171,2026-11-07T14:27:27+07:00,feat(033-semantic-vector-search): add plan for feature 033
+e7d9041,24120171,2026-11-07T14:26:33+07:00,feat(032-ai-lyrics-search): add plan for feature 032
+6cd52eb,24120171,2026-11-07T13:49:43+07:00,Th├¬m kß║┐t nß╗æi l╞░u user v├áo supabase
+e0fbf43,24120171,2026-11-07T12:09:56+07:00,Merge pull request #44 from lecongminhnhut/PA3
+e5468a4,24120171,2026-11-07T10:50:19+07:00,feat(031-metadate-search): add plan for feature 031
+51981b6,Nhut,2026-11-07T10:34:41+07:00,docs(release): add unified Changes.md for Project Plan and Vision Document for PA3
+f176bc5,Nhut,2026-11-07T10:24:34+07:00,docs(vision): detail functional requirements mapped to use cases and update AI log #25
+e91489d,Nhut,2026-11-07T10:12:50+07:00,docs(project-plan): detail Sprint 3 plan and update BLD-02 checkpoint for PA3
+6919e16,Nick16606,2026-11-07T09:15:57+07:00,Merge pull request #43 from lecongminhnhut/testing
+8ec2d25,fanmuvamessi,2026-11-06T22:17:33+07:00,testt
+1b5bd4b,Nick16606,2026-11-06T21:44:45+07:00,Delete docs/ai-log/AI_log_4.md
+582e290,fanmuvamessi,2026-11-06T15:11:42+07:00,feat(auth): integrate Firebase authentication
+97d3803,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-06T08:26:38+07:00,Merge pull request #41 from lecongminhnhut/feature/013-session-management-implement
+e84e2ae,fanmuvamessi,2026-11-05T22:04:36+07:00,done implementing feature 010
+e11404d,fanmuvamessi,2026-11-05T18:09:40+07:00,fix
+d278b03,fanmuvamessi,2026-11-05T17:48:41+07:00,013 implementation
+60e0b94,fanmuvamessi,2026-11-05T17:05:38+07:00,012 implementation
+458ec58,fanmuvamessi,2026-11-05T16:30:55+07:00,011 implementation
+3a4dbb2,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-05T09:07:10+07:00,Merge pull request #40 from lecongminhnhut/use-case-Khoa
+7125094,fanmuvamessi,2026-11-05T00:06:10+07:00,fix 060 & add 070 use-case documentations
+f5322ed,huyokazu,2026-11-04T21:32:36+07:00,Merge pull request #35 from lecongminhnhut/feat/120-ai-conversational-agent
+c1eaa70,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-04T21:26:49+07:00,Merge pull request #38 from lecongminhnhut/feature/031-metadata-search-spec
+2f4ff54,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-04T21:26:06+07:00,Merge pull request #36 from lecongminhnhut/090-artist-profile-studio-use-cases
+56d2045,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-04T21:24:27+07:00,Merge pull request #39 from lecongminhnhut/use-case-Huy
+7b4ff5f,Nick16606,2026-11-04T18:53:26+07:00,Merge pull request #37 from lecongminhnhut/use-case-Dang
+e76ca15,fanmuvamessi,2026-11-04T18:52:31+07:00,docs(110): add admin functions use-case documentation
+997ccc7,fanmuvamessi,2026-11-04T18:49:23+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 5
+79f1a0e,fanmuvamessi,2026-11-04T18:49:22+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 5 start
+9bff1cf,fanmuvamessi,2026-11-04T18:31:37+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 4
+aa879db,fanmuvamessi,2026-11-04T18:31:36+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 4 start
+0f33d98,24120171,2026-11-04T18:29:32+07:00,"docs(use-case-030 & 080): update use case, resolve contradictions in the use case documents"
+8ba87b2,24120171,2026-11-04T18:26:54+07:00,docs(use-case-030 & 080): update ai log
+0de0d2e,fanmuvamessi,2026-11-04T14:38:46+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 3
+7d73f7f,fanmuvamessi,2026-11-04T14:38:45+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 3 start
+b5f3588,24120171,2026-11-04T14:07:56+07:00,docs(use-case 030 and 080): add use-case documentation and prototypes
+f745f3f,fanmuvamessi,2026-11-04T14:03:05+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 2
+56de7ad,fanmuvamessi,2026-11-04T14:03:05+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 2 start
+d2eb37d,fanmuvamessi,2026-11-04T13:46:35+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 1
+d36438a,fanmuvamessi,2026-11-04T13:46:35+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - turn 1 start
+6df6ed0,fanmuvamessi,2026-11-04T13:41:41+07:00,Agent host session 21e33c60-e2b9-4da9-a416-b686f5fdce8b - baseline checkpoint
+1d8854c,fanmuvamessi,2026-11-04T13:32:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 36
+2027840,fanmuvamessi,2026-11-04T13:32:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 36 start
+a5cecb0,fanmuvamessi,2026-11-04T13:30:49+07:00,docs(090): add artist profile and studio use-case documentation
+e2a01fa,fanmuvamessi,2026-11-04T13:25:45+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 35
+a2a90cd,fanmuvamessi,2026-11-04T13:25:44+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 35 start
+1b67f41,fanmuvamessi,2026-11-04T13:07:44+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 34
+147cb1f,fanmuvamessi,2026-11-04T13:07:43+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 34 start
+20dec55,fanmuvamessi,2026-11-04T13:05:48+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 33
+d6619ba,fanmuvamessi,2026-11-04T13:05:48+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 33 start
+9e11022,fanmuvamessi,2026-11-04T13:03:45+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 32
+30c36a1,fanmuvamessi,2026-11-04T13:03:45+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 32 start
+f7ef8ec,fanmuvamessi,2026-11-04T13:00:49+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 31
+6546132,fanmuvamessi,2026-11-04T13:00:48+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 31 start
+7e8f43e,fanmuvamessi,2026-11-04T12:58:20+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 30
+822b247,fanmuvamessi,2026-11-04T12:58:20+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 30 start
+20d0581,fanmuvamessi,2026-11-04T12:54:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 29
+a596208,fanmuvamessi,2026-11-04T12:54:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 29 start
+9573b6b,fanmuvamessi,2026-11-04T12:47:03+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 28
+695362a,fanmuvamessi,2026-11-04T12:47:03+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 28 start
+71c7736,fanmuvamessi,2026-11-04T12:45:43+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 27
+ca5c884,fanmuvamessi,2026-11-04T12:45:43+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 27 start
+baf1505,fanmuvamessi,2026-11-04T12:44:28+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 26
+dd066ca,fanmuvamessi,2026-11-04T12:44:28+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 26 start
+03a1841,fanmuvamessi,2026-11-04T12:42:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 25
+4ce5e60,fanmuvamessi,2026-11-04T12:42:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 25 start
+d473afb,fanmuvamessi,2026-11-04T12:41:34+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 24
+5079bbe,fanmuvamessi,2026-11-04T12:41:34+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 24 start
+ad4fac3,fanmuvamessi,2026-11-04T12:40:17+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 23
+c1ea134,fanmuvamessi,2026-11-04T12:40:17+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 23 start
+6c1e5f9,fanmuvamessi,2026-11-04T12:38:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 22
+da31d11,fanmuvamessi,2026-11-04T12:38:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 22 start
+7b5a13d,fanmuvamessi,2026-11-04T12:37:24+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 21
+494c3ff,fanmuvamessi,2026-11-04T12:37:23+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 21 start
+ad030d4,fanmuvamessi,2026-11-04T12:36:01+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 20
+aa3ef0a,fanmuvamessi,2026-11-04T12:36:00+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 20 start
+a290028,fanmuvamessi,2026-11-04T12:33:29+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 19
+efd9da0,fanmuvamessi,2026-11-04T12:33:29+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 19 start
+44ac411,fanmuvamessi,2026-11-04T12:31:19+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 18
+eddd1c6,fanmuvamessi,2026-11-04T12:31:19+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 18 start
+2ff01ec,huyokazu,2026-11-04T12:29:25+07:00,"docs(ai-log): add section 3 for group 020, 040, 050 use cases"
+e086d13,huyokazu,2026-11-04T12:22:25+07:00,"docs(use-cases): apply queue limit and play threshold rules to groups 020, 040, 050"
+ed59ea4,fanmuvamessi,2026-11-04T12:28:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 17
+94f2152,fanmuvamessi,2026-11-04T12:28:56+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 17 start
+73ec761,fanmuvamessi,2026-11-04T12:25:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 16
+785ec0a,fanmuvamessi,2026-11-04T12:25:42+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 16 start
+0b1ed3c,fanmuvamessi,2026-11-04T12:22:53+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 15
+899c75d,fanmuvamessi,2026-11-04T12:22:52+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 15 start
+c0405bd,fanmuvamessi,2026-11-04T12:20:35+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 14
+63f58b8,fanmuvamessi,2026-11-04T12:20:35+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 14 start
+f2c4f93,fanmuvamessi,2026-11-04T12:18:29+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 13
+ee8e3a1,fanmuvamessi,2026-11-04T12:18:29+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 13 start
+9a440a9,huyokazu,2026-11-04T12:06:00+07:00,"docs(use-cases): add group 040 use cases, inventory and prototypes"
+5b32cec,huyokazu,2026-11-04T12:00:23+07:00,"docs(use-cases): add group 050 use cases, inventory and prototypes"
+2b3c8aa,huyokazu,2026-11-04T11:53:32+07:00,"docs(use-cases): add group 020 use cases, inventory and prototypes"
+057e7c8,huyokazu,2026-11-04T11:53:13+07:00,docs(specs): align queue and player specs with 2026-11-01 clarifications and fix use case FR mapping
+c76a202,Nhut,2026-11-03T19:58:06+07:00,docs(specs): add planning artifacts and API contracts for feature 123 and update AI log
+d8ce080,fanmuvamessi,2026-11-03T19:39:03+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 12
+90ff9d1,fanmuvamessi,2026-11-03T19:39:03+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 12 start
+7693f85,Nhut,2026-11-03T19:33:18+07:00,docs(specs): add planning artifacts and API contracts for feature 122 and update AI log
+3ad7b26,Nhut,2026-11-03T19:19:54+07:00,docs(specs): add planning artifacts and API contracts for feature 121 and update AI log
+d2fa9ee,fanmuvamessi,2026-11-03T19:13:31+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 11
+9d5cc10,fanmuvamessi,2026-11-03T19:13:31+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 11 start
+247cdf5,fanmuvamessi,2026-11-03T19:07:26+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 10
+2575d6c,fanmuvamessi,2026-11-03T19:07:26+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 10 start
+f956af7,fanmuvamessi,2026-11-03T19:02:45+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 9
+9b88272,fanmuvamessi,2026-11-03T19:02:44+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 9 start
+82ac23e,fanmuvamessi,2026-11-03T18:58:30+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 8
+eb95988,fanmuvamessi,2026-11-03T18:58:29+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 8 start
+03bcf4c,Nhut,2026-11-03T18:56:19+07:00,Merge branch 'main' of https://github.com/lecongminhnhut/AuraTune_G10 into feat/120-ai-conversational-agent
+b0ccf5d,Nhut,2026-11-03T18:50:21+07:00,docs(specs): add planning artifacts and API contracts for feature 103 and update AI log
+a3fb1a6,fanmuvamessi,2026-11-03T18:50:12+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 7
+252c11c,fanmuvamessi,2026-11-03T18:50:12+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 7 start
+d624562,fanmuvamessi,2026-11-03T18:43:05+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 6
+e0e46e9,fanmuvamessi,2026-11-03T18:43:05+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 6 start
+23c8e21,Nhut,2026-11-03T18:37:52+07:00,docs(specs): add planning artifacts and API contracts for feature 102 and update AI log
+b9664a4,fanmuvamessi,2026-11-03T18:37:06+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 5
+c599bc2,fanmuvamessi,2026-11-03T18:37:06+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 5 start
+98cc33a,fanmuvamessi,2026-11-03T18:31:02+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 4
+5a04a48,fanmuvamessi,2026-11-03T18:31:01+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 4 start
+c02d3ae,fanmuvamessi,2026-11-03T18:21:26+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 3
+af30eb0,fanmuvamessi,2026-11-03T18:21:25+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 3 start
+5f8e7c2,Nhut,2026-11-03T18:16:43+07:00,docs(specs): add planning artifacts and API contracts for feature 101 and update AI log
+b56d938,fanmuvamessi,2026-11-03T18:13:15+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 2
+fe6bc95,fanmuvamessi,2026-11-03T18:13:15+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 2 start
+0efc316,fanmuvamessi,2026-11-03T18:07:17+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 1
+5692df1,fanmuvamessi,2026-11-03T18:07:17+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - turn 1 start
+247b3e0,fanmuvamessi,2026-11-03T18:06:02+07:00,Agent host session e2d29a6e-b0bd-4b5a-ace8-ddf9c90814f0 - baseline checkpoint
+d805fbd,fanmuvamessi,2026-11-03T18:02:50+07:00,On 092-follow-artist-spec: Preserve local Spec Kit Bash script fixes
+cda210d,fanmuvamessi,2026-11-03T18:02:50+07:00,index on 092-follow-artist-spec: 4adc198 docs(artist): complete follow artist specification and clarifications
+5b45d18,fanmuvamessi,2026-11-03T17:50:35+07:00,060 use-cases documentation
+4951582,fanmuvamessi,2026-11-03T16:17:45+07:00,010 use-cases documentation
+0d4f251,24120171,2026-11-03T11:40:26+07:00,Merge pull request #33 from lecongminhnhut/use-case-Nhut
+8bd08d3,Nhut,2026-11-03T10:16:40+07:00,docs(use-cases): add use-case documentation and prototypes for group 120
+0185ce9,24120171,2026-11-03T10:13:17+07:00,Update example for supabaseClient
+41fc333,24120171,2026-11-03T10:06:21+07:00,connect to Supabase
+ba4c1de,Nhut,2026-11-03T09:24:07+07:00,docs(specs): update group 120 UI screenshots for CLI agent frontend
+35ae431,Nhut,2026-11-03T09:11:36+07:00,docs(use-cases): add group 100 use-case documentation and update AI log
+1e581f3,24120171,2026-11-03T08:45:51+07:00,Merge pull request #32 from lecongminhnhut/ui-screenshots-moi
+3f46930,Nhut,2026-11-03T08:40:12+07:00,"docs(requirements): add system use-case model, documentation guide, and update AI log"
+398cc2a,huyokazu,2026-11-01T16:47:03+07:00,Merge pull request #31 from lecongminhnhut/spec
+4345d71,L├¬ C├┤ng Minh Nhß╗▒t,2026-11-01T16:27:41+07:00,Merge pull request #30 from lecongminhnhut/Nick16606-patch-1
+2670076,huyokazu,2026-11-01T16:25:38+07:00,Cß║¡p nhß║¡t ß║únh UI theo giao diß╗çn mß╗¢i
+899d4eb,huyokazu,2026-11-01T16:25:36+07:00,Sß╗¡a phß║ún hß╗ôi agent v├á giß╗» nguy├¬n bß╗æ cß╗Ñc khi ─æß╗òi logo
+b5ecca7,Nhut,2026-11-01T16:25:21+07:00, docs(specs): clarify requirements across all 12 functional groups and update AI log
+7deaae9,Nick16606,2026-11-01T15:41:35+07:00,Add files via upload
+868c31d,24120171,2026-11-01T14:03:37+07:00,Merge pull request #29 from lecongminhnhut/fix/093-111-spec-checklists
+e77f8f9,Th├íi Ho├áng,2026-11-01T14:01:24+07:00,docs(specs): restore 093 checklist and clarify 111 review criteria
+4ab7c0f,24120171,2026-11-01T13:55:26+07:00,Merge pull request #28 from lecongminhnhut/agent-cli-ui
+0afeefb,huyokazu,2026-10-31T19:05:59+07:00,Th├¬m giao diß╗çn agent dß║íng CLI cho AI Host
+762a74a,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T18:42:28+07:00,Merge pull request #27 from lecongminhnhut/020-home-player-queue-spec
+c137b19,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T18:35:00+07:00,Merge pull request #25 from lecongminhnhut/feature/070-listening-history-spec
+e109251,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T18:34:30+07:00,Merge branch 'main' into feature/070-listening-history-spec
+20f9eee,huyokazu,2026-10-31T18:16:04+07:00,docs(ai-log): update section 2
+b59a08e,huyokazu,2026-10-31T18:08:16+07:00,docs(ai-log): add request summary to section 2
+9d360af,huyokazu,2026-10-31T18:07:40+07:00,docs(ai-log): add section 2
+81fccac,huyokazu,2026-10-31T18:04:25+07:00,docs(ai-log): remove section 2
+78ef761,huyokazu,2026-10-31T18:00:44+07:00,docs(specs): add missing UI screenshots
+69b13f7,huyokazu,2026-10-31T17:54:26+07:00,docs(ai-log): confirm review
+5c0ff06,huyokazu,2026-10-31T17:41:40+07:00,docs(ai-log): add AI log for group 020 040 050 specs
+f37658d,huyokazu,2026-10-31T17:41:40+07:00,docs(frontend): update spec 131 and resolve open questions
+126195b,huyokazu,2026-10-31T17:41:40+07:00,docs(queue): standardize specs and add checklists for group 050
+83d4134,huyokazu,2026-10-31T17:41:40+07:00,docs(player): add specs and checklists for group 040
+1d636ce,huyokazu,2026-10-31T17:41:40+07:00,docs(home): add specs and checklists for group 020
+4e740e0,huyokazu,2026-10-31T17:27:32+07:00,T├ích nß╗ün logo
+f5fdeac,fanmuvamessi,2026-10-31T14:47:07+07:00,ai log
+f61ca29,Nick16606,2026-10-31T14:28:02+07:00,Merge pull request #24 from lecongminhnhut/111-user-management-spec
+1789771,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T14:27:35+07:00,Merge pull request #23 from lecongminhnhut/112-content-moderation-spec
+6ff645c,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T14:26:55+07:00,Merge pull request #22 from lecongminhnhut/113-platform-statistics-spec
+db03697,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T14:18:35+07:00,Merge pull request #21 from lecongminhnhut/ui
+a55ab12,fanmuvamessi,2026-10-31T14:13:57+07:00,702
+2987390,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T14:09:19+07:00,Merge branch 'main' into ui
+ff05438,Nhut,2026-10-31T14:06:27+07:00,docs(ai-host): add feature UI screenshots
+11ab18d,fanmuvamessi,2026-10-31T13:58:39+07:00,701
+221e2c8,Nhut,2026-10-31T13:57:38+07:00,docs(admin): add feature UI screenshots
+e92dac6,Nhut,2026-10-31T13:45:15+07:00,docs(ai-recommendations): add feature UI screenshots
+d8a71eb,fanmuvamessi,2026-10-31T13:44:00+07:00,065
+3a3892f,Nhut,2026-10-31T13:34:11+07:00,docs(artist-profile): add feature UI screenshots
+7934ba4,fanmuvamessi,2026-10-31T13:29:44+07:00,604
+0f1b6b6,fanmuvamessi,2026-10-31T13:18:28+07:00,"601, 602, 603"
+e5eaa99,Nhut,2026-10-31T13:17:35+07:00,docs(album-interaction): add feature UI screenshots
+978ad90,Nhut,2026-10-31T13:05:41+07:00,docs(listening-history): add feature UI screenshots
+2a494bf,Nhut,2026-10-31T12:19:52+07:00,docs(playlist-management): add feature UI screenshots
+a67cd7f,Nhut,2026-10-31T12:03:26+07:00,docs(queue-management): add feature UI screenshots
+e9faebd,Nhut,2026-10-31T11:48:11+07:00,docs(music-player): add feature UI screenshots
+a9982bb,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T11:33:45+07:00,Merge pull request #15 from lecongminhnhut/feature/083-save-and-share-album-spec
+799963a,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T11:33:25+07:00,Merge pull request #20 from lecongminhnhut/feature/081-album-details-spec
+6387f9c,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-31T11:32:38+07:00,Merge pull request #18 from lecongminhnhut/131-frontend-foundation-spec
+85a1588,Nhut,2026-10-31T11:25:19+07:00,docs(search): add feature (030)  UI screenshots
+7705837,24120171,2026-10-31T11:20:25+07:00,docs(030-seasrch & 080-album-interaction): update AI_log_3
+c9b6ef6,Nhut,2026-10-31T11:09:15+07:00,docs(home-dashboard): add feature UI screenshots
+28b36cb,Nhut,2026-10-30T21:49:07+07:00,docs(auth): add UI screenshots and spec references for Group 010
+cc902d1,huyokazu,2026-10-30T21:32:24+07:00,Merge pull request #19 from lecongminhnhut/feat/123-real-time-music-assistance
+e04d8bf,huyokazu,2026-10-30T21:29:51+07:00,Merge pull request #17 from lecongminhnhut/feat/103-mood-and-context-recommendations
+4701938,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-30T21:19:37+07:00,Merge pull request #14 from lecongminhnhut/feature/082-album-tracklist-spec
+6b37735,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-30T21:17:57+07:00,Merge pull request #13 from lecongminhnhut/feature/081-album-details-spec
+70ffabb,Nhut,2026-10-30T21:10:47+07:00,feat(real-time-music-assistance): add feature specification
+847b7c8,Nhut,2026-10-30T20:45:04+07:00,feat(music-intent-understanding): add feature specification
+974cdf7,Nhut,2026-10-30T20:07:13+07:00,feat(conversational-interface): add feature specification
+5645811,huyokazu,2026-10-30T20:00:37+07:00,docs(ai-log): complete verification checklist
+73e6b2c,huyokazu,2026-10-30T19:58:56+07:00,docs(ai-log): add AI log for frontend foundation
+0743385,huyokazu,2026-10-30T19:47:23+07:00,docs(specs): register frontend group 130
+0b232a6,huyokazu,2026-10-30T19:47:23+07:00,docs(frontend): add frontend foundation plan
+1ae6615,huyokazu,2026-10-30T19:47:22+07:00,docs(frontend): add frontend foundation spec
+470e623,Nhut,2026-10-30T17:02:45+07:00,feat(mood-and-context-recommendations): add feature specification
+21530f1,Nhut,2026-10-30T16:44:59+07:00,feat(recommendations): specify personalized recommendations feature (102)
+74f43da,24120171,2026-10-30T13:58:13+07:00,docs(083-save-and-share-album): update AI_log
+daeb49b,24120171,2026-10-30T13:54:45+07:00,feat(083-save-and-share-album): update feature specification
+35a332f,24120171,2026-10-30T13:38:10+07:00,feat(083-save-and-share-album): add feature specification
+c7f3e0b,24120171,2026-10-30T12:31:46+07:00,docs(082-album-tracklist): update AI_log
+730ddbe,24120171,2026-10-30T11:07:15+07:00,feat(082-album-tracklist): add feature specification
+c05a1a7,Th├íi Ho├áng,2026-10-30T10:48:09+07:00,docs(admin): specify and clarify platform statistics
+496821b,24120171,2026-10-30T10:33:01+07:00,docs(081-album-details): update AI_log
+f7ebd35,Th├íi Ho├áng,2026-10-30T10:32:52+07:00,docs(admin): specify and clarify content moderation
+3656206,24120171,2026-10-30T10:23:34+07:00,feat(081-album-details): add feature specification
+65de9e0,Th├íi Ho├áng,2026-10-30T08:19:33+07:00,docs(admin): specify and clarify user management
+6f73506,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-30T07:52:45+07:00,Merge pull request #12 from lecongminhnhut/feature/013-session-management-spec
+bc4ce72,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-30T07:51:14+07:00,Merge pull request #11 from lecongminhnhut/feature/033-semantic-vector-search-spec
+c0f2208,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-30T07:50:55+07:00,Merge branch 'main' into feature/033-semantic-vector-search-spec
+9f256e5,fanmuvamessi,2026-10-29T15:05:15+07:00,013 specification
+9188a23,Th├íi Ho├áng,2026-10-29T14:54:57+07:00,docs(artist): specify and clarify artist track management
+c5ce62c,fanmuvamessi,2026-10-29T14:33:06+07:00,012 specification
+9781838,24120171,2026-10-29T14:22:16+07:00,Merge pull request #10 from lecongminhnhut/feature/032-ai-lyrics-search-spec
+e21294f,24120171,2026-10-29T14:14:17+07:00,docs: update AI_log_3(033-semantic-vector-search)
+b4ab187,24120171,2026-10-29T13:59:38+07:00,feat(033-semantic-vector-search):add feature specification
+14d80f0,L├¬ C├┤ng Minh Nhß╗▒t,2026-10-29T11:33:12+07:00,Merge pull request #9 from lecongminhnhut/feature/031-metadata-search-spec
+ff005fe,24120171,2026-10-29T11:03:47+07:00,feat(ai-lyrics-search): add feature specification
+2441c70,24120171,2026-10-29T11:01:18+07:00,docs: update AI_log_3 for feature 032-ai-lyrics-search
+f54ac43,huyokazu,2026-10-28T23:41:22+07:00,update frontend
+c175896,24120171,2026-10-28T22:33:57+07:00,docs: add AI_log_3(031-metadata-search)
+1b4fcfd,24120171,2026-10-28T22:32:16+07:00,feat: add feature specification for 031-metadata-search
+e0673ec,Nick16606,2026-10-28T13:36:24+07:00,Merge pull request #8 from lecongminhnhut/092-follow-artist-spec
+4adc198,fanmuvamessi,2026-10-28T13:35:44+07:00,docs(artist): complete follow artist specification and clarifications
+d186295,fanmuvamessi,2026-10-28T13:33:47+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 8
+811d861,fanmuvamessi,2026-10-28T13:33:47+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 8 start
+983b35f,fanmuvamessi,2026-10-28T13:32:41+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 7
+99c154b,fanmuvamessi,2026-10-28T13:32:41+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 7 start
+32e8f2f,fanmuvamessi,2026-10-28T13:30:25+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 6
+6b72c38,fanmuvamessi,2026-10-28T13:30:25+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 6 start
+10cbfbc,fanmuvamessi,2026-10-28T13:27:51+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 5
+16d92fc,fanmuvamessi,2026-10-28T13:27:51+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 5 start
+9faf850,fanmuvamessi,2026-10-28T12:31:36+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 4
+36bfc78,fanmuvamessi,2026-10-28T12:31:36+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 4 start
+46d9422,fanmuvamessi,2026-10-28T12:28:55+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 3
+d217062,fanmuvamessi,2026-10-28T12:28:54+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 3 start
+1cef619,fanmuvamessi,2026-10-28T11:49:11+07:00,Merge remote-tracking branch 'origin/main' into 092-follow-artist-spec
+ebe466b,fanmuvamessi,2026-10-28T11:49:06+07:00,docs(artist): draft follow artist specification
+db35d37,fanmuvamessi,2026-10-28T11:45:10+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 2
+6747d53,fanmuvamessi,2026-10-28T11:45:10+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 2 start
+f2e8d4a,fanmuvamessi,2026-10-28T11:29:43+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 1
+c94274c,fanmuvamessi,2026-10-28T11:29:42+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - turn 1 start
+b1ec281,fanmuvamessi,2026-10-28T11:23:13+07:00,Agent host session f68235a3-8ea7-42d8-b705-e47dde74b7f8 - baseline checkpoint
+fb71a10,Nick16606,2026-10-26T19:58:29+07:00,Merge pull request #7 from lecongminhnhut/091-artist-profile-spec
+c613f24,fanmuvamessi,2026-10-26T19:57:32+07:00,docs(artist): specify and clarify artist profile
+74b90c1,fanmuvamessi,2026-10-26T19:52:25+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 4
+0240d77,fanmuvamessi,2026-10-26T19:52:25+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 4 start
+ab01fb6,fanmuvamessi,2026-10-26T19:50:48+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 3
+624c0c4,fanmuvamessi,2026-10-26T19:50:48+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 3 start
+5c58a90,fanmuvamessi,2026-10-26T19:48:26+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 2
+4dd9578,fanmuvamessi,2026-10-26T19:48:26+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 2 start
+b9781b3,fanmuvamessi,2026-10-26T19:46:37+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 1
+718c354,fanmuvamessi,2026-10-26T19:46:37+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - turn 1 start
+bb3bff3,fanmuvamessi,2026-10-26T19:41:19+07:00,Agent host session 7adb2478-bc18-4237-8f19-0e9d0fb6618b - baseline checkpoint

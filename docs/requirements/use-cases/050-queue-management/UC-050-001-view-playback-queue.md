@@ -169,11 +169,13 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 
 ### Alternative Flow – AF-03 (Restore After Reload)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Player and queue restored in a paused state after a page reload. The current prototype resets the queue on reload.*
 
 ### Alternative Flow – AF-05 (Collection Longer Than 50 Tracks)
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
+
 *[Prototype Pending - To be generated during UI implementation]*  
 *Planned Interface: Queue panel holding the first 50 tracks of a long collection. The current prototype does not limit the queue.*
 
