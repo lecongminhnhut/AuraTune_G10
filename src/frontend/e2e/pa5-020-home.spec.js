@@ -465,6 +465,12 @@ test('PA5-TC-020-002-09 Dịch vụ gợi ý lỗi', async (t) => {
       notice: await section.getByRole('status').count() > 0,
     }
   }
+  // EF-01: popular content plays. A song starts itself; a playlist starts its first song and becomes the queue.
+  await songPlay(page.getByTestId('recommendation-feed'), T(1)).click()
+  await app.playing(T(1))
+  await page.getByRole('button', { name: 'Phát playlist Tuyển tập Một' }).click()
+  await app.playing(T(8))
+  assert.deepEqual((await app.storedQueue()).ids, [T(8), T(9)])
   // Once the service is back, a reload brings the recommendations back.
   state.override = null
   await home(app)

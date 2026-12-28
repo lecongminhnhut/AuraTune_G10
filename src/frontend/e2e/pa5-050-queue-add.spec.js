@@ -256,9 +256,11 @@ test('PA5-TC-050-001-07 tải lại trang', async (t) => {
   await button(footer, 'Phát').click()
   near((await app.playing(T(2))).time, time + 1, 3, 'continued position')
   await app.minimize.click()
-  // F5 while a song plays. Whether it resumes is the open decision of 040-006-07: only song and order count here.
+  // F5 while a song plays: it goes on by itself (045-FR-012), with the same order.
+  const { time: before } = await app.playing(T(2))
   await page.reload()
   await app.expandButton(T(2)).waitFor()
+  near((await app.playing(T(2))).time, before + 2, 4, 'resumed position')
   await openQueue(app)
   await queueIs(app, order, 'after F5 during playback')
   await next(app)
