@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
-import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot, saveReloadIntent, takeReloadIntent } from '../utils/playerStorage.js'
+import { browserStorage, loadPlayerSnapshot, loadVolume, savePlayerSnapshot, saveReloadIntent, saveVolume, takeReloadIntent } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
 import { verifyPlaybackStart } from '../services/playbackEligibility.js'
@@ -588,8 +588,9 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   const [error, setError] = useState(null)
   const [listen, setListen] = useState({ seconds: 0, counted: false })
   const [mediaDuration, setMediaDuration] = useState({ trackId: null, seconds: 0 })
-  const [volume, setVolumeState] = useState(68)
-  const [muted, setMuted] = useState(false)
+  const [savedSound] = useState(loadVolume)
+  const [volume, setVolumeState] = useState(savedSound.volume)
+  const [muted, setMuted] = useState(savedSound.muted)
 
   const duration = mediaDuration.trackId === state.track.id ? mediaDuration.seconds : getDurationSeconds(state.track.duration)
 
@@ -614,13 +615,6 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     if (!catalogReady) return
     const resume = firstCatalog.current ? takeReloadIntent() : null
     firstCatalog.current = false
-    if (resume && audio && Number.isFinite(resume.volume)) {
-      const level = clampVolume(resume.volume * 100)
-      audio.volume = level / 100
-      audio.muted = resume.muted === true
-      setVolumeState(level)
-      setMuted(audio.muted)
-    }
     actions.setCatalog(catalogTracks, resume)
   }, [catalogTracks, catalogReady])
 
@@ -633,11 +627,12 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     }
   }, [audio, handlers])
 
-  // 042-FR-006..010: âm lượng 0–100, tắt tiếng giữ nguyên mức cũ, giữ qua các bài.
+  // 042-FR-006..010: âm lượng 0–100, tắt tiếng giữ nguyên mức cũ, giữ qua các bài và sau F5.
   useEffect(() => {
     if (!audio) return
     audio.volume = volume / 100
     audio.muted = muted
+    saveVolume(volume, muted)
   }, [audio, volume, muted])
 
   // 045-FR-012: lưu bài, hàng chờ và vị trí (làm tròn 5 giây) để khôi phục sau khi tải lại trang.

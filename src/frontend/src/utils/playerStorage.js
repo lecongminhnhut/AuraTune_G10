@@ -11,7 +11,7 @@ export function saveReloadIntent(state, audio) {
       return
     }
     window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({
-      trackId: state.track.id, elapsed: state.elapsed, volume: audio.volume, muted: audio.muted,
+      trackId: state.track.id, elapsed: state.elapsed,
     }))
   } catch { /* Trình duyệt có thể chặn sessionStorage. */ }
 }
@@ -23,6 +23,26 @@ export function takeReloadIntent() {
     if (window.performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null
     return JSON.parse(raw)
   } catch { return null }
+}
+
+// 042-FR-010: âm lượng và tắt tiếng giữ theo tab, nên F5 lúc đang phát hay tạm dừng đều nghe như cũ.
+const VOLUME_KEY = 'auratune:volume'
+export const DEFAULT_VOLUME = 68
+
+export function saveVolume(volume, muted) {
+  try {
+    window.sessionStorage.setItem(VOLUME_KEY, JSON.stringify({ volume, muted }))
+  } catch { /* Trình duyệt có thể chặn sessionStorage. */ }
+}
+
+export function loadVolume() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(VOLUME_KEY))
+    if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100) {
+      return { volume: saved.volume, muted: saved.muted === true }
+    }
+  } catch { /* Dữ liệu hỏng hoặc bị chặn: dùng mức mặc định. */ }
+  return { volume: DEFAULT_VOLUME, muted: false }
 }
 
 export const PLAYER_STORAGE_KEY = 'auratune:player'

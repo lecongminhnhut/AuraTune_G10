@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loadPlayerSnapshot, PLAYER_STORAGE_KEY, savePlayerSnapshot } from './playerStorage.js'
+import { DEFAULT_VOLUME, loadVolume, saveVolume, loadPlayerSnapshot, PLAYER_STORAGE_KEY, savePlayerSnapshot } from './playerStorage.js'
 
 const catalog = ['a', 'b', 'c'].map((id) => ({ id, duration: '3:00' }))
 const findTrack = (id) => catalog.find((track) => track.id === id) ?? null
@@ -68,4 +68,24 @@ describe('player snapshot (045-FR-012)', () => {
     assert.equal(reloaded.shuffle, true)
     assert.deepEqual(reloaded.pinnedNextIds, ['a'])
   })
+})
+
+test('volume and mute are kept for the tab; missing, broken or blocked storage gives the default', (t) => {
+  const original = globalThis.window
+  t.after(() => { if (original === undefined) delete globalThis.window; else globalThis.window = original })
+  const data = new Map()
+  globalThis.window = { sessionStorage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) } }
+  const fallback = { volume: DEFAULT_VOLUME, muted: false }
+  assert.deepEqual(loadVolume(), fallback)
+  for (const sound of [{ volume: 40, muted: false }, { volume: 40, muted: true }, { volume: 0, muted: false }]) {
+    saveVolume(sound.volume, sound.muted)
+    assert.deepEqual(loadVolume(), sound)
+  }
+  for (const broken of ['{', 'null', '{"volume":"40"}', '{"volume":101}', '{"volume":-1}']) {
+    data.set('auratune:volume', broken)
+    assert.deepEqual(loadVolume(), fallback, broken)
+  }
+  globalThis.window = { get sessionStorage() { throw new Error('blocked') } }
+  saveVolume(40, false)
+  assert.deepEqual(loadVolume(), fallback)
 })

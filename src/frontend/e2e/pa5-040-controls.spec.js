@@ -527,38 +527,36 @@ test('PA5-TC-040-002-09 thao tác cảm ứng ở màn nhỏ', async (t) => {
 })
 
 test('PA5-TC-040-002-10 reload sau khi chỉnh', async (t) => {
-  // Record of today's behaviour; the requirement is checked in the next test.
-  // F5 while playing brings 40 back; F5 while paused saves nothing and starts at the default 68.
+  // 042-FR-010: the level and mute survive F5, whether the song was playing or paused.
   const app = await atVolume40(t)
   await app.minimize.click()
-  // sessionStorage is read and cleared by the new page, so copy what the old page saves on pagehide.
-  await app.page.evaluate(() => addEventListener('pagehide', () => localStorage.setItem('pa5-saved', sessionStorage.getItem('auratune:resume-on-reload') ?? 'none')))
-  const saved = () => app.page.evaluate(() => localStorage.getItem('pa5-saved'))
   await app.page.reload()
   await app.playing(T(1))
-  const level = JSON.parse(await saved())
-  assert.deepEqual([level.volume, level.muted], [0.4, false])
   await sound(app, { volume: 40, muted: false }, app.mini)
 
   await app.mini.pause.click()
   await app.stopped()
-  await app.page.evaluate(() => addEventListener('pagehide', () => localStorage.setItem('pa5-saved', sessionStorage.getItem('auratune:resume-on-reload') ?? 'none')))
   await app.page.reload()
-  await app.footer.getByText(titleOf(T(1)), { exact: true }).waitFor()
-  assert.equal(await saved(), 'none')
   await app.mini.play.waitFor()
-  await sound(app, { volume: 68, muted: false }, app.mini)
+  await sound(app, { volume: 40, muted: false }, app.mini)
   await app.mini.play.click()
   await app.playing(T(1))
-  await sound(app, { volume: 68, muted: false }) // what the slider shows is what plays
-})
-
-test('PA5-TC-040-002-10 sai lệch: âm lượng chỉ giữ trong phiên', { todo: 'PA5-BUG-040-012: F5 khi đang phát giữ mức 40, 042 yêu cầu về mặc định.' }, async (t) => {
-  const app = await atVolume40(t)
+  await sound(app, { volume: 40, muted: false }) // the first Play opens the full player
   await app.minimize.click()
+
+  await app.mini.mute.click()
   await app.page.reload()
-  await app.footer.getByText(titleOf(T(1)), { exact: true }).waitFor()
-  await sound(app, { volume: 68, muted: false }, app.mini)
+  await app.playing(T(1))
+  await sound(app, { volume: 40, muted: true }, app.mini)
+  await app.mini.unmute.click()
+  await sound(app, { volume: 40, muted: false }, app.mini)
+
+  // Another tab is a new session and starts at the default.
+  const tab = await app.context.newPage()
+  await tab.goto(app.origin + '/')
+  const slider = tab.locator('footer').getByRole('slider', { name: 'Âm lượng' })
+  await slider.waitFor()
+  assert.equal(await slider.inputValue(), '68')
 })
 
 // ---------- UC-040-003 · Tua tới vị trí trong bài ----------
