@@ -79,6 +79,7 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 73  | 2026-12-25 | Thiết kế bộ icon Dark Fantasy và trang Icon Gallery                                                                                       | 01–12                                                                                                     |
 | 74  | 2026-12-26 | Hoàn thiện constitution và sửa liên kết trong PDF Use-Case Model                                                                          | Quản lý dự án / Tài liệu yêu cầu (010–120)                                                                |
 | 75  | 2026-12-27 | Rà kiểm thử AI Recommendations và AI Host cho PA5-05                                                                                      | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
+| 76  | 2026-12-28 | Sửa minh chứng PA5-05 theo review của Nguyễn Khánh Đăng                                                                                   | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 
 ---
 
@@ -9864,3 +9865,40 @@ Trước khi trả kết quả, kiểm rằng mỗi nhận định có nguồn h
 - [x] Đếm frame SSE, thử `/clear`, kiểm API intent theo luật và đọc lại bài đang phát, hàng chờ sau các thao tác Host. [121 Conversational Interface](../test/pa5/evidence/121-conversational-interface.md) · [122 Music Intent Understanding](../test/pa5/evidence/122-music-intent-understanding.md) · [123 Real-Time Music Assistance](../test/pa5/evidence/123-real-time-music-assistance.md).
 - [x] Đối chiếu 17 mã ca và kết quả tự động với cùng SHA, giữ số ca đại diện và số test tự động theo từng phạm vi.
 - [ ] Xác minh bản demo đã ghim SHA với catalog, lịch sử nghe được duyệt và kiểm T085/T086. Nguyễn Thanh Huy duyệt phạm vi trước khi dùng cho PA5-13.
+
+---
+
+## Mục 76: Sửa minh chứng PA5-05 theo review của Nguyễn Khánh Đăng
+
+| Trường                   | Nội dung                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| Ngày                     | 2026-12-28                                                                                       |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                                |
+| Nhóm tính năng liên quan | 10 – AI Recommendations (101–103), 12 – AI Conversational Agent (123)                            |
+| Công cụ AI               | Codex (GPT-6)                                                                                    |
+| Mục đích                 | Sửa ghi chú catalog, phạm vi kiểm tag và nguồn dẫn trong minh chứng PA5-05.                       |
+
+### Prompt đã dùng
+
+```text
+Fix lỗi ở PR 133 dựa trên review của Đăng
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex đọc lại log của lượt 27/12 và xác nhận seed lưu `RnB`, trong khi API thống kê hiển thị `R&B`. Đường lọc mood dùng genre, nên `RnB` khớp `chill` qua khóa `rnb`. [Review của Nguyễn Khánh Đăng](https://github.com/lecongminhnhut/AuraTune_G10/pull/133#issuecomment-8136143266).
+- Minh chứng ghi rõ lượt 103 chạy hai tag với bài hát, các điều kiện catalog còn thiếu cho demo và T085, cùng phạm vi migration của launcher mặc định. PA5-11 chốt catalog, cách gắn tag và ánh xạ ID.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                     | Quyết định                | Lý do                                                                                                                      |
+| ------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Tên thể loại và tag      | Sửa giá trị trong seed    | `songs.genre` lưu `RnB` cho `77001`, `77002`, `77008`. API 101 trả nhãn `R&B`. [Minh chứng 103](../test/pa5/evidence/103-mood-and-context-recommendations.md). |
+| Catalog demo và T085     | Ghi điều kiện còn thiếu   | Phân biệt ID của lượt M0, ID từ FE100/FE120 và ID đề xuất cho T085. [Minh chứng 123](../test/pa5/evidence/123-real-time-music-assistance.md). |
+| Liên kết báo cáo PA4     | Đổi sang nguồn trên GitHub | Dẫn PR #79 và minh chứng FE100 để người đọc mở được từ PR. [Minh chứng 102](../test/pa5/evidence/102-personalized-recommendations.md). |
+
+### Cách kiểm chứng
+
+- [x] Dùng seed và response đã lưu để chạy lại hàm chọn ứng viên cho `chill` và `focus`. Hai danh sách ID trùng kết quả ngày 27/12 trên `f9d5a39`.
+- [x] Chạy `node --test tests/integration/moodQuickstartScenarios.test.js` trong `src/backend` với URL FastAPI cục bộ không có dịch vụ. Cả bốn ca fixture đạt.
+- [x] Đối chiếu 17 mã ca và trạng thái với bản trước khi sửa. Kiểm 54 liên kết nội bộ trong sáu tệp minh chứng.

@@ -12,7 +12,7 @@ The 2026-12-27 run used `docs/pa5-templates` at `f9d5a390dad747785bb4a8109c38317
 | Browser build | Vite 5.4.21 built `assets/index-CCPMo6Ru.js` at 10:40:58. Chromium 156.0.8078.4 and Playwright 1.64.1 ran the browser cases linked below. |
 | Seed | `PA5-05-tone-v1` with eight synthetic WAV tracks and the account aliases A, B and C0. C0 was newly registered. |
 
-A had `77001/60s` and `77002/41s` in R&B, then `77003/30s` and `77004/29s` in Soundtrack. The rows were seeded 1, 2, 3 and 10 days before the run. The raw SQL totals were 101 seconds over two R&B rows and 59 seconds over two Soundtrack rows. Applying the 30-second minimum gives 131 seconds over three eligible plays. The `7` window ran from approximately 10:34 on 2026-12-20 until the request on 2026-12-27. The `all` window uses the repository's 365-day lookback. [History repository](../../../../src/backend/repositories/historyRepository.js#L59).
+A had `77001/60s` and `77002/41s` with stored genre `RnB`, then `77003/30s` and `77004/29s` with `Soundtrack`. The rows were seeded 1, 2, 3 and 10 days before the run. The raw SQL totals were 101 seconds over two `RnB` rows and 59 seconds over two `Soundtrack` rows. Applying the 30-second minimum gives 131 seconds over three eligible plays. The statistics API displays `RnB` as `R&B`. The `7` window ran from approximately 10:34 on 2026-12-20 until the request on 2026-12-27. The `all` window uses the repository's 365-day lookback. [History repository](../../../../src/backend/repositories/historyRepository.js#L59), [statistics labels](../../../../src/backend/services/listeningAnalysisService.js#L7).
 
 ## Representative cases
 

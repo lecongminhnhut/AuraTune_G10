@@ -2,20 +2,20 @@
 
 The 2026-12-27 run used commit `f9d5a390dad747785bb4a8109c38317564753c6c` and seed `PA5-05-tone-v1`. Times are in UTC+7. Express loaded the catalog and listener signals from the disposable database. FastAPI ranked metadata through `/ai/recommend` with `catalog-affinity-v1`. [Feature 102 specification](../../../../specs/100-ai-recommendations/102-personalized-recommendations/spec.md), [quickstart](../../../../specs/100-ai-recommendations/102-personalized-recommendations/quickstart.md), [recommendation service](../../../../src/backend/services/recommendationService.js), [environment and automated checks](101-listening-history-analysis.md).
 
-The PA4 status at `7ce8ca3` recorded demo IDs. PR #79 moved the runtime path onto Supabase catalog records. This run verified that path with a playable synthetic catalog. [PA4 status](../../../PA/feature-status-by-member.md), [PR #79](https://github.com/lecongminhnhut/AuraTune_G10/pull/79), [earlier Group 100 evidence](../../100_AI_Recommendations_evidence.md).
+PR #79 switched the runtime path from demo IDs to Supabase catalog records. The PA5-05 run exercised that path with playable synthetic tracks. [PR #79](https://github.com/lecongminhnhut/AuraTune_G10/pull/79), [earlier Group 100 evidence](../../100_AI_Recommendations_evidence.md).
 
 ## Test data
 
-| Track ID | Title | Artist | Genre | Popularity |
+| Track ID | Title | Artist | Stored `songs.genre` | Popularity |
 | --- | --- | --- | --- | --- |
-| `77001` | PA5 Alpha Tone | PA5 Studio A | R&B | 500 |
-| `77002` | PA5 Quiet Tone | PA5 Studio A | R&B | 350 |
+| `77001` | PA5 Alpha Tone | PA5 Studio A | `RnB` | 500 |
+| `77002` | PA5 Quiet Tone | PA5 Studio A | `RnB` | 350 |
 | `77003` | PA5 Focus Tone | PA5 Studio B | Soundtrack | 200 |
 | `77004` | PA5 Threshold Tone | PA5 Studio B | Soundtrack | 400 |
 | `77005` | PA5 Current Tone | PA5 Studio C | Pop | 900 |
 | `77006` | PA5 Queue Tone | PA5 Studio B | Soundtrack | 600 |
 | `77007` | PA5 Alpha Tone | PA5 Studio C | Pop | 700 |
-| `77008` | PA5 Partner Tone | PA5 Studio A | R&B | 100 |
+| `77008` | PA5 Partner Tone | PA5 Studio A | `RnB` | 100 |
 
 A liked `77001`. B had eligible plays on `77003`, `77004` and `77006`, liked `77006`, and followed PA5 Studio B (`77102`). C0 had an empty listening history. A local proxy captured the candidate IDs and listener signals sent to FastAPI.
 
