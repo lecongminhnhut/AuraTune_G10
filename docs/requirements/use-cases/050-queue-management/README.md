@@ -33,7 +33,7 @@ The verified capabilities within Group 050 comprise four subfeatures:
 1. **View Queue (Feature 051)**:
    - Right-aligned queue drawer with the current track and the ordered upcoming tracks and their count.
    - Play any upcoming track immediately and clear all upcoming tracks.
-   - Queue persisted in local browser storage and restored in a paused state after a page reload.
+   - Queue persisted in local browser storage and restored after a page reload.
    - Maximum queue capacity of 50 tracks.
    - "Save as Playlist" for signed-in listeners, connected to Group 060.
 
@@ -186,7 +186,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ```
 
 1. **Queue Sources**: Tracks enter the queue from track menus, the full player, collection playback, and the AI agent.
-2. **Storage**: The queue lives in local browser storage on the client and is restored in a paused state after a reload. It does not sync across devices.
+2. **Storage**: The queue lives in local browser storage on the client and is restored after a reload. It does not sync across devices.
 3. **Playback**: Group 040 plays tracks in queue order; an explicit Play Next choice overrides shuffle for the next track.
 4. **Persistence as a Playlist**: `UC-050-007` hands the queued tracks to Group 060 to create a permanent playlist.
 

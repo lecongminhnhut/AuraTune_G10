@@ -58,8 +58,8 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-002-05"></a>`PA5-TC-020-002-05` | Dịch vụ thật | Chọn Khám phá | Tới trang đích và âm thanh đang phát vẫn tiếp tục. |
 | <a id="pa5-tc-020-002-06"></a>`PA5-TC-020-002-06` | Dịch vụ thật | Playlist gợi ý vượt giới hạn | Chỉ nạp 50 mục khả dụng đầu tiên tính cả bài đang phát. |
 | <a id="pa5-tc-020-002-07"></a>`PA5-TC-020-002-07` | Fixture | Playlist gồm bài bị ẩn và bài khả dụng | Chỉ phát mục khả dụng. |
-| <a id="pa5-tc-020-002-08"></a>`PA5-TC-020-002-08` | Fixture | Mục đề xuất không có bài phát được | Báo trạng thái rỗng phù hợp. |
-| <a id="pa5-tc-020-002-09"></a>`PA5-TC-020-002-09` | Fallback | Dịch vụ gợi ý lỗi | Chuyển nội dung phổ biến và có thông báo. |
+| <a id="pa5-tc-020-002-08"></a>`PA5-TC-020-002-08` | Fixture | Phát T1 trước, rồi bấm Phát ở playlist chỉ có bài không khả dụng | Báo playlist chưa có bài phát được. T1 vẫn phát, đồng hồ đi tiếp, hàng chờ trước và sau giống nhau. Không tải nguồn của bài bị ẩn (EF-02). |
+| <a id="pa5-tc-020-002-09"></a>`PA5-TC-020-002-09` | Fallback | Dịch vụ gợi ý lỗi, sau đó bấm Phát ở mục phổ biến và ở một playlist phổ biến | Mục đổi tên thành Phổ biến trên AuraTune và có thông báo. Bài đang phát đúng bài đã chọn. Với playlist, bài đầu là bài khả dụng đầu tiên và hàng chờ đúng thứ tự của playlist (EF-01). |
 | <a id="pa5-tc-020-002-10"></a>`PA5-TC-020-002-10` | Fixture | Phản hồi đến chậm | Phần còn lại của trang chủ vẫn dùng được. |
 
 ## UC-020-003 · Phát lại bài đã nghe gần đây
@@ -246,8 +246,8 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-006-04"></a>`PA5-TC-040-006-04` | Dịch vụ thật | Mở hàng chờ từ trình phát đầy đủ | Tab hàng chờ hiện T1 và T2, URL giữ nguyên và bài phát không bị khởi động lại. |
 | <a id="pa5-tc-040-006-05"></a>`PA5-TC-040-006-05` | Dịch vụ thật | Trên điện thoại mở rồi đóng toàn màn hình | Nút thu nhỏ và điều khiển sử dụng được. Đóng xong trở về cùng URL, vị trí cuộn và bài phát. |
 | <a id="pa5-tc-040-006-06"></a>`PA5-TC-040-006-06` | Dịch vụ thật | Đóng bằng phím Escape | Focus trở về vị trí hợp lệ. |
-| <a id="pa5-tc-040-006-07"></a>`PA5-TC-040-006-07` | Dịch vụ thật | Reload khi đang chơi | Khôi phục đúng bài, hàng chờ và vị trí ở trạng thái tạm dừng theo 045-FR-012, dù trình duyệt cho phép hay chặn autoplay. Tự phát tiếp là Fail. |
-| <a id="pa5-tc-040-006-08"></a>`PA5-TC-040-006-08` | Dịch vụ thật | Reload khi đang tạm dừng | Bài và thời gian được khôi phục. |
+| <a id="pa5-tc-040-006-07"></a>`PA5-TC-040-006-07` | Dịch vụ thật | Reload khi đang chơi | Theo 045-FR-012 (sửa 28/12): khôi phục đúng bài, hàng chờ và vị trí rồi tự phát tiếp. Nếu trình duyệt chặn autoplay thì dừng đúng vị trí, hiện “Nghe tiếp”, bấm một lần là phát tiếp. Về đầu bài, mất hàng chờ hoặc phải tự tìm lại bài là Fail. |
+| <a id="pa5-tc-040-006-08"></a>`PA5-TC-040-006-08` | Dịch vụ thật | Reload khi đang tạm dừng | Bài, hàng chờ và thời gian được khôi phục, vẫn tạm dừng. Bấm Phát thì tiếp từ vị trí đó. |
 | <a id="pa5-tc-040-006-09"></a>`PA5-TC-040-006-09` | Fixture | Trạng thái đã lưu bị lỗi | Bỏ giá trị lỗi mà màn hình vẫn dùng được. |
 | <a id="pa5-tc-040-006-10"></a>`PA5-TC-040-006-10` | Dịch vụ thật | Đăng xuất trong lúc phát | Khi chuyển sang khách, không còn dữ liệu riêng của A và không phát nguồn bị thu hồi quyền. Ghi trạng thái nguồn công khai để đối chiếu chính sách. |
 
@@ -345,13 +345,13 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Nút đóng, Escape và bấm ngoài đều đóng bảng theo 051-FR-008, nhạc vẫn phát. Bảng còn mở sau khi bấm ngoài là Fail. |
+| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Kiểm riêng từng cách đóng: (a) nút đóng, (b) Escape, (c) bấm ra ngoài bảng. Cả ba phải đóng bảng theo 051-FR-008 và nhạc vẫn phát. Nếu cách nào không đóng được bảng, ghi Fail kèm actual và liên kết bug. |
 | <a id="pa5-tc-050-001-02"></a>`PA5-TC-050-001-02` | Dịch vụ thật | Hàng chờ chỉ có bài đang phát | Số bài tới bằng 0, có hướng dẫn và ẩn thao tác Dọn. |
 | <a id="pa5-tc-050-001-03"></a>`PA5-TC-050-001-03` | Dịch vụ thật | Bài chuyển trong lúc panel mở | Thứ tự và bài hiện tại cập nhật. |
 | <a id="pa5-tc-050-001-04"></a>`PA5-TC-050-001-04` | Dịch vụ thật | Chọn một bài sắp tới | Chọn T3 thì thanh phát chuyển ngay sang T3 và đồng hồ tăng. |
 | <a id="pa5-tc-050-001-05"></a>`PA5-TC-050-001-05` | Dịch vụ thật | Hàng chờ dài | Cuộn tới các bài ở cuối được. |
 | <a id="pa5-tc-050-001-06"></a>`PA5-TC-050-001-06` | Dịch vụ thật | Phát bộ sưu tập trên 50 bài | Tối đa 50 gồm một bài hiện tại và 49 bài sắp phát. |
-| <a id="pa5-tc-050-001-07"></a>`PA5-TC-050-001-07` | Dịch vụ thật | Tải lại trang | Khôi phục bài và thứ tự theo trạng thái đã lưu. |
+| <a id="pa5-tc-050-001-07"></a>`PA5-TC-050-001-07` | Dịch vụ thật | Tải lại trang | Khôi phục bài và thứ tự theo trạng thái đã lưu. Đang phát thì phát tiếp, đang tạm dừng thì vẫn dừng (045-FR-012). |
 | <a id="pa5-tc-050-001-08"></a>`PA5-TC-050-001-08` | Fixture | Dữ liệu hàng chờ đã lưu không đọc được | Ứng dụng dùng trạng thái an toàn. |
 | <a id="pa5-tc-050-001-09"></a>`PA5-TC-050-001-09` | Fixture | Bài sắp tới trở thành không khả dụng | Không cho phát bài bị ẩn hoặc mất quyền. Khi tới lượt, không tải nguồn bị cấm và thông báo nếu không còn bài hợp lệ. |
 | <a id="pa5-tc-050-001-10"></a>`PA5-TC-050-001-10` | Dịch vụ thật | Đóng rồi mở panel khi đang nghe | Vị trí hiện tại và thứ tự nhất quán. |

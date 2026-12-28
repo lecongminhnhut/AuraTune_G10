@@ -25,6 +25,6 @@ npm test
 | 5 | Shift+Tab to its up button, press Enter until it is first, then close the panel and press Next | Focus moves to the down button when up becomes disabled; the moved track plays next |
 | 6 | Drag one upcoming track onto another | The dragged row dims and the target is outlined; the track takes the target's place |
 | 7 | Remove an upcoming track (×), then Xóa tất cả | Count and "n/50" update; the current track keeps playing; empty state without Xóa tất cả |
-| 8 | Reload the page | The current and upcoming tracks come back, paused |
+| 8 | Reload the page while a track plays, then again while it is paused | The current and upcoming tracks come back in the same order. The playing track continues (or "Nghe tiếp" is shown when autoplay is blocked); the paused track stays paused |
 | 9 | Signed out: Lưu thành playlist → sign in | The panel closes, the sign-in page opens with "Đăng nhập để lưu danh sách chờ thành playlist."; after signing in, the same page opens with the panel open |
 | 10 | Signed in: Lưu thành playlist → Lưu playlist | Dialog "Lưu danh sách chờ thành playlist" with "n bài…" and a default name; after saving, the new playlist opens with the n tracks in queue order and the toast "Đã lưu n bài từ danh sách chờ vào “…”." |

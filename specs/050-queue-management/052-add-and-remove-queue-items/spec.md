@@ -12,7 +12,7 @@
 
 ### Session 2026-10-31
 
-- Q: Where is the queue stored? → A: On the client, in local browser storage, so it is restored in a paused state after a page reload (see Session 2026-11-01). The API Contract has no queue endpoints, so the queue does not sync across devices.
+- Q: Where is the queue stored? → A: On the client, in local browser storage, so it is restored after a page reload (see `045-FR-012` for playback). The API Contract has no queue endpoints, so the queue does not sync across devices.
 - Q: Can a track be in the upcoming list twice? → A: No. Adding a track already upcoming changes nothing, and the listener is told.
 - Q: Can the current track be removed? → A: No. Only upcoming tracks can be removed.
 - Q: Can several tracks be added at once? → A: Yes. Tracks already upcoming and unavailable tracks are skipped, and the listener sees how many were added.

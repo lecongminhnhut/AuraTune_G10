@@ -60,7 +60,7 @@ Validation on restore:
 - A missing or unplayable current track discards it.
 - Missing, duplicate or unplayable queue entries are dropped.
 - `elapsed` is clamped to the range from 0 to the duration minus 1.
-- The player always restores paused.
+- The player restores paused, except after a reload (F5) of the same tab while a track was playing. `sessionStorage` then holds `auratune:resume-on-reload`, written on `pagehide` and removed when read, and playback continues. If the browser blocks autoplay, the player stays paused and shows "Nghe tiếp" (045-FR-012).
 
 ## Song (backend, `songRepository.findSongById`)
 

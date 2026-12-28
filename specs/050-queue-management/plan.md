@@ -90,7 +90,7 @@ src/frontend/tests/components/QueuePanel.test.jsx  # NEW
 | 051-FR-004 a started collection becomes the queue | `startQueue` in `playTrack` and `playCollection` | `queue.test.js` |
 | 051-FR-005 play an upcoming track now | `playFromQueue` (already on `main`) | quickstart 1 |
 | 051-FR-006, FR-007 clear all; empty state without clear | `clearUpcomingTracks`, `QueueDialog` | `queue.test.js`, `QueuePanel.test.jsx` |
-| 051-FR-011 restore after reload, paused | `playerStorage.js` (already on `main`); restored queue is fitted to 50 | `playerStorage.test.js`; quickstart 8 |
+| 051-FR-011 restore after reload | `playerStorage.js` (already on `main`); restored queue is fitted to 50 | `playerStorage.test.js`; quickstart 8 |
 | 051-FR-012 Save as Playlist; guests asked to sign in and returned to the queue | `saveQueueAsPlaylist`, `openSaveQueueAsPlaylist`, `PlaylistFormDialog` | `QueuePanel.test.jsx`; quickstart 9–10 |
 | 051-FR-013, 052-FR-012 at most 50 tracks, listener told | `fitQueue`, `freeSlots`, `addTrack`, `addTracks`, `playNextTrack`, `startQueue`; messages in `App.jsx`; panel shows `n/50 bài` | `queue.test.js` |
 | 052-FR-001, FR-002 add from track menus and the full player, confirmed | `addToQueue` in `App.jsx` | quickstart 3 |

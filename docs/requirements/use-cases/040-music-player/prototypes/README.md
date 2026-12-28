@@ -69,7 +69,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 | **UC-040-006** | Basic Flow (Expanding to the full player) | `UC-040-006-basic-flow-expand.png` | `045/ui/04-player-expansion-to-fullscreen.png` | **Available** | The full player opened from the mini player. |
 | **UC-040-006** | Basic Flow (Collapsing to the mini player) | `UC-040-006-basic-flow-collapse.png` | `045/ui/05-player-collapse-to-bottom.png` | **Available** | The full player closed, returning to the same page. |
 | **UC-040-006** | AF-02 (Mini player on a phone) | `UC-040-006-AF-02-phone.png` | `045/ui/06-bottom-player-mobile.png` | **Available** | Compact mini player above the mobile navigation at 375 px wide. |
-| **UC-040-006** | AF-01 (Restore After Reload) | `Pending` | `N/A` | **Pending** | The last track and queue restored in a paused state after a reload. |
+| **UC-040-006** | AF-01 (Restore After Reload) | `Pending` | `N/A` | **Pending** | The last track and queue restored after a reload, with a playing track continuing. |
 | **UC-040-007** | Basic Flow (Share confirmation) | `UC-040-007-basic-flow.png` | `046/ui/01-song-share-action-feedback.png` | **Available** | Share control in the full player and the "link copied" confirmation. |
 | **UC-040-007** | AF-01 and Exception Flow – EF-01 | `Pending` | `N/A` | **Pending** | Device share sheet on a phone and the failure message. |
 | **UC-040-008** | Basic Flow (Comments panel) | `UC-040-008-basic-flow.png` | `046/ui/02-song-comments-panel-view.png` | **Available** | Comments panel with author, relative time, and text. |

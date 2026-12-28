@@ -18,7 +18,11 @@
 
 ### Session 2026-11-01
 
-- Q: How does the player behave after a full browser page reload (F5)? → A: Restores the last active track and queue in a paused state from local storage.
+- Q: How does the player behave after a full browser page reload (F5)? → A: Restores the last active track and queue in a paused state from local storage. *(The paused state was replaced on 2026-12-28.)*
+
+### Session 2026-12-28
+
+- Q: Should a song that is playing continue after a page reload (F5)? → A: Yes. In the same tab, the song continues from its position before the reload. If the browser blocks autoplay, the player stays paused at that position and shows "Nghe tiếp"; one press continues it. A song that was paused stays paused. Opening the site again in a new tab restores the track and queue paused.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -70,7 +74,9 @@ As a phone user, I want a compact player so that it does not block content.
 
 ### Edge Cases
 
-- **Full-page reload**: The last track and queue are restored in a paused state, and the listener presses play to continue.
+- **Full-page reload while playing**: The last track and queue are restored, and playback continues from the position before the reload.
+- **Full-page reload while playing, autoplay blocked**: The player stays paused at that position and shows "Nghe tiếp"; one press continues playback.
+- **Full-page reload while paused**: The last track, queue, and position are restored, and the player stays paused.
 - **Sign-out during playback**: Listener data is cleared, and public playback rules apply.
 - **Full player open during navigation**: The page behind cannot be used until the full player closes.
 - **Overlay conflicts**: Opening the queue or AI host closes competing overlays.
@@ -91,7 +97,7 @@ As a phone user, I want a compact player so that it does not block content.
 - **FR-009**: The system MUST keep page content and navigation reachable while the mini player is shown.
 - **FR-010**: The system MUST keep keyboard focus inside the full player while it is open and restore it when closed.
 - **FR-011**: The system MUST provide entry points to the queue from the player.
-- **FR-012**: The system MUST persist the current track and queue state in local browser storage, restoring them in a paused state after a full page reload.
+- **FR-012**: The system MUST persist the current track and queue state in local browser storage, restoring them after a full page reload. A track that was playing in the same tab MUST continue from its position before the reload; if the browser blocks autoplay, the player MUST stay paused at that position and offer one action to continue. A track that was paused MUST stay paused.
 
 ### Key Entities *(include if feature involves data)*
 
