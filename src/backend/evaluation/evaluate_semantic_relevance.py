@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 import tempfile
@@ -96,6 +97,31 @@ def _extract_report_parts(raw: object) -> tuple[dict | None, list | None]:
     return None, None
 
 
+def _is_valid_score(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and 1 <= value <= 5
+    )
+
+
+def _is_valid_result_item(item: object) -> bool:
+    if not isinstance(item, dict):
+        return False
+    item_id = item.get("id")
+    if not isinstance(item_id, str) or not item_id.strip():
+        return False
+    score = item.get("score")
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        return False
+    return math.isfinite(score)
+
+
+def _has_valid_result(top_results: object) -> bool:
+    return isinstance(top_results, list) and any(_is_valid_result_item(item) for item in top_results)
+
+
 def summarize_scored(path: str) -> None:
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     snapshot, records = _extract_report_parts(raw)
@@ -104,50 +130,53 @@ def summarize_scored(path: str) -> None:
         raise SystemExit(1)
 
     total = len(records)
-    valid_scored = [
-        r for r in records
-        if isinstance(r, dict)
-        and isinstance(r.get("human_score_1_to_5"), (int, float))
-        and not isinstance(r.get("human_score_1_to_5"), bool)
-        and 1 <= r["human_score_1_to_5"] <= 5
-    ]
-    unscored = total - len(valid_scored)
-
     seen_keys: set[str] = set()
     unique_semantic: list[dict] = []
-    non_semantic_scored = 0
-    duplicate_scored = 0
-    blank_query_scored = 0
+    invalid_records = 0
+    non_semantic = 0
+    duplicates_skipped = 0
+    blank_query = 0
 
-    for record in valid_scored:
+    for record in records:
+        if not isinstance(record, dict):
+            invalid_records += 1
+            continue
         if record.get("search_mode") != "semantic":
-            non_semantic_scored += 1
+            non_semantic += 1
             continue
         key = _normalize_query_key(record.get("query"))
         if not key:
-            blank_query_scored += 1
+            blank_query += 1
             continue
         if key in seen_keys:
-            duplicate_scored += 1
+            duplicates_skipped += 1
             continue
         seen_keys.add(key)
         unique_semantic.append(record)
 
-    empty_results = 0
+    scored_with_results = 0
+    no_valid_results = 0
+    unscored_with_results = 0
     relevant = 0
+
     for record in unique_semantic:
-        top_results = record.get("top_results")
-        if not isinstance(top_results, list) or len(top_results) == 0:
-            empty_results += 1
+        if not _has_valid_result(record.get("top_results")):
+            no_valid_results += 1
             continue
-        if record["human_score_1_to_5"] >= 4:
+        score = record.get("human_score_1_to_5")
+        if not _is_valid_score(score):
+            unscored_with_results += 1
+            continue
+        scored_with_results += 1
+        if score >= 4:
             relevant += 1
 
     print(
-        f"Records: {total} | Scored (1-5): {len(valid_scored)} "
-        f"(unique_semantic={len(unique_semantic)}, duplicates_skipped={duplicate_scored}, "
-        f"blank_query={blank_query_scored}, non_semantic_or_unknown={non_semantic_scored}, "
-        f"empty_top_results={empty_results}) | Unscored: {unscored}"
+        f"Records: {total} | Unique semantic: {len(unique_semantic)} "
+        f"(scored_with_results={scored_with_results}, no_valid_results={no_valid_results}, "
+        f"unscored_with_results={unscored_with_results}) | Excluded: "
+        f"duplicates={duplicates_skipped}, blank_query={blank_query}, "
+        f"non_semantic_or_unknown={non_semantic}, invalid_records={invalid_records}"
     )
 
     snapshot_ok, snapshot_info = _is_approved_snapshot(snapshot)
@@ -162,8 +191,16 @@ def summarize_scored(path: str) -> None:
 
     if len(unique_semantic) < MIN_SC001_QUERIES:
         print(
-            f"SC-001 Status: INCOMPLETE — requires at least {MIN_SC001_QUERIES} unique scored "
+            f"SC-001 Status: INCOMPLETE — requires at least {MIN_SC001_QUERIES} unique "
             f"semantic mood/context queries (found {len(unique_semantic)}). Threshold 80.0% not evaluated."
+        )
+        raise SystemExit(1)
+
+    if unscored_with_results > 0:
+        print(
+            f"SC-001 Status: INCOMPLETE — {unscored_with_results} unique semantic "
+            f"queries have valid results but missing/invalid human_score_1_to_5. "
+            f"Threshold 80.0% not evaluated."
         )
         raise SystemExit(1)
 
