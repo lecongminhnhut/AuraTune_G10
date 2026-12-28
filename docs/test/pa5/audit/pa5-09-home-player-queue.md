@@ -52,12 +52,12 @@ Cột test dẫn tới điểm bắt đầu kiểm tra, có thể chỉ bao ph�
 | [UC-050-006](../../../../docs/requirements/use-cases/050-queue-management/UC-050-006-clear-upcoming-queue.md) · Dọn phần sắp phát | [051](../../../../specs/050-queue-management/051-view-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [queue.test.js](../../../../src/frontend/src/utils/queue.test.js) | Giữ bài hiện tại, ẩn Dọn khi rỗng. Kiểm tải lại và cuối bài ở từng mode. |
 | [UC-050-007](../../../../docs/requirements/use-cases/050-queue-management/UC-050-007-save-queue-as-playlist.md) · Lưu hàng chờ thành playlist | [051](../../../../specs/050-queue-management/051-view-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [QueuePanel.test.jsx](../../../../src/frontend/tests/components/QueuePanel.test.jsx) | Q14 là bằng chứng cũ. Cần xác nhận thứ tự qua đọc lại, quyền riêng tư, lưu 50 và retry mất phản hồi với 060. |
 
-## Quyết định cần duyệt trước khi chạy
+## Kỳ vọng đã chốt và điểm cần duyệt
 
 1. 043-FR-003 giữ thứ tự hiển thị khi shuffle. Đã sửa kỳ vọng ở 040-004-01 theo Spec Kit.
-2. 045-FR-012 yêu cầu F5 trở về pause. Hook và test hiện cho phép tự chạy nếu trước đó đang phát và trình duyệt cho phép. Ghi cả hai kết quả tại 040-006-07, chờ quyết định yêu cầu trước khi chấm.
-3. 051-FR-008 mô tả backdrop. Giao diện hiện giữ bảng khi bấm ngoài. Ca 050-001-01 ghi nhận riêng hành vi ghim, tab nhúng và đóng tường minh. Cần thống nhất với đặc tả.
-4. 022 cần so số mục và ID với API đề xuất, đồng thời kiểm nội dung phổ biến khi lỗi. Ghi riêng hai chế độ. 050-007-08 cần quyết định về giao dịch khi một bài không còn khả dụng.
+2. 045-FR-012 yêu cầu F5 trở về tạm dừng, 042 yêu cầu âm lượng chỉ giữ trong phiên. Khi đang phát mà F5, ứng dụng hiện tự phát tiếp và giữ mức âm lượng cũ. Đây là sai lệch so với đặc tả: 040-006-07 và 040-002-10 chấm Fail cho tới khi nhóm sửa ứng dụng hoặc duyệt đổi đặc tả.
+3. 051-FR-008 yêu cầu bấm ngoài đóng bảng. Giao diện hiện giữ bảng mở, `qa-regressions` cũng kiểm hành vi này. Đây là sai lệch: 050-001-01 chấm Fail cho tới khi nhóm quyết định.
+4. 022 cần so số mục và ID với API đề xuất, đồng thời kiểm nội dung phổ biến khi lỗi. Ghi riêng hai chế độ. 050-007-08 theo UC-050-007 EF-04, chờ Khoa duyệt phần bổ sung hợp đồng 061. 050-007-09 dựa trên `requestKey` của `POST /playlists`, đã có trong `playlistService.js`, migration 030 và [playlist-save-idempotency.test.js](../../../../src/backend/tests/playlist-save-idempotency.test.js) nhưng hợp đồng chưa ghi.
 
 ## CI và smoke
 
