@@ -62,6 +62,12 @@ before(async () => {
   })
   await vite.listen()
   origin = `http://127.0.0.1:${vite.httpServer.address().port}`
+  // Vite compiles the app on the first visit. Do it here so that no case waits for it.
+  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
+  const page = await browser.newPage()
+  await page.goto(origin, { waitUntil: 'load', timeout: 60000 })
+  await page.getByTestId('home-hero').waitFor({ timeout: 60000 })
+  await page.close()
 })
 after(async () => { await browser?.close(); await vite?.close(); process.chdir(cwd) })
 
@@ -76,8 +82,7 @@ after(async () => { await browser?.close(); await vite?.close(); process.chdir(c
  */
 export async function openApp(t, { who = null, viewport = { width: 1366, height: 768 }, autoplay = true, context: contextOptions = {} } = {}) {
   let ownBrowser
-  if (autoplay) browser ??= await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
-  else { ownBrowser = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] }); t.after(() => ownBrowser.close()) }
+  if (!autoplay) { ownBrowser = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] }); t.after(() => ownBrowser.close()) }
   const context = await (ownBrowser ?? browser).newContext({ viewport, reducedMotion: 'reduce', ...contextOptions })
   t.after(() => context.close().catch(() => {}))
   const songs = catalog()
