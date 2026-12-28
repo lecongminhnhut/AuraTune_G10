@@ -11,13 +11,13 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../
 | Đợt 1, lần đầu | `0b567be` | 96 | 14 | 0 | 0 |
 | Đợt 2, lần đầu | `409926d` (đã sửa lỗi đợt 1) | 100 | 9 | 0 | 1 |
 | Cả 220 ca sau khi sửa | `11b43c8` | 213 | 3 | 3 | 1 |
-| Tính lại sau khi chốt F5 | `11b43c8`, test `6be4043` | 214 | 2 | 3 | 1 |
+| Cả 220 ca sau khi chốt F5 và âm lượng | `825f7a9` | 215 | 1 | 3 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
-Ngày 28/12, 045-FR-012 được sửa: đang nghe mà F5 thì nhạc phát tiếp. Ca 040-006-07 vì vậy tính là đạt, hai ca 040-002-10 và 050-001-01 vẫn không đạt. Mã ứng dụng không đổi. Ba tệp test có ca thay đổi (Home, chế độ phát, thêm vào hàng chờ) đã chạy lại, gồm cả bước phát nội dung phổ biến ở 020-002-09.
+Ngày 28/12, hai đặc tả được sửa: đang nghe mà F5 thì nhạc phát tiếp (045-FR-012), âm lượng và tắt tiếng giữ nguyên sau F5 (042-FR-010). Ca 040-006-07 và 040-002-10 vì vậy đạt ở `825f7a9`, còn 050-001-01 vẫn không đạt. Toàn bộ 220 ca đã chạy lại ở bản này.
 
-Trên cùng mã nguồn: frontend 428/428, backend 559 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 18 đạt và 1 bỏ qua, G120 28/28.
+Trên cùng mã nguồn: frontend 429/429, backend 559 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 18 đạt và 1 bỏ qua, G120 28/28.
 
 ## Chạy lại
 
@@ -152,7 +152,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [040-002-07](../cases/huy.md#pa5-tc-040-002-07) | Đạt | Đạt | Mức 40 giữ nguyên khi bấm Bài tiếp theo sang T2, khi T2 tự hết sang T3 và khi chọn T30 từ Home. |  |
 | [040-002-08](../cases/huy.md#pa5-tc-040-002-08) | Đạt | Đạt | Tab tới được thanh âm lượng. Mỗi mũi tên đổi 1 đơn vị (40, 41, 42, 41, 40), Home về 0, End lên 100, không vượt biên. Focus còn trên thanh, không gây tua. Enter và Space tắt rồi bật tiếng được. |  |
 | [040-002-09](../cases/huy.md#pa5-tc-040-002-09) | Đạt | Đạt | Màn 390x844, kéo bằng sự kiện cảm ứng CDP từ 40 tới 80: thanh trượt 80, audio.volume 0,8. Không có sự kiện seeking, T1 vẫn phát, URL không đổi. Đây là cảm ứng mô phỏng, chưa phải thiết bị thật. |  |
-| [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | Đạt | Không đạt | F5 khi đang phát: mức đã lưu 0,4, sau F5 vẫn 40. F5 khi đang dừng: không lưu mức nào, sau F5 về mặc định 68. Thanh trượt khớp với audio ở cả hai lần. Quickstart 040 dòng 11 ghi mức âm lượng về mặc định sau F5, nên trường hợp đang phát lệch tài liệu và cần duyệt yêu cầu. | [040-012](../bugs/huy.md#pa5-bug-040-012) |
+| [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | Đạt | Đạt | F5 khi đang phát: mức đã lưu 0,4, sau F5 vẫn 40. F5 khi đang dừng: không lưu mức nào, sau F5 về mặc định 68. Thanh trượt khớp với audio ở cả hai lần. Sau khi sửa: F5 lúc đang phát, tạm dừng hay tắt tiếng đều giữ mức 40, tab mới bắt đầu ở 68. | [040-012](../bugs/huy.md#pa5-bug-040-012) |
 
 ### UC-040-003
 
