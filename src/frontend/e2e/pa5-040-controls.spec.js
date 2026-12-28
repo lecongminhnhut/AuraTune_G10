@@ -527,8 +527,8 @@ test('PA5-TC-040-002-09 thao tác cảm ứng ở màn nhỏ', async (t) => {
 })
 
 test('PA5-TC-040-002-10 reload sau khi chỉnh', async (t) => {
-  // The 042 clarification keeps the volume for the session only, and the case asks to compare, not to require.
-  // Current behaviour: F5 while playing brings 40 back; F5 while paused saves nothing and starts at the default 68.
+  // Record of today's behaviour; the requirement is checked in the next test.
+  // F5 while playing brings 40 back; F5 while paused saves nothing and starts at the default 68.
   const app = await atVolume40(t)
   await app.minimize.click()
   // sessionStorage is read and cleared by the new page, so copy what the old page saves on pagehide.
@@ -551,6 +551,14 @@ test('PA5-TC-040-002-10 reload sau khi chỉnh', async (t) => {
   await app.mini.play.click()
   await app.playing(T(1))
   await sound(app, { volume: 68, muted: false }) // what the slider shows is what plays
+})
+
+test('PA5-TC-040-002-10 sai lệch: âm lượng chỉ giữ trong phiên', { todo: 'PA5-BUG-040-012: F5 khi đang phát giữ mức 40, 042 yêu cầu về mặc định.' }, async (t) => {
+  const app = await atVolume40(t)
+  await app.minimize.click()
+  await app.page.reload()
+  await app.footer.getByText(titleOf(T(1)), { exact: true }).waitFor()
+  await sound(app, { volume: 68, muted: false }, app.mini)
 })
 
 // ---------- UC-040-003 · Tua tới vị trí trong bài ----------

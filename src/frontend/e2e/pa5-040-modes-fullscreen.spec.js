@@ -495,6 +495,15 @@ test('PA5-TC-040-006-07 tải lại khi đang phát ở hai chính sách autopla
   }
 })
 
+test('PA5-TC-040-006-07 sai lệch: khôi phục ở trạng thái tạm dừng', { todo: 'PA5-BUG-040-012: F5 khi đang phát thì tự phát tiếp, 045-FR-012 yêu cầu tạm dừng.' }, async (t) => {
+  const app = await onAlbum(t)
+  await app.page.reload()
+  await app.expandButton(T(1)).waitFor()
+  await app.page.waitForTimeout(1500) // time for playback to start by itself
+  assert.equal((await app.audio()).paused, true)
+  assert.ok(await button(app.footer, 'Phát').isVisible())
+})
+
 test('PA5-TC-040-006-08 tải lại khi đang tạm dừng', async (t) => {
   const app = await onAlbum(t)
   const { page, full, footer } = app

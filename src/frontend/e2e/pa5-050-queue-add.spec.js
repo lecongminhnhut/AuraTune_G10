@@ -132,6 +132,13 @@ test('PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn gi�
   await uninterrupted(app)
 })
 
+test('PA5-TC-050-001-01 sai lệch: bấm ngoài đóng bảng', { todo: 'PA5-BUG-050-006: bảng hàng chờ vẫn mở khi bấm ngoài, 051-FR-008 yêu cầu đóng.' }, async (t) => {
+  const app = await listen(t, THREE)
+  await app.page.locator('#page-content h1').click()
+  await app.queuePanel.waitFor({ state: 'detached', timeout: 2000 })
+  await app.playing(T(1))
+})
+
 test('PA5-TC-050-001-02 chỉ có bài đang phát', async (t) => {
   const app = await listen(t, [T(2), T(1)])
   const { queuePanel, page } = app

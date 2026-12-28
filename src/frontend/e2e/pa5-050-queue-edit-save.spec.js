@@ -872,7 +872,7 @@ test('PA5-TC-050-007-07 lưu hàng chờ 50 bài', async (t) => {
   assert.deepEqual((await app.storedQueue()).ids, FIFTY)
 })
 
-test('PA5-TC-050-007-08 bài bị ẩn trước lúc lưu, phiên chỉ có quyền đọc', async (t) => {
+test('PA5-TC-050-007-08 bài bị ẩn trước lúc lưu', async (t) => {
   const app = await listen(t, MIXED, asA)
   app.state.songs.find(song => song.song_id === T(3)).is_active = false
   const dialog = await askToSave(app)
@@ -883,20 +883,6 @@ test('PA5-TC-050-007-08 bài bị ẩn trước lúc lưu, phiên chỉ có quy�
   assert.deepEqual(app.server.rows[0].songIds, [T(1), T(2)])
   await app.toast('Đã lưu 2 bài từ danh sách chờ vào “Có bài ẩn”. 1 bài không còn khả dụng nên không được lưu.').waitFor()
   await uninterrupted(app)
-
-  const reader = await listen(t, MIXED, asA)
-  reader.server.readOnly = true
-  const refused = await askToSave(reader)
-  await nameField(refused).fill('Chỉ đọc')
-  await confirmSave(refused)
-  assert.equal(await refused.getByRole('alert').innerText(), 'Phiên này chỉ có quyền đọc.')
-  assert.equal(await nameField(refused).inputValue(), 'Chỉ đọc')
-  assert.equal(posts(reader).length, 1)
-  await button(refused, 'Hủy').click()
-  await queueIs(reader, MIXED, [1, 2])
-  await uninterrupted(reader)
-  await libraryIs(reader, [])
-  assert.deepEqual(reader.server.rows, [])
 })
 
 test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t) => {
@@ -924,6 +910,21 @@ test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t
     await app.signedIn('A')
     await libraryIs(app, [name])
   }
+
+  // The server refuses the save.
+  const reader = await listen(t, MIXED, asA)
+  reader.server.readOnly = true
+  const refused = await askToSave(reader)
+  await nameField(refused).fill('Chỉ đọc')
+  await confirmSave(refused)
+  assert.equal(await refused.getByRole('alert').innerText(), 'Phiên này chỉ có quyền đọc.')
+  assert.equal(await nameField(refused).inputValue(), 'Chỉ đọc')
+  assert.equal(posts(reader).length, 1)
+  await button(refused, 'Hủy').click()
+  await queueIs(reader, MIXED, [1, 2])
+  await uninterrupted(reader)
+  await libraryIs(reader, [])
+  assert.deepEqual(reader.server.rows, [])
 })
 
 test('PA5-TC-050-007-10 B không đọc được playlist riêng của A', async (t) => {
