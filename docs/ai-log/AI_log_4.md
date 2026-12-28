@@ -499,3 +499,100 @@ Specify/Clarify: chuyển thành bullet thông thường trong phần
 | 113 | Specify + Clarify; checklist 36/36 | Theo báo cáo agent; KPI chưa được kiểm thử trên dữ liệu ứng dụng |
 
 Nhật ký này không xác nhận thay người thực hiện rằng mọi nội dung đã được đọc/duyệt, mọi lệnh hướng dẫn đã được chạy, PR đã được tạo/merge hoặc toàn nhóm đã thông qua chính sách. Các trạng thái đó chỉ được bổ sung khi có kết quả thực tế. File không chứa mật khẩu, token, mã đăng nhập hoặc secrets.
+
+---
+
+# AI Usage Note: PA5-08 — Studio, Admin and media-storage verification audit
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (audit reviewed; log acceptance pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2026-12-28 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; Cloud Storage; PA5-08 / SCRUM-218 |
+| AI Tool | ChatGPT (exact historical model not verified) |
+| Purpose | Audit assigned 16 UCs and source/test evidence against latest main, identify open decisions and deployment blockers, prepare handoff to PA5-17/22/31, and record Jira/task delivery. |
+
+### Prompt Used
+
+Verbatim initial prompt supplied again by the owner during the review follow-up, followed by user instructions recovered from the 2026-12-28 conversation (the previously archived addendum paraphrased them).
+
+```text
+bây giờ tôi muốn bạn hoàn thành nhiệm vụ ngày 28/12. Vậy bây giờ bạn hãy suy nghĩ kĩ là bạn còn thiếu những thông tin hay tài liệu gì để có thể hoàn thiện nhiệm vụ của ngày hôm nay
+```
+
+```text
+Tôi xác nhận: Mã nguồn: main mới nhất. Môi trường kiểm thử: Supabase và Cloudinary chung. Jira: chưa tạo PA5. Thông tin bổ sung: trước khi vào bạn có thể cập nhật code của nhánh main vào folder của tôi trên MacBook nhé. Hãy tiếp tục thực hiện PA5-08.
+```
+
+```text
+tôi nhờ bạn tạo giùm tôi PA5 trên jira á do nhiệm vụ mà thao tác với Jira là tôi đảm nhiệm á
+```
+
+```text
+bạn tôi kêu là 2 cái file gồm 1 file md và 1 file zip thì tao nhánh push lên git cho dễ xem
+```
+
+### AI Response Summary
+
+AI retrieved scoped source files, 16 assigned use-case specifications, six Spec Kit quickstarts, historical PRs and CI #163 at baseline `e0ce9f6c967d088a2d774747b264eb02333528ad`. It prepared the UC inventory, scenario crosswalk, open decision ledger and safe evidence handoff; ran 7 metadata tests and 12 injected component probes, generated and decoded a silent synthetic MP3, and checked local byte ranges. It recorded the PA5-08 Jira issue SCRUM-218 with assigned owner, due date and Highest priority. Direct Git retrieval failed certificate verification, so the source audit used pinned repository files, not the owner's MacBook. Two files could not load because `file-type` was missing; these were not classified as application failures. AI subsequently gave branch/commit/push commands; the actual PR #135 was later observed on GitHub.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Pinned-source UC inventory and 88 Spec Kit scenario crosswalk | Use | Supports coverage planning for 160 later PA5-17 cases, not a completed execution claim. |
+| 7 metadata checks, 12 probe checks, silent synthetic MP3, local range check | Use | Original logs and script are preserved, with fixture and no-network boundaries. |
+| Initial upload/audio test-load failures | Use | Keep the failed dependency-loading attempt visible; it did not execute the underlying assertions. |
+| Shared Supabase/Cloudinary acceptance or MacBook synchronization | Discard | No authorized isolated runtime or direct MacBook access; neither was verified. |
+| Initial decision ledger and upload guard description | Modify | Review #135 identified confirmed PA4-D06 decisions and two independent upload runtimes; see corrected canonical audit. |
+| Root Markdown plus evidence ZIP | Modify | Review requested one canonical Markdown and unpacked evidence in `docs/test/pa5/evidence/pa5-08/`. |
+
+### Validation Method
+
+- Compare the source observations to the pinned SHA, CI #163 and historical reports; distinguish fixture evidence, skipped tests and actual shared-service execution.
+- Inspect [canonical audit](../test/pa5/evidence/pa5-08/PA5-08-Hoang-Audit.md), [metadata log](../test/pa5/evidence/pa5-08/pa5-08-metadata-test.log), [fixture probe source](../test/pa5/evidence/pa5-08/pa5-08-fixture-probes.mjs), [probe log](../test/pa5/evidence/pa5-08/pa5-08-fixture-probes.log), [initial attempt](../test/pa5/evidence/pa5-08/pa5-08-initial-attempt.log), [media log](../test/pa5/evidence/pa5-08/pa5-08-media-fixture.log) and [historical abbreviated addendum](../test/pa5/evidence/pa5-08/PA5-08-AI-log-addendum.md) (formerly inside the ZIP).
+- Initial reviewer Lê Công Minh Nhựt reports rerunning 19/19 isolated checks on the pinned baseline and confirming the MP3 checksum in [PR #135 review](https://github.com/lecongminhnhut/AuraTune_G10/pull/135#pullrequestreview-6527268778). This is reviewer-reported evidence, not a new AI run.
+- Owner subsequently confirmed on 2026-12-28 that student ID 24120316 matches the group roster, that he personally reviewed the report and synchronized local main with origin/main. These are owner-reported, not AI-verified MacBook operations. Final revised-report approval and shared-service/browser acceptance remain pending under §9; PA5-44 may aggregate this entry without claiming those activities occurred.
+
+---
+
+# AI Usage Note: PA5-08 — address PR #135 review feedback
+
+_Performed by: Thái Hoàng, Reviewed by: [] (pending revised-log review), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2026-12-28 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; Cloud Storage; PA5-08 / SCRUM-218 |
+| AI Tool | ChatGPT |
+| Purpose | Address both peer reviews on PR #135, correct audit policies and case-level CI evidence, move evidence into the team's documentation structure, and append the required AI log. |
+
+### Prompt Used
+
+```text
+bạn hãy sửa Theo các review được 2 bạn review trên github về PA5-08 giúp tôi nhen. Hãy đọc những review đó và nếu thiếu thông tin hay tài liệu nào mà chưa chắc chắn thì cứ hỏi tôi để có thể hoàn thiện cái task đó chính xác nhất
+```
+
+### AI Response Summary
+
+AI read [Nhựt's review](https://github.com/lecongminhnhut/AuraTune_G10/pull/135#pullrequestreview-6527268778) and [Đăng's review comment](https://github.com/lecongminhnhut/AuraTune_G10/pull/135#issuecomment-8143149772), verified PA4-D06 against the UC model and Group 110 evidence, checked the pinned `server.js` and local fixture factory, and extracted exact case-level results from CI #163. It reorganized the report and original logs, script and synthetic audio into the canonical evidence directory; retained the historical addendum as evidence rather than as the official AI log; and recovered the exact PA5-08 user instructions above. It did not implement product changes, execute new shared-service actions, or claim human sign-off.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| PA4-D06 reversible Admin removal and retained-event Plays; four-card scope | Use | Previously confirmed team decisions; become PA5-17 expected results without assuming new execution. |
+| D08-02/D08-04 and the 090-005, 110-005, 110-007 evidence rows | Modify | Separate remaining decisions from confirmed oracles; list specific CI PASS and SKIPPED cases. |
+| Upload activation in §6 | Modify | Two independent guarded local runtimes; localRuntime takes priority if both initialize. |
+| Original evidence logs/script/audio | Use | Preserve original bytes; verify synthetic MP3 SHA-256 and retain historical failure. |
+| Duplicate report and root ZIP | Discard | One canonical reviewable Markdown report and unpacked evidence files. |
+| Owner checklist/sign-off | Modify | Record owner-confirmed student ID, personal review and local main sync with explicit attribution; do not infer final peer sign-off or independent MacBook access. |
+
+### Validation Method
+
+- Cross-check all changed assertions against the pinned repository sources and the [backend job log](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/52229716468/job/161514522279); exact selected lines are preserved in [CI excerpt](../test/pa5/evidence/pa5-08/ci-163-backend-selected.log).
+- Verify the original report and ZIP copy match when read as canonical LF from GitHub; preserve one revised report, verify original evidence files byte-for-byte and MP3 checksum; confirm relative evidence links resolve.
+- Review the [canonical audit](../test/pa5/evidence/pa5-08/PA5-08-Hoang-Audit.md) for matching status and open decisions. New application/real-service tests have not been run for this documentation revision. Owner confirmation was obtained on 2026-12-28; final peer sign-off follows audit §9.
