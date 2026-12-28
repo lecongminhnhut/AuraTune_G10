@@ -1,4 +1,4 @@
-PA5-23 trial run of the 220 cases, 28/12/2026 UTC+7. Source 11b43c8, tests e3e7aa5.
+PA5-23 trial run of the 220 cases, 28/12/2026 UTC+7. Source 11b43c8, tests d91b927.
 Windows 11, Node v24.22.1, Playwright 1.64.1, headless Chromium 156.0.8078.4. API answers and audio are fixtures.
 Each section: node --test --test-reporter=tap e2e/<file>.spec.js from src/frontend. Titles and outcomes only.
 "not ok ... # TODO" is a check that waits for a team decision; it does not fail the run.
@@ -100,6 +100,7 @@ ok - PA5-TC-040-002-07 chuyển bài sau khi chỉnh
 ok - PA5-TC-040-002-08 tăng giảm bằng bàn phím
 ok - PA5-TC-040-002-09 thao tác cảm ứng ở màn nhỏ
 ok - PA5-TC-040-002-10 reload sau khi chỉnh
+not ok - PA5-TC-040-002-10 sai lệch: âm lượng chỉ giữ trong phiên # TODO PA5-BUG-040-012: F5 khi đang phát giữ mức 40, 042 yêu cầu về mặc định.
 ok - PA5-TC-040-003-01 tua về giữa bài khi phát
 ok - PA5-TC-040-003-02 tua lúc tạm dừng
 ok - PA5-TC-040-003-03 tua bằng phím
@@ -110,11 +111,11 @@ ok - PA5-TC-040-003-07 tua tới đoạn chưa buffer
 ok - PA5-TC-040-003-08 tua nhanh vượt ngưỡng nghe
 ok - PA5-TC-040-003-09 không còn track khả dụng trong lúc tua
 ok - PA5-TC-040-003-10 range request lỗi
-# tests 30
+# tests 31
 # pass 30
 # fail 0
 # skipped 0
-# todo 0
+# todo 1
 
 pa5-040-modes-fullscreen.spec.js
 ok - PA5-TC-040-004-01 bật shuffle giữ bài và thứ tự, lượt sau chọn bài khác
@@ -134,14 +135,15 @@ ok - PA5-TC-040-006-04 mở hàng chờ từ trình phát đầy đủ
 ok - PA5-TC-040-006-05 mở rồi đóng toàn màn hình trên điện thoại
 ok - PA5-TC-040-006-06 đóng bằng Escape và trả focus
 ok - PA5-TC-040-006-07 tải lại khi đang phát ở hai chính sách autoplay
+not ok - PA5-TC-040-006-07 sai lệch: khôi phục ở trạng thái tạm dừng # TODO PA5-BUG-040-012: F5 khi đang phát thì tự phát tiếp, 045-FR-012 yêu cầu tạm dừng.
 ok - PA5-TC-040-006-08 tải lại khi đang tạm dừng
 ok - PA5-TC-040-006-09 trạng thái đã lưu bị lỗi
 ok - PA5-TC-040-006-10 đăng xuất trong lúc phát
-# tests 20
+# tests 21
 # pass 20
 # fail 0
 # skipped 0
-# todo 0
+# todo 1
 
 pa5-040-lyrics-comments.spec.js
 ok - PA5-TC-040-005-01 dòng lời đổi đúng ở giây 10 và 25
@@ -192,6 +194,7 @@ ok - PA5-TC-040-010-10 chuyển bài khi đang xóa
 
 pa5-050-queue-add.spec.js
 ok - PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn giữ bảng
+not ok - PA5-TC-050-001-01 sai lệch: bấm ngoài đóng bảng # TODO PA5-BUG-050-006: bảng hàng chờ vẫn mở khi bấm ngoài, 051-FR-008 yêu cầu đóng.
 ok - PA5-TC-050-001-02 chỉ có bài đang phát
 ok - PA5-TC-050-001-03 bài chuyển trong lúc bảng mở
 ok - PA5-TC-050-001-04 chọn một bài sắp tới
@@ -222,11 +225,11 @@ ok - PA5-TC-050-003-07 Play Next khi hàng chờ đã đầy
 ok - PA5-TC-050-003-08 Play Next khi shuffle đang bật
 ok - PA5-TC-050-003-09 đến cuối bài hiện tại
 ok - PA5-TC-050-003-10 tải lại trước lúc chuyển bài
-# tests 31
+# tests 32
 # pass 30
 # fail 0
 # skipped 0
-# todo 1
+# todo 2
 
 pa5-050-queue-edit-save.spec.js
 ok - PA5-TC-050-004-01 kéo bài lên đầu phần sắp phát
@@ -266,7 +269,7 @@ ok - PA5-TC-050-007-04 khách mở lưu rồi đăng nhập
 ok - PA5-TC-050-007-05 khách hủy đăng nhập rồi trở về
 ok - PA5-TC-050-007-06 tên playlist không hợp lệ
 ok - PA5-TC-050-007-07 lưu hàng chờ 50 bài
-ok - PA5-TC-050-007-08 bài bị ẩn trước lúc lưu, phiên chỉ có quyền đọc
+ok - PA5-TC-050-007-08 bài bị ẩn trước lúc lưu
 ok - PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại
 ok - PA5-TC-050-007-10 B không đọc được playlist riêng của A
 # tests 40

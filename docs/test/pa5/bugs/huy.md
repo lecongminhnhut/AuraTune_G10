@@ -2,7 +2,7 @@
 
 Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
 
-25 lỗi tìm được khi chạy thử 220 ca, 22 đã sửa và 3 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`.
+27 lỗi tìm được khi chạy thử 220 ca, 22 đã sửa và 5 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`.
 
 | Lỗi | Mã ca | Mô tả | Mức độ | Trạng thái |
 | --- | --- | --- | --- | --- |
@@ -25,11 +25,13 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | [040-009](#pa5-bug-040-009) | [040-009-09](../cases/huy.md#pa5-tc-040-009-09) | Gửi lại sau khi mất phản hồi tạo hai bình luận | Medium | Đã sửa |
 | [040-010](#pa5-bug-040-010) | [040-009-08](../cases/huy.md#pa5-tc-040-009-08) | Bản nháp của A hiện trong ô nhập của B | Medium | Đã sửa |
 | [040-011](#pa5-bug-040-011) | Ngoài bộ ca | Bình luận hiện hai lần khi đổi bài trong lúc gửi | Low | Đã sửa |
+| [040-012](#pa5-bug-040-012) | [040-006-07](../cases/huy.md#pa5-tc-040-006-07), [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | F5 khi đang nghe thì tự phát tiếp và giữ âm lượng cũ | Medium | Chờ chốt |
 | [050-001](#pa5-bug-050-001) | [050-001-10](../cases/huy.md#pa5-tc-050-001-10) | Phím Escape không đóng bảng hàng chờ trên trang | Medium | Đã sửa |
 | [050-002](#pa5-bug-050-002) | [050-001-09](../cases/huy.md#pa5-tc-050-001-09) | Chọn bài vừa bị ẩn trong hàng chờ làm ngắt bài đang nghe | Medium | Đã sửa |
 | [050-003](#pa5-bug-050-003) | [050-003-10](../cases/huy.md#pa5-tc-050-003-10) | Lựa chọn Phát tiếp theo mất ưu tiên sau F5 | Low | Đã sửa |
 | [050-004](#pa5-bug-050-004) | [050-007-08](../cases/huy.md#pa5-tc-050-007-08) | Thông báo lưu hàng chờ ghi sai số bài | Medium | Đã sửa |
 | [050-005](#pa5-bug-050-005) | [050-003-06](../cases/huy.md#pa5-tc-050-003-06) | Phát tiếp theo nhận bài vừa bị ẩn trên máy chủ | Low | Chờ chốt |
+| [050-006](#pa5-bug-050-006) | [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Bấm ngoài không đóng bảng hàng chờ | Low | Chờ chốt |
 | [060-001](#pa5-bug-060-001) | Ngoài bộ ca | Khách mở thẳng link playlist công khai phải chờ khoảng 10 giây | Medium | Đã sửa |
 
 <a id="pa5-bug-020-001"></a>
@@ -317,6 +319,21 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Trạng thái | Đã sửa |
 | Phần sửa | `useTrackComments.js` |
 
+<a id="pa5-bug-040-012"></a>
+
+## PA5-BUG-040-012 · F5 khi đang nghe thì tự phát tiếp và giữ âm lượng cũ
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [040-006-07](../cases/huy.md#pa5-tc-040-006-07), [040-002-10](../cases/huy.md#pa5-tc-040-002-10) |
+| Bước tái hiện | Phát T1 ở âm lượng 40, F5, trình duyệt cho phép autoplay. |
+| Kết quả mong đợi | Khôi phục ở trạng thái tạm dừng, âm lượng về 68. |
+| Căn cứ | 045-FR-012, spec 042 mục Clarifications |
+| Kết quả thực tế | T1 tự phát tiếp từ vị trí cũ, âm lượng vẫn là 40. |
+| Mức độ | Medium |
+| Trạng thái | Chờ chốt |
+| Cần quyết định | Hành vi này được thêm có chủ ý để nghe tiếp sau F5. Nhóm chốt sửa ứng dụng hay sửa đặc tả. |
+
 <a id="pa5-bug-050-001"></a>
 
 ## PA5-BUG-050-001 · Phím Escape không đóng bảng hàng chờ trên trang
@@ -391,6 +408,21 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Low |
 | Trạng thái | Chờ chốt |
 | Cần quyết định | Khoa chốt: hỏi máy chủ ngay khi xếp hàng, hay kiểm khi tới lượt như hiện nay. |
+
+<a id="pa5-bug-050-006"></a>
+
+## PA5-BUG-050-006 · Bấm ngoài không đóng bảng hàng chờ
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | [050-001-01](../cases/huy.md#pa5-tc-050-001-01) |
+| Bước tái hiện | Mở bảng hàng chờ, bấm vào nội dung trang. |
+| Kết quả mong đợi | Bảng đóng, nhạc vẫn phát. |
+| Căn cứ | 051-FR-008 |
+| Kết quả thực tế | Bảng vẫn mở. |
+| Mức độ | Low |
+| Trạng thái | Chờ chốt |
+| Cần quyết định | Giao diện chủ ý giữ bảng để vừa xem vừa thao tác. Nhóm chốt sửa ứng dụng hay sửa đặc tả. |
 
 <a id="pa5-bug-060-001"></a>
 

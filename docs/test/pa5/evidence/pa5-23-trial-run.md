@@ -10,9 +10,9 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../
 | --- | --- | ---: | ---: | ---: | ---: |
 | Đợt 1, lần đầu | `0b567be` | 96 | 14 | 0 | 0 |
 | Đợt 2, lần đầu | `409926d` (đã sửa lỗi đợt 1) | 100 | 9 | 0 | 1 |
-| Cả 220 ca sau khi sửa | `11b43c8` | 216 | 0 | 3 | 1 |
+| Cả 220 ca sau khi sửa | `11b43c8` | 213 | 3 | 3 | 1 |
 
-Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt.
+Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
 Trên cùng mã nguồn: frontend 428/428, backend 559 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 18 đạt và 1 bỏ qua, G120 28/28.
 
@@ -149,7 +149,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [040-002-07](../cases/huy.md#pa5-tc-040-002-07) | Đạt | Đạt | Mức 40 giữ nguyên khi bấm Bài tiếp theo sang T2, khi T2 tự hết sang T3 và khi chọn T30 từ Home. |  |
 | [040-002-08](../cases/huy.md#pa5-tc-040-002-08) | Đạt | Đạt | Tab tới được thanh âm lượng. Mỗi mũi tên đổi 1 đơn vị (40, 41, 42, 41, 40), Home về 0, End lên 100, không vượt biên. Focus còn trên thanh, không gây tua. Enter và Space tắt rồi bật tiếng được. |  |
 | [040-002-09](../cases/huy.md#pa5-tc-040-002-09) | Đạt | Đạt | Màn 390x844, kéo bằng sự kiện cảm ứng CDP từ 40 tới 80: thanh trượt 80, audio.volume 0,8. Không có sự kiện seeking, T1 vẫn phát, URL không đổi. Đây là cảm ứng mô phỏng, chưa phải thiết bị thật. |  |
-| [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | Đạt | Đạt | F5 khi đang phát: mức đã lưu 0,4, sau F5 vẫn 40. F5 khi đang dừng: không lưu mức nào, sau F5 về mặc định 68. Thanh trượt khớp với audio ở cả hai lần. Quickstart 040 dòng 11 ghi mức âm lượng về mặc định sau F5, nên trường hợp đang phát lệch tài liệu và cần duyệt yêu cầu. |  |
+| [040-002-10](../cases/huy.md#pa5-tc-040-002-10) | Đạt | Không đạt | F5 khi đang phát: mức đã lưu 0,4, sau F5 vẫn 40. F5 khi đang dừng: không lưu mức nào, sau F5 về mặc định 68. Thanh trượt khớp với audio ở cả hai lần. Quickstart 040 dòng 11 ghi mức âm lượng về mặc định sau F5, nên trường hợp đang phát lệch tài liệu và cần duyệt yêu cầu. | [040-012](../bugs/huy.md#pa5-bug-040-012) |
 
 ### UC-040-003
 
@@ -214,7 +214,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [040-006-04](../cases/huy.md#pa5-tc-040-006-04) | Đạt | Đạt | Tab Danh sách chờ hiện T1 và T2, "2/50 bài", không có bảng nổi thứ hai. URL giữ nguyên và T1 không bị khởi động lại. |  |
 | [040-006-05](../cases/huy.md#pa5-tc-040-006-05) | Đạt | Đạt | Ở 390×844 cảm ứng giả lập, thanh gọn nằm trên thanh điều hướng. Nút thu nhỏ và các nút phát nằm trong màn hình, nhận được chạm ở 390, 320 và 820 px. Đóng xong vẫn cùng URL, scrollTop 700 và T1 phát liên tục. Chưa chạy trên điện thoại thật. |  |
 | [040-006-06](../cases/huy.md#pa5-tc-040-006-06) | Đạt | Đạt | Mở bằng phím Enter từ vùng bài hát và từ nút Mở rộng, Escape đều đóng và trả focus về đúng nút đã mở. Focus không thoát ra ngoài khi trình phát mở; URL, vị trí cuộn và âm thanh giữ nguyên. |  |
-| [040-006-07](../cases/huy.md#pa5-tc-040-006-07) | Đạt | Đạt | Decision pending. Autoplay được phép: sau F5 T1 tự phát tiếp quanh giây 30, không có nút "Nghe tiếp". Autoplay bị chặn (NotAllowedError thật): T1 dừng quanh giây 30, hiện "Nghe tiếp", bấm thì phát tiếp. 045-FR-012 yêu cầu pause ở cả hai nhánh. |  |
+| [040-006-07](../cases/huy.md#pa5-tc-040-006-07) | Đạt | Không đạt | Decision pending. Autoplay được phép: sau F5 T1 tự phát tiếp quanh giây 30, không có nút "Nghe tiếp". Autoplay bị chặn (NotAllowedError thật): T1 dừng quanh giây 30, hiện "Nghe tiếp", bấm thì phát tiếp. 045-FR-012 yêu cầu pause ở cả hai nhánh. | [040-012](../bugs/huy.md#pa5-bug-040-012) |
 | [040-006-08](../cases/huy.md#pa5-tc-040-006-08) | Đạt | Đạt | Tạm dừng quanh giây 42 rồi F5: T1 vẫn dừng, thời gian hiển thị lệch không quá 1 giây, hàng vẫn là T1, T2, URL giữ nguyên. Bấm Phát thì chạy tiếp từ vị trí đó. |  |
 | [040-006-09](../cases/huy.md#pa5-tc-040-006-09) | Đạt | Đạt | Sáu snapshot hỏng (JSON sai, null, phiên bản lạ, trackId sai kiểu, ID không tồn tại, bài ẩn X) đều mở như lần đầu vào trang, ở trạng thái dừng. Snapshot sai một phần giữ T2, T3 và bỏ giá trị lỗi; phát, Next và chuyển trang vẫn dùng được. |  |
 | [040-006-10](../cases/huy.md#pa5-tc-040-006-10) | Không đạt | Đạt | Màn hình không còn tên, thư viện hay dấu thích của A; T1–T3 công khai nên bài đang phát chạy tiếp, bài bị ẩn sau đó được bỏ qua và không gọi stream. Nhưng localStorage còn id, email, tên của A, và khách vẫn thấy hàng chờ T3, T2, T1 lấy từ Bài hát đã thích của A với playlistId="liked". | [040-004](../bugs/huy.md#pa5-bug-040-004) |
@@ -293,7 +293,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 
 | Mã ca | Lần đầu | Sau khi sửa | Quan sát lần đầu | Lỗi |
 | --- | --- | --- | --- | --- |
-| [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Đạt | Đạt | Chờ chốt 051-FR-008: hiện bấm ngoài không đóng bảng. T1 hiện tại, T2 và T3 sắp tới, 3/50 bài. Bấm tiêu đề, mở menu một bài, qua tab hàng chờ rồi thu nhỏ, URL giữ nguyên /playlist/72. Sang /explore bảng vẫn mở, thứ tự giữ nguyên và T1 không bị ngắt. |  |
+| [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Đạt | Không đạt | Chờ chốt 051-FR-008: hiện bấm ngoài không đóng bảng. T1 hiện tại, T2 và T3 sắp tới, 3/50 bài. Bấm tiêu đề, mở menu một bài, qua tab hàng chờ rồi thu nhỏ, URL giữ nguyên /playlist/72. Sang /explore bảng vẫn mở, thứ tự giữ nguyên và T1 không bị ngắt. | [050-006](../bugs/huy.md#pa5-bug-050-006) |
 | [050-001-02](../cases/huy.md#pa5-tc-050-001-02) | Đạt | Đạt | Next tới T1 là bài cuối: Tiếp theo · 0, 1/50 bài, có câu hướng dẫn và không còn nút Xóa tất cả. Bảng và tab trong trình phát đầy đủ giống nhau. |  |
 | [050-001-03](../cases/huy.md#pa5-tc-050-001-03) | Đạt | Đạt | T1 tự hết thì bảng thành T2 \| T3 và T2 phát. Bấm Next trong trình phát đầy đủ thì tab và bảng còn T3, 0 bài sắp tới. |  |
 | [050-001-04](../cases/huy.md#pa5-tc-050-001-04) | Đạt | Đạt | Bấm Phát ngay T3: nguồn chuyển sang 103, đồng hồ tăng, bảng còn T3 \| T4, không tải T2. Khi đang tạm dừng, bấm T4 cũng phát ngay. |  |
