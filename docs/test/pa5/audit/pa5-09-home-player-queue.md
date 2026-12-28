@@ -1,0 +1,73 @@
+# PA5-09 · Kiểm thử Home, trình phát và hàng chờ
+
+Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. Phạm vi 22 UC. Các phép thử dưới đây là kiểm tra ban đầu trước khi chốt ca.
+
+## Đã chạy trên Windows
+
+[Trích log và lệnh tái hiện](../evidence/runs/2026-12-28-huy.txt) · [Bộ kiểm thử trình duyệt](../../../../src/frontend/e2e/qa-regressions.spec.js)
+
+| Phiên bản | Kiểm tra | Kết quả và giới hạn |
+| --- | --- | --- |
+| `ac2b717` | Cài sạch, Vite build, npm test | Build 3,70 giây, cảnh báo kích thước chunk. 413/413 qua. |
+| `ac2b717` | Năm file test backend | 101/101 qua, có PGlite. Chưa kiểm dịch vụ staging. |
+| `ac2b717` | Playwright lần đầu | 13 qua, 4 lỗi, 2 bỏ qua. Hai lỗi thứ tự focus, một selector hàng chờ cũ và một phép đo chỉ chấp nhận lời nằm phía trên nút phát. |
+| `309c8ca` | PA5-23, chạy lại | 4/4 ca vừa sửa qua khi chạy riêng. Toàn bộ 18 qua, 0 lỗi, bỏ qua QA-26. Đã cài thêm WebKit. |
+
+Bốn lỗi thuộc mã kiểm thử sau khi giao diện đổi bố cục. Kiểm Shift+Tab tới tab cuối và Tab quay lại nút thu nhỏ ở 320×568 và 1366×768. Tách bảng hàng chờ nổi khỏi tab nhúng, mở lưu, hủy, xác nhận vẫn giữ URL và kiểm bảng còn mở sau thu nhỏ. Đo hai vùng có diện tích dương và không giao nhau ở 1920×1080, 1366×768, 820×1180 và 390×844. Không sửa mã phát nhạc.
+
+Chỉ QA-01 kiểm trực tiếp URL album và khôi phục trên cả Chromium, Firefox và WebKit. Các ca còn lại dùng Chromium headless, dữ liệu mạng mô phỏng, không đại diện cho Chrome cài trên máy, loa thật hay Safari iOS. QA-26 cần hai phiên và API playlist thật. QA-26 và E15 là hai phép thử quyền khác nhau.
+
+## Đối chiếu nguồn và thay đổi
+
+- [Home](../../020_Home_Dashboard_evidence.md) · [#87](https://github.com/lecongminhnhut/AuraTune_G10/pull/87) `fd7f0dc` bổ sung kiểm kỳ và tải lại. [#114](https://github.com/lecongminhnhut/AuraTune_G10/pull/114) `641a85d` cần so nhãn thể loại với ID và tổng lượt dự phòng. [#122](https://github.com/lecongminhnhut/AuraTune_G10/pull/122) `1aadfd5` cần đối chiếu nghệ sĩ chính và khách mời cùng Đăng.
+- [Player](../../040_Music_Player_iteration2_evidence.md) · [#119](https://github.com/lecongminhnhut/AuraTune_G10/pull/119) `c27a38c` cần so tăng lượt giữa phát từ album, playlist và khôi phục. T039 xóa lịch sử đã đạt ngày 02/12, đưa vào hồi quy với Khoa. E15 chưa có tài khoản thứ hai thật. Test quyền cấp dịch vụ chỉ là một phần bằng chứng.
+- [Queue](../../050_Queue_Management_evidence.md) · [#86](https://github.com/lecongminhnhut/AuraTune_G10/pull/86) `76af6aa` cần thử nút di chuyển bằng phím và lưu sát giới hạn. Quy ước 50 gồm bài hiện tại và tối đa 49 bài tới, loại phần đã phát. Đề nghị Đăng cung cấp 51 ID phát được và Khoa xác nhận thứ tự khi lưu, mục vừa bị ẩn và thử lại cùng yêu cầu.
+
+## Danh mục rà soát
+
+Cột test dẫn tới điểm bắt đầu kiểm tra, có thể chỉ bao phủ một phần UC. Xem [ca chi tiết](../cases/huy.md) để biết cách kiểm phần còn thiếu.
+
+| UC | Tính năng | Test liên quan | Phép kiểm và khoảng trống |
+| --- | --- | --- | --- |
+| [UC-020-001](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-001-browse-home-dashboard.md) · Duyệt trang chủ | [021](../../../../specs/020-home-dashboard/021-home-content-layout/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) | [homeSections.test.js](../../../../src/frontend/src/utils/homeSections.test.js) | Khách và listener, trạng thái lỗi riêng từng mục và thử lại. Đổi A sang B khi request A chưa xong. |
+| [UC-020-002](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-002-stream-recommended-music-from-home.md) · Phát gợi ý từ trang chủ | [022](../../../../specs/020-home-dashboard/022-recommended-content/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) | [RecommendationFeed.test.jsx](../../../../src/frontend/tests/components/RecommendationFeed.test.jsx) | Đối chiếu ID thẻ với bài phát và URL. Kiểm thêm dịch vụ 102 thật và ngắt dịch vụ riêng cho ca dự phòng. |
+| [UC-020-003](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-003-replay-recently-played-music.md) · Phát lại bài đã nghe gần đây | [023](../../../../specs/020-home-dashboard/023-recently-played/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) | [homeSections.test.js](../../../../src/frontend/src/utils/homeSections.test.js) | Giữ tối đa bốn ID khác nhau, lọc bài ẩn. Kiểm sau khi xóa lịch sử theo T039. |
+| [UC-020-004](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-004-browse-trending-charts.md) · Duyệt bảng xếp hạng | [024](../../../../specs/020-home-dashboard/024-trending-charts/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) | [homeCharts.test.js](../../../../src/backend/tests/homeCharts.test.js) | Kỳ ngày, tuần, tháng, bí danh thể loại, hòa điểm và tổng lượt dự phòng. Chưa thử Like trên seed chung. |
+| [UC-020-005](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-005-explore-new-album-releases.md) · Khám phá album mới | [025](../../../../specs/020-home-dashboard/025-new-releases/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) | [homeCharts.test.js](../../../../src/backend/tests/homeCharts.test.js) | Album mới nhất trước, thứ tự bài khi phát, bỏ bài ẩn. QA-01 kiểm điều hướng, QA-12/13 kiểm giới hạn. |
+| [UC-040-001](../../../../docs/requirements/use-cases/040-music-player/UC-040-001-control-audio-playback.md) · Điều khiển phát nhạc | [041](../../../../specs/040-music-player/041-playback-controls/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [playback.test.js](../../../../src/frontend/src/utils/playback.test.js) | Trước/sau 3 giây, pause và tiếp tục. Kiểm riêng lịch sử 070 với 29 và 30 giây nghe liên tục. |
+| [UC-040-002](../../../../docs/requirements/use-cases/040-music-player/UC-040-002-adjust-volume-and-mute.md) · Chỉnh âm lượng và tắt tiếng | [042](../../../../specs/040-music-player/042-playback-progress-and-volume/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [audioContinuityStress.test.js](../../../../src/frontend/tests/audio/audioContinuityStress.test.js) | Đo volume, muted khi đổi bài. Còn thử cảm ứng thật và đầu ra loa. |
+| [UC-040-003](../../../../docs/requirements/use-cases/040-music-player/UC-040-003-seek-audio-playback-position.md) · Tua tới vị trí trong bài | [042](../../../../specs/040-music-player/042-playback-progress-and-volume/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [audioContinuityStress.test.js](../../../../src/frontend/tests/audio/audioContinuityStress.test.js) | Tua khi pause, chọn dòng lời, phân biệt tua với thời gian nghe. Còn xác minh HTTP 206 trên media demo. |
+| [UC-040-004](../../../../docs/requirements/use-cases/040-music-player/UC-040-004-toggle-shuffle-and-repeat-modes.md) · Chuyển ngẫu nhiên và lặp lại | [043](../../../../specs/040-music-player/043-shuffle-and-repeat/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [playback.test.js](../../../../src/frontend/src/utils/playback.test.js) | Shuffle giữ nguyên thứ tự hiển thị, ưu tiên Play Next, Repeat One khi tự kết thúc. |
+| [UC-040-005](../../../../docs/requirements/use-cases/040-music-player/UC-040-005-view-synchronized-lyrics.md) · Xem lời đồng bộ | [044](../../../../specs/040-music-player/044-synchronized-lyrics/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [useTrackLyrics.test.js](../../../../src/frontend/src/hooks/useTrackLyrics.test.js) | So thời gian dòng với audio clock. Kiểm lời thường, trống, lỗi và phản hồi cũ. Cần đo trên media demo. |
+| [UC-040-006](../../../../docs/requirements/use-cases/040-music-player/UC-040-006-toggle-persistent-mini-and-full-player.md) · Chuyển thanh phát và toàn màn hình | [045](../../../../specs/040-music-player/045-persistent-bottom-player/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [useAudioPlayer.reload.test.js](../../../../src/frontend/src/hooks/useAudioPlayer.reload.test.js) | F5 khi đang nghe, bị chặn autoplay và đang pause. QA-04/17/21/23 kiểm focus, Escape và quay về. |
+| [UC-040-007](../../../../docs/requirements/use-cases/040-music-player/UC-040-007-share-song.md) · Chia sẻ bài hát | [046](../../../../specs/040-music-player/046-song-sharing-and-comments/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [share.test.js](../../../../src/frontend/src/utils/share.test.js) | Phân biệt hủy và bị từ chối clipboard. Cần Share Sheet trên thiết bị thật. |
+| [UC-040-008](../../../../docs/requirements/use-cases/040-music-player/UC-040-008-read-track-comments.md) · Đọc bình luận của bài hát | [046](../../../../specs/040-music-player/046-song-sharing-and-comments/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [useTrackComments.test.js](../../../../src/frontend/src/hooks/useTrackComments.test.js) | Chuyển bài và phản hồi chậm. Đọc lại danh sách sau cập nhật của B. |
+| [UC-040-009](../../../../docs/requirements/use-cases/040-music-player/UC-040-009-post-track-comment.md) · Đăng bình luận bài hát | [046](../../../../specs/040-music-player/046-song-sharing-and-comments/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [useTrackComments.test.js](../../../../src/frontend/src/hooks/useTrackComments.test.js) | Kiểm khoảng trắng, 300/301 ký tự và giữ bản nháp khi lỗi. Cần phiên ghi được. |
+| [UC-040-010](../../../../docs/requirements/use-cases/040-music-player/UC-040-010-delete-track-comment.md) · Xóa bình luận bài hát | [046](../../../../specs/040-music-player/046-song-sharing-and-comments/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) | [songComments.test.js](../../../../src/backend/tests/songComments.test.js) | Phân biệt chủ, khách, B và admin. E15 còn thiếu phiên B thật và đọc lại sau khi bị từ chối. |
+| [UC-050-001](../../../../docs/requirements/use-cases/050-queue-management/UC-050-001-view-playback-queue.md) · Xem hàng chờ phát | [051](../../../../specs/050-queue-management/051-view-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [QueuePanel.test.jsx](../../../../src/frontend/tests/components/QueuePanel.test.jsx) | Đếm hiện tại và phần sắp phát. Đổi trang, mở toàn màn hình, thu nhỏ và kiểm đường dẫn. |
+| [UC-050-002](../../../../docs/requirements/use-cases/050-queue-management/UC-050-002-add-track-to-queue.md) · Thêm bài vào hàng chờ | [052](../../../../specs/050-queue-management/052-add-and-remove-queue-items/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [queue.test.js](../../../../src/frontend/src/utils/queue.test.js) | Đã có kiểm từ chối bài trùng và giới hạn 50. Cần chạy liền 49 → 50 → 51 trên seed đã duyệt. |
+| [UC-050-003](../../../../docs/requirements/use-cases/050-queue-management/UC-050-003-play-track-next.md) · Play Next | [054](../../../../specs/050-queue-management/054-play-next/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [queue.test.js](../../../../src/frontend/src/utils/queue.test.js) | Đẩy bài mới hoặc di chuyển bài đã có, kể cả khi đầy. Kiểm ưu tiên khi shuffle. |
+| [UC-050-004](../../../../docs/requirements/use-cases/050-queue-management/UC-050-004-reorder-upcoming-queue.md) · Đổi thứ tự bài sắp phát | [053](../../../../specs/050-queue-management/053-reorder-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [QueuePanel.test.jsx](../../../../src/frontend/tests/components/QueuePanel.test.jsx) | Dùng phím và kéo. Theo dõi occurrenceId qua đổi vị trí và khi bài hiện tại vừa hết. |
+| [UC-050-005](../../../../docs/requirements/use-cases/050-queue-management/UC-050-005-remove-track-from-queue.md) · Bỏ một bài khỏi hàng chờ | [052](../../../../specs/050-queue-management/052-add-and-remove-queue-items/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [queue.test.js](../../../../src/frontend/src/utils/queue.test.js) | Chỉ bỏ đúng lần xuất hiện. Giữ bài hiện tại và bỏ ghim nếu mục đó là Play Next. |
+| [UC-050-006](../../../../docs/requirements/use-cases/050-queue-management/UC-050-006-clear-upcoming-queue.md) · Dọn phần sắp phát | [051](../../../../specs/050-queue-management/051-view-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [queue.test.js](../../../../src/frontend/src/utils/queue.test.js) | Giữ bài hiện tại, ẩn Dọn khi rỗng. Kiểm tải lại và cuối bài ở từng mode. |
+| [UC-050-007](../../../../docs/requirements/use-cases/050-queue-management/UC-050-007-save-queue-as-playlist.md) · Lưu hàng chờ thành playlist | [051](../../../../specs/050-queue-management/051-view-queue/spec.md) · [Quickstart](../../../../specs/050-queue-management/quickstart.md) | [QueuePanel.test.jsx](../../../../src/frontend/tests/components/QueuePanel.test.jsx) | Q14 là bằng chứng cũ. Cần xác nhận thứ tự qua đọc lại, quyền riêng tư, lưu 50 và retry mất phản hồi với 060. |
+
+## Quyết định cần duyệt trước khi chạy
+
+1. 043-FR-003 giữ thứ tự hiển thị khi shuffle. Đã sửa kỳ vọng ở 040-004-01 theo Spec Kit.
+2. 045-FR-012 yêu cầu F5 trở về pause. Hook và test hiện cho phép tự chạy nếu trước đó đang phát và trình duyệt cho phép. Ghi cả hai kết quả tại 040-006-07, chờ quyết định yêu cầu trước khi chấm.
+3. 051-FR-008 mô tả backdrop. Giao diện hiện giữ bảng khi bấm ngoài. Ca 050-001-01 ghi nhận riêng hành vi ghim, tab nhúng và đóng tường minh. Cần thống nhất với đặc tả.
+4. 022 cần so số mục và ID với API đề xuất, đồng thời kiểm nội dung phổ biến khi lỗi. Ghi riêng hai chế độ. 050-007-08 cần quyết định về giao dịch khi một bài không còn khả dụng.
+
+## CI và smoke
+
+[CI](../../../../.github/workflows/ci.yml) chạy với push và PR vào main. Khi kiểm tra chưa thấy nhánh develop trên origin. Nếu nhóm ghép trên develop, chạy các lệnh cùng phiên bản với CI trên SHA đó và lưu log từng job.
+
+| Job | Công việc khi ghép | Phạm vi đã kiểm cục bộ |
+| --- | --- | --- |
+| Frontend | Node 24, npm ci, npm test, npm run build | Đã chạy cả ba, Playwright chạy thêm riêng. |
+| Backend | Cài backend và database, test backend và migration nghệ sĩ | Chỉ năm file nêu trong log. |
+| Supabase and Firebase integration | Chạy `bash src/backend/tests/integration/services/run-local.sh` trong môi trường có dịch vụ cục bộ | Chưa chạy cục bộ. |
+| AI service | Python 3.13, requirements, pytest và `python test_agent.py` | Tham khảo [PA5-05](../evidence/pa5-05-test-runs.md). |
+
+[Smoke staging](../../../../.github/workflows/staging-smoke.yml) cần kích hoạt thủ công trên main với cấu hình staging được cấp. Chưa kích hoạt. Nhựt cần chốt SHA, seed và trạng thái từng job trước [PA5-27](../smoke.md).
