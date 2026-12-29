@@ -37,7 +37,7 @@ curl "http://localhost:5000/api/v1/charts/songs?period=year"           # 400 VAL
 | 2 | Signed out: open "Những bản hit bạn đã lưu" | Sign-in page; after signing in, the Liked Songs page |
 | 3 | Signed in with history: click a recent track | At most 4 distinct tracks; the clicked track plays and the queue is those tracks; "Xem lịch sử" opens `/history` |
 | 4 | Click a track in "Đang được yêu thích" | Rank, artist, plays in 7 days, duration; the queue is the 5 ranked tracks |
-| 5 | Click the play button on a new album card | Its available tracks play in album order and become the queue; the card opens `/album/:id` |
+| 5 | Click the play button on a new album card | Its available tracks play in album order at the front of the queue, and the songs that were waiting follow them (025-FR-008); the card opens `/album/:id` |
 | 6 | Stop the backend, reload Home | One error "Không tải được nội dung trang chủ…" with Thử lại |
 | 7 | Start the backend, click Thử lại | Every section loads; Phát Aura Mix is enabled again |
 | 8 | Make one endpoint fail (for example block `/albums/new` in the browser) | Only that section shows its error and Thử lại; the others work. Thử lại loads it |

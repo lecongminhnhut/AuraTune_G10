@@ -103,7 +103,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 - **Condition:** The playlist service fails or the connection is lost.
 1. **System:** Shows an error message with a retry option and keeps the dialog and name. After a lost connection or a server error, the message says that the save is not confirmed, because the playlist may already be stored.
 2. **Actor:** Retries or cancels.
-- **Continuation:** Resumes at Step 5 on retry, which never creates a second playlist (contract 061, `requestKey`); otherwise continues via AF-01.
+- **Continuation:** Resumes at Step 5 on retry, which never creates a second playlist (contract 061, `requestKey`). If the actor cancels, the dialog closes and the use case ends with the Failure postcondition; a playlist that was already stored stays in the library.
 
 ### EF-04 – Unavailable Tracks in the Queue
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
