@@ -1,7 +1,7 @@
 # PA5-12: Demo Account and Role Preparation
 
-**Performed by:** Mai Đăng Khoa (TV2)  
-**Reviewed by:** Thái Hoàng (pending review)  
+**Performed by:** Mai Đăng Khoa (TV2)<br>
+**Reviewed by:** Thái Hoàng (pending review)<br>
 **Edited by:** Mai Đăng Khoa
 
 | Metadata | Value |
@@ -87,4 +87,3 @@ The existing staging smoke workflow checks one configured AuraTune identity and 
 - [ ] Reviewer confirms the role plan and approved staging environment.
 - [ ] Provisioned staging sessions and account-role readbacks are attached before marking account checks passed.
 - [ ] QA-26 and provider-backed checks are run and linked to their case IDs.
-
