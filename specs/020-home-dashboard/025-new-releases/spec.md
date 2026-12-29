@@ -17,6 +17,10 @@
 - Q: What does the play action on an album card do? → A: It plays the album's available tracks in album order and sets them as the queue.
 - Q: What happens when an album has no playable tracks? → A: A message explains that there is nothing to play, and the album page stays reachable.
 
+### Session 2026-12-29
+
+- Q: Other songs are waiting in the queue when an album starts from its card. Does the album replace them? → A: No. The card follows PA4-D03, like the Play Album action of the album page: the album plays first and the waiting songs that are not part of it follow. This changes the queue part of the 2026-10-31 answer and FR-008. When the 50 places are not enough, the album keeps its places, the songs at the end leave, and the listener is told how many.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Discover New Albums (Priority: P1)
@@ -82,7 +86,7 @@ As a listener, I want to see more releases so that I am not limited to the previ
 - **FR-005**: The system MUST open the album page when a listener selects an album card.
 - **FR-006**: The system MUST allow starting album playback from its card in 1 interaction.
 - **FR-007**: The system MUST play only available tracks, in album order.
-- **FR-008**: The system MUST set the album's available tracks as the queue when playback starts from the card.
+- **FR-008**: The system MUST put the album's available tracks first in the queue, in album order, when playback starts from the card. Waiting songs that are not part of the album follow them, up to the 50-track limit (PA4-D03, `051-FR-013`).
 - **FR-009**: The system MUST inform the listener when an album has no playable tracks.
 - **FR-010**: The system MUST provide an action that opens the Explore page.
 - **FR-011**: The system MUST NOT implement album details, saving, or sharing within this feature.

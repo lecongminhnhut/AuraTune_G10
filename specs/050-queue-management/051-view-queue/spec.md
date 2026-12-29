@@ -90,7 +90,7 @@ As a listener, I want a clear empty state and a way to clear the queue so that I
 - **FR-001**: The system MUST allow opening the queue panel from the player.
 - **FR-002**: The system MUST show the current track with cover art, title, and artist.
 - **FR-003**: The system MUST show upcoming tracks in playback order with their count.
-- **FR-004**: The system MUST set a collection as the queue when a listener starts it.
+- **FR-004**: The system MUST set a collection as the queue when a listener starts it. An album keeps the unrelated waiting songs after its own tracks (PA4-D03, `025-FR-008`, `082-FR-012`).
 - **FR-005**: The system MUST allow playing an upcoming track immediately.
 - **FR-006**: The system MUST allow clearing all upcoming tracks without stopping the current track.
 - **FR-007**: The system MUST show guidance when no tracks are upcoming and hide the clear action.

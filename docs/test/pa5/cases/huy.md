@@ -117,9 +117,9 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-005-01"></a>`PA5-TC-020-005-01` | Dịch vụ thật | Mở mục album mới | Tối đa năm album mới nhất, ngày giảm dần, có ảnh, tên và nghệ sĩ. |
 | <a id="pa5-tc-020-005-02"></a>`PA5-TC-020-005-02` | Dịch vụ thật | Mở thẻ album | Đúng ảnh, tên và danh sách bài. |
 | <a id="pa5-tc-020-005-03"></a>`PA5-TC-020-005-03` | Dịch vụ thật | Chọn xem thêm | Tới trang khám phá album. |
-| <a id="pa5-tc-020-005-04"></a>`PA5-TC-020-005-04` | Dịch vụ thật | Phát album hợp lệ từ thẻ | Đúng ID đầu và danh sách còn lại. |
+| <a id="pa5-tc-020-005-04"></a>`PA5-TC-020-005-04` | Dịch vụ thật | Phát album hợp lệ từ thẻ, lần lượt khi chưa nghe gì và khi đang có bài khác chờ | Phát bài đầu của album, các bài album đi liền nhau. Bài đang chờ không thuộc album đứng sau album (PA4-D03). |
 | <a id="pa5-tc-020-005-05"></a>`PA5-TC-020-005-05` | Dịch vụ thật | Album có một số bài chưa khả dụng | Phát T3 rồi T1, bỏ X. Không thay đổi thứ tự tương đối. |
-| <a id="pa5-tc-020-005-06"></a>`PA5-TC-020-005-06` | Dịch vụ thật | Album dài hơn 50 | Chỉ nhận 50 bài khả dụng đầu, thông báo phần còn lại và không tự ghi đè bài đầu. |
+| <a id="pa5-tc-020-005-06"></a>`PA5-TC-020-005-06` | Dịch vụ thật | Album dài hơn 50, và album ngắn khi hàng chờ đang đủ 50 | Album dài: chỉ nhận 50 bài khả dụng đầu, có thông báo và không tự ghi đè bài đầu. Album ngắn: vào đủ bài, các bài chờ ở cuối bị bỏ cho vừa 50 và có thông báo số bài bị bỏ. |
 | <a id="pa5-tc-020-005-07"></a>`PA5-TC-020-005-07` | Dịch vụ thật | Album không còn bài khả dụng | Thông báo album không có bài phát được. T2 tiếp tục phát. |
 | <a id="pa5-tc-020-005-08"></a>`PA5-TC-020-005-08` | Fixture | Catalog không có album mới | Hiện trạng thái chưa có album, các mục Home khác dùng được. |
 | <a id="pa5-tc-020-005-09"></a>`PA5-TC-020-005-09` | Fixture | Đổi album trong lúc phản hồi cũ đến | Chọn và phát đúng album hiện tại. |
@@ -311,7 +311,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-009-06"></a>`PA5-TC-040-009-06` | Fixture | Kiểm giới hạn ký tự ở mốc được duyệt | 299 và 300 ký tự hợp lệ. Không cho lưu quá 300. Đọc lại số ký tự và số bản ghi sau từng lần. |
 | <a id="pa5-tc-040-009-07"></a>`PA5-TC-040-009-07` | Dịch vụ thật | Đổi bài khi đang soạn | Chỉ gửi tới bài mà UI xác nhận. |
 | <a id="pa5-tc-040-009-08"></a>`PA5-TC-040-009-08` | Fixture | Phiên hết hạn trước khi gửi | Yêu cầu đăng nhập, không gán tác giả nhầm. |
-| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi | Báo lỗi, giữ bản nháp. Khi phục hồi, gửi lại chỉ tạo một bình luận. |
+| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi, trước và sau khi máy chủ đã lưu | Báo lỗi, giữ bản nháp. Chưa lưu thì gửi lại tạo đúng một bình luận. Đã lưu thì lần gửi lại không tạo thêm: ứng dụng hiện bình luận đã có, báo có thể đã lưu và giữ bản nháp. Không báo thành công khi chưa có phản hồi của máy chủ. |
 | <a id="pa5-tc-040-009-10"></a>`PA5-TC-040-009-10` | Dịch vụ thật | Gửi nội dung tiếng Việt có dấu | Lưu lại nội dung hiển thị mong đợi. |
 
 ## UC-040-010 · Xóa bình luận bài hát
@@ -467,17 +467,17 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 **Điều kiện và dữ liệu** — A có quyền tạo playlist, B không có quyền đọc riêng tư của A. Xếp T1, T3, T2.
 
-**Bổ sung khi đối chiếu Spec Kit** — Chụp ID, chủ, tên, số playlist và playback trước lưu. Sau lưu mở từ thư viện, F5 và đọc lại thứ tự. Thử riêng máy chủ từ chối ghi, mất phản hồi và giới hạn 50.
+**Bổ sung khi đối chiếu Spec Kit** — Chụp ID, chủ, tên, số playlist và playback trước lưu. Sau lưu mở từ thư viện, F5 và đọc lại thứ tự. Kiểm quyền ghi (05), lỗi tạm thời (09) và giới hạn 50 (07) bằng ca riêng.
 
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
 | <a id="pa5-tc-050-007-01"></a>`PA5-TC-050-007-01` | Dịch vụ thật | Dùng A lưu bài đang phát và hai bài tiếp theo | Tạo một playlist riêng của A với tên mặc định của hộp thoại, đúng thứ tự T1, T3, T2. T1 tiếp tục phát. |
 | <a id="pa5-tc-050-007-02"></a>`PA5-TC-050-007-02` | Dịch vụ thật | Chuyển T2 lên ngay sau T1 rồi lưu với tên PA5 Huy. | Sau khi đưa T2 lên đầu phần sắp phát và đặt tên PA5 Huy, thư viện chỉ có một playlist mới với thứ tự T1, T2, T3 cả sau F5. |
 | <a id="pa5-tc-050-007-03"></a>`PA5-TC-050-007-03` | Fixture | Hủy hộp thoại lưu | Hàng chờ, âm thanh và thư viện giữ nguyên. |
-| <a id="pa5-tc-050-007-04"></a>`PA5-TC-050-007-04` | Dịch vụ thật | Mở lưu từ phiên khách rồi đăng nhập | Kiểm về cùng trang, hàng chờ còn nguyên và cần xác nhận lưu. |
-| <a id="pa5-tc-050-007-05"></a>`PA5-TC-050-007-05` | Fixture | Hủy đăng nhập khách rồi trở về | Hàng chờ tiếp tục như cũ và chưa phát sinh playlist. |
+| <a id="pa5-tc-050-007-04"></a>`PA5-TC-050-007-04` | Dịch vụ thật | Mở lưu từ phiên khách, trở về mà không đăng nhập, rồi mở lưu lần nữa và đăng nhập (UC-050-007 EF-01) | Trở về thì hàng chờ và bài đang phát như cũ, chưa có playlist. Đăng nhập xong về cùng trang, hàng chờ còn nguyên, chỉ lưu khi A xác nhận. |
+| <a id="pa5-tc-050-007-05"></a>`PA5-TC-050-007-05` | Fixture | Máy chủ từ chối quyền lưu (403) khi A bấm lưu | Hộp thoại báo lỗi, giữ tên đã nhập và không tự gửi lại. Thư viện không có playlist mới, hàng chờ và bài đang phát giữ nguyên. |
 | <a id="pa5-tc-050-007-06"></a>`PA5-TC-050-007-06` | Fixture | Dùng tên không hợp lệ | Thử tên toàn khoảng trắng. Hiện lỗi, giữ dữ liệu để chỉnh lại, không ghi playlist. |
 | <a id="pa5-tc-050-007-07"></a>`PA5-TC-050-007-07` | Dịch vụ thật | Lưu hàng chờ 50 bài tính cả bài đang phát | Đọc lại đủ 50 bài đúng thứ tự và kiểm không thêm được mục thứ 51. |
-| <a id="pa5-tc-050-007-08"></a>`PA5-TC-050-007-08` | Fixture | Cho một bài sắp phát bị ẩn trước lúc lưu | Chỉ lưu T1, T2 đúng thứ tự, báo số bài đã lưu và số bài bị bỏ theo UC-050-007 EF-04. Chờ Khoa duyệt phần bổ sung hợp đồng 061 trước khi chấm. |
-| <a id="pa5-tc-050-007-09"></a>`PA5-TC-050-007-09` | Fixture | Mô phỏng lỗi hoặc mất phản hồi khi lưu rồi thử lại cùng yêu cầu | Thử lại cùng `requestKey` sau mất phản hồi. Đọc lại chỉ có một playlist với đúng ba ID, không thêm bản sao. Khi máy chủ từ chối (403 hoặc 503), hộp thoại báo lỗi, giữ tên đã nhập và không có playlist dở dang. |
+| <a id="pa5-tc-050-007-08"></a>`PA5-TC-050-007-08` | Fixture | Cho một bài sắp phát bị ẩn trước lúc lưu | Chỉ lưu T1, T2 đúng thứ tự, báo số bài đã lưu và số bài bị bỏ theo UC-050-007 EF-04 và [hợp đồng 061](../../../../specs/060-playlist-management/061-playlist-crud/contracts/playlist-crud.md). |
+| <a id="pa5-tc-050-007-09"></a>`PA5-TC-050-007-09` | Fixture | Lưu T1, T3, T2 với từng lỗi: (a) mất phản hồi sau khi đã ghi, (b) 503 do đọc lại lỗi sau khi đã ghi, (c) 503 trước khi ghi. Sau mỗi lỗi, lưu lại cùng nội dung và `requestKey`. | Mỗi lần lỗi, hộp thoại giữ tên và báo chưa xác nhận được. Trước khi lưu lại, (a) và (b) đã có một playlist, (c) chưa có. Lưu lại: (a) và (b) trả đúng ID đã có với `deduplicated: true`, (c) tạo playlist mới và phản hồi không có `deduplicated`. Cả ba đều là lưu thành công. Sau F5, A có đúng một playlist, thứ tự T1, T3, T2. |
 | <a id="pa5-tc-050-007-10"></a>`PA5-TC-050-007-10` | Dịch vụ thật | Mở phiên B sau khi A lưu | B không đọc được playlist riêng. Trở về A, phát theo thứ tự T1, T3, T2. |

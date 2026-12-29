@@ -224,7 +224,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
    - *Detail*: `022-FR-002` requires recommended songs for signed-in listeners. The current prototype shows recommended playlists only.
 4. **Collections Over 50 Tracks**:
    - *Status*: Working interpretation, to be confirmed in spec 051.
-   - *Detail*: Starting a playlist or album sets it as the queue (`051-FR-004`), but the queue holds at most 50 tracks (`051-FR-013`). `UC-020-002` and `UC-020-005` (AF-04) keep only the first 50 available tracks and tell the listener, following the 052 edge case for batch additions.
+   - *Detail*: Starting a playlist sets it as the queue, and starting an album puts it before the waiting songs (`051-FR-004`), but the queue holds at most 50 tracks (`051-FR-013`). `UC-020-002` and `UC-020-005` (AF-04) keep only the first 50 available tracks and tell the listener, following the 052 edge case for batch additions.
 
 ---
 
