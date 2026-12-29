@@ -14,7 +14,7 @@
 
 - Q: Where is the queue stored? → A: On the client, in local browser storage, so it is restored after a page reload (see `045-FR-012` for playback). The API Contract has no queue endpoints, so the queue does not sync across devices.
 - Q: What does the queue panel show? → A: A now-playing area and an ordered list of upcoming tracks with their count.
-- Q: Where does a queue come from? → A: Starting a collection such as a playlist, album, chart, or result list sets that collection as the queue.
+- Q: Where does a queue come from? → A: Starting a collection such as a playlist, album, chart, or result list sets that collection as the queue. (Updated 2026-12-29: an album goes before the unrelated songs that were waiting, see FR-004.)
 - Q: Can a listener jump to an upcoming track? → A: Yes. Selecting a track's play action plays it immediately.
 - Q: Can all upcoming tracks be cleared at once? → A: Yes, and the current track keeps playing.
 
@@ -90,7 +90,7 @@ As a listener, I want a clear empty state and a way to clear the queue so that I
 - **FR-001**: The system MUST allow opening the queue panel from the player.
 - **FR-002**: The system MUST show the current track with cover art, title, and artist.
 - **FR-003**: The system MUST show upcoming tracks in playback order with their count.
-- **FR-004**: The system MUST set a collection as the queue when a listener starts it. An album keeps the unrelated waiting songs after its own tracks (PA4-D03, `025-FR-008`, `082-FR-012`).
+- **FR-004**: The system MUST set a collection as the queue when a listener starts it. An album keeps the unrelated waiting songs after its own tracks (PA4-D03, `025-FR-008`, `082-FR-012`); the exceptions are listed in `025-FR-008`.
 - **FR-005**: The system MUST allow playing an upcoming track immediately.
 - **FR-006**: The system MUST allow clearing all upcoming tracks without stopping the current track.
 - **FR-007**: The system MUST show guidance when no tracks are upcoming and hide the clear action.
