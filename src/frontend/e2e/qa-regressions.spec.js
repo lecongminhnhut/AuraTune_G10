@@ -722,6 +722,23 @@ test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unr
   assert.deepEqual(await names(), ['Unclassified Fixture', 'Glad To Be Stuck Inside', 'Soundtrack Fixture', 'Rap Fixture', ...waiting, 'Track 51'])
 })
 
+test('a Play Next song in front of a long album leaves the last song of the page to be added later', async (t) => {
+  const { page, goto, route } = await open(t)
+  await goto('/album/12')
+  await page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await playsInBottomPlayer(page, 'Mưa Cuối Hạ')
+  await route('/explore')
+  await page.getByRole('button', { name: 'Tùy chọn cho Glad To Be Stuck Inside' }).click()
+  await page.getByRole('menuitem', { name: 'Phát tiếp theo' }).click()
+  await route('/album/55')
+  await page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await playsInBottomPlayer(page, 'Track 1')
+  await page.getByText('Danh sách chờ giữ tối đa 50 bài, nên chỉ 49 bài đầu của album được đưa vào').waitFor()
+  await page.getByRole('button', { name: /1 bài còn lại/ }).waitFor()
+  await page.getByRole('button', { name: 'Hiện thêm bài hát' }).click()
+  await page.getByRole('button', { name: /6 bài còn lại/ }).waitFor()
+})
+
 test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) => {
   const { page, state, goto } = await open(t)
   state.lyrics.set('22', { synced: [], plain: 'Lời fixture phiên bản một' })

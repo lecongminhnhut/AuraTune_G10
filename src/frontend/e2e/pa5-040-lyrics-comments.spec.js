@@ -836,6 +836,78 @@ test('an older identical reply outside the preview does not confirm a failed POS
   assert.equal(table.replies(parent).length, PREVIEW + 2)
 })
 
+test('each lost send is remembered, and typing during a send is kept', async (t) => {
+  const table = seeded(2)
+  const app = await commentsApp(t, table)
+  const lose = request => {
+    if (request.method !== 'POST') return false
+    table.add('A', T1, request.body.content)
+    return request.route.abort('connectionreset').then(() => true)
+  }
+  const attempt = async (text, answer) => {
+    app.api.before = answer
+    await input(app).fill(text)
+    await send(app).click()
+  }
+  await attempt('Câu thứ nhất', lose)
+  await panelOf(app).getByRole('alert').getByText(OFFLINE).waitFor()
+  await attempt('Câu thứ hai', null)
+  await until(() => input(app).inputValue(), '')
+  await attempt('Câu thứ nhất', null)
+  await panelOf(app).getByRole('alert').getByText(MAYBE_STORED).waitFor()
+  assert.equal(table.rows.filter(row => row.content === 'Câu thứ nhất').length, 1)
+
+  const hold = Promise.withResolvers()
+  await attempt('Gửi trước', async (request) => { if (request.method === 'POST') await hold.promise; return false })
+  await input(app).fill('Gửi trước, còn đang viết')
+  hold.resolve()
+  await until(() => table.rows.at(-1).content, 'Gửi trước')
+  await shows(app, table.threads(T1))
+  assert.equal(await input(app).inputValue(), 'Gửi trước, còn đang viết')
+})
+
+test('sending a reply again after the thread was read again leaves no gap', async (t) => {
+  const table = commentTable()
+  const parent = table.add('B', T1, 'Ý kiến của B').id
+  for (let i = 1; i <= 10; i++) table.add('B', T1, 'Phản hồi ' + i, { parent })
+  const app = await commentsApp(t, table)
+  const panel = panelOf(app)
+  await listOf(app).getByRole('button', { name: /^Xem thêm phản hồi/ }).click()
+  await shows(app, [parent, ...table.replies(parent).map(row => row.id)])
+  await listOf(app).getByRole('button', { name: /^Trả lời / }).first().click()
+  await panel.getByRole('textbox', { name: /^Trả lời / }).fill('Mất phản hồi')
+  app.api.before = request => {
+    if (request.method !== 'POST') return false
+    table.add('A', T1, request.body.content, { parent })
+    return request.route.abort('connectionreset').then(() => true)
+  }
+  await button(panel, 'Gửi phản hồi').click()
+  await panel.getByRole('alert').getByText(OFFLINE).waitFor()
+  app.api.before = null
+  const lists = () => app.requests(`/songs/${T1}/comments`).filter(call => call.method === 'GET').length
+  const before = lists()
+  await button(app.full, 'Thu nhỏ trình phát').click()
+  await app.expandButton(T1).click()
+  await until(() => lists() > before, true, 'the list is read again')
+  await settle(app)
+  await button(panel, 'Gửi phản hồi').click()
+  await panel.getByRole('alert').getByText(MAYBE_STORED).waitFor()
+  await shows(app, [parent, ...table.replies(parent).map(row => row.id)])
+  assert.equal(table.replies(parent).length, 11)
+})
+
+test('a comment sent while the list failed to load brings the whole list back', async (t) => {
+  const table = seeded(6)
+  const app = await commentsApp(t, table, { setup: ({ api }) => { api.before = ({ method, path, no }) => method === 'GET' && path.endsWith('/comments') && no(503, 'comment_storage_failed', 'Không đọc được bình luận.') } })
+  await listOf(app).getByRole('button', { name: 'Thử lại' }).waitFor()
+  app.api.before = null
+  await input(app).fill('Vẫn gửi được')
+  await send(app).click()
+  await until(() => input(app).inputValue(), '')
+  await shows(app, table.threads(T1))
+  assert.equal(table.threads(T1).length, 7)
+})
+
 test('PA5-TC-040-009-10 nội dung tiếng Việt có dấu', async (t) => {
   const table = seeded(2)
   const text = 'Ừ, “Mưa Cuối Hạ” nghe thật dễ chịu: đoạn điệp khúc ở phút 1:05 đẹp quá, Đỗ Nguyễn ạ! <b>Ỹ</b> & ỡ ẵ ặ 🎧'

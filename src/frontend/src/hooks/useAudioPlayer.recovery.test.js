@@ -173,6 +173,55 @@ test('a pending Play Now choice survives the end of the current song and yields 
   assert.deepEqual([app.state().track.id, app.state().isPlaying], ['3', false])
 })
 
+test('a clicked album row is not a Play Next choice: another album stays together and the waiting songs follow', async (t) => {
+  const app = setup(t, ['1', '2'].map((id) => track(id)))
+  await app.play()
+  const [a1, a2, a3] = ['11', '12', '13'].map((id) => track(id, 'a'))
+  assert.deepEqual(app.actions.playAlbumFrom(a2, [a3]), { added: 2, dropped: 0 })
+  assert.deepEqual([ids(app.state()), app.state().pinnedNextIds], [['12', '13', '2'], []])
+  const other = [track('21', 'b'), track('22', 'b')]
+  app.actions.playAlbum(other, other)
+  assert.deepEqual(ids(app.state()), ['21', '22', '13', '2'])
+  // A row of an album that is already queued keeps the songs before it, so Previous still goes back.
+  const all = [a1, a2, a3]
+  app.actions.playAlbum(all, all)
+  app.actions.playNext(track('30'))
+  app.actions.playAlbumFrom(a3)
+  assert.deepEqual([app.state().track.id, ids(app.state()), app.state().pinnedNextIds], ['13', ['11', '30', '12', '13', '22', '2'], []])
+})
+
+test('withdrawn album songs are followed by the album, never by an unrelated waiting song (082-FR-014)', async (t) => {
+  const hidden = new Set(['4', '6'])
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)), { hidden })
+  await app.play()
+  app.actions.playNext(track('3'))
+  const album = [track('4', 'q'), track('5', 'q')]
+  app.actions.playAlbum(album, album)
+  for (let i = 0; i < 4; i += 1) await settle()
+  assert.deepEqual([app.state().track.id, app.audio.paused], ['5', false])
+  const single = [track('6', 'r')]
+  for (const start of [() => app.actions.playAlbum(single, single), () => app.actions.playAlbumFrom(single[0])]) {
+    start()
+    for (let i = 0; i < 4; i += 1) await settle()
+    assert.deepEqual([app.state().track.id, app.state().isPlaying, app.status()], ['6', false, 'error'])
+    assert.ok(ids(app.state()).includes('2'), 'the waiting songs stay for the listener to choose')
+  }
+})
+
+test('a pending Play Now choice survives an empty album and is newer than an assistant command', async (t) => {
+  const checks = []
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)), {
+    verifyStart: (item) => item.id === '3' ? new Promise((resolve) => checks.push(resolve)) : Promise.resolve(true),
+  })
+  await app.play()
+  const chosen = app.actions.playFromQueue('3')
+  assert.deepEqual(app.actions.playAlbum([], []), { added: 0, dropped: 0 })
+  assert.deepEqual(await app.actions.controlAgentPlayback({ expectedGeneration: app.state().generation, action: 'play', track: track('9') }), { stale: true })
+  checks.shift()(true)
+  assert.equal(await chosen, true)
+  assert.equal(app.state().track.id, '3')
+})
+
 test('Previous wins over a pending Play Now check even if its target is still in the queue', async (t) => {
   const check = Promise.withResolvers()
   const app = setup(t, ['1', '2', '3'].map((id) => track(id)), {

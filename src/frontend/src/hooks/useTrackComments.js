@@ -4,12 +4,16 @@ import { commentApi as defaultApi } from '../services/commentApi.js'
 // Feature 046: comments of one catalog song, read from and written to the backend.
 // `viewerKey` changes when the listener signs in or out, so the list is read again and
 // the delete actions match the new viewer (FR-011). Comments are top-level threads with `replies`.
-// A top-level comment goes first; a reply goes at the end of its thread and counts in its
+// Top-level comments stay newest first, so a new one goes first; a reply goes at the end of its thread and counts in its
 // `replyCount`. A reply whose thread is not loaded is not shown (it will appear on the next read).
 // A comment that a read brought in before its own answer arrived is not added twice.
 export function addComment(comments, comment) {
   if (comments.some((thread) => thread.id === comment.id || thread.replies?.some((reply) => reply.id === comment.id))) return comments
-  if (!comment.parentId) return [{ ...comment, replies: comment.replies ?? [], replyCount: comment.replyCount ?? 0 }, ...comments]
+  if (!comment.parentId) {
+    const older = comments.findIndex((thread) => !(Number(thread.id) > Number(comment.id)))
+    const at = older < 0 ? comments.length : older
+    return [...comments.slice(0, at), { ...comment, replies: comment.replies ?? [], replyCount: comment.replyCount ?? 0 }, ...comments.slice(at)]
+  }
   return comments.map((thread) => (thread.id === comment.parentId
     ? { ...thread, replies: [...(thread.replies ?? []), comment], replyCount: (thread.replyCount ?? thread.replies?.length ?? 0) + 1 }
     : thread))
@@ -25,6 +29,9 @@ const idsOf = (comments) => new Set(comments.flatMap((thread) => [thread.id, ...
 
 // Answer to a repeated send when the first one may have been stored.
 export const MAYBE_STORED = 'Bình luận này có thể đã được lưu: bạn đã có một bình luận giống hệt ở đây. Nếu vẫn muốn đăng thêm, hãy bấm gửi lần nữa.'
+const SESSION_CHANGED = 'Phiên đăng nhập đã thay đổi nên chưa rõ bình luận đã được lưu hay chưa. Hãy kiểm tra rồi gửi lại.'
+// Removed by the server before it stores a comment (normalizeCommentContent).
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
 
 const byNumericId = (a, b) => Number(a.id) - Number(b.id)
 
@@ -69,8 +76,8 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   const [deletingId, setDeletingId] = useState(null)
   const [loadingRepliesId, setLoadingRepliesId] = useState(null)
   const [loadingOlder, setLoadingOlder] = useState(false)
-  // A post whose answer was lost: the server may have stored it.
-  const uncertain = useRef(null)
+  // Posts whose answer was lost, by song, thread, listener and text: the server may have stored them.
+  const uncertain = useRef(new Map())
   const latest = useRef(state)
   latest.current = state
   const [attempt, setAttempt] = useState(0)
@@ -93,22 +100,25 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
 
   // Resolves to null on success, or to the error message; the caller keeps the text on failure (FR-013).
   // With `parentId` the comment is a reply and is added at the end of its thread.
-  const post = useCallback(async (text, { parentId = null } = {}) => {
+  const post = useCallback(async (input, { parentId = null } = {}) => {
     const targetSong = songId
     const show = (comment) => {
-      if (currentSong.current === targetSong) {
-        setState((previous) => (previous.songId === targetSong ? { ...previous, status: 'ready', comments: addComment(previous.comments, comment) } : previous))
-      }
+      if (currentSong.current !== targetSong) return null
+      // A list that failed to load is read again, so that this comment does not stand there alone.
+      if (latest.current.status === 'error') retry()
+      else setState((previous) => (previous.songId === targetSong ? { ...previous, status: 'ready', comments: addComment(previous.comments, comment) } : previous))
       return null
     }
     // The API has no identifier per send, so only the answer to a POST proves that it was stored. After a
     // lost answer, sending the same text again first looks for a comment of this listener with that text
     // that was not loaded before the first try. It may also come from another tab or an older page: it is
     // shown, the draft stays, and the listener decides whether to send once more.
+    const text = input.replace(CONTROL_CHARACTERS, '').trim()
     const key = JSON.stringify([targetSong, parentId, viewerKey, text])
     const loaded = latest.current.songId === targetSong ? latest.current.comments : []
-    const attempt = uncertain.current?.key === key ? uncertain.current
-      : { key, known: idsOf(loaded), after: loaded.find((thread) => thread.id === parentId)?.replyCursor ?? null }
+    const cursor = loaded.find((thread) => thread.id === parentId)?.replyCursor ?? null
+    const repeated = uncertain.current.get(key)
+    const attempt = repeated ?? { known: idsOf(loaded), after: cursor }
     const isSame = (item) => item.userId === viewerKey && item.text === text && !attempt.known.has(item.id)
     const findSame = async () => {
       if (!parentId) {
@@ -116,32 +126,39 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
         if (same) show(same)
         return Boolean(same)
       }
-      let { after } = attempt
-      let found = false
-      while (true) {
-        const { replies, hasMore } = await api.listReplies(parentId, { after })
-        setState((previous) => (previous.songId === targetSong ? { ...previous, comments: mergeReplies(previous.comments, parentId, replies, hasMore) } : previous))
-        found ||= replies.some(isSame)
-        if (!hasMore || !replies.length) return found
-        after = replies.at(-1).id
-      }
+      // The thread may have been read again since the first try: start where both reads had arrived.
+      const start = cursor && attempt.after ? [cursor, attempt.after].sort((a, b) => a - b)[0] : null
+      const replies = []
+      let page
+      do {
+        page = await api.listReplies(parentId, { after: replies.at(-1)?.id ?? start })
+        replies.push(...page.replies)
+      } while (page.hasMore && page.replies.length)
+      setState((previous) => {
+        const thread = previous.songId === targetSong && previous.comments.find((comment) => comment.id === parentId)
+        // Read again meanwhile: adding these replies would leave a gap.
+        if (!thread || (thread.replyCursor ?? null) !== cursor) return previous
+        return { ...previous, comments: mergeReplies(previous.comments, parentId, replies, page.hasMore) }
+      })
+      return replies.some(isSame)
     }
     setPosting(true)
     try {
-      if (attempt === uncertain.current && await findSame()) {
-        uncertain.current = null
+      if (repeated && await findSame()) {
+        uncertain.current.delete(key)
         return MAYBE_STORED
       }
       const comment = await api.create(targetSong, text, { parentId })
-      uncertain.current = null
+      uncertain.current.delete(key)
       return show(comment)
     } catch (error) {
-      if (error.status === 0 || error.status >= 500) uncertain.current = attempt
-      return error.message
+      // Only a refusal (4xx) says that nothing was stored.
+      if (!(error.status >= 400 && error.status < 500)) uncertain.current.set(key, attempt)
+      return error.name === 'AbortError' ? SESSION_CHANGED : error.message
     } finally {
       setPosting(false)
     }
-  }, [api, songId, viewerKey])
+  }, [api, songId, viewerKey, retry])
 
   // Resolves to null on success, or to the error message.
   const remove = useCallback(async (commentId) => {

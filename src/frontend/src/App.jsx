@@ -176,28 +176,10 @@ function AppShell() {
   }
 
   // Playlist and album Play/Shuffle stay in the bottom player (see utils/collectionPlayback.js).
-  const { playCollection, playAlbum, playPlaylist } = createCollectionPlayback({
+  const { playCollection, playAlbum, playSelectedTrack, playPlaylist } = createCollectionPlayback({
     player, isPlayable: store.isPlayable, getPlaylistTracks: store.getPlaylistTracks, openFullScreen,
     toast: store.toast, maxQueueItems: MAX_QUEUE_ITEMS, trimmedMessage: QUEUE_TRIMMED_MESSAGE,
   })
-
-  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
-    if (!track || !store.isPlayable(track.id)) {
-      store.toast('This track is currently unavailable.', 'error')
-      return false
-    }
-
-    const selectedIndex = albumTracks.findIndex((item) => item.id === track.id)
-    const laterPlayable = albumTracks
-      .slice(selectedIndex + 1)
-      .filter((item) => item.isPlayable !== false && store.isPlayable(item.id))
-      .slice(0, MAX_QUEUE_ITEMS - 1)
-
-    player.playTrack(track)
-    for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
-    if (openPlayer) openFullScreen()
-    return true
-  }
 
   const toggleFromBottomPlayer = () => {
     player.togglePlayback()

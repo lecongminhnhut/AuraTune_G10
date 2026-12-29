@@ -104,6 +104,12 @@ export default function AlbumPage({ albumId }) {
     setVisibleTrackCount((count) => Math.min(count + MAX_QUEUE_ITEMS, albumTracks.length))
   }
 
+  const playWholeAlbum = () => {
+    const added = player.playAlbum(playableAlbumTracks, albumTracks)
+    // Songs on the page that found no place are offered again, before the next page (082-FR-015).
+    setPendingQueueIds(playableAlbumTracks.slice(added).filter((track) => visibleAlbumTracks.includes(track)).map((track) => track.id))
+  }
+
   if (!album && request.status === 'loading') return <LoadingState />
   if (!album && request.error?.code === 'NOT_FOUND') return <NotFound title="Không tìm thấy album" />
   if (!album && request.error) return <ErrorState title="Không tải được chi tiết album" onRetry={() => store.loadAlbumDetails(albumId).catch(() => {})} />
@@ -158,7 +164,7 @@ export default function AlbumPage({ albumId }) {
           ? <ErrorState compact title="Chưa xác minh được khả năng phát" onRetry={store.reloadCatalog} />
           : !store.catalogLoaded && <p role="status" className="pt-4 text-xs text-zinc-400">Đang xác minh khả năng phát…</p>)}
         <div className="flex flex-wrap items-center gap-3 py-5">
-          <button onClick={() => albumIsActive ? player.togglePlayback() : player.playAlbum(playableAlbumTracks, albumTracks)} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          <button onClick={() => albumIsActive ? player.togglePlayback() : playWholeAlbum()} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
           <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" aria-pressed={albumShuffleActive} className={`rounded-full p-2 transition disabled:opacity-40 ${albumShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>

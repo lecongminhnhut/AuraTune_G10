@@ -51,9 +51,11 @@ idle --play--> loading --canplay/playing--> ready --waiting/seek--> buffering --
 ## PlayerSnapshot (frontend, `localStorage['auratune:player']`)
 
 ```json
-{ "v": 1, "trackId": "t2", "queueIds": ["t1", "t2", "t3"], "playlistId": null,
-  "elapsed": 65, "shuffle": false, "repeatMode": "off", "pinnedNextIds": [] }
+{ "v": 2, "trackId": "102", "queueIds": ["101", "102", "103"], "queueOccurrences": ["o1", "o2", "o3"],
+  "currentOccurrenceId": "o2", "playlistId": null, "elapsed": 65, "pinnedNextIds": [], "defaultQueue": false }
 ```
+
+Shuffle and repeat are not stored: both start off after a reload (spec 043). `defaultQueue` is true while the queue is still the starting catalog that nobody has played or edited, so an album replaces it (`025-FR-008`).
 
 Validation on restore:
 - An unknown version or bad JSON discards the snapshot.

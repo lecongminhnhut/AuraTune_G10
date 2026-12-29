@@ -17,7 +17,7 @@ The five features share one engine, so this plan covers the whole group instead 
 **Primary Dependencies**: No new packages. The design uses `HTMLAudioElement`, the Media Session API, Node streams, and the existing Supabase client.
 
 **Storage**:
-- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, shuffle/repeat state and Play Next pins. Volume and mute are kept in `sessionStorage` (`auratune:volume`), so they last for the tab.
+- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, Play Next pins and whether the queue is still the untouched starting catalog. Volume and mute are kept in `sessionStorage` (`auratune:volume`), so they last for the tab.
 - Backend: the Supabase `songs` table when it exists, falling back to a demo catalog that matches the frontend mock tracks.
 - Audio sources: a remote `audio_url`, local files in `MEDIA_DIR`, or (outside production) synthesized demo audio.
 

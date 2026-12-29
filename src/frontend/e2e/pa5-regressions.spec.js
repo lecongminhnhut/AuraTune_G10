@@ -10,6 +10,21 @@ test('PA5-BUG-060-001 a guest opens a public playlist by its address without a 1
   await app.page.locator('#page-content').getByText(titleOf(T(8)), { exact: true }).waitFor()
 })
 
+test('a clicked album row is not a Play Next choice: the next album stays together', async (t) => {
+  const app = await openApp(t)
+  const queue = async (ids) => {
+    await app.playing(ids[0])
+    await app.page.waitForFunction(want => JSON.parse(localStorage.getItem('auratune:player')).queueIds.join() === want, ids.join())
+  }
+  await app.goto('/album/34')
+  await app.page.locator('#page-content').getByRole('button', { name: titleOf(T(4)), exact: true }).click()
+  await queue([T(4), T(5)])
+  await app.full.getByRole('button', { name: 'Thu nhỏ trình phát' }).click()
+  await app.route('/album/31')
+  await app.page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await queue([T(3), T(1), T(5)])
+})
+
 test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the list was read again', async (t) => {
   const app = await openApp(t, { who: 'A' })
   const rows = []

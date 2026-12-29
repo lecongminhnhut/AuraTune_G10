@@ -12,6 +12,7 @@ function setup({ playlistId = null, isPlaying = false, playable = () => true, fi
     isPlaying,
     playCollection: (...args) => calls.push(['playCollection', ...args]),
     playAlbum: (items) => { calls.push(['playAlbum', items.map((track) => track.id)]); return { added: Math.min(items.length, fits), dropped } },
+    playAlbumFrom: (track, later) => { calls.push(['playAlbumFrom', track.id, later.map(({ id }) => id)]); return { added: Math.min(later.length + 1, fits), dropped } },
     togglePlayback: () => calls.push(['togglePlayback']),
   }
   const actions = createCollectionPlayback({
@@ -68,6 +69,16 @@ describe('playlist and album Play/Shuffle buttons play in the bottom player', ()
     const both = setup({ fits: 2, dropped: 4 })
     both.actions.playAlbum(tracks, tracks)
     assert.deepEqual(both.calls.at(-1), ['toast', 'Danh sách chờ giữ tối đa 50 bài, nên chỉ 2 bài đầu của album được đưa vào và 4 bài chờ ở cuối đã được bỏ ra.'])
+  })
+
+  test('a song row of an album starts it with the later playable songs of the album', () => {
+    const { actions, calls, opened } = setup({ playable: (id) => id !== '2', dropped: 1 })
+    assert.equal(actions.playSelectedTrack(tracks[0], tracks, { openPlayer: false }), true)
+    assert.deepEqual(calls, [['playAlbumFrom', '1', ['3']], ['toast', 'Danh sách chờ giữ tối đa 50 bài, nên 1 bài chờ ở cuối đã được bỏ ra.']])
+    assert.equal(actions.playSelectedTrack(tracks[1], tracks), false)
+    assert.equal(opened(), false)
+    assert.equal(actions.playSelectedTrack(tracks[2], tracks), true)
+    assert.deepEqual(calls.slice(-2), [['toast', 'Danh sách chờ giữ tối đa 50 bài, nên 1 bài chờ ở cuối đã được bỏ ra.'], ['openFullScreen']])
   })
 
   test('Shuffle on an album page (a shuffled collection with openPlayer: false) stays in the bottom player', () => {

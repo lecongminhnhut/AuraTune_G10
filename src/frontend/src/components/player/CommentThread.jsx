@@ -141,10 +141,11 @@ export default function CommentThread({
       if (target && failure === MAYBE_STORED) setThreadExpanded(target.parentId, true) // show the reply it is about
       return
     }
-    setText('')
+    // What was typed or chosen while the comment was on its way stays.
+    setText((current) => (current.trim() === value ? '' : current))
     if (target) {
       setThreadExpanded(target.parentId, true) // the new reply is the last one of the thread
-      setReplyTo(null)
+      setReplyTo((current) => (current === target ? null : current))
     }
   }
 

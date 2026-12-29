@@ -336,7 +336,8 @@ test('PA5-TC-020-005-05 Album có bài chưa khả dụng', async (t) => {
 })
 
 test('PA5-TC-020-005-06 Album dài hơn 50 bài', async (t) => {
-  const { page, goto, playing, storedQueue, footer, queuePanel } = await openApp(t)
+  const { page, state, goto, playing, storedQueue, footer, queuePanel } = await openApp(t)
+  state.albums.push({ album_id: '37', title: 'Album Ngắn', release_date: '2026-12-27', tracks: [T(51), T(1)] })
   await goto('/')
   await playAlbum(page, 'Album Dài')
   const told = toasts(page).filter({ hasText: /50/ }).first().waitFor().then(() => true, () => false)
@@ -347,6 +348,12 @@ test('PA5-TC-020-005-06 Album dài hơn 50 bài', async (t) => {
   assert.equal(await queuePanel.getByRole('button', { name: `Phát ngay ${titleOf(T(51))}` }).count(), 0)
   // UC-020-005 AF-04 step 2 and 051-FR-013.
   assert.equal(await told, true, 'a message says that only 50 songs were taken')
+
+  // A short album while 49 songs wait: it keeps its places and the last waiting song leaves.
+  await playAlbum(page, 'Album Ngắn')
+  await toasts(page).filter({ hasText: 'Danh sách chờ giữ tối đa 50 bài, nên 1 bài chờ ở cuối đã được bỏ ra.' }).waitFor()
+  await playing(T(51))
+  await eventually(async () => (await storedQueue()).ids, [T(51), ...span(1, 49)])
 })
 
 test('PA5-TC-020-005-07 Album không còn bài khả dụng', async (t) => {

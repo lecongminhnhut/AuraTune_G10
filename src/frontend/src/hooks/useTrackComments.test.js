@@ -16,6 +16,12 @@ describe('useTrackComments thread updates', () => {
     assert.deepEqual([next[0].replies, next[0].replyCount], [[], 0])
   })
 
+  test('a comment found again keeps its place between newer and older ones', () => {
+    const threads = ['9', '7', '3'].map((id) => ({ id, replies: [] }))
+    const order = (id) => addComment(threads, { id, parentId: null }).map((thread) => thread.id)
+    assert.deepEqual([order('10'), order('8'), order('1')], [['10', '9', '7', '3'], ['9', '8', '7', '3'], ['9', '7', '3', '1']])
+  })
+
   test('a reply goes at the end of its thread and counts', () => {
     const next = addComment(threads(), { id: '9', parentId: '1', text: 'second reply' })
     assert.deepEqual(next.map((thread) => thread.id), ['2', '1'])

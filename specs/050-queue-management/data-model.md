@@ -33,7 +33,7 @@ Derived values (`utils/queue.js`):
 
 | Key | Storage | Content | Lifetime |
 | --- | --- | --- | --- |
-| `auratune:player` | `localStorage` | Track id, queue ids, Play Next pins, position, modes (Group 040, unchanged) | Until replaced |
+| `auratune:player` | `localStorage` | Track id, queue ids, Play Next pins, position, starting-queue flag (Group 040) | Until replaced |
 | `auratune:reopen-queue` | `sessionStorage` | `{ path, at }` written when a guest selects Save as Playlist | Removed when the panel reopens, when the guest goes to another page, or after 10 minutes |
 
 ## Saved playlist (Group 060)

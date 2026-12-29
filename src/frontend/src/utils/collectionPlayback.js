@@ -13,18 +13,35 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
     if (openPlayer) openFullScreen()
   }
 
+  // 051-FR-013, UC-020-005 AF-04: say what did not fit: songs of a long album, or songs that were waiting.
+  const tellTrimmed = ({ added, dropped }, wanted, which = 'đầu của album') => {
+    const trimmed = [added < wanted && `chỉ ${added} bài ${which} được đưa vào`, dropped && `${dropped} bài chờ ở cuối đã được bỏ ra`].filter(Boolean)
+    if (trimmed.length) toast(`Danh sách chờ giữ tối đa ${maxQueueItems} bài, nên ${trimmed.join(' và ')}.`)
+  }
+
   const playAlbum = (collectionTracks, albumTracks = collectionTracks, { openPlayer = false } = {}) => {
     const playable = collectionTracks.filter((track) => isPlayable(track.id))
-    const { added, dropped } = player.playAlbum(playable, albumTracks)
-    if (!added) {
+    const result = player.playAlbum(playable, albumTracks)
+    if (!result.added) {
       toast('Album chưa có bài hát phát được.', 'error')
       return 0
     }
-    // 051-FR-013, UC-020-005 AF-04: say what did not fit: songs of a long album, or songs that were waiting.
-    const trimmed = [added < playable.length && `chỉ ${added} bài đầu của album được đưa vào`, dropped && `${dropped} bài chờ ở cuối đã được bỏ ra`].filter(Boolean)
-    if (trimmed.length) toast(`Danh sách chờ giữ tối đa ${maxQueueItems} bài, nên ${trimmed.join(' và ')}.`)
+    tellTrimmed(result, playable.length)
     if (openPlayer) openFullScreen()
-    return added
+    return result.added
+  }
+
+  // A song row of an album page: the later playable songs of the album follow it.
+  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
+    if (!track || !isPlayable(track.id)) {
+      toast('This track is currently unavailable.', 'error')
+      return false
+    }
+    const later = albumTracks.slice(albumTracks.findIndex((item) => item.id === track.id) + 1)
+      .filter((item) => item.isPlayable !== false && isPlayable(item.id))
+    tellTrimmed(player.playAlbumFrom(track, later), later.length + 1, 'của album, tính từ bài này,')
+    if (openPlayer) openFullScreen()
+    return true
   }
 
   const playPlaylist = (playlist, { shuffle = false, openPlayer = false } = {}) => {
@@ -36,7 +53,7 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
     playCollection(getPlaylistTracks(playlist), { playlistId: playlist.id, shuffle, openPlayer })
   }
 
-  return { playCollection, playAlbum, playPlaylist }
+  return { playCollection, playAlbum, playSelectedTrack, playPlaylist }
 }
 
 // Play buttons of album and playlist cards on the "see all" pages (/albums/new, /playlists/for-you).

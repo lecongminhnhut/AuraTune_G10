@@ -41,6 +41,8 @@ export function createCommentApi(fetchImpl = apiFetch) {
         { status: response.status, code: typeof payload?.error === 'string' ? payload.error : payload?.error?.code },
       )
     }
+    // The connection broke off inside the answer: nothing is known about its content.
+    if (!payload && options.method !== 'DELETE') throw new CommentApiError(OFFLINE, { status: 0 })
     return payload
   }
 
@@ -59,8 +61,6 @@ export function createCommentApi(fetchImpl = apiFetch) {
         method: 'POST',
         body: JSON.stringify(parentId ? { content, parent_id: String(parentId) } : { content }),
       })
-      // The connection can drop inside the answer: like a lost answer, the comment may be stored.
-      if (!payload?.data) throw new CommentApiError(OFFLINE, { status: 0 })
       return fromApiComment(payload.data)
     },
     // Replies of a top-level comment oldest first, after the reply id `after`.

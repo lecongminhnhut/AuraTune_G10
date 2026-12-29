@@ -86,9 +86,12 @@ describe('commentApi', () => {
     assert.equal(comment.text, 'Hay quá')
   })
 
-  test('an answer to create that breaks off counts as lost', async () => {
-    const broken = { ok: true, status: 201, json: async () => { throw new SyntaxError('Unexpected end of JSON input') } }
-    await assert.rejects(createCommentApi(fakeFetch([broken]).fetchImpl).create('17', 'Hay quá'), (error) => error.status === 0 && /Không kết nối/.test(error.message))
+  test('an answer that breaks off counts as lost', async () => {
+    const broken = { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input') } }
+    const api = createCommentApi(fakeFetch([broken, broken, broken]).fetchImpl)
+    for (const call of [() => api.create('17', 'Hay quá'), () => api.list('17'), () => api.listReplies('5')]) {
+      await assert.rejects(call, (error) => error.status === 0 && /Không kết nối/.test(error.message))
+    }
   })
 
   test('remove sends DELETE /comments/:id', async () => {
