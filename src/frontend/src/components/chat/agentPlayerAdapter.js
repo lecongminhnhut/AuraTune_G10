@@ -51,7 +51,7 @@ export function createAgentPlayerAdapter({ getPlayer, resolveTrack }) {
           throw workflowProblem('Trình phát vừa đổi. Hãy kiểm tra lại bài cần phát.', 'STALE_PLAYER', { retryable: true });
         }
         const outcome = await getPlayer().controlAgentPlayback({
-          expectedGeneration: before.generation, expectedChoice: before.choice, action, track,
+          expectedGeneration: before.generation, expectedChoice: input.startContext.player?.choice, action, track,
           occurrenceId: args.queueOccurrenceId, preserve: args.queuePolicy !== 'owner_default',
           collection, playlistId: input.playlistId,
           assertSession: input.assertSession,

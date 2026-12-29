@@ -64,13 +64,14 @@ describe('player snapshot (045-FR-012)', () => {
     }
   })
 
-  test('a snapshot of an older version still names the playlist of its queue', () => {
+  test('each song keeps the playlist it was started from; an older snapshot marks the whole queue', () => {
     const storage = memoryStorage()
-    savePlayerSnapshot(storage, { ...playerState, playlistId: null, queueSources: ['liked'] })
-    assert.deepEqual(loadPlayerSnapshot(storage, { findTrack }).queueSources, ['liked'])
-    const { queueSources, ...older } = JSON.parse(storage.data[PLAYER_STORAGE_KEY])
+    const lists = () => loadPlayerSnapshot(storage, { findTrack }).queue.map((entry) => entry.listId)
+    savePlayerSnapshot(storage, { ...playerState, playlistId: null, queue: catalog.map((track, index) => ({ ...track, listId: index ? 'liked' : null })) })
+    assert.deepEqual(lists(), [null, 'liked', 'liked'])
+    const { queueLists, ...older } = JSON.parse(storage.data[PLAYER_STORAGE_KEY])
     storage.setItem(PLAYER_STORAGE_KEY, JSON.stringify({ ...older, playlistId: 'p1' }))
-    assert.deepEqual(loadPlayerSnapshot(storage, { findTrack }).queueSources, ['p1'])
+    assert.deepEqual(lists(), ['p1', 'p1', 'p1'])
   })
 
   test('clamps a stored position to the track length', () => {

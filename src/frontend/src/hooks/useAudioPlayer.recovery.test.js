@@ -201,20 +201,37 @@ test('a row of an album that is queued behind waiting songs keeps those songs wa
   assert.equal(app.state().track.id, '11')
 })
 
-test('the queue remembers the private list some of its songs come from (UC-040-006 EF-02)', async (t) => {
+test('a clicked album row passes over no Play Next choice and no song added behind it', async (t) => {
+  const album = ['11', '12', '13', '14'].map((id) => track(id, 'a'))
+  const chosen = setup(t, ['1', '2'].map((id) => track(id)))
+  await chosen.play()
+  chosen.actions.playNext(album[0])
+  chosen.actions.playAlbumFrom(album[2], [album[3]], album)
+  assert.deepEqual([ids(chosen.state()), chosen.state().pinnedNextIds], [['1', '13', '14', '11', '2'], ['11']])
+  const added = setup(t, ['1', '2'].map((id) => track(id)))
+  await added.play()
+  added.actions.addManyToQueue(album.slice(0, 2))
+  added.actions.playAlbumFrom(album[3], [], album)
+  assert.deepEqual(ids(added.state()), ['1', '14', '2', '11', '12'])
+})
+
+test('sign-out removes the songs of a private list and keeps the public ones (UC-040-006 EF-02)', async (t) => {
   const app = setup(t, [])
+  const lists = () => app.state().queue.map((entry) => entry.listId)
   const album = [track('4', 'q'), track('5', 'q')]
   const starts = [() => app.actions.playAlbum(album, album), () => app.actions.playAlbumFrom(album[0], [album[1]], album)]
   for (const start of starts) {
     app.actions.playCollection(['1', '2', '3'].map((id) => track(id)), { playlistId: 'liked' })
+    app.actions.addToQueue(track('8'))
     start()
     await settle()
-    assert.deepEqual([app.state().playlistId, app.state().queueSources], [null, ['liked']])
-    app.actions.leaveCollection()
-    assert.deepEqual([ids(app.state()), app.state().queueSources], [['4'], []])
+    assert.deepEqual([app.state().playlistId, ids(app.state()).slice(-5), lists().slice(-5)], [null, ['4', '5', '2', '3', '8'], [null, null, 'liked', 'liked', null]])
+    app.actions.leaveCollection(['liked'])
+    assert.deepEqual([app.state().track.id, ids(app.state()), lists()], ['4', ['4', '5', '8'], [null, null, null]])
   }
-  app.actions.playCollection([track('7'), track('8')], { playlistId: '71' })
-  assert.deepEqual(app.state().queueSources, ['71'], 'a new list replaces the old one')
+  app.actions.playCollection([track('7'), track('9')], { playlistId: 'liked' })
+  app.actions.leaveCollection(['liked'])
+  assert.deepEqual([app.state().playlistId, ids(app.state()), lists()], [null, ['7'], [null]])
 })
 
 test('withdrawn album songs are followed by the album, never by an unrelated waiting song (082-FR-014)', async (t) => {
@@ -260,6 +277,12 @@ test('a pending Play Now choice survives an empty album and wins or yields to an
   await command('pause')()
   checks.shift()(true)
   assert.equal(await dropped, false)
+  assert.deepEqual([app.state().track.id, app.state().isPlaying], ['2', false])
+  // Pausing a player that is paused already still means "do not start another song".
+  const late = app.actions.playFromQueue('3')
+  await command('pause')()
+  checks.shift()(true)
+  assert.equal(await late, false)
   assert.deepEqual([app.state().track.id, app.state().isPlaying], ['2', false])
 })
 

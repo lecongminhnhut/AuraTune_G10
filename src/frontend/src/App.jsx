@@ -145,7 +145,7 @@ function AppShell() {
     const own = ownCollection.current
     if (!own || own.userId === userId) return
     ownCollection.current = null
-    if (own.ids.some((id) => queueSources.includes(id))) leaveCollection()
+    if (own.ids.some((id) => queueSources.includes(id))) leaveCollection(own.ids)
   }, [userId, queueSources, leaveCollection])
 
   // Bài từ danh mục Supabase (vd. phát từ Tìm kiếm) được ghi nhớ để Lịch sử và việc khôi phục trình phát nhận ra.

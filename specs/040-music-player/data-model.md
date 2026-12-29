@@ -53,10 +53,10 @@ idle --play--> loading --canplay/playing--> ready --waiting/seek--> buffering --
 ```json
 { "v": 2, "trackId": "102", "queueIds": ["101", "102", "103"], "queueOccurrences": ["o1", "o2", "o3"],
   "currentOccurrenceId": "o2", "playlistId": null, "elapsed": 65, "pinnedNextIds": [],
-  "defaultQueue": false, "queueSources": ["liked"] }
+  "defaultQueue": false, "queueLists": [null, null, "liked"] }
 ```
 
-Shuffle and repeat are not stored: both start off after a reload (spec 043). `defaultQueue` is true while the queue is still the starting catalog that nobody has played or edited, so an album replaces it (`025-FR-008`). `queueSources` lists the playlists whose songs are in the queue. An album keeps the songs that were waiting and clears `playlistId`, so sign-out uses this list to remove the songs of a private playlist (UC-040-006 EF-02).
+Shuffle and repeat are not stored: both start off after a reload (spec 043). `defaultQueue` is true while the queue is still the starting catalog that nobody has played or edited, so an album replaces it (`025-FR-008`). `queueLists` holds, for each song, the playlist it was started from. An album keeps the songs that were waiting and clears `playlistId`, so sign-out uses this mark to remove the songs of a private playlist (UC-040-006 EF-02).
 
 Validation on restore:
 - An unknown version or bad JSON discards the snapshot.

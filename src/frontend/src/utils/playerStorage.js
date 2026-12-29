@@ -63,7 +63,7 @@ export function savePlayerSnapshot(storage, state) {
     v: VERSION,
     trackId: state.track.id,
     defaultQueue: Boolean(state.defaultQueue),
-    queueSources: state.queueSources ?? [],
+    queueLists: state.queue.map((track) => track.listId ?? null),
     queueIds: state.queue.map((track) => track.id),
     queueOccurrences: state.queue.map(track => track.occurrenceId ?? null),
     currentOccurrenceId: state.currentOccurrenceId ?? null,
@@ -90,6 +90,8 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
   const track = findTrack(snapshot.trackId)
   if (!track || !isPlayable(track.id)) return null
 
+  // Written before the lists were kept per song: the whole queue came from the playlist that was playing.
+  const listOf = (index) => [Array.isArray(snapshot.queueLists) ? snapshot.queueLists[index] : snapshot.playlistId].find((id) => typeof id === 'string') ?? null
   const seen = new Set()
   const queue = (Array.isArray(snapshot.queueIds) ? snapshot.queueIds : []).flatMap((id, index) => {
     const item = typeof id === 'string' ? findTrack(id) : null
@@ -98,7 +100,7 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
     let occurrenceId = typeof saved === 'string' && saved && !seen.has(saved) ? saved : 'restored-' + index
     while (seen.has(occurrenceId)) occurrenceId += '-'
     seen.add(occurrenceId)
-    return [{ ...item, occurrenceId }]
+    return [{ ...item, occurrenceId, listId: listOf(index) }]
   })
   if (!queue.some(item => item.id === track.id)) {
     let occurrenceId = 'restored-active'
@@ -115,7 +117,6 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
   return {
     track: active,
     defaultQueue: snapshot.defaultQueue === true,
-    queueSources: [...new Set([...(Array.isArray(snapshot.queueSources) ? snapshot.queueSources : []), snapshot.playlistId])].filter((id) => id && typeof id === 'string'),
     queue,
     currentOccurrenceId: active.occurrenceId,
     playlistId: typeof snapshot.playlistId === 'string' ? snapshot.playlistId : null,

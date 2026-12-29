@@ -42,8 +42,8 @@ test('PA5-BUG-040-004 signing out while an album plays removes the waiting songs
   await app.signedIn('A')
   await app.footer.getByText(titleOf(T(4)), { exact: true }).waitFor()
   await app.logout('A')
-  await app.page.waitForFunction(() => JSON.parse(localStorage.getItem('auratune:player')).queueIds.length === 1)
-  assert.deepEqual([(await queued()).queueIds, (await queued()).queueSources], [[T(4)], []])
+  await app.page.waitForFunction(() => JSON.parse(localStorage.getItem('auratune:player')).queueIds.length === 2)
+  assert.deepEqual([(await queued()).queueIds, (await queued()).queueLists], [[T(4), T(5)], [null, null]], 'the public album stays')
 })
 
 test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the list was read again', async (t) => {
