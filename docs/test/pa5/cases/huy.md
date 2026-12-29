@@ -311,7 +311,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-009-06"></a>`PA5-TC-040-009-06` | Fixture | Kiểm giới hạn ký tự ở mốc được duyệt | 299 và 300 ký tự hợp lệ. Không cho lưu quá 300. Đọc lại số ký tự và số bản ghi sau từng lần. |
 | <a id="pa5-tc-040-009-07"></a>`PA5-TC-040-009-07` | Dịch vụ thật | Đổi bài khi đang soạn | Chỉ gửi tới bài mà UI xác nhận. |
 | <a id="pa5-tc-040-009-08"></a>`PA5-TC-040-009-08` | Fixture | Phiên hết hạn trước khi gửi | Yêu cầu đăng nhập, không gán tác giả nhầm. |
-| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi, trước và sau khi máy chủ đã lưu | Báo lỗi, giữ bản nháp. Chưa lưu thì gửi lại tạo đúng một bình luận. Đã lưu thì lần gửi lại không tạo thêm: ứng dụng hiện bình luận đã có, báo có thể đã lưu và giữ bản nháp. Không báo thành công khi chưa có phản hồi của máy chủ. |
+| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi, trước và sau khi máy chủ đã lưu | Báo lỗi, giữ bản nháp. Chưa lưu thì gửi lại tạo đúng một bình luận. Đã lưu thì lần gửi lại không tạo thêm: ứng dụng hiện bình luận đã có, báo có thể đã lưu và giữ bản nháp. Sau thông báo đó, người nghe bấm gửi thêm lần nữa thì mới đăng bình luận thứ hai. Không báo thành công khi chưa có phản hồi của máy chủ. |
 | <a id="pa5-tc-040-009-10"></a>`PA5-TC-040-009-10` | Dịch vụ thật | Gửi nội dung tiếng Việt có dấu | Lưu lại nội dung hiển thị mong đợi. |
 
 ## UC-040-010 · Xóa bình luận bài hát

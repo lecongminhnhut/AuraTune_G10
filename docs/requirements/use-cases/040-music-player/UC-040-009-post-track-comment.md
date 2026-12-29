@@ -93,7 +93,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 - **Condition:** The comment cannot be saved, for example because of a connection failure (`046-FR-013`).
 1. **System:** Shows an error message and keeps the text in the input.
 2. **Actor:** Selects send again.
-3. **System:** If the first answer was lost and an identical comment of the actor is found, shows it, says that the comment may already be stored, and keeps the text without posting. Selecting send once more posts it.
+3. **System:** If the first answer was lost and an identical comment of the actor is found, shows it, says that the comment may already be stored, and keeps the text without posting. If the actor selects send again after this message, the system posts the text as a new comment.
 - **Continuation:** Resumes at Step 4 of the Basic Flow.
 
 ### EF-04 – Session Expired

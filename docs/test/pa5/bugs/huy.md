@@ -2,7 +2,7 @@
 
 Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
 
-27 lỗi tìm được khi chạy thử 220 ca, 23 đã sửa và 4 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`. Phần bổ sung sau review của Nhựt và Khoa ngày 29/12 đạt ở `088e0ee`.
+27 lỗi tìm được khi chạy thử 220 ca, 23 đã sửa và 4 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`. Phần bổ sung sau review của Nhựt và Khoa ngày 29/12 đạt ở `088e0ee`, riêng thứ tự album khi bật ngẫu nhiên (020-005) ở `a84b274`.
 
 | Lỗi | Mã ca | Mô tả | Mức độ | Trạng thái |
 | --- | --- | --- | --- | --- |
@@ -109,6 +109,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Kh
 | Trạng thái | Đã sửa |
 | Phần sửa | `useAudioPlayer.js` (`playAlbum`). Cũng là DISC-07 của PA5-07. |
 | Bổ sung 29/12 | Nhựt thấy album chưa có bài nào trong hàng chờ vẫn làm mất các bài đang chờ. Nay các bài đó đứng sau album. Bấm một dòng bài của album cũng giữ bài đang chờ và không còn bị tính là Phát tiếp theo. |
+| Bổ sung 29/12, lần 2 | Nhựt thấy khi bật ngẫu nhiên, bấm một dòng album mà bài đó vừa bị ẩn thì phát một bài bất kỳ của album. Nay phát đúng bài kế tiếp theo thứ tự album (082-FR-014), kể cả khi người nghe tua hoặc tạm dừng trong lúc bài đang được kiểm. |
 
 <a id="pa5-bug-020-006"></a>
 

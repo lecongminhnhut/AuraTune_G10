@@ -13,12 +13,15 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Kh
 | Cả 220 ca sau khi sửa | `11b43c8` | 213 | 3 | 3 | 1 |
 | Cả 220 ca sau khi chốt F5 và âm lượng | `825f7a9` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau review ngày 29/12 | `088e0ee` | 215 | 1 | 3 | 1 |
+| Cả 220 ca sau khi sửa thứ tự album (082-FR-014) | `a84b274` | 215 | 1 | 3 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
 Ngày 28/12, hai đặc tả được sửa: đang nghe mà F5 thì nhạc phát tiếp (045-FR-012), âm lượng và tắt tiếng giữ nguyên sau F5 (042-FR-010). Ca 040-006-07 và 040-002-10 vì vậy đạt ở `825f7a9`, còn 050-001-01 vẫn không đạt. Toàn bộ 220 ca đã chạy lại ở bản này.
 
 Ngày 29/12, sau review của Nhựt và Khoa: phát album giữ các bài đang chờ (PA4-D03), lượt kiểm quyền phát đến muộn không ghi đè thao tác mới, bình luận chỉ được báo đã gửi khi có phản hồi của máy chủ. Kỳ vọng của 020-005-04, 020-005-06, 040-009-09, 050-007-04, 050-007-05, 050-007-08 và 050-007-09 đổi theo, test cùng mã đã sửa và toàn bộ 220 ca chạy lại ở `088e0ee`.
+
+Bản `a84b274` sửa thêm một lỗi Nhựt tìm ra: khi bật ngẫu nhiên, bấm một dòng album mà bài đó vừa bị ẩn thì phát bài kế tiếp theo thứ tự album. Frontend 449/449, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua. Backend không đổi. Số liệu dưới đây là của `088e0ee`.
 
 Trên cùng mã nguồn: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
 
