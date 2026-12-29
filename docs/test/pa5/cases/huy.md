@@ -117,7 +117,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-005-01"></a>`PA5-TC-020-005-01` | Dịch vụ thật | Mở mục album mới | Tối đa năm album mới nhất, ngày giảm dần, có ảnh, tên và nghệ sĩ. |
 | <a id="pa5-tc-020-005-02"></a>`PA5-TC-020-005-02` | Dịch vụ thật | Mở thẻ album | Đúng ảnh, tên và danh sách bài. |
 | <a id="pa5-tc-020-005-03"></a>`PA5-TC-020-005-03` | Dịch vụ thật | Chọn xem thêm | Tới trang khám phá album. |
-| <a id="pa5-tc-020-005-04"></a>`PA5-TC-020-005-04` | Dịch vụ thật | Phát album hợp lệ từ thẻ, lần lượt khi chưa nghe gì và khi đang có bài khác chờ | Phát bài đầu của album, các bài album đi liền nhau. Bài đang chờ không thuộc album đứng sau album (PA4-D03). |
+| <a id="pa5-tc-020-005-04"></a>`PA5-TC-020-005-04` | Dịch vụ thật | Phát album hợp lệ từ thẻ, lần lượt khi chưa nghe gì và khi đang có bài khác chờ | Chưa nghe gì: hàng chờ chỉ còn album. Đang có bài chờ: phát bài đầu của album, các bài album đi liền nhau, bài chờ không thuộc album đứng sau (PA4-D03). Chỉ bài đã chọn Phát tiếp theo được đứng ngay sau bài đầu (054-FR-009). |
 | <a id="pa5-tc-020-005-05"></a>`PA5-TC-020-005-05` | Dịch vụ thật | Album có một số bài chưa khả dụng | Phát T3 rồi T1, bỏ X. Không thay đổi thứ tự tương đối. |
 | <a id="pa5-tc-020-005-06"></a>`PA5-TC-020-005-06` | Dịch vụ thật | Album dài hơn 50, và album ngắn khi hàng chờ đang đủ 50 | Album dài: chỉ nhận 50 bài khả dụng đầu, có thông báo và không tự ghi đè bài đầu. Album ngắn: vào đủ bài, các bài chờ ở cuối bị bỏ cho vừa 50 và có thông báo số bài bị bỏ. |
 | <a id="pa5-tc-020-005-07"></a>`PA5-TC-020-005-07` | Dịch vụ thật | Album không còn bài khả dụng | Thông báo album không có bài phát được. T2 tiếp tục phát. |

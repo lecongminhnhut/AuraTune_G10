@@ -19,7 +19,7 @@
 
 ### Session 2026-12-29
 
-- Q: Other songs are waiting in the queue when an album starts from its card. Does the album replace them? → A: No. The card follows PA4-D03, like the Play Album action of the album page: the album plays first and the waiting songs that are not part of it follow. This changes the queue part of the 2026-10-31 answer and FR-008. When the 50 places are not enough, the album keeps its places, the songs at the end leave, and the listener is told how many.
+- Q: Other songs are waiting in the queue when an album starts from its card. Does the album replace them? → A: No. The card follows PA4-D03, like the Play Album action of the album page: the album plays first and the waiting songs that are not part of it follow. This changes the queue part of the 2026-10-31 answer and FR-008. Songs the listener chose with Play Next stay right after the first album song (`054-FR-009`). The starting queue that nobody has played or edited is not a choice of the listener, so the album replaces it. When the 50 places are not enough, songs leave from the end of the queue, first the waiting songs and then the end of a long album, and the listener is told how many.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -86,7 +86,7 @@ As a listener, I want to see more releases so that I am not limited to the previ
 - **FR-005**: The system MUST open the album page when a listener selects an album card.
 - **FR-006**: The system MUST allow starting album playback from its card in 1 interaction.
 - **FR-007**: The system MUST play only available tracks, in album order.
-- **FR-008**: The system MUST put the album's available tracks first in the queue, in album order, when playback starts from the card. Waiting songs that are not part of the album follow them, up to the 50-track limit (PA4-D03, `051-FR-013`).
+- **FR-008**: The system MUST put the album's available tracks first in the queue, in album order, when playback starts from the card. Waiting songs that are not part of the album follow them, up to the 50-track limit (PA4-D03, `051-FR-013`). Songs chosen with Play Next stay right after the first album song (`054-FR-009`), and a starting queue that has not been played or edited is replaced.
 - **FR-009**: The system MUST inform the listener when an album has no playable tracks.
 - **FR-010**: The system MUST provide an action that opens the Explore page.
 - **FR-011**: The system MUST NOT implement album details, saving, or sharing within this feature.
