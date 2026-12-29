@@ -1,0 +1,8 @@
+{
+  "snapshot_id": "pa5-fixture-v1",
+  "source": "supabase",
+  "sha256": "a408c339ab2df9f4f45b28625aaa9a998b7739453e0fb21be16f93325d085c43",
+  "song_count": 56,
+  "approved": false,
+  "notes": "Disposable synthetic PA5-11 catalog (56 playable / 62 total songs). Set approved=true only after PA5-11 reviewer sign-off for official SC-001 evaluation."
+}
