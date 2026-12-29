@@ -40,6 +40,24 @@ MIN_SC001_QUERIES = 100
 MIN_APPROVED_SONGS = 51
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 _DISALLOWED_SNAPSHOT_SOURCES = {"", "sample", "sample_default", "unknown"}
+# Mirrors semantic_engine.AUDIO_FIELDS so --score-report stays fast without importing ML deps.
+RANKING_AUDIO_FIELDS = (
+    "tempo",
+    "bpm",
+    "key",
+    "mode",
+    "energy",
+    "valence",
+    "danceability",
+    "acousticness",
+    "instrumentalness",
+    "speechiness",
+    "loudness",
+    "liveness",
+    "time_signature",
+    "duration",
+)
+RANKING_TEXT_FIELDS = ("title", "artist", "album", "genre", "lyrics")
 
 
 def load_queries(path: str | None) -> list[str]:
@@ -54,24 +72,48 @@ def _normalize_query_key(value: object) -> str:
     return re.sub(r"\s+", " ", value.strip()).casefold()
 
 
+def _canonical_ranking_number(value: object) -> object:
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            return str(value)
+        return int(value) if float(value).is_integer() else float(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            num = float(stripped)
+        except ValueError:
+            return stripped
+        if not math.isfinite(num):
+            return stripped
+        return int(num) if num.is_integer() else num
+    return value
+
+
 def _catalog_sha256(catalog: list[dict]) -> str:
     canonical = sorted(
         (
             {
-                "song_id": str(row.get("song_id") or ""),
-                "title": row.get("title") or "",
-                "artist": row.get("artist") or "",
-                "album": row.get("album") or "",
-                "genre": row.get("genre") or "",
-                "duration": row.get("duration"),
-                "lyrics": row.get("lyrics") or "",
+                "song_id": "" if row.get("song_id") is None else str(row.get("song_id")),
+                **{field: "" if row.get(field) is None else str(row.get(field)) for field in RANKING_TEXT_FIELDS},
+                "total_plays": _canonical_ranking_number(row.get("total_plays")),
+                **{field: _canonical_ranking_number(row.get(field)) for field in RANKING_AUDIO_FIELDS},
             }
             for row in catalog
         ),
         key=lambda item: item["song_id"],
     )
-    payload = json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    payload = json.dumps(
+        canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _is_non_empty_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _is_valid_sha256(value: object) -> bool:
@@ -85,22 +127,27 @@ def _is_valid_song_count(value: object) -> bool:
 def _validate_snapshot_fields(snapshot: object, *, require_source: bool = True) -> tuple[bool, str]:
     if not isinstance(snapshot, dict):
         return False, "missing catalog snapshot metadata"
-    source = str(snapshot.get("source") or "").strip().lower()
+    raw_source = snapshot.get("source")
     if require_source or "source" in snapshot:
+        if not isinstance(raw_source, str):
+            return False, "invalid catalog source (expected non-empty string)"
+        source = raw_source.strip().lower()
         if source in _DISALLOWED_SNAPSHOT_SOURCES:
             return False, f"disallowed catalog source '{source or 'missing'}'"
+    else:
+        source = "manifest"
     if snapshot.get("approved") is not True:
         return False, "snapshot is not marked approved"
-    snapshot_id = str(snapshot.get("snapshot_id") or "").strip()
-    if not snapshot_id:
-        return False, "missing snapshot_id"
+    snapshot_id = snapshot.get("snapshot_id")
+    if not _is_non_empty_str(snapshot_id):
+        return False, "invalid or missing snapshot_id (expected non-empty string)"
     sha256 = snapshot.get("sha256")
     if not _is_valid_sha256(sha256):
         return False, "invalid or missing sha256 (expected 64 hex characters)"
     song_count = snapshot.get("song_count")
     if not _is_valid_song_count(song_count):
         return False, f"invalid or missing song_count (expected integer >= {MIN_APPROVED_SONGS})"
-    return True, f"source={source or 'manifest'}, snapshot_id={snapshot_id}, sha256={sha256.strip().lower()[:12]}, song_count={song_count}"
+    return True, f"source={source}, snapshot_id={snapshot_id.strip()}, sha256={sha256.strip().lower()[:12]}, song_count={song_count}"
 
 
 def _load_approved_manifest(path: str | None) -> tuple[dict | None, str]:
@@ -125,7 +172,11 @@ def _is_approved_snapshot(snapshot: object, manifest: dict | None) -> tuple[bool
         return False, info
     if manifest is None:
         return False, "missing approved snapshot manifest"
+    man_ok, man_info = _validate_snapshot_fields(manifest, require_source=False)
+    if not man_ok:
+        return False, f"invalid approved snapshot manifest ({man_info})"
     assert isinstance(snapshot, dict)
+    assert isinstance(manifest, dict)
     rep_id = snapshot["snapshot_id"].strip()
     man_id = manifest["snapshot_id"].strip()
     if rep_id != man_id:
@@ -145,26 +196,41 @@ def _build_snapshot_metadata(
     catalog: list[dict],
     *,
     using_sample_catalog: bool,
-    snapshot_id: str | None = None,
+    snapshot_id: object = None,
     approved_manifest: dict | None = None,
 ) -> tuple[dict, str]:
-    clean_id = (snapshot_id or "").strip() or None
     source = "sample_default" if using_sample_catalog else "supabase"
     sha256 = _catalog_sha256(catalog)
     song_count = len(catalog)
     snapshot = {
         "source": source,
-        "snapshot_id": clean_id or (approved_manifest["snapshot_id"].strip() if approved_manifest else None),
+        "snapshot_id": None,
         "sha256": sha256,
         "song_count": song_count,
         "approved": False,
     }
+    if snapshot_id is not None:
+        if not _is_non_empty_str(snapshot_id):
+            return snapshot, "invalid snapshot_id (expected non-empty string)"
+        clean_id = snapshot_id.strip()
+    else:
+        clean_id = None
+
+    manifest_id = None
+    if approved_manifest is not None:
+        man_ok, man_info = _validate_snapshot_fields(approved_manifest, require_source=False)
+        if not man_ok:
+            snapshot["snapshot_id"] = clean_id
+            return snapshot, f"invalid approved snapshot manifest ({man_info})"
+        manifest_id = approved_manifest["snapshot_id"].strip()
+
+    snapshot["snapshot_id"] = clean_id or manifest_id
     if using_sample_catalog:
         return snapshot, "sample catalog cannot be approved for SC-001"
     if approved_manifest is None:
         return snapshot, "missing --approved-snapshot manifest from PA5-11"
-    if clean_id and clean_id != approved_manifest["snapshot_id"].strip():
-        return snapshot, f"--snapshot-id '{clean_id}' does not match manifest '{approved_manifest['snapshot_id'].strip()}'"
+    if clean_id and clean_id != manifest_id:
+        return snapshot, f"--snapshot-id '{clean_id}' does not match manifest '{manifest_id}'"
     candidate = {**snapshot, "approved": True}
     ok, info = _is_approved_snapshot(candidate, approved_manifest)
     if not ok:

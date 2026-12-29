@@ -93,6 +93,152 @@ def test_build_snapshot_approves_only_exact_match_with_manifest() -> None:
     assert "sha256 mismatch" in bad_reason
 
 
+def test_ranking_audio_fields_match_semantic_engine() -> None:
+    ai_service_dir = Path(__file__).resolve().parents[1]
+    if str(ai_service_dir) not in sys.path:
+        sys.path.insert(0, str(ai_service_dir))
+    import semantic_engine  # noqa: E402
+
+    assert list(ev.RANKING_AUDIO_FIELDS) == list(semantic_engine.AUDIO_FIELDS)
+
+
+def test_catalog_sha256_invalidates_manifest_on_total_plays_or_audio_change(tmp_path: Path, capsys) -> None:
+    base_catalog = [
+        {
+            "song_id": str(i),
+            "title": f"Song {i}",
+            "artist": "Artist",
+            "album": "Album",
+            "genre": "lofi",
+            "lyrics": "quiet rain",
+            "total_plays": 100,
+            "tempo": 80.0,
+            "energy": 0.3,
+            "duration": 180,
+        }
+        for i in range(1, 52)
+    ]
+    old_sha = ev._catalog_sha256(base_catalog)
+    old_manifest = {
+        "snapshot_id": "pa5-catalog-v1",
+        "sha256": old_sha,
+        "song_count": 51,
+        "approved": True,
+    }
+    manifest_file = _manifest_path(tmp_path, old_manifest)
+
+    for label, changes in [
+        ("total_plays", {"total_plays": 999999}),
+        ("tempo_and_energy", {"tempo": 128.0, "energy": 0.85}),
+        *[(field, {field: 1.0 if field not in {"duration", "tempo", "bpm"} else 222.0}) for field in ev.RANKING_AUDIO_FIELDS],
+    ]:
+        mutated = [
+            {**row, **changes} if row["song_id"] == "6" else row
+            for row in base_catalog
+        ]
+        mutated_sha = ev._catalog_sha256(mutated)
+        assert mutated_sha != old_sha, f"Expected sha256 to change when {label} changes"
+        snap, reason = ev._build_snapshot_metadata(
+            mutated,
+            using_sample_catalog=False,
+            snapshot_id="pa5-catalog-v1",
+            approved_manifest=old_manifest,
+        )
+        assert snap["approved"] is False, f"Expected approved=False when {label} changes"
+        assert "sha256 mismatch" in reason
+
+    tampered_report = _write_json(
+        tmp_path,
+        "tampered_plays.json",
+        {
+            "snapshot": {
+                "source": "supabase",
+                "snapshot_id": "pa5-catalog-v1",
+                "sha256": ev._catalog_sha256([{**r, "total_plays": 999999} if r["song_id"] == "6" else r for r in base_catalog]),
+                "song_count": 51,
+                "approved": True,
+            },
+            "records": [_record(i, score=4) for i in range(1, 101)],
+        },
+    )
+    with pytest.raises(SystemExit) as exc:
+        ev.summarize_scored(str(tampered_report), manifest_file)
+    assert exc.value.code == 1
+    out = capsys.readouterr().out
+    assert "sha256 mismatch" in out
+    assert "INCOMPLETE" in out
+
+
+def test_catalog_sha256_canonicalizes_row_order_and_numeric_format() -> None:
+    cat_a = [
+        {"song_id": "1", "title": "A", "total_plays": 100, "tempo": 128},
+        {"song_id": "2", "title": "B", "total_plays": 50, "energy": None},
+    ]
+    cat_b = [
+        {"song_id": "2", "title": "B", "total_plays": "50.0"},
+        {"song_id": "1", "title": "A", "total_plays": 100.0, "tempo": "128.0"},
+    ]
+    cat_zero_vs_none = [
+        {"song_id": "1", "title": "A", "total_plays": 100, "tempo": 128},
+        {"song_id": "2", "title": "B", "total_plays": 0, "energy": None},
+    ]
+    cat_missing_vs_zero = [
+        {"song_id": "1", "title": "A", "total_plays": 100, "tempo": 128},
+        {"song_id": "2", "title": "B", "total_plays": None, "energy": None},
+    ]
+    assert ev._catalog_sha256(cat_a) == ev._catalog_sha256(cat_b)
+    assert ev._catalog_sha256(cat_zero_vs_none) != ev._catalog_sha256(cat_missing_vs_zero)
+
+
+@pytest.mark.parametrize("bad_id", [123, 45.6, True, ["pa5"], {"id": "pa5"}, "   "])
+def test_non_string_snapshot_id_returns_incomplete_without_crash(tmp_path: Path, capsys, bad_id) -> None:
+    valid_records = [_record(i, score=4) for i in range(1, 101)]
+    valid_manifest_path = _manifest_path(tmp_path, APPROVED_MANIFEST)
+    bad_manifest = {**APPROVED_MANIFEST, "snapshot_id": bad_id}
+    bad_manifest_path = str(_write_json(tmp_path, "bad-manifest.json", bad_manifest))
+    valid_report_path = _write_json(tmp_path, "valid-report.json", {"snapshot": APPROVED_SNAPSHOT, "records": valid_records})
+    bad_report_path = _write_json(tmp_path, "bad-report.json", {"snapshot": {**APPROVED_SNAPSHOT, "snapshot_id": bad_id}, "records": valid_records})
+
+    for report_path, manifest_path in [
+        (bad_report_path, valid_manifest_path),
+        (valid_report_path, bad_manifest_path),
+        (bad_report_path, bad_manifest_path),
+    ]:
+        with pytest.raises(SystemExit) as exc:
+            ev.summarize_scored(str(report_path), manifest_path)
+        assert exc.value.code == 1
+        out = capsys.readouterr().out
+        assert "INCOMPLETE" in out
+        assert "snapshot_id" in out
+
+    catalog = [{"song_id": str(i), "title": f"Song {i}"} for i in range(1, 52)]
+    snap_arg, reason_arg = ev._build_snapshot_metadata(
+        catalog, using_sample_catalog=False, snapshot_id=bad_id, approved_manifest=APPROVED_MANIFEST
+    )
+    assert snap_arg["approved"] is False
+    assert "snapshot_id" in reason_arg
+
+    snap_man, reason_man = ev._build_snapshot_metadata(
+        catalog, using_sample_catalog=False, snapshot_id="pa5-catalog-v1", approved_manifest=bad_manifest
+    )
+    assert snap_man["approved"] is False
+    assert "snapshot_id" in reason_man
+
+
+def test_non_string_source_returns_incomplete_without_crash(tmp_path: Path, capsys) -> None:
+    report = _write_json(
+        tmp_path,
+        "bad-source.json",
+        {"snapshot": {**APPROVED_SNAPSHOT, "source": 123}, "records": [_record(i, score=4) for i in range(1, 101)]},
+    )
+    with pytest.raises(SystemExit) as exc:
+        ev.summarize_scored(str(report), _manifest_path(tmp_path))
+    assert exc.value.code == 1
+    out = capsys.readouterr().out
+    assert "INCOMPLETE" in out
+    assert "source" in out
+
+
 def test_score_report_passes_at_exact_80_of_100(tmp_path: Path, capsys) -> None:
     records = [_record(i, score=4 if i <= 80 else 2) for i in range(1, 101)]
     report = _write_json(tmp_path, "pass_80_100.json", {"snapshot": APPROVED_SNAPSHOT, "records": records})
