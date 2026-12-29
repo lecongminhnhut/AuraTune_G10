@@ -81,6 +81,8 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 75  | 2026-12-27 | Rà kiểm thử AI Recommendations và AI Host cho PA5-05                                                                                      | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 | 76  | 2026-12-28 | Sửa minh chứng PA5-05 theo review của Nguyễn Khánh Đăng                                                                                   | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 | 77  | 2026-12-28 | Bổ sung minh chứng theo review PR #133                                                                                                    | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
+| 78  | 2026-12-29 | Soạn biên bản tích hợp bản demo PA5-10                                                                                                    | Quản lý dự án / PA5 (D-32)                                                                                |
+| 79  | 2026-12-29 | Cập nhật nhật ký và chuẩn bị PR PA5-10                                                                                                    | Quản lý dự án / PA5 (D-32)                                                                                |
 
 ---
 
@@ -9941,3 +9943,104 @@ Hãy fix lỗi PR 133 theo các comment của Khoa và Hoàng nữa, tấ
 - [x] Đọc lại hai cửa sổ và `range=all` trước, sau khi thêm đối chứng vào Supabase thử. Đối chiếu SQL thô, tổng giây, số lượt và thứ hạng thể loại. [Kết quả API](../test/pa5/evidence/runs/2026-12-28-listening-window.json).
 - [x] Hai nhóm Node backend qua 14 và 22 test. Pytest qua 10, nhóm frontend qua 13. Bộ Chromium qua 27/28 ca trước khi chỉnh bước tải trang. Hai ca confirmation qua khi chạy lại bằng fixture chính thức. [Kết quả tự động](../test/pa5/evidence/runs/2026-12-28-automated-results.txt).
 - [x] Đối chiếu trạng thái 17 ca ngày 27/12 và mã lượt trong các tệp minh chứng. Giữ riêng lượt đối chứng ngày 28/12.
+
+---
+
+## Mục 78: Soạn biên bản tích hợp bản demo PA5-10
+
+| Trường                   | Nội dung                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-29                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                   |
+| Nhóm tính năng liên quan | Quản lý dự án / PA5 (D-32, đủ 12 nhóm chức năng)                                      |
+| Công cụ AI               | Codex (GPT-6)                                                                       |
+| Mục đích                 | Kiểm nhánh gốc, ghi phân công cần xác nhận và chuẩn bị cách bàn giao cho PA5-26.      |
+
+### Prompt đã dùng
+
+```text
+Hỗ trợ Lê Công Minh Nhựt thực hiện PA5-10 cho AuraTune, Nhóm 10. Mục tiêu là chỉ định một người tích hợp và chốt nhánh `develop` cùng SHA gốc cho bản demo. Thái Hoàng review. Mốc kế hoạch là 10:00 ngày 29/12/2026, giờ Việt Nam.
+
+Đọc PA5-10 và PA5-26 trong `docs/management/pa5/ke-hoach/nhut.md`, PA5-04 trong kế hoạch của Hoàng, mục D-32 trong Project Plan, Team Contract, `docs/management/git-workflow.md` và `.specify/memory/constitution.md`. Đối chiếu quy trình kiểm với `.github/workflows/ci.yml` và `.github/workflows/staging-smoke.yml`.
+
+1. Xác minh nhánh và commit gốc
+
+Chạy các lệnh đọc trạng thái sau.
+
+git status --short --branch
+git rev-parse HEAD
+git ls-remote --heads origin refs/heads/main refs/heads/develop
+git log -1 --oneline origin/main
+
+Ghi thời điểm kiểm, nhánh checkout, SHA của `HEAD` và SHA của từng nhánh trả về từ origin. Nếu `origin/develop` chưa tồn tại, đề xuất tạo từ một SHA cụ thể trên `main` để Nhựt xác nhận. Nếu đã tồn tại, tìm commit chung với `main`, liệt kê thay đổi riêng của mỗi nhánh và nêu phương án đồng bộ. Nếu thiếu quyền đọc origin, ghi rõ phần cần xác minh và giữ phương án ở trạng thái đề xuất.
+
+2. Ghi quyết định của Nhựt
+
+Ghi họ tên đúng một người tích hợp, thời điểm người đó nhận việc, nhánh đích, SHA gốc đầy đủ và lý do chọn. Lấy mã Jira đã xác nhận từ Hoàng theo PA5-04. Nếu còn thiếu tên người tích hợp, SHA gốc hoặc mã Jira, ghi rõ từng mục đang chờ và người cần xác nhận. Phần phân công chỉ được ghi là đã chốt khi có xác nhận của Nhựt và người nhận việc.
+
+3. Chốt cách nhận, review và gộp PR
+
+- Người tích hợp nhận các PR đã duyệt từ PA5-19 đến PA5-23, cùng thông tin migration và catalog từ PA5-11, tài khoản thử từ PA5-12. Mỗi PR cần có mã việc, nhánh đích, reviewer, kết quả test và phần ứng dụng có thể bị ảnh hưởng.
+- Sắp thứ tự gộp theo dependency. Chỉ rõ migration hoặc thay đổi API nào cần vào trước phần sử dụng nó. Khi có conflict, tác giả PR phối hợp với chủ module để xử lý. Nếu người tích hợp là tác giả PR, ghi người khác sẽ gộp PR đó.
+- Ghi điều kiện kiểm bản ứng viên `develop` theo bốn nhóm Frontend, Backend, Supabase và Firebase integration, AI service. PR vào `main` cần đủ bốn job CI đạt theo Constitution. Ghi SHA thật trong từng log. Staging smoke là lượt chạy thủ công trên `main`, nên ghi riêng SHA và môi trường của lượt đó.
+
+4. Bàn giao cho PA5-26
+
+Soạn biên bản tại `docs/management/pa5/pa5-10-integration-decision.md`. Ghi tên người tích hợp, trạng thái xác nhận, SHA gốc, quy tắc review và gộp PR, các mục còn vướng và người xử lý. Đính kèm kết quả kiểm refs cùng nguồn xác nhận quyết định. Giới hạn thay đổi của lần này vào biên bản cục bộ. Việc gộp PR và ghim SHA bản demo thực hiện ở PA5-26.
+
+Cuối biên bản, chuẩn bị một đoạn ngắn để Hoàng review và cập nhật Jira. Ghi rõ người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy. Trả đường dẫn biên bản cùng các quyết định cần xác nhận trước khi bắt đầu PA5-26.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Lượt kiểm lúc 14:51:11 ngày 29/12 (UTC+7) thấy `main` tại `450e772f60bdf4e5a11049b5bddfd030acf1dc83`. Origin chưa trả về `develop`. Codex ghi SHA này vào biên bản để Nhựt duyệt làm gốc cho `develop`. [Biên bản PA5-10](../management/pa5/pa5-10-integration-decision.md).
+- Biên bản ghi thứ tự gộp theo migration và API. PR #140 phụ thuộc #136. Đăng và Khoa bàn giao dữ liệu cùng tài khoản thử trước các lượt kiểm cần chúng. Người tích hợp giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy ở PA5-26.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                          | Quyết định          | Lý do                                                                                       |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
+| SHA gốc của `develop`         | Đề xuất để duyệt    | Ref `main` khớp `origin/main` cục bộ tại lượt kiểm và đã có PR #138.                            |
+| Phân công và mã Jira          | Ghi chờ xác nhận    | Nhựt cần chỉ định một người và ghi giờ người đó nhận việc. Hoàng xác nhận mã theo PA5-04.     |
+| Bằng chứng kiểm cho PA5-26     | Ghi theo SHA đã chạy | Bản ứng viên có bốn nhóm kiểm. Staging smoke chạy thủ công trên `main` và có log riêng.        |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu nhánh đang checkout, SHA của `HEAD` và kết quả `git ls-remote` với `git log -1 --oneline origin/main`.
+- [x] So thứ tự nhận PR, vai trò và các mục còn chờ với kế hoạch PA5, D-32 và Team Contract. Kiểm điều kiện gộp vào `main` theo Constitution và hai workflow.
+- [ ] Nhựt xác nhận người nhận việc và SHA gốc. Hoàng review biên bản, đối chiếu mã Jira.
+
+---
+
+## Mục 79: Cập nhật nhật ký và chuẩn bị PR PA5-10
+
+| Trường                   | Nội dung                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| Ngày                     | 2026-12-29                                                                          |
+| Người thực hiện          | Lê Công Minh Nhựt                                                                   |
+| Nhóm tính năng liên quan | Quản lý dự án / PA5 (D-32)                                                           |
+| Công cụ AI               | Codex (GPT-6), skill humanizer                                                      |
+| Mục đích                 | Ghi lại lượt dùng AI và chuẩn bị hai tệp để Hoàng review trên GitHub.                |
+
+### Prompt đã dùng
+
+```text
+tuân theo ke-hoach là ok rồi, giờ hãy cap nhật AI_Log_1, tuân thủ cấu trúc file $humanizer:humanizer. Sau đó commit file chỉ định và AI_log rồi push tạo PR và mô tả PR cho PA5-10 $humanizer:humanizer
+```
+
+### Tóm tắt phản hồi của AI
+
+- Codex thêm hai lượt PA5-10 theo cấu trúc của các mục trước. Biên bản và nhật ký nằm trên nhánh `docs/pa5-10-integration-decision` để Hoàng review các xác nhận còn thiếu.
+- Lượt đọc origin lúc 15:04:57 (UTC+7) trả về cùng SHA của `main`. PR tài liệu dùng `main` làm nhánh đích vì origin chưa có `develop`.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần                        | Quyết định                  | Lý do                                                                                      |
+| --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
+| Chỉ mục và mục nhật ký      | Dùng cấu trúc hiện có        | Mỗi lượt có prompt nguyên văn, phần dùng hoặc sửa và các bước kiểm chứng.                  |
+| Dẫn nguồn kế hoạch trong PR | Ghi đường dẫn tệp cục bộ     | Thành viên có thể tra đúng mục trong kế hoạch PA5 đang lưu trên máy.                        |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu mục 78 và 79 với chỉ mục đầu tệp. Kiểm các liên kết nguồn và diff của biên bản cùng nhật ký trước khi commit.
+- [ ] Hoàng đối chiếu biên bản với PA5-04 và ghi mã Jira đã xác nhận.
