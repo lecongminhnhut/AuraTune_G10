@@ -82,7 +82,6 @@ _Mỗi lần dùng AI được ghi thành một mục riêng theo trình tự th
 | 76  | 2026-12-28 | Sửa minh chứng PA5-05 theo review của Nguyễn Khánh Đăng                                                                                   | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 | 77  | 2026-12-28 | Bổ sung minh chứng theo review PR #133                                                                                                    | 10 – AI Recommendations, 12 – AI Conversational Agent                                                     |
 | 78  | 2026-12-29 | Soạn biên bản tích hợp bản demo PA5-10                                                                                                    | Quản lý dự án / PA5 (D-32)                                                                                |
-| 79  | 2026-12-29 | Cập nhật nhật ký và chuẩn bị PR PA5-10                                                                                                    | Quản lý dự án / PA5 (D-32)                                                                                |
 
 ---
 
@@ -10009,38 +10008,3 @@ Cuối biên bản, chuẩn bị một đoạn ngắn để Hoàng review và c�
 - [x] Đối chiếu nhánh đang checkout, SHA của `HEAD` và kết quả `git ls-remote` với `git log -1 --oneline origin/main`.
 - [x] So thứ tự nhận PR, vai trò và các mục còn chờ với kế hoạch PA5, D-32 và Team Contract. Kiểm điều kiện gộp vào `main` theo Constitution và hai workflow.
 - [ ] Nhựt xác nhận người nhận việc và SHA gốc. Hoàng review biên bản, đối chiếu mã Jira.
-
----
-
-## Mục 79: Cập nhật nhật ký và chuẩn bị PR PA5-10
-
-| Trường                   | Nội dung                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| Ngày                     | 2026-12-29                                                                          |
-| Người thực hiện          | Lê Công Minh Nhựt                                                                   |
-| Nhóm tính năng liên quan | Quản lý dự án / PA5 (D-32)                                                           |
-| Công cụ AI               | Codex (GPT-6), skill humanizer                                                      |
-| Mục đích                 | Ghi lại lượt dùng AI và chuẩn bị hai tệp để Hoàng review trên GitHub.                |
-
-### Prompt đã dùng
-
-```text
-tuân theo ke-hoach là ok rồi, giờ hãy cap nhật AI_Log_1, tuân thủ cấu trúc file $humanizer:humanizer. Sau đó commit file chỉ định và AI_log rồi push tạo PR và mô tả PR cho PA5-10 $humanizer:humanizer
-```
-
-### Tóm tắt phản hồi của AI
-
-- Codex thêm hai lượt PA5-10 theo cấu trúc của các mục trước. Biên bản và nhật ký nằm trên nhánh `docs/pa5-10-integration-decision` để Hoàng review các xác nhận còn thiếu.
-- Lượt đọc origin lúc 15:04:57 (UTC+7) trả về cùng SHA của `main`. PR tài liệu dùng `main` làm nhánh đích vì origin chưa có `develop`.
-
-### Phần đã sử dụng / chỉnh sửa / bỏ
-
-| Phần                        | Quyết định                  | Lý do                                                                                      |
-| --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------ |
-| Chỉ mục và mục nhật ký      | Dùng cấu trúc hiện có        | Mỗi lượt có prompt nguyên văn, phần dùng hoặc sửa và các bước kiểm chứng.                  |
-| Dẫn nguồn kế hoạch trong PR | Ghi đường dẫn tệp cục bộ     | Thành viên có thể tra đúng mục trong kế hoạch PA5 đang lưu trên máy.                        |
-
-### Cách kiểm chứng
-
-- [x] Đối chiếu mục 78 và 79 với chỉ mục đầu tệp. Kiểm các liên kết nguồn và diff của biên bản cùng nhật ký trước khi commit.
-- [ ] Hoàng đối chiếu biên bản với PA5-04 và ghi mã Jira đã xác nhận.
