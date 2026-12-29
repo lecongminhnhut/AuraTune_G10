@@ -1,0 +1,15 @@
+✔ duration exact full string (1.28857ms)
+✔ title Unicode limits apply only to edits (0.361011ms)
+✔ genre and preference exact values (0.217779ms)
+✔ album ID syntax is lossless (0.273053ms)
+✔ metadata adapter rejects protected and unknown fields (1.105233ms)
+✔ rights confirmation is explicit (0.17035ms)
+✔ recorded rights cases require explicit declarations (0.335755ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 167.816179

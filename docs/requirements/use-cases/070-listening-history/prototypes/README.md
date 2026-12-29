@@ -28,7 +28,7 @@ Performed by: Mai Đăng Khoa | Reviewed by: Group 10 team | Edited by: Lê Côn
 ## 4. Coverage Status for the Reviewed Flows
 
 - **UC-070-003:** The mockup shows one selected record removed, completion feedback, and the other records retained. Owner verification and persisted deletion are not visible in a UI image.
-- **UC-070-005:** The implemented ranking screenshot shows all five artists with play counts and listening duration; the extra seven-day capture below adds the daily trend for step 6.
+- **UC-070-005:** The captures show the seven-day total in step 4 and all five artists in step 5. Step 6 still needs evidence of the numeric total for each day.
 - **UC-070-006:** The implemented screenshots show artist and track rankings, but their genre bars use duration. The required genre play-count view is supplied as an explicitly labeled mockup prototype; the additional fixture capture shows the current play-count view.
 - **UC-070-001 and UC-070-007:** Both are background system flows with no user-facing screen.
 
@@ -43,6 +43,6 @@ The following images supplement the mockups. The corresponding specifications in
 | UC-070-003 | AF-02. Removing the final entry leaves an empty view with a link to explore music. | ![AF-02-no-entries-remain](./UC-070-003-AF-02-no-entries-remain.jpg) |
 | UC-070-003 | EX-02. A failed write keeps the 10:05 row and shows an error. The missing-target case remains unverified. | ![EX-02-failed-write](./UC-070-003-EX-02-failed-write.jpg) |
 | UC-070-005 | Step 4. The selected seven-day period totals 1 hour 15 minutes across 21 plays. | ![basic-flow-listening-summary](./UC-070-005-basic-flow-listening-summary.jpg) |
-| UC-070-005 | Steps 5–6. The seven daily bars run from 20 to 26 December. The adjacent list ranks the five leading artists by listening time. | ![basic-flow-top-five-artists](./UC-070-005-basic-flow-top-five-artists.jpg) |
+| UC-070-005 | Step 5. The list ranks the five leading artists by listening time. The seven bars have no numeric labels. | ![basic-flow-top-five-artists](./UC-070-005-basic-flow-top-five-artists.jpg) |
 | UC-070-006 | Step 3. Expanding the ranking shows ten artists with duration and play counts. | ![basic-flow-top-artists](./UC-070-006-basic-flow-top-artists.jpg) |
 | UC-070-006 | Steps 4–5. Genre counts appear above the ranked tracks. This view illustrates counts without testing playback. | ![basic-flow-genre-play-counts](./UC-070-006-basic-flow-genre-play-counts.jpg) |
