@@ -25,7 +25,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ## 2. Description
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-A guest or listener keeps listening while moving between pages, because the mini player stays at the bottom of every page, and switches to the full player to see artwork, lyrics, comments, and all controls. Playback never restarts when the route or the player view changes, and the last track and queue are restored in a paused state after a page reload.
+A guest or listener keeps listening while moving between pages, because the mini player stays at the bottom of every page, and switches to the full player to see artwork, lyrics, comments, and all controls. Playback never restarts when the route or the player view changes, and the last track and queue are restored after a page reload. A track that was playing continues from the same position.
 
 ---
 
@@ -63,8 +63,9 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - **Starting step:** Step 1 of the Basic Flow.
 - **Condition:** The actor reloaded the page while a track was loaded (`045-FR-012`).
-1. **System:** Restores the last track and queue from local browser storage in a paused state.
-2. **Actor:** Selects play to continue.
+1. **System:** Restores the last track, queue, and position from local browser storage.
+2. **System:** Continues playback from that position if the track was playing before the reload. If it was paused, keeps it paused until the actor selects play.
+3. **System:** If the browser blocks autoplay, stays paused at that position and shows "Nghe tiếp" (Continue listening); the actor selects it to continue.
 - **Continuation:** Resumes at Step 1 of the Basic Flow.
 
 ### AF-02 – Use the Player on a Phone
@@ -159,7 +160,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 *[Prototype Pending - To be generated during UI implementation]*  
-*Planned Interface: The last track and queue restored in a paused state after a reload. The current prototype returns to its idle state.*
+*Planned Interface: The last track and queue restored after a reload, with playback continuing, or paused with "Nghe tiếp" when the browser blocks autoplay.*
 
 ---
 
@@ -174,7 +175,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ## 12. Source References
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-- `specs/040-music-player/045-persistent-bottom-player/spec.md` – Requirements FR-001 to FR-012, User Stories 1–3, Clarifications 2026-10-31 and 2026-11-01.
+- `specs/040-music-player/045-persistent-bottom-player/spec.md` – Requirements FR-001 to FR-012, User Stories 1–3, Clarifications 2026-10-31, 2026-11-01, and 2026-12-28.
 - `specs/130-frontend/131-frontend-foundation/spec.md` – Shared application shell rules.
 - `docs/proposal/proposal.md` – Section 6.4: persistent mini-player.
 
@@ -183,7 +184,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ## 13. Notes and Open Questions
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
-- **Reload Behavior**: Clarification session 2026-11-01 replaced the earlier "return to idle" answer; the player now restores the last track and queue in a paused state.
+- **Reload Behavior**: Clarification session 2026-11-01 replaced the earlier "return to idle" answer; the player restores the last track and queue. On 2026-12-28 the paused state was replaced: a track that was playing continues after the reload (`045-FR-012`).
 - **Prototype Gap**: The current prototype does not save the player state and returns to idle after a reload (see Known Gaps in the 045 specification).
 
 ## PA4 implementation evidence and acceptance record

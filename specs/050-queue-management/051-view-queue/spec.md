@@ -12,15 +12,15 @@
 
 ### Session 2026-10-31
 
-- Q: Where is the queue stored? → A: On the client, in local browser storage, so it is restored in a paused state after a page reload (see Session 2026-11-01). The API Contract has no queue endpoints, so the queue does not sync across devices.
+- Q: Where is the queue stored? → A: On the client, in local browser storage, so it is restored after a page reload (see `045-FR-012` for playback). The API Contract has no queue endpoints, so the queue does not sync across devices.
 - Q: What does the queue panel show? → A: A now-playing area and an ordered list of upcoming tracks with their count.
-- Q: Where does a queue come from? → A: Starting a collection such as a playlist, album, chart, or result list sets that collection as the queue.
+- Q: Where does a queue come from? → A: Starting a collection such as a playlist, album, chart, or result list sets that collection as the queue. (Updated 2026-12-29: an album goes before the unrelated songs that were waiting, see FR-004.)
 - Q: Can a listener jump to an upcoming track? → A: Yes. Selecting a track's play action plays it immediately.
 - Q: Can all upcoming tracks be cleared at once? → A: Yes, and the current track keeps playing.
 
 ### Session 2026-11-01
 
-- Q: Does the queue survive a browser page reload (F5)? → A: Yes, persisted in local browser storage (LocalStorage) and restored with the player in a paused state.
+- Q: Does the queue survive a browser page reload (F5)? → A: Yes, persisted in local browser storage (LocalStorage) and restored with the player. *(Updated 2026-12-28: a track that was playing continues after the reload, see `045-FR-012`.)*
 - Q: Can the listener save the current queue as a permanent playlist? → A: Yes, a "Save as Playlist" action is provided for signed-in listeners (connecting to Group 060).
 - Q: What is the maximum queue capacity? → A: Maximum 50 tracks.
 - Q: What visual format does the queue panel use? → A: Right-aligned slide-out drawer (Side Drawer) with backdrop overlay.
@@ -79,7 +79,7 @@ As a listener, I want a clear empty state and a way to clear the queue so that I
 - **Last track playing**: The upcoming list is empty.
 - **Long titles**: Text is truncated without breaking the layout.
 - **Many tracks**: The list scrolls inside the panel.
-- **Page reload**: The current track and upcoming tracks are restored in a paused state.
+- **Page reload**: The current track and upcoming tracks are restored in the same order. Playback continues if the track was playing and stays paused otherwise (`045-FR-012`).
 - **Queue at 50 tracks**: Further additions are refused, and the listener is told the limit was reached.
 - **Guest selects Save as Playlist**: The listener is asked to sign in and returns to the queue afterwards.
 
@@ -90,14 +90,14 @@ As a listener, I want a clear empty state and a way to clear the queue so that I
 - **FR-001**: The system MUST allow opening the queue panel from the player.
 - **FR-002**: The system MUST show the current track with cover art, title, and artist.
 - **FR-003**: The system MUST show upcoming tracks in playback order with their count.
-- **FR-004**: The system MUST set a collection as the queue when a listener starts it.
+- **FR-004**: The system MUST set a collection as the queue when a listener starts it. An album keeps the unrelated waiting songs after its own tracks (PA4-D03, `025-FR-008`, `082-FR-012`); the exceptions are listed in `025-FR-008`.
 - **FR-005**: The system MUST allow playing an upcoming track immediately.
 - **FR-006**: The system MUST allow clearing all upcoming tracks without stopping the current track.
 - **FR-007**: The system MUST show guidance when no tracks are upcoming and hide the clear action.
 - **FR-008**: The system MUST allow closing the panel by a control, the backdrop, and the Escape key.
 - **FR-009**: The system MUST NOT interrupt playback when the panel opens or closes.
 - **FR-010**: The system MUST update the panel immediately when the current track changes.
-- **FR-011**: The system MUST persist the queue in local browser storage (LocalStorage), restoring current and upcoming tracks in a paused state after a page reload.
+- **FR-011**: The system MUST persist the queue in local browser storage (LocalStorage), restoring current and upcoming tracks after a page reload. Whether playback continues follows `045-FR-012`.
 - **FR-012**: The system MUST provide a "Save as Playlist" action in the queue panel, allowing signed-in listeners to save all current and upcoming tracks into a new playlist (Group 060), prompting guests to log in.
 - **FR-013**: The system MUST enforce a maximum queue capacity of 50 tracks, notifying the listener when the limit is reached.
 

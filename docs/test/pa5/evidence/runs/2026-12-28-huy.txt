@@ -1,0 +1,124 @@
+28/12/2026 UTC+7 · Windows · Node v24.22.1 · npm 11.19.1
+Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (Playwright headless)
+Excerpts only. Each section starts in the repo root. RC = process exit code.
+
+FRONTEND ac2b717f31bf6076d2e779f4dbebe44662f523db
+npm.cmd --prefix src/frontend ci
+RC=0
+npm.cmd --prefix src/frontend run build
+✓ built in 3.70s
+RC=0
+npm.cmd --prefix src/frontend test
+✔ after F5 the last song resumes on its own when the browser allows autoplay (6.0287ms)
+✔ after F5 with autoplay blocked, pressing Play resumes the restored song from where it was (1.0987ms)
+✔ after F5 of a paused player, the song is restored paused and Play starts it at the saved position (0.7836ms)
+✔ stale loads, replaced sessions and forbidden responses cannot disclose private moderation data (0.9249ms)
+  ✔ shows all-time plays when the chart fell back to them (0.1672ms)
+  ✔ shuffle picks another track without reordering the queue (043-FR-002/003) (0.6782ms)
+  ✔ a Play Next track wins over shuffle (054-FR-009) (0.1437ms)
+  ✔ the limit is 50 and counts the current track and the upcoming tracks only (0.6745ms)
+  ✔ fitQueue drops played tracks first, oldest first, then trims the end (0.3037ms)
+  ✔ startQueue removes duplicate ids and keeps 50 tracks from the start track (0.2605ms)
+  ✔ moves an already played track to the end (FR-005) (0.1227ms)
+  ✔ refuses a new track when 50 tracks are shown, even with played tracks hidden (FR-012) (0.1947ms)
+  ✔ drops the oldest played track to make room when the shown part has space (0.1766ms)
+  ✔ clearing keeps played tracks and the current track (0.0903ms)
+✔ v2 buffers the plan until matching terminal done and deduplicates exact frames (140.4032ms)
+ℹ tests 413
+ℹ suites 82
+ℹ pass 413
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2212.1979
+RC=0
+
+BACKEND ac2b717f31bf6076d2e779f4dbebe44662f523db
+npm.cmd --prefix src/backend ci
+RC=0
+npm.cmd --prefix src/database ci
+RC=0
+Set-Location src/backend
+RC=0
+$env:NODE_ENV='test'
+RC=0
+node --test tests/homeCharts.test.js tests/songComments.test.js tests/songLyrics.test.js tests/chartCountsPostgres.test.js tests/chartPlayCountsMigration.test.js
+  ✔ rankSongs ranks by period plays, then by all-time plays, and says when the period had none (0.2138ms)
+ℹ tests 101
+ℹ suites 14
+ℹ pass 101
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17212.6685
+RC=0
+
+BROWSER ac2b717f31bf6076d2e779f4dbebe44662f523db
+Set-Location src/frontend
+RC=0
+npm.cmd exec -- playwright install firefox
+RC=0
+node --test e2e/qa-regressions.spec.js
+✔ visual effects preserve the canvas and scroll through navigation and remain optional (4743.0912ms)
+✔ cinematic scroll tracks native movement and artwork arrives without gating album navigation (1876.232ms)
+✔ genre artwork tiles fit two columns on a narrow screen (565.2502ms)
+✔ the icon gallery exposes sizes, states and distinct artwork on desktop and mobile (898.8581ms)
+✔ wrapped discovery filters keep late selections and never request results just to expand (958.5844ms)
+✔ QA-01 album direct navigation and restore on chromium (7334.1176ms)
+✔ QA-01 album direct navigation and restore on firefox (7577.8588ms)
+﹣ QA-01 album direct navigation and restore on webkit (0.1246ms) # SKIP
+✔ QA-02/09/10/11/24 Home plays a one-track album, Explore and album render credits and album survives catalog failure (4087.3842ms)
+✔ QA-03/08/19 Studio edits, hide and restore update the same tab and Explore retries the selected genre (4562.1834ms)
+✖ QA-04/17/21/23 authentication and player focus at 320x568 (16811.435ms)
+✖ QA-04/17/21/23 authentication and player focus at 1366x768 (1976.0873ms)
+✖ queue stays open across page interactions and song detail toggles (8616.9562ms)
+✖ fullscreen owns the viewport and keeps one playback surface while resizing, switching tracks and returning to the page (974.6049ms)
+✔ QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay (4417.0366ms)
+✔ QA-06/20 lyrics revalidate, follow playback and handle seeks (5947.3632ms)
+✔ QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 album sharing uses the single Share button (2504.9725ms)
+✔ QA-15 the search UI identifies keyword fallback even when there are no matches (1274.9014ms)
+﹣ QA-26 two sessions edit through the real playlist API until the owner revokes access (0.1023ms) # SKIP
+ℹ tests 19
+ℹ suites 0
+ℹ pass 13
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 75514.1942
+RC=1
+
+REGRESSION 309c8ca7f786be302ae5d4d494b1997f57c9bc6a
+Set-Location src/frontend
+RC=0
+node --test e2e/qa-regressions.spec.js
+✔ visual effects preserve the canvas and scroll through navigation and remain optional (3908.6893ms)
+✔ cinematic scroll tracks native movement and artwork arrives without gating album navigation (1887.8691ms)
+✔ genre artwork tiles fit two columns on a narrow screen (624.0629ms)
+✔ the icon gallery exposes sizes, states and distinct artwork on desktop and mobile (907.5293ms)
+✔ wrapped discovery filters keep late selections and never request results just to expand (969.8955ms)
+✔ QA-01 album direct navigation and restore on chromium (7983.0315ms)
+✔ QA-01 album direct navigation and restore on firefox (8436.3118ms)
+✔ QA-01 album direct navigation and restore on webkit (8225.9812ms)
+✔ QA-02/09/10/11/24 Home plays a one-track album, Explore and album render credits and album survives catalog failure (3277.2839ms)
+✔ QA-03/08/19 Studio edits, hide and restore update the same tab and Explore retries the selected genre (5369.0011ms)
+✔ QA-04/17/21/23 authentication and player focus at 320x568 (2694.5404ms)
+✔ QA-04/17/21/23 authentication and player focus at 1366x768 (3084.2177ms)
+✔ queue stays open across page interactions and song detail toggles (4810.4391ms)
+✔ fullscreen owns the viewport and keeps one playback surface while resizing, switching tracks and returning to the page (1681.5684ms)
+✔ QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay (5515.1934ms)
+✔ QA-06/20 lyrics revalidate, follow playback and handle seeks (6852.3331ms)
+✔ QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 album sharing uses the single Share button (2771.2ms)
+✔ QA-15 the search UI identifies keyword fallback even when there are no matches (1487.1269ms)
+﹣ QA-26 two sessions edit through the real playlist API until the owner revokes access (0.1813ms) # SKIP
+ℹ tests 19
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 70900.2923
+RC=0

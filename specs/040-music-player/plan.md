@@ -17,7 +17,7 @@ The five features share one engine, so this plan covers the whole group instead 
 **Primary Dependencies**: No new packages. The design uses `HTMLAudioElement`, the Media Session API, Node streams, and the existing Supabase client.
 
 **Storage**:
-- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, shuffle/repeat state and Play Next pins. Volume is deliberately not stored.
+- Frontend: a `localStorage` snapshot (`auratune:player`) holds track and queue ids, position, shuffle/repeat state and Play Next pins. Volume and mute are kept in `sessionStorage` (`auratune:volume`), so they last for the tab.
 - Backend: the Supabase `songs` table when it exists, falling back to a demo catalog that matches the frontend mock tracks.
 - Audio sources: a remote `audio_url`, local files in `MEDIA_DIR`, or (outside production) synthesized demo audio.
 
@@ -98,7 +98,7 @@ src/frontend/src/
    - Element errors set `status = 'error'` with a short message. `retry()` reloads from the same position, and Skip calls `nextTrack()` (041-FR-009).
    - Changing modes never reloads the source (043-FR-011).
 4. **Stream endpoint.** `GET /api/v1/songs/:id/stream` validates the id, refuses inactive songs (410), resolves an audio source and serves 200, 206 or 416 with `Accept-Ranges: bytes`. A remote `audio_url` is answered with a 302 redirect, so Supabase Storage or a CDN serves the bytes.
-5. **Restore paused.** The snapshot is saved on change, every 5 seconds of playback and on `pagehide`. It is restored at startup with tracks looked up again through the store, unavailable tracks dropped, and playback always paused (045-FR-012).
+5. **Restore after a reload.** The snapshot is saved on change, every 5 seconds of playback and on `pagehide`. It is restored at startup with tracks looked up again through the store, and unavailable tracks dropped. A track that was playing when the same tab was reloaded continues; otherwise, or when the browser blocks autoplay, playback stays paused (045-FR-012).
 
 ## Requirement Coverage
 
@@ -114,13 +114,13 @@ src/frontend/src/
 | 041-FR-014 play event | `listened`/`playCounted` → `recordPlay` in `App.jsx` |
 | 042-FR-001..004 progress, seek, clamp | `duration` from media metadata; `seek` clamps |
 | 042-FR-005 buffering | `waiting`/`seeking` → `isBuffering` (spinner, `aria-busy`) |
-| 042-FR-006..010 volume and mute | `setVolume` (0–100, unmutes), `setMuted`; state survives track changes |
+| 042-FR-006..010 volume and mute | `setVolume` (0–100, unmutes), `setMuted`; state survives track changes and, through `saveVolume`/`loadVolume`, a reload of the tab |
 | 042-FR-011/012 input and accessibility | Native range inputs; `aria-valuetext` with elapsed and total time |
 | 043-FR-001..012 shuffle and repeat | `pickAdjacentTrack`; repeat-one handled first in `ended`; `playCollection({ shuffle })` keeps display order |
 | 044-FR-001..009 lyrics | `LyricsPanel`: synced, plain, or notice; follows `elapsed` |
 | 044-FR-012 tap a lyric to seek | `playFrom(line.time)` |
 | 045-FR-001..011 persistent player | Existing `BottomPlayer`/`FullScreenPlayer` on the shared engine |
-| 045-FR-012 restore after reload | `playerStorage.js` snapshot, restored paused |
+| 045-FR-012 restore after reload | `playerStorage.js` snapshot and reload intent; continues if it was playing, `resumeBlocked` when autoplay is blocked |
 
 ## Open Items and Dependencies
 

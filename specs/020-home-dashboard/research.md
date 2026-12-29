@@ -44,7 +44,7 @@ Facts checked on the team Supabase project on 2026-12-02 (read only):
 - The order and the limit are part of the query (`order=release_date.desc.nullslast,album_id.desc`), and the total comes from `count=exact`. One request returns at most 1,000 rows, so sorting after an unsorted read missed the newest album of a table with 1,001 albums (second review of PR #87).
 - Each album lists the ids of its available tracks, ordered by song id. The schema has no track number, so the order is the order in which the tracks were inserted.
 - The tracks are read after sorting and the limit, by album id, only for the albums listed (`listSongsByAlbumIds`). An album therefore keeps every track, wherever its tracks sit in the catalog.
-- Playing from the card plays those tracks and makes them the queue (025-FR-007, FR-008). With no playable track, a message is shown and playback does not change (025-FR-009).
+- Playing from the card plays those tracks first in the queue; since 2026-12-29 the songs that were waiting follow them (025-FR-007, FR-008). With no playable track, a message is shown and playback does not change (025-FR-009).
 
 **Rationale**:
 - All team albums have no release date, so a stable fallback order is needed. A higher id is the album added most recently, which is the best "new" signal left.

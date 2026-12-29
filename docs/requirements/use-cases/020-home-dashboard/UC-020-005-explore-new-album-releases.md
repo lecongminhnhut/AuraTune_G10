@@ -53,7 +53,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 4. **System:** Highlights the card and shows its play action.
 5. **Actor:** Selects the play action on the card.
 6. **System:** Starts playback of the album's available tracks in album order in one interaction (`025-FR-006`, `025-FR-007`).
-7. **System:** Sets the album's available tracks as the queue (`025-FR-008`).
+7. **System:** Puts the album's available tracks first in the queue; waiting songs that are not part of the album follow them (`025-FR-008`). Songs chosen with Play Next stay right after the first album song, and a starting queue that has not been played or edited is replaced.
 8. **Actor:** Listens to the album and continues browsing Home.
 
 ---
@@ -87,9 +87,9 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ### AF-04 – Album Longer Than the Queue Limit
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - **Starting step:** Step 7 of the Basic Flow.
-- **Condition:** The album has more than 50 available tracks (`051-FR-013`).
-1. **System:** Sets only the first 50 available tracks, in album order, as the queue.
-2. **System:** Tells the actor that the queue holds at most 50 tracks and how many tracks were added.
+- **Condition:** The album has more than 50 available tracks, or the album and the waiting songs together exceed 50 (`051-FR-013`).
+1. **System:** Removes songs from the end of the queue until 50 remain: first the waiting songs, then the end of an album that does not fit. Songs chosen with Play Next keep their places.
+2. **System:** Tells the actor that the queue holds at most 50 tracks, how many album tracks were added if some did not fit, and how many waiting songs were removed.
 - **Continuation:** Resumes at Step 8 of the Basic Flow.
 
 ---
@@ -121,7 +121,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ### Success
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - The actor sees up to 5 albums ordered by release date, newest first.
-- When played from the card, the album's available tracks are playing in album order and form the queue, up to 50 tracks.
+- When played from the card, the album's available tracks are playing in album order at the front of the queue, followed by the songs that were already waiting, up to 50 tracks in total.
 
 ### Failure
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
@@ -197,7 +197,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 - `specs/020-home-dashboard/025-new-releases/spec.md` – Requirements FR-001 through FR-011, User Stories 1–3, Edge Cases.
-- `specs/050-queue-management/051-view-queue/spec.md` – FR-004: a started collection becomes the queue; FR-013: maximum 50 tracks.
+- `specs/050-queue-management/051-view-queue/spec.md` – FR-004: a started collection becomes the queue, and an album goes before the songs that were waiting; FR-013: maximum 50 tracks.
 - `specs/050-queue-management/052-add-and-remove-queue-items/spec.md` – Edge Case "Batch exceeding the limit".
 - `docs/proposal/proposal.md` – Section 6.2: Home Dashboard.
 - `docs/analysis-and-design/api-contract.md` – Section 2.2: `GET /albums/new`; Section 2.7: `GET /albums/:id`.

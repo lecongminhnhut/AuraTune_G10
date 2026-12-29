@@ -25,7 +25,7 @@ Values derived and exposed through `PlayerContext`:
 | `listened` | Seconds of continuous listening in the current session |
 | `playCounted` | Whether the session has reached the play threshold |
 | `upcoming` | Queue tracks after the current one |
-| `volume`, `muted` | Current volume level and mute state |
+| `volume`, `muted` | Current volume level and mute state, kept in `sessionStorage` (`auratune:volume`) for the tab |
 
 Actions:
 - Playback: `togglePlayback`, `retry`, `seek`, `playFrom`, `nextTrack`, `previousTrack`, `toggleShuffle`, `cycleRepeat`, `playTrack`, `playCollection`.
@@ -60,7 +60,7 @@ Validation on restore:
 - A missing or unplayable current track discards it.
 - Missing, duplicate or unplayable queue entries are dropped.
 - `elapsed` is clamped to the range from 0 to the duration minus 1.
-- The player always restores paused.
+- The player restores paused, except after a reload (F5) of the same tab while a track was playing. `sessionStorage` then holds `auratune:resume-on-reload`, written on `pagehide` and removed when read, and playback continues. If the browser blocks autoplay, the player stays paused and shows "Nghe tiếp" (045-FR-012).
 
 ## Song (backend, `songRepository.findSongById`)
 

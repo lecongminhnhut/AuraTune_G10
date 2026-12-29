@@ -15,7 +15,11 @@
 - Q: How is time displayed? → A: Elapsed time and total duration in minutes and seconds.
 - Q: What does mute do to the volume level? → A: Mute silences audio and remembers the level. Moving the volume slider turns mute off.
 - Q: What is the volume range? → A: 0 to 100, and it stays the same when the track changes.
-- Q: Does the volume survive a page reload? → A: No. It applies to the current session.
+- Q: Does the volume survive a page reload? → A: No. It applies to the current session. *(Replaced on 2026-12-28.)*
+
+### Session 2026-12-28
+
+- Q: Should the volume survive a page reload (F5)? → A: Yes. The level and the mute state stay the same after a reload of the same tab, whether the track was playing or paused. A new tab starts at the default level, not muted.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -58,6 +62,7 @@ As a listener, I want to change the volume so that it suits my environment.
 - **Volume at 0**: The control shows a muted appearance.
 - **Moving volume while muted**: Mute turns off.
 - **Track change**: Progress resets and volume stays the same.
+- **Page reload**: The volume level and mute state stay the same in the same tab. If the saved level cannot be read, the default level is used.
 
 ## Requirements *(mandatory)*
 
@@ -72,7 +77,7 @@ As a listener, I want to change the volume so that it suits my environment.
 - **FR-007**: The system MUST allow muting and unmuting.
 - **FR-008**: The system MUST restore the previous volume level when unmuted.
 - **FR-009**: The system MUST turn mute off when the listener moves the volume control.
-- **FR-010**: The system MUST keep the volume level when the track changes.
+- **FR-010**: The system MUST keep the volume level when the track changes, and MUST keep the level and mute state after a page reload in the same tab.
 - **FR-011**: The system MUST make seek and volume controls operable by mouse, keyboard, and touch.
 - **FR-012**: The system MUST expose the current position to assistive technology as readable text.
 

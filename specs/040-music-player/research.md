@@ -50,9 +50,10 @@
 
 - **Decision**:
   - The snapshot stores ids only and is versioned (`v: 1`).
-  - It is restored through the store's `findTrack`/`isPlayable`, always paused, with the position clamped below the track length.
-  - Volume is not persisted.
-- **Rationale**: Track data can change between visits (moderation, edits). Ids keep the snapshot small and let unavailable tracks drop out. Restoring paused avoids autoplay-policy failures.
+  - It is restored through the store's `findTrack`/`isPlayable`, with the position clamped below the track length.
+  - A track that was playing continues after a reload of the same tab (decided on 2026-12-28). In every other case the player starts paused.
+  - Volume and mute are kept in `sessionStorage` for the tab and survive a reload (decided on 2026-12-28).
+- **Rationale**: Track data can change between visits (moderation, edits). Ids keep the snapshot small and let unavailable tracks drop out. A browser can block autoplay after a reload; the player then stays paused and offers "Nghe tiếp".
 - **Alternatives considered**: Storing full track objects. Rejected because the data could be stale or unavailable.
 
 ## R8. Media Session

@@ -31,9 +31,9 @@ cd src/frontend && npm test     # next/previous, shuffle + Play Next, play thres
 | 6 | Repeat one → seek to the end | The same track restarts |
 | 7 | Previous after 3 s / within 3 s | Restarts the track / goes to the previous track |
 | 8 | Stop the backend, play an uncached song | Alert "Không tải được bài hát." with Retry / Skip in both players; restart the backend → Retry plays |
-| 9 | Play any song, seek to 1:05, reload the page | Same song and queue, paused at about 1:05; Play resumes there; no stream request before Play |
+| 9 | Play any song, seek to 1:05, reload the page. Repeat with the song paused | Playing: same song and queue, playback continues from about 1:05; if the browser blocks autoplay, the player is paused with "Nghe tiếp", and one press continues. Paused: stays paused at about 1:05; no stream request before Play |
 | 10 | Play a song without lyrics | "Bài hát này chưa có lời." and music keeps playing |
-| 11 | Mute, then drag the volume slider | Unmutes at the new level; level stays when the track changes; resets to default after reload |
+| 11 | Mute, then drag the volume slider | Unmutes at the new level; level stays when the track changes and after a reload, playing or paused; a new tab starts at the default |
 | 12 | While signed in, play 20 s then skip | No history entry. Play 30 s or more (or half of a short track) and an entry appears in History |
 | 13 | Backend account (Supabase in `src/.env`, migration 007 applied): search a catalog song, play it for 30 s or more | Network shows `POST /api/v1/users/me/history → 201`; Supabase `listening_history` has a new row with your `user_id`, the `song_id` and `duration_listened ≥ 30` |
 | 14 | Pause, then stop and restart the backend; reload the browser and sign in again | History lists the song with the listened time (`GET /api/v1/users/me/history → 200`); Home shows it under recently played |

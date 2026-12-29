@@ -46,7 +46,7 @@ The verified capabilities within Group 040 comprise six subfeatures:
    - Current line emphasis, plain lyrics, no-lyrics notice, and click-to-seek on timed lines.
 
 5. **Persistent Bottom Player (Feature 045)**:
-   - Mini player on every route, full player on demand, and player state restored in a paused state after a reload.
+   - Mini player on every route, full player on demand, and player state restored after a reload; a track that was playing continues.
 
 6. **Song Sharing and Comments (Feature 046)**:
    - Share through the device share sheet or a copied link.
