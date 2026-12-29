@@ -1,6 +1,6 @@
 # PA5-23 · Chạy thử 220 ca Home, trình phát và hàng chờ
 
-Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · [Log rút gọn](runs/2026-12-28-huy-cases.txt)
+Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · Log rút gọn [28/12](runs/2026-12-28-huy-cases.txt), [29/12](runs/2026-12-29-huy-cases.txt)
 
 Đây là lượt chạy thử để tìm lỗi trước khi bộ ca được duyệt, **không phải kết quả nghiệm thu PA5-32**. Giao diện thật chạy trên Chromium không cửa sổ, mọi phản hồi API và âm thanh là dữ liệu mẫu trong [pa5Listener.js](../../../../src/frontend/e2e/fixtures/pa5Listener.js). Kết quả “Đạt” chưa chứng minh gì về Supabase, quyền ở máy chủ, Cloudinary, Firefox, loa hay thiết bị cảm ứng thật.
 
@@ -12,12 +12,15 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../
 | Đợt 2, lần đầu | `409926d` (đã sửa lỗi đợt 1) | 100 | 9 | 0 | 1 |
 | Cả 220 ca sau khi sửa | `11b43c8` | 213 | 3 | 3 | 1 |
 | Cả 220 ca sau khi chốt F5 và âm lượng | `825f7a9` | 215 | 1 | 3 | 1 |
+| Cả 220 ca sau review ngày 29/12 | `088e0ee` | 215 | 1 | 3 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
 Ngày 28/12, hai đặc tả được sửa: đang nghe mà F5 thì nhạc phát tiếp (045-FR-012), âm lượng và tắt tiếng giữ nguyên sau F5 (042-FR-010). Ca 040-006-07 và 040-002-10 vì vậy đạt ở `825f7a9`, còn 050-001-01 vẫn không đạt. Toàn bộ 220 ca đã chạy lại ở bản này.
 
-Trên cùng mã nguồn: frontend 429/429, backend 559 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 18 đạt và 1 bỏ qua, G120 28/28.
+Ngày 29/12, sau review của Nhựt và Khoa: phát album giữ các bài đang chờ (PA4-D03), lượt kiểm quyền phát đến muộn không ghi đè thao tác mới, bình luận chỉ được báo đã gửi khi có phản hồi của máy chủ. Kỳ vọng của 020-005-04, 020-005-06, 040-009-09, 050-007-04, 050-007-05, 050-007-08 và 050-007-09 đổi theo, test cùng mã đã sửa và toàn bộ 220 ca chạy lại ở `088e0ee`.
+
+Trên cùng mã nguồn: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
 
 ## Chạy lại
 
@@ -33,7 +36,7 @@ Tên test bắt đầu bằng mã ca. Các tệp dài 2 đến 4 phút, có th�
 
 ## Từng ca
 
-Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả và phần sửa.
+Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lần chạy sau review. Ca có lỗi dẫn tới mô tả và phần sửa.
 
 ### UC-020-001
 
@@ -112,9 +115,9 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [020-005-01](../cases/huy.md#pa5-tc-020-005-01) | Đạt | Đạt | Hiện đúng 5 thẻ P, Dài, Rỗng, Q, R theo ngày giảm dần, không có Album Cũ. Mỗi thẻ có ảnh tải được, tên và dòng 2026 · Nghệ sĩ Mẫu. |  |
 | [020-005-02](../cases/huy.md#pa5-tc-020-005-02) | Đạt | Đạt | Bấm ảnh Album P mở /album/31 với cùng ảnh bìa, tiêu đề Album P, nghệ sĩ Nghệ sĩ Mẫu, 2 bài theo thứ tự T3, T1. |  |
 | [020-005-03](../cases/huy.md#pa5-tc-020-005-03) | Đạt | Đạt | Khám phá thêm mở /albums/new, liệt kê đủ 6 album, mới nhất trước. Đạt theo câu chữ của ca. 025-FR-010 và UC AF-02 lại ghi trang Explore (/explore), nên tài liệu và giao diện đang lệch nhau. |  |
-| [020-005-04](../cases/huy.md#pa5-tc-020-005-04) | Không đạt | Đạt | Phát Album Q lúc mới mở đúng: T4 rồi T5, vẫn ở Home. Khi đang phát mục Đang được yêu thích (T2, T1, T30, T31, T4) rồi phát Album Q thì T4 chạy nhưng bài kế là T1, không phải T5. | [020-005](../bugs/huy.md#pa5-bug-020-005) |
+| [020-005-04](../cases/huy.md#pa5-tc-020-005-04) | Không đạt | Đạt | Phát Album Q lúc mới mở đúng: T4 rồi T5, vẫn ở Home. Khi đang phát mục Đang được yêu thích (T2, T1, T30, T31, T4) rồi phát Album Q thì T4 chạy nhưng bài kế là T1, không phải T5. 29/12: đang nghe Album Q rồi phát Album P thì hàng chờ là T3, T1, T5. | [020-005](../bugs/huy.md#pa5-bug-020-005) |
 | [020-005-05](../cases/huy.md#pa5-tc-020-005-05) | Đạt | Đạt | Album P phát T3, hàng chờ là T3, T1. T3 hết thì tự sang T1. Không có yêu cầu âm thanh nào cho X. |  |
-| [020-005-06](../cases/huy.md#pa5-tc-020-005-06) | Không đạt | Đạt | T1 phát, hàng chờ đúng T1 đến T50 (50/50 bài), không có T51. Không có thông báo nào về bài bị bỏ lại trong 8 giây sau khi bấm. | [020-006](../bugs/huy.md#pa5-bug-020-006) |
+| [020-005-06](../cases/huy.md#pa5-tc-020-005-06) | Không đạt | Đạt | T1 phát, hàng chờ đúng T1 đến T50 (50/50 bài), không có T51. Không có thông báo nào về bài bị bỏ lại trong 8 giây sau khi bấm. 29/12: đang chờ 49 bài mà phát album T51, T1 thì hàng chờ là T51, T1 đến T49, có thông báo 1 bài ở cuối bị bỏ ra. | [020-006](../bugs/huy.md#pa5-bug-020-006) |
 | [020-005-07](../cases/huy.md#pa5-tc-020-005-07) | Đạt | Đạt | Hiện "Album “Album Rỗng” chưa có bài nào phát được.", T2 phát tiếp không bị phát lại từ đầu, hàng chờ giữ nguyên. Trang /album/33 vẫn mở được. |  |
 | [020-005-08](../cases/huy.md#pa5-tc-020-005-08) | Đạt | Đạt | Mục album hiện "Chưa có album mới.", không có báo lỗi. Tuyển tập vẫn hiện và T2 trong mục phổ biến phát được. |  |
 | [020-005-09](../cases/huy.md#pa5-tc-020-005-09) | Đạt | Đạt | Phản hồi Album P đến sau khi đã sang Album Q: trang vẫn là Album Q, phát T4, hàng chờ T4, T5. Âm thanh T3 đến muộn cũng không thay T6 của Album R, chỉ một bài phát. |  |
@@ -270,7 +273,7 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [040-009-06](../cases/huy.md#pa5-tc-040-009-06) | Không đạt | Đạt | 299 và 300 ký tự lưu và đọc lại đúng số ký tự; gõ hay dán ký tự 301 bị chặn ở 300; ép gửi 301 thì báo lỗi 400 và giữ chữ. Sai ở 300 ký tự có 1 emoji cuối: ô nhập chỉ nhận 299, mất emoji. | [040-008](../bugs/huy.md#pa5-bug-040-008) |
 | [040-009-07](../cases/huy.md#pa5-tc-040-009-07) | Đạt | Đạt | Đổi bài khi đang soạn không gửi gì; gửi sau đó chỉ vào T3. Bình luận T3 đang gửi dở khi chuyển sang T1 vẫn lưu vào T3 và không hiện ở T1. |  |
 | [040-009-08](../cases/huy.md#pa5-tc-040-009-08) | Không đạt | Đạt | Phần chính đúng: phiên hết hạn thì hiện yêu cầu đăng nhập, không tạo bản ghi, kể cả khi cookie đã là của B; A đăng nhập lại còn bản nháp và gửi đúng tên A. Sai khi B đăng nhập trên máy đó: ô nhập của B chứa sẵn 'Bản nháp của A lúc hết phiên'. Quyền ở máy chủ chưa kiểm. | [040-010](../bugs/huy.md#pa5-bug-040-010) |
-| [040-009-09](../cases/huy.md#pa5-tc-040-009-09) | Không đạt | Đạt | Mất mạng trước khi tới máy chủ và lỗi 503: báo lỗi, giữ bản nháp, gửi lại chỉ có 1 bản ghi. Khi mạng mất sau lúc máy chủ đã lưu, gửi lại tạo 2 bản ghi giống nhau. | [040-009](../bugs/huy.md#pa5-bug-040-009) |
+| [040-009-09](../cases/huy.md#pa5-tc-040-009-09) | Không đạt | Đạt | Mất mạng trước khi tới máy chủ và lỗi 503: báo lỗi, giữ bản nháp, gửi lại chỉ có 1 bản ghi. Khi mạng mất sau lúc máy chủ đã lưu, gửi lại tạo 2 bản ghi giống nhau. 29/12: máy chủ đã lưu mà mất phản hồi thì lần gửi lại hiện bình luận đã có, báo có thể đã lưu, giữ bản nháp và không tạo thêm. Bấm gửi lần nữa mới đăng thêm. | [040-009](../bugs/huy.md#pa5-bug-040-009) |
 | [040-009-10](../cases/huy.md#pa5-tc-040-009-10) | Đạt | Đạt | Câu tiếng Việt đủ dấu kèm ngoặc kép, &lt;b> và emoji được lưu nguyên văn (bỏ dấu cách hai đầu), hiện đúng sau khi tải lại và ở phiên B. |  |
 
 ### UC-040-010
@@ -401,10 +404,10 @@ Cột quan sát ghi ở lần chạy đầu. Ca có lỗi dẫn tới mô tả v
 | [050-007-01](../cases/huy.md#pa5-tc-050-007-01) | Đạt | Đạt | Tên mặc định là Danh sách chờ kèm ngày hiện tại, một POST tạo playlist Private của A với T1, T3, T2. T1 không ngắt, hàng chờ giữ nguyên, mở từ thư viện và F5 vẫn đúng thứ tự. |  |
 | [050-007-02](../cases/huy.md#pa5-tc-050-007-02) | Đạt | Đạt | Đưa T2 lên rồi lưu tên PA5 Huy: thư viện có đúng một playlist mới, thứ tự T1, T2, T3 cả sau F5. |  |
 | [050-007-03](../cases/huy.md#pa5-tc-050-007-03) | Đạt | Đạt | Hủy bằng nút Hủy, nút Đóng và Escape: không có POST, thư viện rỗng, hàng chờ và âm thanh giữ nguyên, focus về nút Lưu thành playlist. |  |
-| [050-007-04](../cases/huy.md#pa5-tc-050-007-04) | Đạt | Đạt | Khách bị đưa tới /login?next=/album/32, đăng nhập A xong về đúng trang, bảng mở lại với T1, T3, T2. Chưa có POST cho tới khi A xác nhận, sau đó có một playlist. |  |
-| [050-007-05](../cases/huy.md#pa5-tc-050-007-05) | Đạt | Đạt | Bấm Back từ trang đăng nhập: về /album/32, bảng mở lại, T1, T3, T2 còn nguyên và T1 không ngắt. Không có POST nào. |  |
+| [050-007-04](../cases/huy.md#pa5-tc-050-007-04) | Đạt | Đạt | Khách bị đưa tới /login?next=/album/32, đăng nhập A xong về đúng trang, bảng mở lại với T1, T3, T2. Chưa có POST cho tới khi A xác nhận, sau đó có một playlist. 29/12: thêm bước trở về mà không đăng nhập. Hàng chờ và T1 giữ nguyên, chưa có POST. | |
+| [050-007-05](../cases/huy.md#pa5-tc-050-007-05) | Đạt | Đạt | Ca đổi nội dung ngày 29/12. Máy chủ trả 403: hộp thoại báo lỗi, giữ tên, chỉ có một POST, thư viện không có playlist mới, T1 tiếp tục phát. Nội dung cũ (khách trở về mà không đăng nhập) nay thuộc 050-007-04. |  |
 | [050-007-06](../cases/huy.md#pa5-tc-050-007-06) | Đạt | Đạt | Tên toàn khoảng trắng hoặc rỗng: báo Vui lòng đặt tên cho playlist., giữ tên và mô tả đã nhập, không có POST. Sửa tên rồi lưu được một playlist. |  |
 | [050-007-07](../cases/huy.md#pa5-tc-050-007-07) | Đạt | Đạt | Lưu và đọc lại sau F5 đủ 50 bài đúng thứ tự T1 tới T50. Thêm T51 vào hàng chờ đầy bị từ chối, hàng chờ vẫn 50. |  |
-| [050-007-08](../cases/huy.md#pa5-tc-050-007-08) | Đạt | Đạt | Chờ chốt. Hôm nay T3 bị ẩn thì playlist chỉ có T1, T2 nhưng thông báo vẫn ghi Đã lưu 3 bài, không nhắc bài bị bỏ. Phiên chỉ đọc (403 giả lập): báo lỗi trong hộp thoại, không tạo playlist. | [050-004](../bugs/huy.md#pa5-bug-050-004) |
-| [050-007-09](../cases/huy.md#pa5-tc-050-007-09) | Đạt | Đạt | Mất phản hồi hai lần rồi bấm lưu lại: ba POST cùng một requestKey, chỉ một playlist T1, T3, T2. Với lỗi 503 hai lần, lần thử lại cũng chỉ tạo một playlist. |  |
+| [050-007-08](../cases/huy.md#pa5-tc-050-007-08) | Đạt | Đạt | T3 bị ẩn thì playlist chỉ có T1, T2 nhưng thông báo vẫn ghi Đã lưu 3 bài, không nhắc bài bị bỏ. Đã sửa: báo lưu 2 bài, 1 bài không còn khả dụng. | [050-004](../bugs/huy.md#pa5-bug-050-004) |
+| [050-007-09](../cases/huy.md#pa5-tc-050-007-09) | Đạt | Đạt | Mất phản hồi hai lần rồi bấm lưu lại: ba POST cùng một requestKey, chỉ một playlist T1, T3, T2. Với lỗi 503 hai lần, lần thử lại cũng chỉ tạo một playlist. 29/12: thêm lỗi 503 do đọc lại sau khi đã ghi. Gửi lại nhận đúng playlist đó với deduplicated, còn 503 trước khi ghi thì phản hồi không có trường này. | |
 | [050-007-10](../cases/huy.md#pa5-tc-050-007-10) | Đạt | Đạt | B mở /playlist/901 nhận 404 và thấy Không tìm thấy playlist, thư viện B rỗng. Trở về A, phát từ playlist lần lượt T1, T3, T2. |  |

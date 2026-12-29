@@ -1,8 +1,8 @@
 # PA5-23 · Báo cáo lỗi Home, trình phát và hàng chờ
 
-Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
+Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
 
-27 lỗi tìm được khi chạy thử 220 ca, 23 đã sửa và 4 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`.
+27 lỗi tìm được khi chạy thử 220 ca, 23 đã sửa và 4 chờ chốt. Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`. Phần bổ sung sau review của Nhựt và Khoa ngày 29/12 đạt ở `088e0ee`.
 
 | Lỗi | Mã ca | Mô tả | Mức độ | Trạng thái |
 | --- | --- | --- | --- | --- |
@@ -108,6 +108,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Medium |
 | Trạng thái | Đã sửa |
 | Phần sửa | `useAudioPlayer.js` (`playAlbum`). Cũng là DISC-07 của PA5-07. |
+| Bổ sung 29/12 | Nhựt thấy album chưa có bài nào trong hàng chờ vẫn làm mất các bài đang chờ. Nay các bài đó đứng sau album. Bấm một dòng bài của album cũng giữ bài đang chờ và không còn bị tính là Phát tiếp theo. |
 
 <a id="pa5-bug-020-006"></a>
 
@@ -123,6 +124,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Medium |
 | Trạng thái | Đã sửa |
 | Phần sửa | `collectionPlayback.js` |
+| Bổ sung 29/12 | Album vào hàng chờ đang đầy thì giữ đủ bài, các bài ở cuối bị bỏ ra và có thông báo số bài. |
 
 <a id="pa5-bug-020-007"></a>
 
@@ -213,6 +215,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Medium |
 | Trạng thái | Đã sửa |
 | Phần sửa | `AppStore.jsx`, `App.jsx`. Phần đăng nhập thuộc nhóm 010, cần Khoa duyệt. |
+| Bổ sung 29/12 | Phát album giữa chừng rồi đăng xuất vẫn xóa được các bài còn chờ của danh sách riêng (`listId` của từng bài). |
 
 <a id="pa5-bug-040-005"></a>
 
@@ -288,6 +291,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Medium |
 | Trạng thái | Đã sửa |
 | Phần sửa | `useTrackComments.js` đọc lại danh sách trước khi gửi lại. |
+| Bổ sung 29/12 | Nhựt thấy một phản hồi cũ giống hệt bị tính là đã gửi thành công. Nay chỉ phản hồi của máy chủ mới xác nhận. Gửi lại mà thấy bình luận giống hệt thì ứng dụng hiện bình luận đó, báo có thể đã lưu và giữ bản nháp. |
 
 <a id="pa5-bug-040-010"></a>
 
@@ -364,6 +368,7 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 | Mức độ | Medium |
 | Trạng thái | Đã sửa |
 | Phần sửa | `useAudioPlayer.js`, `App.jsx`. Bài bị bỏ qua khi tới lượt cũng có thông báo. |
+| Bổ sung 29/12 | Nhựt thấy kết quả kiểm quyền đến muộn ghi đè thao tác mới. Nay lựa chọn đang kiểm bị hủy khi người nghe chuyển bài, tạm dừng hoặc phát danh sách khác. |
 
 <a id="pa5-bug-050-003"></a>
 
@@ -442,6 +447,8 @@ Nguyễn Thanh Huy · 28/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt ch�
 
 ## Ghi nhận thêm, chưa sửa
 
+- Trợ lý chat phát album vẫn thay hàng chờ (`agentAlbumAdapter.js`), khác nút Phát album. Thuộc nhóm 120.
+- Album trên 50 bài và có bài Phát tiếp theo: rời trang album rồi quay lại thì không còn lời mời thêm bài chưa đủ chỗ.
 - Khi không chia sẻ được, câu báo khuyên chép liên kết từ thanh địa chỉ. Ở trình phát đầy đủ, địa chỉ đó không phải liên kết của bài.
 - Liên kết chia sẻ dùng tên bài làm từ khóa. Trang tìm kiếm chặn từ khóa trên 100 ký tự, còn Studio cho đặt tên tới 200 ký tự.
 - UC-040-007 bước 2 ghi bài thuộc album thì mở trang album. Mã đang chủ ý dùng liên kết tìm kiếm.
