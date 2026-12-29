@@ -1,0 +1,51 @@
+PA5-08 case-level CI excerpt (historical, not a new execution)
+Baseline: e0ce9f6c967d088a2d774747b264eb02333528ad
+Run #163 backend job: https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/52229716468/job/161514522279
+Selected original test result lines, grouped by UC. Omitted lines are not evidence of PASS or SKIP.
+
+=== 110-005 ===
+2026-12-28T05:13:09.8483784Z ✔ Admin session/database authorization covers reads, mutations and disabled deletion (4370.393784ms)
+2026-12-28T05:13:09.9542343Z ✔ directory excludes deleted rows, pages/filter/search before slicing, and projects declared rights without private data (111.731355ms)
+2026-12-28T05:13:10.0508969Z ✔ durable reasons, duplicates and Artist/Admin independence preserve ownership and history (104.165929ms)
+2026-12-28T05:13:10.2122433Z ✔ invalid/missing/deleted targets and terminal deletion never mutate or resurrect (48.515851ms)
+2026-12-28T05:13:10.3838237Z ✔ moderation excludes public catalog/search/albums before pagination and denies fresh streams; restore respects legacy eligibility (229.008675ms)
+2026-12-28T05:13:10.3840612Z ✔ reason/event persistence failure rolls back flags and duplicate actions add no events; private RPCs are denied to browser roles (39.223106ms)
+2026-12-28T05:13:10.4642072Z ﹣ independent transactions serialize duplicate/opposing moderation and preserve first reason on no-op (1.580697ms) # SKIP
+2026-12-28T05:13:10.4671876Z ﹣ Artist preference and Admin restriction cannot overwrite each other under concurrency (0.144394ms) # SKIP
+2026-12-28T05:13:10.4691681Z ﹣ terminal Artist deletion wins against a later Admin restore; no resurrection or historical deletion (0.096964ms) # SKIP
+2026-12-28T05:13:10.4721222Z ﹣ current actor demotion/revocation and failure rollback cannot acknowledge moderation (0.143459ms) # SKIP
+2026-12-28T05:13:10.4730854Z ﹣ public profile filtering, minimal owner reason and private privilege boundaries use real PostgreSQL (0.13334ms) # SKIP
+
+=== 110-007 ===
+2026-12-28T05:13:12.8731436Z ✔ SQL full aggregates, lifecycle retention, partial failures, zero, authorization and grants (4180.839154ms)
+2026-12-28T05:13:12.8781487Z ✔ repository fails closed and maps database authority without exposing diagnostics (2.410918ms)
+2026-12-28T05:13:12.8841363Z ✔ HTTP endpoint denies anonymous, invalid, expired, sessionless and non-Admin credentials (3190.208433ms)
+2026-12-28T05:13:12.9508172Z ﹣ real PostgreSQL exact aggregates, retained events, partial source failure and browser-role denial (0.69775ms) # SKIP
+
+=== 090-005 ===
+2026-12-28T05:14:21.9558727Z ✔ rights confirmation is explicit (0.209039ms)
+2026-12-28T05:14:21.9560067Z ✔ recorded rights cases require explicit declarations (0.272604ms)
+2026-12-28T05:14:21.9561752Z ﹣ concurrent reservation is unique (1.822436ms) # SKIP
+2026-12-28T05:14:21.9562973Z ﹣ conditional lease acquisition and stale token (0.184354ms) # SKIP
+2026-12-28T05:14:21.9564604Z ﹣ concurrent authorized reservation retries return the same operation (0.135221ms) # SKIP
+2026-12-28T05:14:21.9566013Z ﹣ invalid transition, rollback and committed immutability (0.145742ms) # SKIP
+2026-12-28T05:14:21.9567143Z ﹣ direct table access denied (0.154054ms) # SKIP
+2026-12-28T05:14:21.9568346Z ﹣ authorized reservation, fenced upload and atomic new song finalization (0.12535ms) # SKIP
+2026-12-28T05:14:21.9760512Z ﹣ candidate functions denied to browser and service roles (0.120908ms) # SKIP
+2026-12-28T05:14:21.9809959Z ﹣ actual app multipart upload persists once, reconciles and streams controlled bytes (0.858052ms) # SKIP
+2026-12-28T05:14:21.9811354Z ﹣ upload migration reserves, authorizes, finalizes and preserves legacy data (0.950862ms) # SKIP
+2026-12-28T05:14:22.0831576Z ✔ injected upload HTTP path reconciles a lost commit response and avoids duplicate uploads (89.541661ms)
+2026-12-28T05:14:22.0844102Z ✔ invalid rights, provider failure and unknown commit do not delete media (1.458158ms)
+2026-12-28T05:14:22.0863592Z ✔ provider failure reconciles a concurrently committed operation without deleting media (1.45171ms)
+2026-12-28T05:14:22.1551557Z ✔ size is separate from audio content (1.451796ms)
+2026-12-28T05:14:22.1601543Z ✔ bounded MPEG frame inspection rejects malformed bytes (1.168996ms)
+
+=== 090-005 / adapter ===
+2026-12-28T05:13:58.3100720Z ✔ managed uploader requests authenticated non-overwriting media and exposes only object identity (6.214837ms)
+2026-12-28T05:13:58.3101933Z ✔ managed uploader fails closed when the provider returns public media (1.193893ms)
+
+=== 090-005 / additional upload validation ===
+2026-12-28T05:13:21.0777998Z ✔ upload repository maps authorized operations to RPCs and rejects unsafe errors (2.529519ms)
+2026-12-28T05:14:21.2495566Z ﹣ real synthetic CBR, VBR, mono, stereo, MPEG 2 and ID3 decode (1.098193ms) # SKIP
+2026-12-28T05:14:21.2497122Z ﹣ reject non-MP3, empty, truncated and corrupt audio regardless of labels (0.185649ms) # SKIP
+2026-12-28T05:14:21.2499858Z ﹣ concurrent validation is bounded and releases slots (0.616758ms) # SKIP
