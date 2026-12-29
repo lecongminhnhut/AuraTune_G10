@@ -136,16 +136,17 @@ function AppShell() {
   }, [playSessionKey, scope, userId, player.playCounted, player.listened, player.duration, player.track.id, recordPlay, updateListened])
 
   // A queue that came from the listener's own playlist or liked songs must not stay for the next
-  // person who uses this browser. `activePlaylist` is known only while its owner is signed in.
+  // person who uses this browser. Such a list is known only while its owner is signed in.
   const ownCollection = useRef(null)
-  if (userId && activePlaylist) ownCollection.current = { userId, playlistId: player.playlistId }
-  const { playlistId: playingFrom, leaveCollection } = player
+  const { queueSources = [], leaveCollection } = player
+  const known = userId ? queueSources.filter((id) => store.findPlaylistById(id)) : []
+  if (known.length && (ownCollection.current?.userId ?? userId) === userId) ownCollection.current = { userId, ids: known }
   useEffect(() => {
     const own = ownCollection.current
     if (!own || own.userId === userId) return
     ownCollection.current = null
-    if (own.playlistId === playingFrom) leaveCollection()
-  }, [userId, playingFrom, leaveCollection])
+    if (own.ids.some((id) => queueSources.includes(id))) leaveCollection()
+  }, [userId, queueSources, leaveCollection])
 
   // Bài từ danh mục Supabase (vd. phát từ Tìm kiếm) được ghi nhớ để Lịch sử và việc khôi phục trình phát nhận ra.
   useEffect(() => {

@@ -864,6 +864,39 @@ test('each lost send is remembered, and typing during a send is kept', async (t)
   await until(() => table.rows.at(-1).content, 'Gửi trước')
   await shows(app, table.threads(T1))
   assert.equal(await input(app).inputValue(), 'Gửi trước, còn đang viết')
+
+  // The same for a reply: the rest of the text still answers the same comment.
+  const release = Promise.withResolvers()
+  app.api.before = async (request) => { if (request.method === 'POST') await release.promise; return false }
+  await listOf(app).getByRole('button', { name: /^Trả lời / }).first().click()
+  const draft = panelOf(app).getByRole('textbox', { name: /^Trả lời / })
+  await draft.fill('Đồng ý')
+  await button(panelOf(app), 'Gửi phản hồi').click()
+  await draft.fill('Đồng ý. Đoạn cuối cũng hay')
+  release.resolve()
+  await until(() => table.rows.at(-1).content, 'Đồng ý')
+  await listOf(app).getByText('Đồng ý', { exact: true }).waitFor()
+  assert.equal(await draft.inputValue(), 'Đồng ý. Đoạn cuối cũng hay')
+})
+
+test('a comment sent while the list is still loading stays when the list arrives', async (t) => {
+  const table = seeded(3)
+  const list = Promise.withResolvers()
+  const app = await commentsApp(t, table, { setup: ({ api, state }) => {
+    api.before = async ({ method, path, json }) => {
+      if (method !== 'GET' || !path.endsWith('/comments')) return false
+      const early = table.threads(T1).map(table.find)
+      await list.promise
+      await json(early.map(row => ({ id: row.id, song_id: T1, parent_id: null, content: row.content, created_at: row.at, deleted: false, can_delete: false, author: { id: users[row.who].id, name: users[row.who].display_name, avatar_url: null }, replies: [], reply_count: 0 })), 200, { pagination: { limit: 50, has_more: false, next_before: null } })
+      return true
+    }
+  } })
+  await input(app).fill('Gửi khi đang tải')
+  await send(app).click()
+  await listOf(app).getByText('Gửi khi đang tải', { exact: true }).waitFor()
+  list.resolve()
+  await shows(app, table.threads(T1))
+  assert.equal(table.threads(T1).length, 4)
 })
 
 test('sending a reply again after the thread was read again leaves no gap', async (t) => {

@@ -25,6 +25,27 @@ test('a clicked album row is not a Play Next choice: the next album stays togeth
   await queue([T(3), T(1), T(5)])
 })
 
+test('PA5-BUG-040-004 signing out while an album plays removes the waiting songs of the liked list', async (t) => {
+  const app = await openApp(t, { who: 'A' })
+  app.state.liked.A = [T(1), T(2), T(3)]
+  const queued = () => app.page.evaluate(() => JSON.parse(localStorage.getItem('auratune:player')))
+  await app.goto('/playlist/liked')
+  await app.signedIn('A')
+  await app.page.getByRole('button', { name: 'Phát playlist', exact: true }).click()
+  await app.page.waitForFunction(() => window.pa5Audio.currentTime > 0)
+  const waiting = (await app.storedQueue()).ids.slice(1)
+  await app.route('/album/34')
+  await app.page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await app.playing(T(4))
+  await app.page.waitForFunction(count => JSON.parse(localStorage.getItem('auratune:player')).queueIds.length === count, 2 + waiting.length)
+  await app.page.reload() // the source is known after a reload too
+  await app.signedIn('A')
+  await app.footer.getByText(titleOf(T(4)), { exact: true }).waitFor()
+  await app.logout('A')
+  await app.page.waitForFunction(() => JSON.parse(localStorage.getItem('auratune:player')).queueIds.length === 1)
+  assert.deepEqual([(await queued()).queueIds, (await queued()).queueSources], [[T(4)], []])
+})
+
 test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the list was read again', async (t) => {
   const app = await openApp(t, { who: 'A' })
   const rows = []

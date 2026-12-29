@@ -73,11 +73,11 @@ describe('playlist and album Play/Shuffle buttons play in the bottom player', ()
 
   test('a song row of an album starts it with the later playable songs of the album', () => {
     const { actions, calls, opened } = setup({ playable: (id) => id !== '2', dropped: 1 })
-    assert.equal(actions.playSelectedTrack(tracks[0], tracks, { openPlayer: false }), true)
+    assert.equal(actions.playSelectedTrack(tracks[0], tracks, { openPlayer: false }), 2)
     assert.deepEqual(calls, [['playAlbumFrom', '1', ['3']], ['toast', 'Danh sách chờ giữ tối đa 50 bài, nên 1 bài chờ ở cuối đã được bỏ ra.']])
-    assert.equal(actions.playSelectedTrack(tracks[1], tracks), false)
+    assert.equal(actions.playSelectedTrack(tracks[1], tracks), 0)
     assert.equal(opened(), false)
-    assert.equal(actions.playSelectedTrack(tracks[2], tracks), true)
+    assert.equal(actions.playSelectedTrack(tracks[2], tracks), 1)
     assert.deepEqual(calls.slice(-2), [['toast', 'Danh sách chờ giữ tối đa 50 bài, nên 1 bài chờ ở cuối đã được bỏ ra.'], ['openFullScreen']])
   })
 

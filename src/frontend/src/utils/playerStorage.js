@@ -63,6 +63,7 @@ export function savePlayerSnapshot(storage, state) {
     v: VERSION,
     trackId: state.track.id,
     defaultQueue: Boolean(state.defaultQueue),
+    queueSources: state.queueSources ?? [],
     queueIds: state.queue.map((track) => track.id),
     queueOccurrences: state.queue.map(track => track.occurrenceId ?? null),
     currentOccurrenceId: state.currentOccurrenceId ?? null,
@@ -114,6 +115,7 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
   return {
     track: active,
     defaultQueue: snapshot.defaultQueue === true,
+    queueSources: [...new Set([...(Array.isArray(snapshot.queueSources) ? snapshot.queueSources : []), snapshot.playlistId])].filter((id) => id && typeof id === 'string'),
     queue,
     currentOccurrenceId: active.occurrenceId,
     playlistId: typeof snapshot.playlistId === 'string' ? snapshot.playlistId : null,

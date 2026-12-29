@@ -104,10 +104,13 @@ export default function AlbumPage({ albumId }) {
     setVisibleTrackCount((count) => Math.min(count + MAX_QUEUE_ITEMS, albumTracks.length))
   }
 
-  const playWholeAlbum = () => {
-    const added = player.playAlbum(playableAlbumTracks, albumTracks)
-    // Songs on the page that found no place are offered again, before the next page (082-FR-015).
-    setPendingQueueIds(playableAlbumTracks.slice(added).filter((track) => visibleAlbumTracks.includes(track)).map((track) => track.id))
+  // Songs on the page that found no place in the queue are offered again, before the next page (082-FR-015).
+  const offerRest = (tracks, added) => {
+    if (added) setPendingQueueIds(tracks.slice(added).filter((track) => visibleAlbumTracks.includes(track)).map((track) => track.id))
+  }
+  const playWholeAlbum = () => offerRest(playableAlbumTracks, player.playAlbum(playableAlbumTracks, albumTracks))
+  const playFromRow = (track, options) => {
+    offerRest(playableAlbumTracks.slice(playableAlbumTracks.findIndex((item) => item.id === track.id)), player.playSelectedTrack(track, albumTracks, options))
   }
 
   if (!album && request.status === 'loading') return <LoadingState />
@@ -174,7 +177,7 @@ export default function AlbumPage({ albumId }) {
         {shareFeedback && <p role="status" className={`mt-1 text-xs ${shareFeedback.tone === 'error' ? 'text-rose-300' : shareFeedback.tone === 'success' ? 'text-emerald-300' : 'text-zinc-300'}`}>{shareFeedback.message}</p>}
 
         {albumTracks.length ? <>
-          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={(track, options) => player.playSelectedTrack(track, albumTracks, options)} />
+          <SongTable songs={visibleAlbumTracks} showPlays onPlayTrack={playFromRow} />
           {hasMoreTracks && <button type="button" onClick={loadMoreTracks} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-violet-300/50 hover:text-white">Hiện thêm bài hát</button>}
           {pendingTracks.length > 0 && <button type="button" onClick={() => queuePage(pendingTracks)} className="mx-auto mt-5 block rounded-full border border-white/15 px-5 py-2 text-xs font-semibold text-zinc-300">Thêm {pendingTracks.length} bài còn lại vào danh sách chờ</button>}
         </> : <EmptyState title="Album chưa có bài hát" />}

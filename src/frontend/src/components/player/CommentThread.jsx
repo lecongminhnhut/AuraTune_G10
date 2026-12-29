@@ -94,6 +94,8 @@ export default function CommentThread({
   const [replyTo, setReplyTo] = useState(initialReplyTo) // { parentId, author }
   const [expanded, setExpanded] = useState(() => new Set(initialExpanded))
   const inputRef = useRef(null)
+  const latestText = useRef(text)
+  latestText.current = text
   // The draft survives an expired session for the listener who wrote it, never for someone else
   // who signs in on the same browser.
   const [draftOwner, setDraftOwner] = useState(null)
@@ -141,12 +143,11 @@ export default function CommentThread({
       if (target && failure === MAYBE_STORED) setThreadExpanded(target.parentId, true) // show the reply it is about
       return
     }
-    // What was typed or chosen while the comment was on its way stays.
-    setText((current) => (current.trim() === value ? '' : current))
-    if (target) {
-      setThreadExpanded(target.parentId, true) // the new reply is the last one of the thread
-      setReplyTo((current) => (current === target ? null : current))
-    }
+    if (target) setThreadExpanded(target.parentId, true) // the new reply is the last one of the thread
+    // What was typed while the comment was on its way stays, with the comment it answers.
+    if (latestText.current.trim() !== value) return
+    setText('')
+    setReplyTo((current) => (current === target ? null : current))
   }
 
   return (

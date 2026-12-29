@@ -30,6 +30,9 @@ const idsOf = (comments) => new Set(comments.flatMap((thread) => [thread.id, ...
 // Answer to a repeated send when the first one may have been stored.
 export const MAYBE_STORED = 'Bình luận này có thể đã được lưu: bạn đã có một bình luận giống hệt ở đây. Nếu vẫn muốn đăng thêm, hãy bấm gửi lần nữa.'
 const SESSION_CHANGED = 'Phiên đăng nhập đã thay đổi nên chưa rõ bình luận đã được lưu hay chưa. Hãy kiểm tra rồi gửi lại.'
+const DELETE_UNKNOWN = 'Phiên đăng nhập đã thay đổi nên chưa rõ bình luận đã được xóa hay chưa. Hãy mở lại bình luận để kiểm tra.'
+// The session changed during a read: the list is read again for the new viewer, so nothing has to be said.
+const readFailure = (error) => (error.name === 'AbortError' ? null : error.message)
 // Removed by the server before it stores a comment (normalizeCommentContent).
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
 
@@ -78,6 +81,8 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   const [loadingOlder, setLoadingOlder] = useState(false)
   // Posts whose answer was lost, by song, thread, listener and text: the server may have stored them.
   const uncertain = useRef(new Map())
+  // Comments shown since the list request on its way was sent: its answer may not hold them yet.
+  const shownMeanwhile = useRef([])
   const latest = useRef(state)
   latest.current = state
   const [attempt, setAttempt] = useState(0)
@@ -87,9 +92,10 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
   useEffect(() => {
     if (!enabled || !songId) return undefined
     const controller = new AbortController()
+    shownMeanwhile.current = []
     setState((previous) => ({ songId, status: 'loading', comments: previous.songId === songId ? previous.comments : [], nextBefore: null, error: null }))
     api.list(songId, { signal: controller.signal })
-      .then(({ comments, nextBefore = null }) => setState({ songId, status: 'ready', comments, nextBefore, error: null }))
+      .then(({ comments, nextBefore = null }) => setState({ songId, status: 'ready', comments: shownMeanwhile.current.reduce(addComment, comments), nextBefore, error: null }))
       .catch((error) => {
         if (error?.name !== 'AbortError') setState({ songId, status: 'error', comments: [], error: error.message })
       })
@@ -104,9 +110,10 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
     const targetSong = songId
     const show = (comment) => {
       if (currentSong.current !== targetSong) return null
+      shownMeanwhile.current.push(comment)
       // A list that failed to load is read again, so that this comment does not stand there alone.
       if (latest.current.status === 'error') retry()
-      else setState((previous) => (previous.songId === targetSong ? { ...previous, status: 'ready', comments: addComment(previous.comments, comment) } : previous))
+      else setState((previous) => (previous.songId === targetSong ? { ...previous, comments: addComment(previous.comments, comment) } : previous))
       return null
     }
     // The API has no identifier per send, so only the answer to a POST proves that it was stored. After a
@@ -165,6 +172,7 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
     setDeletingId(commentId)
     try {
       const result = await api.remove(commentId)
+      shownMeanwhile.current = shownMeanwhile.current.filter((comment) => comment.id !== commentId)
       setState((previous) => ({ ...previous, comments: removeComment(previous.comments, commentId, result ?? {}) }))
       return null
     } catch (error) {
@@ -175,7 +183,7 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
         }) }))
         return null
       }
-      return error.message
+      return error.name === 'AbortError' ? DELETE_UNKNOWN : error.message
     } finally {
       setDeletingId(null)
     }
@@ -194,7 +202,7 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
       }
       return null
     } catch (error) {
-      return error.message
+      return readFailure(error)
     } finally {
       setLoadingRepliesId(null)
     }
@@ -212,7 +220,7 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
         ? { ...previous, comments: appendOlder(previous.comments, page.comments), nextBefore: page.nextBefore ?? null } : previous))
       return null
     } catch (error) {
-      return error.message
+      return readFailure(error)
     } finally {
       setLoadingOlder(false)
     }

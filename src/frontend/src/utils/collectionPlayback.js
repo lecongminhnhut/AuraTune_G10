@@ -35,13 +35,14 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
   const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
     if (!track || !isPlayable(track.id)) {
       toast('This track is currently unavailable.', 'error')
-      return false
+      return 0
     }
     const later = albumTracks.slice(albumTracks.findIndex((item) => item.id === track.id) + 1)
       .filter((item) => item.isPlayable !== false && isPlayable(item.id))
-    tellTrimmed(player.playAlbumFrom(track, later), later.length + 1, 'của album, tính từ bài này,')
+    const result = player.playAlbumFrom(track, later, albumTracks)
+    tellTrimmed(result, later.length + 1, 'của album, tính từ bài này,')
     if (openPlayer) openFullScreen()
-    return true
+    return result.added
   }
 
   const playPlaylist = (playlist, { shuffle = false, openPlayer = false } = {}) => {
