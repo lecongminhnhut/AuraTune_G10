@@ -53,7 +53,7 @@ function initialState(options) {
 function withPassedSongsAfter(state, track, refusedIds) {
   const from = activeIndex(state) + 1
   const to = state.queue.indexOf(track)
-  if (state.shuffle || to <= from) return state
+  if (to <= from) return state
   const passed = state.queue.slice(from, to)
   return { ...state, queue: [...state.queue.slice(0, from), ...passed.filter((item) => refusedIds.has(item.id)), track,
     ...passed.filter((item) => !refusedIds.has(item.id)), ...state.queue.slice(to + 1)] }
@@ -74,6 +74,8 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   // Session whose playback is still waiting for its eligibility result. While set, nothing
   // in that session may reach audio.play(): a seek restarts the check instead.
   let awaitingVerification = null
+  // The album songs that may replace the song being checked (082-FR-014). Kept for a check that starts over.
+  let awaitingFallback = null
   // Where the listener was before a seek that has not finished yet (UC-040-003 EF-02).
   let seekOrigin = null
   // The latest thing the listener asked to hear. A "play now" choice in the queue panel that is
@@ -161,15 +163,19 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
         const generation=next.generation
         setStatus('loading')
         const verifiedKey=sessionKey(next)
+        fallbackIds??=verificationPending?awaitingFallback:null
         awaitingVerification=verifiedKey
+        awaitingFallback=fallbackIds
         return verifyStart(next.track).then(allowed=>{
           if(stateRef.current.generation!==generation)return false
-          if(awaitingVerification===verifiedKey)awaitingVerification=null
+          if(awaitingVerification===verifiedKey){awaitingVerification=null;awaitingFallback=null}
           if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true,preserveGeneration:true})
           // 041-FR-008: say it once, however many songs are skipped after this one.
           if(skipUnavailable&&!unavailableIds.size)onUnavailable(next.track)
           unavailableIds.add(next.track.id)
-          const candidate=skipUnavailable && pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&(!fallbackIds||fallbackIds.has(id))&&optionsRef.current.isPlayable(id)})
+          // 082-FR-014: the replacement for an album song is the next one in album order, also with shuffle on.
+          const order=fallbackIds?{...stateRef.current,shuffle:false}:stateRef.current
+          const candidate=skipUnavailable && pickAdjacentTrack(order,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&(!fallbackIds||fallbackIds.has(id))&&optionsRef.current.isPlayable(id)})
           if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(fallbackIds?withPassedSongsAfter(stateRef.current,candidate,unavailableIds):stateRef.current,candidate,{isPlaying:true}),{unavailableIds,fallbackIds})
           commit({...stateRef.current,isPlaying:false},{preserveGeneration:true})
           setError('Bài hát không khả dụng. Không thể bắt đầu phát.');setStatus('error')

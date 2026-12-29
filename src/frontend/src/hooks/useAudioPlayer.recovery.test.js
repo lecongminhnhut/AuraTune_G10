@@ -253,6 +253,40 @@ test('withdrawn album songs are followed by the album, never by an unrelated wai
   }
 })
 
+test('with shuffle on, a withdrawn album row is followed by the next songs in album order (082-FR-014)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99)
+  const album = ['11', '12', '13', '14'].map((id) => track(id, 'a'))
+  const waits = async () => { for (let i = 0; i < 6; i += 1) await settle() }
+  for (const [hidden, expected] of [[['11'], '12'], [['11', '12'], '13']]) {
+    const app = setup(t, ['1', '2'].map((id) => track(id)), { hidden: new Set(hidden) })
+    await app.play()
+    app.actions.toggleShuffle()
+    app.actions.playAlbumFrom(album[0], album.slice(1), album)
+    await waits()
+    assert.deepEqual([app.state().track.id, app.audio.paused, app.state().shuffle], [expected, false, true])
+    assert.deepEqual(ids(app.state()), ['1', '11', '12', '13', '14', '2'])
+    assert.deepEqual(app.notices, ['11'])
+  }
+})
+
+test('a seek or a pause while the album song is checked keeps the album as its replacement (082-FR-014)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99)
+  const album = [track('11', 'a'), track('12', 'a')]
+  const pause = (app) => { app.actions.togglePlayback(); app.actions.togglePlayback() }
+  for (const interrupt of [(app) => app.actions.seek(30), pause, (app) => app.actions.toggleShuffle()]) {
+    const app = setup(t, ['1', '2', '3'].map((id) => track(id)), { hidden: new Set(['11']) })
+    await app.play()
+    app.actions.toggleShuffle()
+    app.actions.playAlbumFrom(album[0], [album[1]], album)
+    interrupt(app)
+    for (let i = 0; i < 6; i += 1) await settle()
+    assert.deepEqual([app.state().track.id, app.audio.paused], ['12', false])
+    app.actions.playTrack(track('20'), { queue: [track('20'), track('21')] })
+    await settle()
+    assert.equal(app.state().track.id, '20', 'a later start is not tied to that album')
+  }
+})
+
 test('a pending Play Now choice survives an empty album and wins or yields to an assistant command by age', async (t) => {
   const checks = []
   const app = setup(t, ['1', '2', '3'].map((id) => track(id)), {
