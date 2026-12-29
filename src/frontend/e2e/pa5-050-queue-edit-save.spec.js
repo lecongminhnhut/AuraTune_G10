@@ -125,7 +125,7 @@ const marksAre = (app, dragged, target) => eventually(app.page, () => app.queueP
 /**
  * POST /playlists, GET /playlists/:id and GET /users/me/playlists as playlistService.js answers them:
  * requestKey replay, private by default, hidden songs filtered on write and on read.
- * `next`: what the coming POSTs meet: 'lost' (stored, but no answer arrives) or 'down' (503, nothing stored).
+ * `next`: what the coming POSTs meet: 'lost' (stored, but no answer arrives), 'down' (503 before commit) or 'readback' (503 after commit).
  */
 function playlistServer({ state }) {
   const server = { rows: [], next: [], readOnly: false }
@@ -166,6 +166,7 @@ function playlistServer({ state }) {
       item = { id: String(901 + server.rows.length), key: body.requestKey, ownerId: me, title: body.title.trim(), description: body.description?.trim() ?? '', cover: body.cover, status: 'Private', songIds, createdAt: new Date().toISOString() }
       server.rows.push(item)
     }
+    if (failure === 'readback') return refuse(503, 'PLAYLIST_NOT_SAVED', 'Không đọc được playlist vừa lưu.')
     if (failure === 'lost') await route.abort('connectionreset')
     else await json({ ...view(item), ...(deduplicated ? { deduplicated } : {}) }, 201)
     return true
@@ -677,7 +678,6 @@ test('PA5-TC-050-006-08 dọn lúc bật shuffle', async (t) => {
   await clearButton(app).click()
   await cleared(app)
   assert.equal(await shuffle.getAttribute('aria-pressed'), 'true')
-  assert.equal((await app.storedQueue()).shuffle, true)
   await uninterrupted(app)
   await finish(app) // shuffle has nothing left to pick
   assert.equal((await app.stopped()).id, T(1))
@@ -786,10 +786,23 @@ test('PA5-TC-050-007-03 hủy hộp thoại lưu', async (t) => {
   assert.deepEqual(app.server.rows, [])
 })
 
-test('PA5-TC-050-007-04 khách mở lưu rồi đăng nhập', async (t) => {
+test('PA5-TC-050-007-04 khách mở lưu, trở về rồi đăng nhập', async (t) => {
   const app = await listen(t, MIXED, { server: true })
   const { page } = app
   const url = page.url()
+  // Dismissed: the listener goes back without signing in.
+  await button(app.queuePanel, 'Lưu thành playlist').click()
+  await page.waitForURL('**/login?next=*')
+  await app.queuePanel.waitFor({ state: 'hidden' })
+  await page.goBack()
+  await page.waitForURL(url)
+  await app.queuePanel.waitFor() // the panel is open again
+  await queueIs(app, MIXED, [1, 2])
+  await uninterrupted(app)
+  assert.equal(await dialogOf(app).count(), 0)
+  assert.equal(posts(app).length, 0)
+  await app.toast('Đăng nhập để lưu danh sách chờ thành playlist.').waitFor({ state: 'detached' })
+  // Signed in the second time.
   await button(app.queuePanel, 'Lưu thành playlist').click()
   await page.waitForURL('**/login?next=%2Falbum%2F32')
   await app.toast('Đăng nhập để lưu danh sách chờ thành playlist.').waitFor()
@@ -811,22 +824,19 @@ test('PA5-TC-050-007-04 khách mở lưu rồi đăng nhập', async (t) => {
   assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title, songIds: MIXED }])
 })
 
-test('PA5-TC-050-007-05 khách hủy đăng nhập rồi trở về', async (t) => {
-  const app = await listen(t, MIXED, { server: true })
-  const { page } = app
-  const url = page.url()
-  await button(app.queuePanel, 'Lưu thành playlist').click()
-  await page.waitForURL('**/login?next=*')
-  await app.queuePanel.waitFor({ state: 'hidden' })
-  await page.goBack()
-  await page.waitForURL(url)
-  await app.queuePanel.waitFor() // the panel is open again
+test('PA5-TC-050-007-05 máy chủ từ chối quyền lưu', async (t) => {
+  const app = await listen(t, MIXED, asA)
+  app.server.readOnly = true
+  const dialog = await askToSave(app)
+  await nameField(dialog).fill('Chỉ đọc')
+  await confirmSave(dialog)
+  assert.equal(await dialog.getByRole('alert').innerText(), 'Phiên này chỉ có quyền đọc.')
+  assert.equal(await nameField(dialog).inputValue(), 'Chỉ đọc')
+  assert.equal(posts(app).length, 1, 'a refusal is not sent again by itself')
+  await button(dialog, 'Hủy').click()
   await queueIs(app, MIXED, [1, 2])
   await uninterrupted(app)
-  assert.equal(await dialogOf(app).count(), 0)
-  await next(app, T(3))
-  await queueIs(app, [T(3), T(2)], [2])
-  assert.equal(posts(app).length, 0)
+  await libraryIs(app, [])
   assert.deepEqual(app.server.rows, [])
 })
 
@@ -886,8 +896,7 @@ test('PA5-TC-050-007-08 bài bị ẩn trước lúc lưu', async (t) => {
 })
 
 test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t) => {
-  // 'lost': the playlist is stored but no answer comes back. 'down': nothing is stored.
-  for (const failure of ['lost', 'down']) {
+  for (const failure of ['lost', 'down', 'readback']) {
     const app = await listen(t, MIXED, asA)
     const name = `Thử lại ${failure}`
     app.server.next = [failure, failure] // the first try and the automatic second one
@@ -897,9 +906,13 @@ test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t
     await dialog.getByRole('alert').waitFor()
     assert.match(await dialog.getByRole('alert').innerText(), /^Chưa xác nhận được playlist đã lưu đủ bài hát\./)
     assert.equal(await nameField(dialog).inputValue(), name)
-    assert.equal(app.server.rows.length, failure === 'lost' ? 1 : 0)
+    assert.equal(app.server.rows.length, failure === 'down' ? 0 : 1)
+    if (failure === 'readback') assert.deepEqual(app.server.rows[0].songIds, MIXED)
     await queueIs(app, MIXED, [1, 2])
+    const answer = app.page.waitForResponse(response => response.url().endsWith('/playlists') && response.request().method() === 'POST')
     await confirmSave(dialog)
+    // Only a save that had been stored comes back as a repeated one (contract 061).
+    assert.equal((await (await answer).json()).data.deduplicated, failure === 'down' ? undefined : true)
     await pageShows(app, '901', name, MIXED)
     assert.equal(posts(app).length, 3)
     assert.equal(new Set(posts(app).map(call => call.body.requestKey)).size, 1, 'every try is the same request')
@@ -910,21 +923,6 @@ test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t
     await app.signedIn('A')
     await libraryIs(app, [name])
   }
-
-  // The server refuses the save.
-  const reader = await listen(t, MIXED, asA)
-  reader.server.readOnly = true
-  const refused = await askToSave(reader)
-  await nameField(refused).fill('Chỉ đọc')
-  await confirmSave(refused)
-  assert.equal(await refused.getByRole('alert').innerText(), 'Phiên này chỉ có quyền đọc.')
-  assert.equal(await nameField(refused).inputValue(), 'Chỉ đọc')
-  assert.equal(posts(reader).length, 1)
-  await button(refused, 'Hủy').click()
-  await queueIs(reader, MIXED, [1, 2])
-  await uninterrupted(reader)
-  await libraryIs(reader, [])
-  assert.deepEqual(reader.server.rows, [])
 })
 
 test('PA5-TC-050-007-10 B không đọc được playlist riêng của A', async (t) => {

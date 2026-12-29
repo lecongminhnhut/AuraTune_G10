@@ -698,9 +698,18 @@ test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unr
     ['Track 51', 'Track 52', 'Track 53', 'Track 54', 'Track 55'])
   await queue.getByRole('button', { name: 'Đóng danh sách chờ' }).click()
 
+  // PA4-D03: another album takes its places in the full queue and the waiting songs follow it.
+  const names = () => queue.getByRole('button', { name: /^Phát ngay/ }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label').replace('Phát ngay ', '')))
   await route('/album/12')
   await playAlbum.click()
   await playsInBottomPlayer(page, 'Mưa Cuối Hạ')
+  await page.getByText('Danh sách chờ giữ tối đa 50 bài, nên 2 bài chờ ở cuối đã được bỏ ra.').waitFor()
+  await openQueue()
+  await queue.getByText('50/50 bài', { exact: true }).waitFor()
+  const waiting = Array.from({ length: 44 }, (_, index) => `Track ${index + 2}`)
+  assert.deepEqual(await names(), ['Soundtrack Fixture', 'Rap Fixture', ...waiting, 'Track 51', 'Track 52', 'Track 53'])
+  for (const n of [52, 53]) await queue.getByRole('button', { name: `Xóa Track ${n} khỏi danh sách chờ` }).click()
+  await queue.getByRole('button', { name: 'Đóng danh sách chờ' }).click()
   await route('/explore')
   await page.getByRole('button', { name: 'Tùy chọn cho Glad To Be Stuck Inside' }).click()
   await page.getByRole('menuitem', { name: 'Phát tiếp theo' }).click()
@@ -710,8 +719,7 @@ test('QA-12/13 album queue caps at 50, adds the remaining page and preserves unr
   await route('/album/12')
   for (let n = 0; n < 2; n++) await playAlbum.click()
   await openQueue()
-  const order = await queue.getByRole('button', { name: /^Phát ngay/ }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
-  assert.deepEqual(order, ['Unclassified Fixture', 'Glad To Be Stuck Inside', 'Soundtrack Fixture', 'Rap Fixture'].map(name => 'Phát ngay ' + name))
+  assert.deepEqual(await names(), ['Unclassified Fixture', 'Glad To Be Stuck Inside', 'Soundtrack Fixture', 'Rap Fixture', ...waiting, 'Track 51'])
 })
 
 test('QA-06/20 lyrics revalidate, follow playback and handle seeks', async (t) => {

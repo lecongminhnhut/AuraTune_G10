@@ -308,6 +308,11 @@ test('PA5-TC-020-005-04 Phát album hợp lệ từ thẻ', async (t) => {
   await footer.getByRole('button', { name: 'Danh sách chờ' }).click()
   assert.deepEqual(await queuePanel.getByRole('button', { name: /^Phát ngay / }).evaluateAll(all => all.map(button => button.getAttribute('aria-label'))), [`Phát ngay ${titleOf(T(5))}`])
 
+  // Switching to a completely different album keeps the remaining song from Q.
+  await playAlbum(page, 'Album P')
+  await playing(T(3))
+  await eventually(async () => (await storedQueue()).ids, [T(3), T(1), T(5)])
+
   // The same card while a list that already holds a song of the album (T4) is playing.
   await playRow(section(POPULAR), T(2))
   await playing(T(2))

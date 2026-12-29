@@ -86,6 +86,11 @@ describe('commentApi', () => {
     assert.equal(comment.text, 'Hay quá')
   })
 
+  test('an answer to create that breaks off counts as lost', async () => {
+    const broken = { ok: true, status: 201, json: async () => { throw new SyntaxError('Unexpected end of JSON input') } }
+    await assert.rejects(createCommentApi(fakeFetch([broken]).fetchImpl).create('17', 'Hay quá'), (error) => error.status === 0 && /Không kết nối/.test(error.message))
+  })
+
   test('remove sends DELETE /comments/:id', async () => {
     const { calls, fetchImpl } = fakeFetch([
       jsonResponse(200, { success: true, data: { id: '5', soft_deleted: false, removed_parent_id: null } }),

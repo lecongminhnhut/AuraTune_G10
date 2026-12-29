@@ -280,17 +280,16 @@ test('PA5-TC-040-004-10 ghi nhận mode sau khi tải lại', async (t) => {
   await button(full, 'Tạm dừng').click()
   await app.stopped()
   const before = await app.storedQueue()
-  assert.deepEqual({ ...before, elapsed: null }, { trackId: T(1), ids: FIVE, shuffle: true, repeatMode: 'one', elapsed: null })
+  assert.deepEqual({ ...before, elapsed: null }, { trackId: T(1), ids: FIVE, elapsed: null })
   await page.reload()
   await app.expandButton(T(1)).waitFor()
-  // Record of today's behaviour, which matches the edge cases of spec 043: the snapshot held both
-  // modes, but only the song, the queue and the position come back. The new snapshot says off too.
+  // Spec 043: both modes return to off. Only the song, the queue and the position come back.
   const repeat = footer.getByRole('button', { name: /lặp lại/i })
   assert.equal(await pressed(footer, 'Phát ngẫu nhiên'), 'false')
   assert.equal(await repeat.getAttribute('aria-pressed'), 'false')
   assert.equal(await repeat.locator('svg').getAttribute('data-aura-icon'), 'repeat')
   const { elapsed, ...after } = await app.storedQueue()
-  assert.deepEqual(after, { trackId: T(1), ids: FIVE, shuffle: false, repeatMode: 'off' })
+  assert.deepEqual(after, { trackId: T(1), ids: FIVE })
   near(elapsed, before.elapsed, 1, 'saved position')
   await app.expandButton(T(1)).click()
   assert.deepEqual(await shownQueue(app), titles(FIVE))
@@ -542,7 +541,7 @@ test('PA5-TC-040-006-09 trạng thái đã lưu bị lỗi', async (t) => {
   await reopen({ ...saved, trackId: T(2), queueIds: [T(2), null, '99999', X, T(3)], queueOccurrences: 'bad', currentOccurrenceId: {}, elapsed: 'abc', shuffle: 'yes', repeatMode: 'loop', pinnedNextIds: 7 })
   await app.expandButton(T(2)).waitFor()
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('auratune:player')).queueIds.length === 2)
-  assert.deepEqual(await app.storedQueue(), { trackId: T(2), ids: [T(2), T(3)], shuffle: false, repeatMode: 'off', elapsed: 0 })
+  assert.deepEqual(await app.storedQueue(), { trackId: T(2), ids: [T(2), T(3)], elapsed: 0 })
   await app.stopped()
   // The screen still works.
   await button(footer, 'Phát').click()

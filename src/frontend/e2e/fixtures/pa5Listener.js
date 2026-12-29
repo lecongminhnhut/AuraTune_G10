@@ -283,14 +283,14 @@ function helpers(page, state) {
     storedQueue: () => page.evaluate(() => {
       const saved = JSON.parse(localStorage.getItem('auratune:player'))
       const at = saved.queueOccurrences.indexOf(saved.currentOccurrenceId)
-      return { trackId: saved.trackId, ids: saved.queueIds.slice(Math.max(0, at)), shuffle: saved.shuffle, repeatMode: saved.repeatMode, elapsed: saved.elapsed }
+      return { trackId: saved.trackId, ids: saved.queueIds.slice(Math.max(0, at)), elapsed: saved.elapsed }
     }),
     /** Start the app with a paused player that already holds this queue. The first id is current. */
     seedQueue: (ids, extra = {}) => page.addInitScript(({ ids, extra }) => {
       if (sessionStorage.getItem('pa5-seeded')) return
       sessionStorage.setItem('pa5-seeded', '1')
       localStorage.setItem('auratune:player', JSON.stringify({ v: 2, trackId: ids[0], queueIds: ids, queueOccurrences: ids.map((_, i) => `seed-${i}`),
-        currentOccurrenceId: 'seed-0', playlistId: null, elapsed: 0, shuffle: false, repeatMode: 'off', pinnedNextIds: [], ...extra }))
+        currentOccurrenceId: 'seed-0', playlistId: null, elapsed: 0, pinnedNextIds: [], ...extra }))
     }, { ids, extra }),
     /** Move the audio clock near the end so the browser fires a real `ended`. */
     async nearEnd() {

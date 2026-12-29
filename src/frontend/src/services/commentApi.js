@@ -17,6 +17,8 @@ export class CommentApiError extends Error {
   }
 }
 
+const OFFLINE = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+
 const fallbackMessages = {
   401: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để bình luận.',
   403: 'Bạn chỉ có thể xóa bình luận của mình.',
@@ -30,7 +32,7 @@ export function createCommentApi(fetchImpl = apiFetch) {
       response = await fetchImpl(path, options)
     } catch (error) {
       if (error?.name === 'AbortError') throw error
-      throw new CommentApiError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', { status: 0 })
+      throw new CommentApiError(OFFLINE, { status: 0 })
     }
     const payload = await response.json().catch(() => null)
     if (!response.ok || payload?.success === false) {
@@ -57,6 +59,8 @@ export function createCommentApi(fetchImpl = apiFetch) {
         method: 'POST',
         body: JSON.stringify(parentId ? { content, parent_id: String(parentId) } : { content }),
       })
+      // The connection can drop inside the answer: like a lost answer, the comment may be stored.
+      if (!payload?.data) throw new CommentApiError(OFFLINE, { status: 0 })
       return fromApiComment(payload.data)
     },
     // Replies of a top-level comment oldest first, after the reply id `after`.

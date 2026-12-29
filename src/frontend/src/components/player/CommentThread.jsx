@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CornerDownRight, Loader2, RotateCw, Send, Trash2, X } from '../icons/index.jsx'
 import { Link, loginPath } from '../../utils/navigation.jsx'
 import { MAX_COMMENT_LENGTH } from '../../services/commentApi.js'
+import { MAYBE_STORED } from '../../hooks/useTrackComments.js'
 import { formatRelativeTime } from '../../utils/relativeTime.js'
 
 const COUNTER_FROM = MAX_COMMENT_LENGTH - 50
@@ -137,6 +138,7 @@ export default function CommentThread({
     const failure = await onSubmit(value, target ? { parentId: target.parentId } : undefined)
     if (failure) {
       setPostError(failure) // FR-013: the text stays in the input.
+      if (target && failure === MAYBE_STORED) setThreadExpanded(target.parentId, true) // show the reply it is about
       return
     }
     setText('')

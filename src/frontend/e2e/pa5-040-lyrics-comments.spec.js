@@ -246,6 +246,7 @@ const PAGE = 50
 const PREVIEW = 3 // REPLY_PREVIEW_COUNT of commentRepository.js
 const EMPTY = 'Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm nhận!'
 const OFFLINE = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+const MAYBE_STORED = 'Bình luận này có thể đã được lưu: bạn đã có một bình luận giống hệt ở đây. Nếu vẫn muốn đăng thêm, hãy bấm gửi lần nữa.'
 const tokenOf = who => `fixture.${Buffer.from(JSON.stringify({ user_id: users[who].id, session_id: `${users[who].id}-session` })).toString('base64url')}.fixture`
 
 function commentTable() {
@@ -780,27 +781,59 @@ test('PA5-TC-040-009-09 mất mạng trong lúc gửi', async (t) => {
   await attempt('Mất mạng trước khi tới máy chủ', cut, OFFLINE)
   await app.playing(T1)
   await attempt('Máy chủ báo 503', ({ no }) => no(503, 'comment_storage_failed', 'Không lưu hoặc đọc được bình luận, vui lòng thử lại.'), 'Không lưu hoặc đọc được bình luận')
-  // The network drops after the server saved the comment and before its answer arrives.
-  // Reading works again at once: the app finds the stored comment by itself.
-  const lost = ({ body, route }) => { table.add('A', T1, body.content); return cut({ route }) }
-  const once = async (text) => {
-    await until(() => input(app).inputValue(), '')
-    await shows(app, table.threads(T1))
-    assert.equal(table.rows.filter(row => row.content === text).length, 1, `"${text}" is stored once`)
+  // The network drops after the server saved the comment: sending again finds it, shows it and stores nothing.
+  // Only a further send, after that message, posts the same words once more.
+  const text = 'Đã lưu nhưng mất phản hồi'
+  app.api.before = request => {
+    if (request.method !== 'POST') return false
+    table.add('A', T1, request.body.content)
+    return cut(request)
   }
-  app.api.before = request => request.method === 'POST' && lost(request)
-  await input(app).fill('Đã lưu, đọc lại được ngay')
-  await send(app).click()
-  await once('Đã lưu, đọc lại được ngay')
-  // Reading fails too: the text stays, and sending it again after the network returns adds nothing.
-  app.api.before = request => request.method === 'POST' ? lost(request) : cut(request)
-  await input(app).fill('Đã lưu, mạng còn mất')
+  await input(app).fill(text)
   await send(app).click()
   await panelOf(app).getByRole('alert').getByText(OFFLINE).waitFor()
-  assert.equal(await input(app).inputValue(), 'Đã lưu, mạng còn mất')
   app.api.before = null
   await send(app).click()
-  await once('Đã lưu, mạng còn mất')
+  await panelOf(app).getByRole('alert').getByText(MAYBE_STORED).waitFor()
+  assert.equal(await input(app).inputValue(), text)
+  assert.equal(table.rows.filter(row => row.content === text).length, 1)
+  await shows(app, table.threads(T1))
+  await send(app).click()
+  await until(() => input(app).inputValue(), '')
+  assert.equal(table.rows.filter(row => row.content === text).length, 2)
+  const shown = async () => (await read(app)).filter(item => item.text === text).length
+  await until(shown, 2)
+  await reload(app, T1)
+  await until(shown, 2)
+})
+
+test('an older identical reply outside the preview does not confirm a failed POST', async (t) => {
+  const table = commentTable()
+  const parent = table.add('B', T1, 'Ý kiến của B').id
+  for (let i = 1; i <= PREVIEW; i++) table.add('B', T1, 'Phản hồi ' + i, { parent })
+  const text = 'Mình cũng thấy vậy'
+  table.add('A', T1, text, { parent, minutes: 30 })
+  const app = await commentsApp(t, table)
+  const panel = panelOf(app)
+  const twins = listOf(app).getByText(text, { exact: true })
+  await listOf(app).getByRole('button', { name: /^Trả lời / }).first().click()
+  const draft = panel.getByRole('textbox', { name: /^Trả lời / })
+  await draft.fill(text)
+  app.api.before = request => request.method === 'POST' && request.route.abort('internetdisconnected').then(() => true)
+  await button(panel, 'Gửi phản hồi').click()
+  await panel.getByRole('alert').getByText(OFFLINE).waitFor()
+  assert.equal(await draft.inputValue(), text)
+  assert.equal(await twins.count(), 0)
+  app.api.before = null
+  await button(panel, 'Gửi phản hồi').click()
+  await panel.getByRole('alert').getByText(MAYBE_STORED).waitFor()
+  assert.equal(await draft.inputValue(), text)
+  assert.equal(posts(app).length, 1)
+  assert.equal(await twins.count(), 1)
+  await button(panel, 'Gửi phản hồi').click()
+  await until(() => twins.count(), 2)
+  assert.equal(await input(app).inputValue(), '')
+  assert.equal(table.replies(parent).length, PREVIEW + 2)
 })
 
 test('PA5-TC-040-009-10 nội dung tiếng Việt có dấu', async (t) => {

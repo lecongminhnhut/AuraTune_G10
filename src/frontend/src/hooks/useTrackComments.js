@@ -21,7 +21,10 @@ export function appendOlder(comments, page) {
   return [...comments, ...page.filter((thread) => !known.has(thread.id))]
 }
 
-const idsOf = (comments) => new Set((comments ?? []).flatMap((thread) => [thread.id, ...(thread.replies ?? []).map((reply) => reply.id)]))
+const idsOf = (comments) => new Set(comments.flatMap((thread) => [thread.id, ...(thread.replies ?? []).map((reply) => reply.id)]))
+
+// Answer to a repeated send when the first one may have been stored.
+export const MAYBE_STORED = 'Bình luận này có thể đã được lưu: bạn đã có một bình luận giống hệt ở đây. Nếu vẫn muốn đăng thêm, hãy bấm gửi lần nữa.'
 
 const byNumericId = (a, b) => Number(a.id) - Number(b.id)
 
@@ -98,31 +101,43 @@ export function useTrackComments(songId, { enabled = true, viewerKey = null, api
       }
       return null
     }
-    // Looks for a comment of this listener with this text that was not there before the first try.
-    const findStored = async ({ known, after }) => {
-      try {
-        const found = parentId ? (await api.listReplies(parentId, { after })).replies : (await api.list(targetSong)).comments
-        return found.find((item) => item.userId === viewerKey && item.text === text && !known.has(item.id)) ?? null
-      } catch { return null }
-    }
+    // The API has no identifier per send, so only the answer to a POST proves that it was stored. After a
+    // lost answer, sending the same text again first looks for a comment of this listener with that text
+    // that was not loaded before the first try. It may also come from another tab or an older page: it is
+    // shown, the draft stays, and the listener decides whether to send once more.
+    const key = JSON.stringify([targetSong, parentId, viewerKey, text])
     const loaded = latest.current.songId === targetSong ? latest.current.comments : []
-    const key = [targetSong, parentId, viewerKey, text].join('|')
     const attempt = uncertain.current?.key === key ? uncertain.current
       : { key, known: idsOf(loaded), after: loaded.find((thread) => thread.id === parentId)?.replyCursor ?? null }
+    const isSame = (item) => item.userId === viewerKey && item.text === text && !attempt.known.has(item.id)
+    const findSame = async () => {
+      if (!parentId) {
+        const same = (await api.list(targetSong)).comments.find(isSame)
+        if (same) show(same)
+        return Boolean(same)
+      }
+      let { after } = attempt
+      let found = false
+      while (true) {
+        const { replies, hasMore } = await api.listReplies(parentId, { after })
+        setState((previous) => (previous.songId === targetSong ? { ...previous, comments: mergeReplies(previous.comments, parentId, replies, hasMore) } : previous))
+        found ||= replies.some(isSame)
+        if (!hasMore || !replies.length) return found
+        after = replies.at(-1).id
+      }
+    }
     setPosting(true)
     try {
-      if (attempt === uncertain.current) {
-        const stored = await findStored(attempt)
-        if (stored) { uncertain.current = null; return show(stored) }
+      if (attempt === uncertain.current && await findSame()) {
+        uncertain.current = null
+        return MAYBE_STORED
       }
       const comment = await api.create(targetSong, text, { parentId })
       uncertain.current = null
       return show(comment)
     } catch (error) {
-      if (error.status !== 0) return error.message
-      const stored = await findStored(attempt)
-      uncertain.current = stored ? null : attempt
-      return stored ? show(stored) : error.message
+      if (error.status === 0 || error.status >= 500) uncertain.current = attempt
+      return error.message
     } finally {
       setPosting(false)
     }

@@ -47,7 +47,6 @@ export function loadVolume() {
 
 export const PLAYER_STORAGE_KEY = 'auratune:player'
 const VERSION = 2
-const REPEAT_MODES = ['off', 'all', 'one']
 
 export function browserStorage() {
   try {
@@ -57,18 +56,18 @@ export function browserStorage() {
   }
 }
 
+// Shuffle và lặp không được lưu: sau F5 cả hai về tắt (043).
 export function savePlayerSnapshot(storage, state) {
   if (!storage) return
   const snapshot = {
     v: VERSION,
     trackId: state.track.id,
+    defaultQueue: Boolean(state.defaultQueue),
     queueIds: state.queue.map((track) => track.id),
     queueOccurrences: state.queue.map(track => track.occurrenceId ?? null),
     currentOccurrenceId: state.currentOccurrenceId ?? null,
     playlistId: state.playlistId ?? null,
     elapsed: Math.floor(state.elapsed),
-    shuffle: state.shuffle,
-    repeatMode: state.repeatMode,
     pinnedNextIds: state.pinnedNextIds ?? [],
   }
   try {
@@ -114,12 +113,11 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
 
   return {
     track: active,
+    defaultQueue: snapshot.defaultQueue === true,
     queue,
     currentOccurrenceId: active.occurrenceId,
     playlistId: typeof snapshot.playlistId === 'string' ? snapshot.playlistId : null,
     elapsed,
-    shuffle: snapshot.shuffle === true,
-    repeatMode: REPEAT_MODES.includes(snapshot.repeatMode) ? snapshot.repeatMode : 'off',
     pinnedNextIds: Array.isArray(snapshot.pinnedNextIds) ? snapshot.pinnedNextIds.filter((id) => ids.has(id) && id !== track.id) : [],
   }
 }

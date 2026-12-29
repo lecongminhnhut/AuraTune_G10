@@ -371,7 +371,7 @@ test('PA5-TC-040-001-10 lỗi stream hoặc không còn bài phát được', { 
   // Every song of the queue becomes unavailable, with repeat-all on: the search for a song must end.
   const none = await ready(t)
   await none.mini.repeat.click()
-  await none.page.waitForFunction(() => JSON.parse(localStorage.getItem('auratune:player')).repeatMode === 'all')
+  assert.equal(await none.mini.repeat.getAttribute('aria-pressed'), 'true')
   for (const row of none.state.songs) row.is_active = false
   await none.mini.play.click()
   await none.ui.alert.filter({ hasText: 'Bài hát không khả dụng' }).waitFor()

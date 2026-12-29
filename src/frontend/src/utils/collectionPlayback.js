@@ -15,15 +15,16 @@ export function createCollectionPlayback({ player, isPlayable, getPlaylistTracks
 
   const playAlbum = (collectionTracks, albumTracks = collectionTracks, { openPlayer = false } = {}) => {
     const playable = collectionTracks.filter((track) => isPlayable(track.id))
-    const count = player.playAlbum(playable, albumTracks)
-    if (!count) {
+    const { added, dropped } = player.playAlbum(playable, albumTracks)
+    if (!added) {
       toast('Album chưa có bài hát phát được.', 'error')
       return 0
     }
-    // 051-FR-013, UC-020-005 AF-04: say how many songs of a long album fit in the queue.
-    if (count < playable.length) toast(`Danh sách chờ giữ tối đa ${maxQueueItems} bài, nên chỉ ${count} bài đầu của album được đưa vào.`)
+    // 051-FR-013, UC-020-005 AF-04: say what did not fit: songs of a long album, or songs that were waiting.
+    const trimmed = [added < playable.length && `chỉ ${added} bài đầu của album được đưa vào`, dropped && `${dropped} bài chờ ở cuối đã được bỏ ra`].filter(Boolean)
+    if (trimmed.length) toast(`Danh sách chờ giữ tối đa ${maxQueueItems} bài, nên ${trimmed.join(' và ')}.`)
     if (openPlayer) openFullScreen()
-    return count
+    return added
   }
 
   const playPlaylist = (playlist, { shuffle = false, openPlayer = false } = {}) => {

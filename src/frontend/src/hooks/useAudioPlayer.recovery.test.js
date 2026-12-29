@@ -6,7 +6,7 @@ import { createEngine } from './useAudioPlayer.js'
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 const track = (id, albumId = null) => ({ id, title: `Song ${id}`, duration: '2:00', albumId })
 
-function setup(t, queue, { hidden = new Set() } = {}) {
+function setup(t, queue, { hidden = new Set(), verifyStart = async (item) => !hidden.has(item.id) } = {}) {
   const original = { Audio: globalThis.Audio, window: globalThis.window }
   const timers = []
   globalThis.Audio = class extends EventTarget {
@@ -30,7 +30,7 @@ function setup(t, queue, { hidden = new Set() } = {}) {
   }
   let status = 'idle'
   const notices = []
-  const engine = createEngine({ refs, verifyStart: async (item) => !hidden.has(item.id), onUnavailable: (item) => notices.push(item.id), setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
+  const engine = createEngine({ refs, verifyStart, onUnavailable: (item) => notices.push(item.id), setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
     setStatus: (next) => { status = typeof next === 'function' ? next(status) : next } })
   const play = async () => { engine.actions.playTrack(queue[0], { queue }); await settle() }
   const fail = () => { engine.audio.error = { code: 2 }; engine.handlers.error() }
@@ -111,4 +111,83 @@ test('withdrawn songs are skipped with one message', async (t) => {
   app.handlers.ended()
   for (let i = 0; i < 4; i += 1) await settle()
   assert.deepEqual([app.state().track.id, app.notices], ['4', ['2']])
+})
+
+test('Play Album replaces the untouched default catalog even after catalog refresh', async (t) => {
+  const app = setup(t, [])
+  const catalog = [track('1'), track('2'), track('3')]
+  app.actions.setCatalog(catalog)
+  app.actions.setCatalog(catalog.slice(0, 2))
+  const album = [track('4', 'q'), track('5', 'q')]
+  app.actions.playAlbum(album, album)
+  await settle()
+  assert.deepEqual(ids(app.state()), ['4', '5'])
+})
+
+test('a new album retains unrelated upcoming tracks even without overlap (PA4-D03)', async (t) => {
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)))
+  await app.play()
+  const album = [track('4', 'q'), track('5', 'q')]
+  assert.deepEqual(app.actions.playAlbum(album, album), { added: 2, dropped: 0 })
+  await settle()
+  assert.deepEqual(ids(app.state()), ['4', '5', '2', '3'])
+  assert.equal(app.state().track.id, '4')
+})
+
+test('an album keeps its places when the queue is full; the songs at the end leave (082-FR-015)', async (t) => {
+  const numbered = (from, to, albumId) => Array.from({ length: to - from + 1 }, (_, index) => track(String(from + index), albumId))
+  const app = setup(t, numbered(1, 50))
+  await app.play()
+  app.actions.playNext(track('30'))
+  const album = numbered(101, 103, 'q')
+  assert.deepEqual(app.actions.playAlbum(album, album), { added: 3, dropped: 2 })
+  await settle()
+  const expected = ['101', '30', '102', '103', ...ids({ queue: numbered(2, 48) }).filter((id) => id !== '30')]
+  assert.deepEqual(ids(app.state()), expected)
+  const long = numbered(201, 255, 'long')
+  assert.deepEqual(app.actions.playAlbum(long, long), { added: 49, dropped: 48 })
+  assert.deepEqual(ids(app.state()), ['201', '30', ...ids({ queue: numbered(202, 249) })])
+})
+
+test('a pending Play Now choice survives the end of the current song and yields to a later pause', async (t) => {
+  const checks = []
+  const app = setup(t, ['1', '2', '3', '4'].map((id) => track(id)), {
+    verifyStart: (item) => item.id === '4' ? new Promise((resolve) => checks.push(resolve)) : Promise.resolve(true),
+  })
+  await app.play()
+  const kept = app.actions.playFromQueue('4')
+  app.handlers.ended()
+  await settle()
+  assert.equal(app.state().track.id, '2')
+  checks.shift()(true)
+  assert.equal(await kept, true)
+  await settle()
+  assert.equal(app.state().track.id, '4')
+
+  app.actions.previousTrack()
+  await settle()
+  const dropped = app.actions.playFromQueue('4')
+  app.actions.togglePlayback()
+  checks.shift()(true)
+  assert.equal(await dropped, false)
+  assert.deepEqual([app.state().track.id, app.state().isPlaying], ['3', false])
+})
+
+test('Previous wins over a pending Play Now check even if its target is still in the queue', async (t) => {
+  const check = Promise.withResolvers()
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)), {
+    verifyStart: async (item) => item.id === '3' ? check.promise : true,
+  })
+  await app.play()
+  app.actions.nextTrack()
+  await settle()
+  assert.equal(app.state().track.id, '2')
+  const pending = app.actions.playFromQueue('3')
+  app.actions.previousTrack()
+  await settle()
+  check.resolve(true)
+  assert.equal(await pending, false)
+  assert.equal(app.state().track.id, '1')
+  assert.deepEqual(ids(app.state()), ['1', '2', '3'])
+  assert.deepEqual(app.notices, [])
 })
