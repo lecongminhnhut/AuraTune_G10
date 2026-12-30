@@ -671,24 +671,25 @@ if (LIVE) test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60
     const speed = bytes => line.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: bytes, uploadThroughput: bytes })
     await speed(120_000)
     await app.start()
+    await speed(34_000) // hardly more than the 32,000 bytes a second of the song, so second 110 stays far away
     if (pausedFirst) await app.ui.pause.click()
     const loaded = await app.page.evaluate(() => { const { buffered } = window.pa5Audio; return buffered.length ? buffered.end(buffered.length - 1) : 0 })
-    assert.ok(loaded < 55, `second 60 is not loaded yet, only up to ${loaded}`)
+    assert.ok(loaded < 100, `second 110 is not loaded yet, only up to ${loaded}`)
     await app.page.evaluate(() => {
       const full = document.querySelector('#full-screen-player')
       window.pa5Busy = []
       const look = () => { if (full.querySelector('[aria-valuetext$=", đang tải"]')) window.pa5Busy.push(performance.now()); requestAnimationFrame(look) }
       look()
     })
-    await speed(60_000) // about twice what the song needs, so the wait can be seen and still ends
-    await clickAt(app.page, app.ui.seek, 60)
+    await speed(60_000)
+    await clickAt(app.page, app.ui.seek, 110)
     await app.page.waitForFunction(() => window.pa5Audio.seeking && window.pa5Audio.readyState < 3)
     await app.page.waitForFunction(() => window.pa5Busy.length > 0)
     const waiting = await app.audio()
-    near(waiting.time, 60, 1, 'requested position')
+    near(waiting.time, 110, 1, 'requested position')
     await app.page.waitForFunction(() => !window.pa5Audio.seeking && window.pa5Audio.readyState >= 3, null, { timeout: 25000 })
     const media = pausedFirst ? await app.stopped() : await app.playing(T(2))
-    near(media.time, 60, 3, 'position when the data arrives')
+    near(media.time, 110, 3, 'position when the data arrives')
     await (pausedFirst ? app.ui.play : app.ui.pause).waitFor()
     await shownPosition(app)
     const parts = answers.map(response => ({ status: response.status(), asked: rangeStart(response.request().headers().range), range: response.headers()['content-range'] }))
@@ -698,7 +699,7 @@ if (LIVE) test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60
       assert.match(part.range, new RegExp(`^bytes ${part.asked}-\\d+/\\d+$`))
     }
     const size = Number(parts[0].range.split('/')[1])
-    assert.ok(parts.some(part => part.asked > size * 0.4 && part.asked <= size * 0.51), 'the browser asked for the bytes around second 60')
+    assert.ok(parts.some(part => part.asked > size * 0.8 && part.asked <= size * 0.92), 'the browser asked for the bytes around second 110')
   }
 })
 else test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60000 }, async (t) => {
