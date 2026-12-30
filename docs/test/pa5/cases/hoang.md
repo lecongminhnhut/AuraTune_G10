@@ -1,13 +1,14 @@
 # PA5-17 — Functional test cases: Groups 090 and 110
 
-**Task owner:** Thái Hoàng (AI-assisted test-case design for owner verification)  
-**Assigned reviewer:** Nguyễn Khánh Đăng — review pending; no approval recorded  
-**Edited by:** — (human editing not yet confirmed)  
-**Date:** 30 Dec 2026 (ICT)  
-**Status:** Draft for owner verification and reviewer approval; design only, not execution  
-**Repository path:** `docs/test/pa5/cases/hoang.md` (review branch; approval pending)  
-**Task:** [PA5-17 / SCRUM-230](https://student-team-ts7nsz9b.atlassian.net/browse/SCRUM-230) · due 31 Dec 2026, 18:00 ICT  
-**Source baseline:** [AuraTune_G10 main @ 6dd50cf69abe](https://github.com/lecongminhnhut/AuraTune_G10/tree/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9)  
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng, Edited by: []_
+
+- **Task owner:** Thái Hoàng (AI-assisted test-case design for owner verification)
+- **Assigned reviewer:** Nguyễn Khánh Đăng — initial review received; changes requested; revised approval pending
+- **Date:** 30 Dec 2026 (ICT)
+- **Status:** Revised following initial peer review; owner verification and final reviewer approval pending; design only, not execution
+- **Repository path:** `docs/test/pa5/cases/hoang.md` (review branch; approval pending)
+- **Task:** [PA5-17 / SCRUM-230](https://student-team-ts7nsz9b.atlassian.net/browse/SCRUM-230) · due 31 Dec 2026, 18:00 ICT
+- **Source baseline:** [AuraTune_G10 main @ 6dd50cf69abe](https://github.com/lecongminhnhut/AuraTune_G10/tree/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9)
 
 ## 1. Scope and traceability
 
@@ -45,7 +46,7 @@ Wave 1: 30 Dec 2026–02 Jan 2027; execute only after appropriate approval and d
 
 | Decision | Affected cases | Before execution / expected-result boundary |
 | --- | --- | --- |
-| PA5-13 plan and PA5-17 review | All 160 | Nhựt plan approval and Đăng case review pending. Do not mark reviewed without actual reviewer evidence. |
+| PA5-13 plan and PA5-17 review | All 160 | Nhựt plan approval pending; [Đăng’s initial review, 30 Dec 2026](https://github.com/lecongminhnhut/AuraTune_G10/pull/146#pullrequestreview-6556830727) recorded three requested fixes. Final per-UC approval remains pending. Do not treat the credit line or initial review as acceptance. |
 | PA5-11 / PA5-12 shared environment | Real-service and integration cases | Validate schema, migrations, approved seed and test accounts. Audit reports not equivalent to credentials/runtime. Confirm migration dependencies (012 playlist, 013 Studio/lifecycle and catalog workflow, 015 upload, 017 Admin management, 018 moderation, 019 stats; consult PA5-11 exact file list). Never apply migrations to shared DB without authorization. |
 | D08-01 role management | 110-004 (all 10); 110-003-08 exception | Approve transitions, target Admin/banned restrictions, artist association, sessions and atomicity; role-write capability required. Self-role change denied per FR-022. Admin-target unban exception separately gated. |
 | D08-02 / PA4-D06 | 090-007/008, 110-005 | Admin removal = reversible independent `admin_restricted`; no terminal Admin DELETE; reason default `Vi phạm bản quyền`; duplicate retains first reason; restore clears active restriction/reason only. Artist preference, deleted state, history and media references preserved. New starts/replay forbidden when ineligible; do not invent global stop/physical purge. |
@@ -106,7 +107,7 @@ Expected featured sequence **F2, F1, F3, F4, F5**. Owned public album A1 title A
 - Preconditions include the common gates in §2 and each case's specific data. Run real-service cases on approved test service, not merely mocks; record actual mode, exact commit, schema/seed version and environment label, UTC/ICT timestamp, browser build/viewport, actor alias and redacted request/response.
 - Capture before/after independently (DB/provider/approved API) for writes; capture authoritative IDs/order and safe payloads for reads; take screenshots and attach redacted logs. Record every subvariant separately and retain all failed and blocked observations. Never change fixture to force an expected result. Pass requires every included required subvariant to meet its oracle; partial or pending prerequisite is not Pass.
 - For raw media use approved app endpoint; compare length, Content-Range and actual bytes for `Range: bytes=0-15`, suffix `bytes=-16` (206), unsatisfiable range (416). No raw provider credentials/URLs. New starts after hide/restrict/delete are denied; do not assume a universal termination of already-started stream.
-- 093 SC-002: measure actual end-to-end upload/edit from **user submission to both committed backend store and Studio catalog confirmation ≤ 500 ms** as stated in quickstart. Record file size/network, cold/warm, submission, validation/transfer, commit and UI timestamps; no moving start after transfer, omitted slow trials or counting optimistic UI as success. Retain failed samples and record defect/unmet target; revision of requirement requires team approval.
+- **093 SC-002 — accepted timing oracle:** [093 spec SC-002](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L127) and [accepted design, 13 Nov 2026](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/preparation/accepted-design.md#L13) explicitly supersede the older combined upload/edit ceiling in [093 quickstart SC-002](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L95). For metadata edits, measure from user submission until both the committed backend store and the Studio catalog reflect the change (later confirmed instant): **≤ 500 ms**. For binary upload, observe transfer progress and measure the full duration from user submission through confirmed persistence (including transfer, validation, media/catalog commit and UI confirmation); **no 500 ms binary-transfer completion promise**. Record payload size/network, cold/warm, submission, progress, validation/transfer, commit and UI timestamps; never move the start after transfer, omit slow samples, or count optimistic UI as committed success. Record unmet metadata targets or missing upload progress/persistence as defects; retain binary duration as measured evidence without inventing a time threshold. The source discrepancy is recorded here; reconcile the older quickstart wording with the team before PA5-31 baselining rather than silently editing the historical Spec Kit in this PR.
 - Use latest two major approved browsers and agreed viewports (at least 360 and 1280 px; team plan widths as applicable), keyboard/focus and responsive checks. Test approved route/API only; if not implemented or approved, BLOCKED. Do not invent endpoint, error code or action for unresolved scope.
 - No formal actual result is recorded in this design. Record actual result, evidence, defect/retest ID and runner in PA5-31 execution artifacts; preserve case IDs. AI-related cases below specify proposed synthetic inputs and requirement-based output oracles; no external AI provider execution or performance claim.
 
@@ -1105,14 +1106,14 @@ Expected featured sequence **F2, F1, F3, F4, F5**. Owned public album A1 title A
 | Condition | Approved test environment, current authorized accounts, validated seed/provider, independent readback and applicable §2 gates. |
 | Test data | ArA; disposable environment, approved upload activation and own synthetic 3:45 MP3, title "PA5 upload A", valid genre and owned album, rights confirmed. |
 | Original Spec Kit / source | [093 V03](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L62); [093 V05](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L64); [093 V06](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L65); [093 V10](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L69); [093 V11](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L70); [093 V14](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L73); [093 V15](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L74); [093 V16](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L75); [091 V03](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/091-artist-profile/quickstart.md#L56) |
-| Refinement / addition | Refined: verify durable media association and controlled playback, not just a successful toast. |
+| Refinement / addition | Refined: verify durable media association, visible transfer progress and full submission-to-confirmed-persistence duration (no 500 ms binary ceiling), plus controlled playback; timing oracle: [093 spec SC-002](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L127); [accepted design, 13 Nov 2026](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/preparation/accepted-design.md#L13). |
 | Design status | Design only — Not run; execution gates apply |
 
 | Step | Expected result |
 | --- | --- |
 | 1. Open upload and choose the valid metadata and file | Submission is available only after validation and rights confirmation. |
-| 2. Submit once and wait for authoritative readback | Exactly one owned record and durable matching media object are committed; Studio displays its saved metadata. |
-| 3. Reload/relogin and open eligible track via controlled playback; request a valid byte range | Track persists; first/last range returns 206 with exact Content-Range/body; no raw provider URL leaks. Reload 091 eligible catalog and independently re-rank featured; measure SC-002 per §4. |
+| 2. Submit once, start timing at user submission, observe transfer progress, and wait for authoritative readback | Transfer progress is visible; exactly one owned record and durable matching media object are committed; Studio displays saved metadata only after confirmed persistence. Capture transfer/validation, media/catalog commit and UI confirmation timestamps; record full binary duration from submission, without a 500 ms completion threshold. |
+| 3. Reload/relogin and open eligible track via controlled playback; request a valid byte range | Track persists; first/last range returns 206 with exact Content-Range/body; no raw provider URL leaks. Reload 091 eligible catalog and independently re-rank featured. Preserve the full binary duration and progress evidence from step 2 under §4; reload/relogin is a separate durability check, not the start of the timing measurement. |
 
 <a id="pa5-tc-090-005-02"></a>
 
@@ -1349,14 +1350,14 @@ Expected featured sequence **F2, F1, F3, F4, F5**. Owned public album A1 title A
 | Condition | Approved test environment, current authorized accounts, validated seed/provider, independent readback and applicable §2 gates. |
 | Test data | ArA owns public M1; title "Old A"; valid existing metadata. |
 | Original Spec Kit / source | [093 V04](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L63); [093 V07](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L66); [093 V11](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L70); [093 V16](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L75) |
-| Refinement / addition | Refined: check updated public and Studio readback with unchanged identity. |
+| Refinement / addition | Refined: verify public and Studio readback with unchanged identity; measure metadata edit against the 500 ms target from [093 spec SC-002](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L127). |
 | Design status | Design only — Not run; execution gates apply |
 
 | Step | Expected result |
 | --- | --- |
-| 1. Open M1 metadata and enter "New A", save | Authorized save succeeds; ID/owner unchanged. |
-| 2. Reload Studio and inspect record | Title is "New A"; unrelated fields/media remain unchanged. |
-| 3. Open eligible public catalog independently | New title appears for same track; old title no longer returned as its current title. Measure SC-002 per §4; attempted replacement audio/owner/play-count/Admin field does not alter those fields. |
+| 1. Open M1 metadata, enter "New A", and save; start timing at submission | Authorized save succeeds; ID/owner unchanged. Capture submission, backend commit and Studio catalog confirmation timestamps without relying on optimistic UI. |
+| 2. Record timing through confirmed store and catalog update; reload Studio and inspect record | The later of committed backend persistence and Studio catalog confirmation is within 500 ms of submission. Title is "New A"; unrelated fields/media remain unchanged. Reload confirms durability separately; report any missed target honestly. |
+| 3. Open eligible public catalog independently | New title appears for same track; old title no longer returned as its current title. Retain metadata timing evidence from steps 1–2 per §4; attempted replacement audio/owner/play-count/Admin field does not alter those fields. |
 
 <a id="pa5-tc-090-006-02"></a>
 
@@ -4121,24 +4122,26 @@ All 88 original V groups mapped below; superseded/conditional scenarios are expl
 
 ## Appendix B — Design review and readiness record
 
+Initial review: [Đăng’s initial review, 30 Dec 2026](https://github.com/lecongminhnhut/AuraTune_G10/pull/146#pullrequestreview-6556830727) confirmed structural coverage and requested three changes before merge: the PA5-17 AI log, the accepted 093 SC-002 timing split, and D6 attribution/whitespace. This revision addresses those points. No per-UC approval or final re-review is recorded yet. See [AI log](../../../ai-log/AI_log_4.md#pa5-17-ai-design-delivery) for AI-assisted design and review revisions.
+
 | UC | Count | Reviewer | Approval / evidence |
 | --- | ---: | --- | --- |
-| UC-090-001 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-002 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-003 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-004 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-005 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-006 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-007 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-090-008 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-001 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-002 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-003 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-004 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-005 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-006 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-007 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
-| UC-110-008 | 10 | Nguyễn Khánh Đăng | Pending — no review result recorded |
+| UC-090-001 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-002 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-003 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-004 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-005 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-006 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-007 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-090-008 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-001 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-002 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-003 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-004 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-005 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-006 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-007 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
+| UC-110-008 | 10 | Nguyễn Khánh Đăng | Pending — final per-UC approval not recorded |
 
 ### Structural validation (design only)
 
@@ -4146,5 +4149,4 @@ All 88 original V groups mapped below; superseded/conditional scenarios are expl
 - 160/160 complete case records with three step/expected-result pairs each (480 pairs); all 88 distinct V groups referenced with exact pinned quickstart line links.
 - Original mode distribution preserved (76 real test service, 1 real external, 41 Fixture, 11 Fallback, 31 pending).
 - 0 actual case runs; no observed Pass/Fail, no reviewer approval, no environment-readiness certification.
-- Review action: Đăng reviews per UC and unresolved policy gates; Hoàng verifies fixture availability, expected-result precision and approves human-edited attribution only after actual editing.
-
+- Review action: Đăng re-reviews the addressed findings and approves each UC and unresolved policy gate where applicable; Hoàng verifies fixture availability, expected-result precision and records human edits only after they actually occur.
