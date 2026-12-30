@@ -41,8 +41,9 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
           <div className="flex items-center gap-3 sm:gap-5">
             <AuraIconButton icon="shuffle" size={18} onClick={player.toggleShuffle} label="Phát ngẫu nhiên" aria-pressed={shuffle} className="aura-player-toggle hidden sm:inline-flex" />
             <button onClick={player.previousTrack} aria-label="Bài trước" className="hidden text-zinc-400 transition hover:text-white sm:inline-flex"><Icon name="previous" size={19} /></button>
-            <AuraIconButton icon={playIcon} size={18} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'}
-              aria-busy={isBuffering || undefined} className="grid h-9 w-9 place-items-center rounded-full transition hover:scale-105" />
+            {/* Until the catalog arrives there is no song, and a press would do nothing. */}
+            <AuraIconButton icon={playIcon} size={18} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} disabled={!track.id}
+              aria-busy={isBuffering || undefined} className="grid h-9 w-9 place-items-center rounded-full transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40" />
             <button onClick={player.nextTrack} aria-label="Bài tiếp theo" className="hidden text-zinc-400 transition hover:text-white sm:inline-flex"><Icon name="next" size={19} /></button>
             <AuraIconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeat'} size={18} onClick={player.cycleRepeat} label={repeatLabels[repeatMode]} aria-pressed={repeatMode !== 'off'} className="aura-player-toggle hidden sm:inline-flex" />
           </div>
@@ -90,8 +91,8 @@ function CompactPlayer({ onOpenQueue, queueOpen, track, isPlaying, isBuffering, 
           <RotateCcw size={21} aria-hidden="true" />
         </button>
       ) : (
-        <AuraIconButton icon={playIcon} size={22} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'}
-          aria-busy={isBuffering || undefined} className="grid h-11 w-11 place-items-center rounded-full transition active:scale-95" />
+        <AuraIconButton icon={playIcon} size={22} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} disabled={!track.id}
+          aria-busy={isBuffering || undefined} className="grid h-11 w-11 place-items-center rounded-full transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40" />
       )}
       <button type="button" onClick={onOpenQueue} aria-controls="playback-queue" aria-expanded={queueOpen} aria-label="Danh sách chờ" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-300 aria-expanded:bg-violet-300/15 aria-expanded:text-violet-300">
         <Icon name="queue" size={20} />

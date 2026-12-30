@@ -133,6 +133,23 @@ test('retrying an album that was withdrawn never starts a song from outside it (
   await app.playing(T(2))
 })
 
+test('PA5-BUG-040-013 Play waits for the catalog instead of losing the press', async (t) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const app = await openApp(t, { viewport })
+    await app.seedQueue([T(1), T(2)])
+    const release = app.state.hold('/songs')
+    await app.goto('/charts')
+    await release.started
+    const bar = viewport.width < 768 ? app.compact : app.footer
+    const play = bar.getByRole('button', { name: 'Phát', exact: true })
+    await play.waitFor()
+    assert.equal(await play.isDisabled(), true, 'there is no song to play yet')
+    release()
+    await play.click() // waits until the button works
+    await app.playing(T(1))
+  }
+})
+
 test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the list was read again', async (t) => {
   const app = await openApp(t, { who: 'A' })
   const rows = []
