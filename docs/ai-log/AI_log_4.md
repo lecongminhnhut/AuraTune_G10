@@ -596,3 +596,100 @@ AI read [Nhựt's review](https://github.com/lecongminhnhut/AuraTune_G10/pull/13
 - Cross-check all changed assertions against the pinned repository sources and the [backend job log](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/52229716468/job/161514522279); exact selected lines are preserved in [CI excerpt](../test/pa5/evidence/pa5-08/ci-163-backend-selected.log).
 - Verify the original report and ZIP copy match when read as canonical LF from GitHub; preserve one revised report, verify original evidence files byte-for-byte and MP3 checksum; confirm relative evidence links resolve.
 - Review the [canonical audit](../test/pa5/evidence/pa5-08/PA5-08-Hoang-Audit.md) for matching status and open decisions. New application/real-service tests have not been run for this documentation revision. Owner confirmation was obtained on 2026-12-28; final peer sign-off follows audit §9.
+
+---
+
+<a id="pa5-17-ai-design-delivery"></a>
+
+# AI Usage Note: PA5-17 — Design and delivery of 160 functional test cases
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (initial case-design review received; final approval pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2026-12-30 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; PA5-17 / SCRUM-230 |
+| AI Tool | ChatGPT |
+| Purpose | Prepare 160 functional test-case designs for the assigned 16 use cases, cross-reference the official case index, Spec Kit and PA5 audits, and deliver them on a review branch without claiming execution. |
+
+### Prompt Used
+
+The following are the exact user prompts from the current PA5-17 conversation (the first establishes the day's scope; the third also mentions the separately tracked PA5-25 task).
+
+```text
+hôm nay mình sẽ tiến hành 2 công việc là lập checklist gói nộp và soạn 160 test case. Bạn hãy tìm hiểu các tài liệu tôi gửi và chuẩn bị thật tốt nhé
+```
+
+```text
+trong lúc đợi Khoa review ta đến với task tiếp Theo là soạn test case cho 2 group được không
+```
+
+```text
+tài liệu này có cần push lên github không nếu có thì hãy push giúp tôi và tôi sẽ nhắc Đăng review còn cái task trước thì tôi đã được sự xác nhận từ Khoa nên bạn đánh dấu Jira giúp tôi nhé
+```
+
+### AI Response Summary
+
+AI checked [PA5-13 test plan](../test/pa5/test-plan.md), [case index](../test/pa5/case-index.csv), the local Hoang PA5 plan, all 16 UC specifications for Groups 090 and 110, six Spec Kit quickstarts, the team test-case template, and PA5-08/11/12 evidence at source baseline `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`. It drafted ten distinct cases per UC, with specific preconditions/data, mode, source, refinements, three paired steps and expected results; documented fixture aliases, independent oracles, unresolved decisions, and the 88 original V-scenario crosswalk. The draft was delivered on `docs/pa5-17-hoang-test-cases` in [PR #146](https://github.com/lecongminhnhut/AuraTune_G10/pull/146), initial commit `cca3ad957a7967f30c45abcd149d40da19e646fa`. PA5-17 / SCRUM-230 was moved to In Review; PA5-25 was tracked separately on Jira after the owner reported Khoa's approval. The initial draft incorrectly carried an older combined 500 ms upload/edit criterion from the quickstart; Đăng flagged this in his subsequent review (addressed in the next entry). AI did not run the 160 functional cases, modify application code, write to shared services or claim reviewer approval.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Original case IDs, UC/feature/wave mapping and member assignments | Use | Preserve official index and local planned mode distribution, 80 cases per group and wave. |
+| Proposed fixture dictionary, independent readback, lifecycle and permission cases | Use | Make required expected results testable; proposed fixtures still need authorized provisioning. |
+| Conditional role changes, comment moderation, Tracks count and System/reset | Use | Preserve 31 explicit design-blocked cases and additional service gates rather than inventing functionality. |
+| Spec Kit scenario steps and timing assertion | Modify | Refine generic scenarios into paired case steps; the initial SC-002 upload/edit assertion is corrected in the next entry using accepted design. |
+| Fabricated execution results or credential-bearing data | Discard | Case design is not execution; no actual Pass/Fail, secrets or reviewer approval recorded. |
+
+### Validation Method
+
+- Compare 160 distinct case IDs and UC, feature, wave, owner/reviewer assignments against the pinned [case index](../test/pa5/case-index.csv) and the supplied local plan; 16 UCs × 10 cases; 80 cases per group and per wave.
+- Validate 160 complete case records, 480 Step / Expected result pairs, 88 distinct quickstart V-scenarios, and 31 explicitly blocked versus 129 other not-run designs. Confirm isolated synthetic data and service prerequisites, without treating CI as formal PA5-31 execution.
+- Confirm [initial PR contents](https://github.com/lecongminhnhut/AuraTune_G10/pull/146/files) added only [the test-case Markdown](../test/pa5/cases/hoang.md) and that its uploaded blob matched the local revision. The initial reviewer independently reported complete index/field/anchor/seed-alias checks in the [30 Dec review](https://github.com/lecongminhnhut/AuraTune_G10/pull/146#pullrequestreview-6556830727); these are reviewer-reported design checks, not functional test outcomes.
+- Owner verification, final per-UC reviewer approval, and PA5-31 case execution remain pending.
+
+---
+
+<a id="pa5-17-ai-review-revision"></a>
+
+# AI Usage Note: PA5-17 — Address PR #146 peer review
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (re-review pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2026-12-30 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; PA5-17 / SCRUM-230 |
+| AI Tool | ChatGPT |
+| Purpose | Address all three review findings on PR #146, preserve the 160-case design, record AI usage, and prepare the same PR for re-review. |
+
+### Prompt Used
+
+```text
+Đăng đã rv cái pr tôi vừa push lên github bạn hãy đọc kĩ từng câu và sửa Theo những nội dung mới được review
+```
+
+### AI Response Summary
+
+AI retrieved the complete [review by Nguyễn Khánh Đăng](https://github.com/lecongminhnhut/AuraTune_G10/pull/146#pullrequestreview-6556830727) and checked review threads (none). Đăng requested three fixes: append PA5-17 AI log according to [the required template](README.md); resolve SC-002's combined upload/edit threshold against the accepted 093 spec; and insert the D6 attribution while removing trailing whitespace and the surplus final blank line. AI compared the pinned [spec SC-002](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L127), [owner alignment](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L181), [accepted design](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/preparation/accepted-design.md#L13) and [older quickstart](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/quickstart.md#L95). It updated §4 and PA5-TC-090-005-01/090-006-01 to use the accepted timing split, retained the timing/source conflict for PA5-31 baselining, recorded the initial review without inventing acceptance, and appended these new entries without rewriting earlier log history.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| 160 case IDs, source mapping, modes, cases outside the timing correction | Use | Reviewer verified structural coverage; preserve all case contracts and execution gates not affected by the findings. |
+| §4 and PA5-TC-090-005-01 timing | Modify | Binary upload shows progress and records full submit-to-confirmed-persistence duration; no 500 ms binary-transfer completion promise. |
+| PA5-TC-090-006-01 timing | Modify | Metadata must reflect in committed store and Studio within 500 ms from submission; reload is a separate durability check. |
+| Older combined upload/edit 500 ms completion requirement | Discard | Contradicts the accepted 093 design. Preserve the source discrepancy and the need for team alignment before execution, without modifying historical Spec Kit files. |
+| D6 byline and Appendix B review status | Modify | Record real initial review, keep Edited by blank and final per-UC sign-off pending; remove whitespace errors. |
+| Prior AI log history | Use | Append only these two PA5-17 entries; do not alter or re-attribute earlier entries. |
+
+### Validation Method
+
+- Verify the reviewed case document matches the original remote blob before editing, then check 160 case IDs and 11 template fields per case, 480 paired steps, 88 distinct original V-scenario references, both AI-input/oracle pairs, group/wave/mode distributions and 129/31 design statuses against the original and case index.
+- Check exact source lines for SC-002, owner-aligned accepted design and conflicting quickstart; inspect the two targeted cases and ensure binary transfer progress and duration are measured separately from the metadata target.
+- Check the repository review-copy diff against the original and a locally reconstructed main baseline with the unchanged pre-existing AI log. Run `git diff --check` on the staged main-to-revision diff; confirm the original log bytes are a prefix of the new file and no trailing whitespace or extra final blank line was introduced.
+- Keep both documents in the same PR for review. No new functional or real-service tests were run, no application code or Spec Kit source was changed, and no final approval or merge is claimed.
