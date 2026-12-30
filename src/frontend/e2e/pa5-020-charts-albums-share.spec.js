@@ -2,7 +2,7 @@
 // Cases and expected results: docs/test/pa5/cases/huy.md.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { X, T, openApp, titleOf } from './fixtures/pa5Listener.js'
+import { LIVE, X, T, artistName, openApp, titleOf } from './fixtures/pa5Listener.js'
 
 const POPULAR = 'Đang được yêu thích'
 const ALBUMS = 'Album mới phát hành'
@@ -449,6 +449,7 @@ const shareLog = page => page.evaluate(() => window.pa5Share)
 
 /** The fixture's /search rows have no `type`; answer in the shape of the backend's searchRepository. */
 function searchable(app) {
+  if (LIVE) return app
   app.state.override = async ({ path, query, json }) => {
     if (path !== '/search') return false
     const rows = app.state.songs.filter(row => row.is_active && row.title.toLowerCase().includes(query.q.toLowerCase()))
@@ -466,6 +467,7 @@ async function listening(t, { share, clipboard, who } = {}) {
   await devices(app.page, share, clipboard)
   await app.seedQueue([T(1), T(2), T(3)])
   await app.goto('/')
+  await app.footer.getByText(titleOf(T(1)), { exact: true }).waitFor()
   await app.footer.getByRole('button', { name: 'Phát', exact: true }).click()
   await app.playing(T(1))
   await app.full.waitFor()
@@ -528,7 +530,7 @@ test('PA5-TC-040-007-03 Mở liên kết ở phiên khách', async (t) => {
   assert.equal(guest.page.url(), link)
   await guest.page.getByRole('heading', { level: 1, name: `Results for “${titleOf(T(2))}”` }).waitFor()
   assert.deepEqual(byId(await readRows(content(guest.page))), [T(2)])
-  await rowOf(content(guest.page), T(2)).getByRole('link', { name: 'Nghệ sĩ Mẫu' }).waitFor()
+  await rowOf(content(guest.page), T(2)).getByRole('link', { name: artistName }).first().waitFor()
 })
 
 test('PA5-TC-040-007-04 Tiêu đề có dấu và khoảng trắng', async (t) => {
@@ -544,19 +546,18 @@ test('PA5-TC-040-007-04 Tiêu đề có dấu và khoảng trắng', async (t) =
 
   // Signs that have a meaning inside an address.
   const title = 'Đêm & Ngày #1 = 50% + em?'
-  const rename = ({ state }) => { state.songs.find(row => row.song_id === T(5)).title = title }
   const second = searchable(await openApp(t))
-  rename(second)
+  await second.rename(T(44), title)
   await devices(second.page)
   await second.goto(`/search?q=${encodeURIComponent(title)}`)
   await second.page.getByRole('button', { name: `Tùy chọn cho ${title}` }).click()
   await second.page.getByRole('menuitem', { name: 'Chia sẻ' }).click()
   await toasts(second.page).filter({ hasText: COPIED }).waitFor()
   const guest = searchable(await openApp(t))
-  rename(guest)
+  await guest.rename(T(44), title)
   await guest.page.goto((await shareLog(second.page)).copied[0], { waitUntil: 'domcontentloaded' })
   await content(guest.page).getByRole('button', { name: `Play ${title}` }).first().click()
-  await guest.playing(T(5))
+  await guest.playing(T(44))
 })
 
 test('PA5-TC-040-007-05 Thiết bị có Share Sheet', async (t) => {
@@ -566,7 +567,7 @@ test('PA5-TC-040-007-05 Thiết bị có Share Sheet', async (t) => {
   await app.minimize.click()
   await app.shareFromMenu(T(2))
   await eventually(async () => (await shareLog(app.page)).shared, [T(1), T(2)].map(id => (
-    { title: `${titleOf(id)} · Nghệ sĩ Mẫu`, url: `${app.origin}/search?q=${encodeURIComponent(titleOf(id))}` })))
+    { title: `${titleOf(id)} · ${artistName}`, url: `${app.origin}/search?q=${encodeURIComponent(titleOf(id))}` })))
   assert.deepEqual((await shareLog(app.page)).copied, [], 'the clipboard is left alone')
   await stillListening(app)
 })

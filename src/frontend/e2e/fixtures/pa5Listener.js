@@ -11,16 +11,23 @@ import { createServer } from 'vite'
 import { chartGenre, listChartGenres, periodStart, rankSongs, sortNewAlbums, withAlbumTracks } from '../../../backend/services/homeChartService.js'
 import { mediaWave } from './agentWorkflowV2.js'
 
+// PA5_LIVE=1 runs the same cases on the local stack with real services (pa5Live.js).
+const live = process.env.PA5_LIVE ? await import('./pa5Live.js') : null
+export const LIVE = Boolean(live)
+
 const SECONDS = 120
 const wave = Buffer.from(mediaWave(SECONDS)).fill(0, 44)
 const artist = { id: '7', name: 'Nghệ sĩ Mẫu', is_public: true }
 const feature = { id: '11', name: 'Khách Mời', is_public: true }
 
 // T1..T51 of the case file are the song ids 101..151. X is the hidden song.
-export const T = n => String(100 + n)
-export const X = '900'
-export const titleOf = id => id === X ? 'Bài bị ẩn' : id === T(2) ? 'Mưa Cuối Hạ' : `Khúc nhạc ${Number(id) - 100}`
-export const users = {
+export const T = live?.T ?? (n => String(100 + n))
+export const X = live?.X ?? '900'
+export const titleOf = live?.titleOf ?? (id => id === X ? 'Bài bị ẩn' : id === T(2) ? 'Mưa Cuối Hạ' : `Khúc nhạc ${Number(id) - 100}`)
+export const artistName = live?.artistName ?? artist.name
+/** Synced lines of T2: the first one at 0 and one at 60 seconds. */
+export const lyricLines = live?.lyricLines ?? { start: 'Mưa rơi', minute: 'Phút thứ nhất' }
+export const users = live?.users ?? {
   A: { id: 'listener-a', email: 'a@example.invalid', display_name: 'Listener A', role: 'user' },
   B: { id: 'listener-b', email: 'b@example.invalid', display_name: 'Listener B', role: 'user' },
 }
@@ -35,7 +42,7 @@ function catalog() {
   return [...Array.from({ length: 51 }, (_, i) => row(T(i + 1), i + 1)), row(X, 1, { is_active: false })]
 }
 // Album P keeps the order T3, X, T1. "Dài" holds 51 songs, "Rỗng" only the hidden one.
-export const albums = {
+export const albums = live?.albums ?? {
   P: { album_id: '31', title: 'Album P', release_date: '2026-12-20', tracks: [T(3), X, T(1)] },
   long: { album_id: '32', title: 'Album Dài', release_date: '2026-12-18', tracks: Array.from({ length: 51 }, (_, i) => T(i + 1)) },
   empty: { album_id: '33', title: 'Album Rỗng', release_date: '2026-12-16', tracks: [X] },
@@ -51,7 +58,7 @@ let origin
 let vite
 let browser
 const cwd = process.cwd()
-before(async () => {
+if (!live) before(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   process.chdir(root)
   vite = await createServer({
@@ -80,7 +87,10 @@ after(async () => { await browser?.close(); await vite?.close(); process.chdir(c
  *   hold(prefix): the next matching requests wait until the returned function is called
  *   calls: [{ method, path, query, who, body, headers }]
  */
-export async function openApp(t, { who = null, viewport = { width: 1366, height: 768 }, autoplay = true, context: contextOptions = {} } = {}) {
+export async function openApp(t, options) {
+  return live ? live.openApp(t, options, helpers) : openFixture(t, options)
+}
+async function openFixture(t, { who = null, viewport = { width: 1366, height: 768 }, autoplay = true, context: contextOptions = {} } = {}) {
   let ownBrowser
   if (!autoplay) { ownBrowser = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] }); t.after(() => ownBrowser.close()) }
   const context = await (ownBrowser ?? browser).newContext({ viewport, reducedMotion: 'reduce', ...contextOptions })
@@ -236,7 +246,13 @@ export async function openApp(t, { who = null, viewport = { width: 1366, height:
   page.setDefaultNavigationTimeout(30000)
   page.on('pageerror', error => state.errors.push(error.message))
   t.after(() => assert.deepEqual(state.errors, [], 'the page threw no uncaught error'))
-  return { page, context, state, origin, ...helpers(page, state) }
+  return {
+    page, context, state, origin, ...helpers(page, state),
+    /** Listeners lose this song as if an admin had just restricted it. The live mode has the same three functions. */
+    hide: async (id) => { songById(id).is_active = false },
+    rename: async (id, title) => { songById(id).title = title },
+    like: async (key, ids) => { state.liked[key] = [...ids] },
+  }
 }
 
 function helpers(page, state) {
@@ -249,7 +265,7 @@ function helpers(page, state) {
   })
   const h = {
     footer, compact, full, audio,
-    goto: path => page.goto(origin + path, { waitUntil: 'domcontentloaded' }),
+    goto: path => page.goto((live?.origin ?? origin) + path, { waitUntil: 'domcontentloaded' }),
     /** In-app navigation: the page is not reloaded, so playback must survive. */
     route: path => page.evaluate((target) => { history.pushState({}, '', target); dispatchEvent(new PopStateEvent('popstate')) }, path),
     /** A Home or Charts <section> by its heading. */
@@ -306,7 +322,7 @@ function helpers(page, state) {
     async login(who) {
       await h.route('/login')
       await page.locator('main input[type="email"]').fill(users[who].email)
-      await page.locator('main input[type="password"]').fill('Fixture-Only-1!')
+      await page.locator('main input[type="password"]').fill(users[who].password ?? 'Fixture-Only-1!')
       await page.locator('main button[type="submit"]').click()
       await h.signedIn(who)
     },
