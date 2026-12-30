@@ -126,7 +126,8 @@ data-huy.sql read back through the API, last three digits of the song ID and pla
   chart day 001:5 | week 002:9 001:5 030:4 031:4 005:1 ... | month 003:20 002:9 001:5 030:4 031:4 ...
   new albums P, Q, R, Hidden Artist Album, Unavailable Only, Rainy Window Mixed, Focus Beats 51
   album P 9300101 9300103, played in Chromium from 9300101; comments of 9300001: first page of 50
-Also checked: --keep after the data had changed; loading data-huy.sql twice; Ctrl+C leaves no process behind; a start after the
+Also checked: --keep after the data had changed; loading data-huy.sql twice (corrected on 30 December: this check missed that the second load raised the play
+totals, see 2026-12-30-local-stack.txt); Ctrl+C leaves no process behind; a start after the
 window was closed without Ctrl+C; a second start while one is running (refused, the first one goes on); another program on
 port 5000 of ::1 (refused, that program received no request); --cloudinary without values (stops with the reason).
 

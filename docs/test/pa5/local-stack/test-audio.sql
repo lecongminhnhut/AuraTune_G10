@@ -6,3 +6,8 @@
 UPDATE public.songs
 SET audio_url = '/api/v1/songs/' || song_id || '/stream'
 WHERE audio_url LIKE 'https://media.fixture.invalid/%';
+
+-- Play totals of the seed. A database trigger adds every play to songs.total_plays and nothing takes one away, so
+-- the data-<name>.sql files start from these numbers when they are loaded again. Not visible to the application.
+CREATE SCHEMA IF NOT EXISTS pa5_local;
+CREATE TABLE IF NOT EXISTS pa5_local.seed_totals AS SELECT song_id, total_plays FROM public.songs;
