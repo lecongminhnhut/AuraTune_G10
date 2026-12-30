@@ -610,7 +610,7 @@ _Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (initial case-d
 | Date | 2026-12-30 |
 | Performed by | Thái Hoàng (Member D) |
 | Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; PA5-17 / SCRUM-230 |
-| AI Tool | ChatGPT |
+| AI Tool | ChatGPT (GPT-6.2; owner confirmed on 2026-12-30; specific model build not recorded) |
 | Purpose | Prepare 160 functional test-case designs for the assigned 16 use cases, cross-reference the official case index, Spec Kit and PA5 audits, and deliver them on a review branch without claiming execution. |
 
 ### Prompt Used
@@ -663,7 +663,7 @@ _Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (re-review pend
 | Date | 2026-12-30 |
 | Performed by | Thái Hoàng (Member D) |
 | Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; PA5-17 / SCRUM-230 |
-| AI Tool | ChatGPT |
+| AI Tool | ChatGPT (GPT-6.2; owner confirmed on 2026-12-30; specific model build not recorded) |
 | Purpose | Address all three review findings on PR #146, preserve the 160-case design, record AI usage, and prepare the same PR for re-review. |
 
 ### Prompt Used
@@ -693,3 +693,57 @@ AI retrieved the complete [review by Nguyễn Khánh Đăng](https://github.com/
 - Check exact source lines for SC-002, owner-aligned accepted design and conflicting quickstart; inspect the two targeted cases and ensure binary transfer progress and duration are measured separately from the metadata target.
 - Check the repository review-copy diff against the original and a locally reconstructed main baseline with the unchanged pre-existing AI log. Run `git diff --check` on the staged main-to-revision diff; confirm the original log bytes are a prefix of the new file and no trailing whitespace or extra final blank line was introduced.
 - Keep both documents in the same PR for review. No new functional or real-service tests were run, no application code or Spec Kit source was changed, and no final approval or merge is claimed.
+
+---
+
+<a id="pa5-17-ai-re-review-revision"></a>
+
+# AI Usage Note: PA5-17 — Address second PR #146 review
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (final review pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2026-12-30 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 – Artist Profile & Studio; 110 – Admin Functions; PA5-17 / SCRUM-230 |
+| AI Tool | ChatGPT (GPT-6.2; specific model build not recorded) |
+| Purpose | Address the second peer-review findings on PR #146, clarify real-service execution, synchronize the approved SC-002 source, consolidate A3 dispositions, and record owner self-review/model attribution without fabricating sign-off. |
+
+### Prompt Used
+
+```text
+sửa lại Theo review của Đăng mới đăng trên cái pr đó
+```
+
+Owner answers to two follow-up questions (verbatim; owner-reported):
+
+```text
+Đã tự đọc/rà soát, chưa trực tiếp chỉnh sửa file
+```
+
+```text
+Cả hai phiên dùng GPT-6.2
+```
+
+### AI Response Summary
+
+AI retrieved Đăng's [second review](https://github.com/lecongminhnhut/AuraTune_G10/pull/146#pullrequestreview-6557152786) at HEAD `b1c8734`; no inline review threads were present. The case PA5-TC-090-006-02 now verifies foreign album assignment against the authorized real test service rather than a simulated fixture response, with AB1 clearly distinguished from the foreign track B1. The 093 quickstart SC-002 and V16 wording were synchronized to the already owner-accepted [spec timing split](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/spec.md#L127) and [accepted design](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/specs/090-artist-profile-studio/093-artist-track-management/preparation/accepted-design.md#L13); the original baseline links remain historical traceability. The owner confirmed GPT-6.2 for the first two sessions on 30 Dec 2026, so the two existing PA5-17 AI Tool fields were clarified; no previous non-PA5-17 log entries changed. Appendix A now groups the kept scenario intent and mapped Refined (R) / Added or New (A) cases in all 88 rows. Appendix B links both earlier AI entries and this entry, records the owner-reported self-review of the preceding revision (not direct editing), and exposes separate per-UC approval date/evidence fields; final review is still pending.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Existing 160 official IDs, fields, case modes, steps and source mapping | Use | Preserve 16 × 10, 80 per group/wave, 480 paired steps and 88 mapped scenario groups; only the reviewed case body changes in this follow-up. |
+| PA5-TC-090-006-02 real-service wording | Modify | Use actual approved test data/backend, validate cross-owner denial and readback; block rather than silently substitute a mocked response. |
+| 093 quickstart SC-002/V16 | Modify | Align the outdated wording with the already accepted timing rule; 500 ms applies to metadata only, binary duration/progress measured separately, no new product requirement. |
+| PA5-17 AI Tool fields and Appendix B anchors | Modify | GPT-6.2 confirmed by owner for earlier sessions; distinguish owner-reported evidence from exact model build. Link each relevant entry. |
+| Appendix A Keep / Refine / Add and approval records | Modify | Aggregate per-row tags/counts from existing case notes with conditional/superseded intent explicitly qualified; preserve mapping. Record owner self-review and leave unverified editing/approval dates and links blank. |
+| Fabricated approval, direct human editing, real test pass, or auto-unblocking cases | Discard | Owner did not directly edit; Đăng's per-UC approval and Nhựt's PA5-13/scope approval are not recorded. 31 design-blocked cases remain blocked; 129 other cases still not run. |
+
+### Validation Method
+
+- Verify incoming remote blob hashes before editing. Compare 160 case IDs/metadata against official index and previous revision; all 11 fields and 480 paired steps remain, only PA5-TC-090-006-02 changes in case body.
+- Verify 88 source V rows and anchor links retained, each Keep / Refine / Add row has accurate R/A counts from the individual refinement notes, and all three Appendix B AI-log anchors exist. Verify both AI-input/oracle fields remain.
+- Verify quickstart only changes V16 and SC-002 wording, preserving line numbers and matching approved spec/accepted design. Verify pre-PA5-17 AI log bytes remain unchanged and only the two model fields in existing PA5-17 entries were clarified before appending this entry.
+- Check `git diff --cached --check` against a local reconstruction of main's relevant paths and verify remote updated blobs against the checked files. No actual functional/real-service test execution, direct human edit, final per-UC approval, or merge is claimed by this note. Keep PA5-17 In Review pending reviewer/plan decisions.
