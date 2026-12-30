@@ -57,7 +57,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 | **UC-050-003** | Basic Flow (Position) | `UC-050-003-basic-flow-position.png` | `054/ui/03-queue-position-after-play-next.png` | **Available** | Chosen track first in the upcoming list. |
 | **UC-050-003** | Basic Flow (Transition) | `UC-050-003-basic-flow-transition.png` | `054/ui/04-play-next-playback-transition.png` | **Available** | Chosen track playing next. |
 | **UC-050-003** | AF-02 (Already Playing) | `UC-050-003-AF-02-already-playing.png` | `054/ui/05-already-playing-notice.png` | **Available** | Notice for the current track. |
-| **UC-050-003** | EF-01 / EF-02 | `Pending` | `N/A` | **Pending** | Unavailable track and full queue notices. |
+| **UC-050-003** | EF-01 / EF-02 / EF-03 | `Pending` | `N/A` | **Pending** | Unavailable track, full queue, and failed check notices. |
 | **UC-050-004** | Basic Flow (Before) | `UC-050-004-basic-flow-before.png` | `053/ui/01-queue-before-reordering.png` | **Available** | Order before reordering. |
 | **UC-050-004** | Basic Flow (Drag) | `UC-050-004-basic-flow-drag.png` | `053/ui/04-queue-drag-reorder-active.png` | **Available** | Drag in progress with drop target. |
 | **UC-050-004** | AF-01 (Move Down) | `UC-050-004-AF-01-move-down.png` | `053/ui/02-queue-reorder-move-down.png` | **Available** | Order after moving down. |

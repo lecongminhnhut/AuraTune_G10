@@ -93,7 +93,7 @@ async function uninterrupted(app, id = T(1)) {
 
 // ---------- UC-050-001 ----------
 
-// Open decision: 051-FR-008 closes the panel by its backdrop, the app keeps it open. This asserts what happens today.
+// 051-FR-008, settled on 30 December: the panel has its own controls and Escape; a click or a tap outside keeps it open.
 test('PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn giữ bảng', async (t) => {
   const app = await listen(t, THREE, { panel: false })
   const { page, queuePanel, footer } = app
@@ -130,12 +130,32 @@ test('PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn gi�
   await page.waitForFunction(() => location.pathname === '/explore')
   await queueIs(app, THREE, 'on another page')
   await uninterrupted(app)
+
+  // Escape and the close button close it, and the music goes on.
+  for (const close of [() => page.keyboard.press('Escape'), () => button(queuePanel, 'Đóng danh sách chờ').click()]) {
+    await close()
+    await queuePanel.waitFor({ state: 'detached' })
+    await uninterrupted(app)
+    await openQueue(app)
+  }
 })
 
-test('PA5-TC-050-001-01 sai lệch: bấm ngoài đóng bảng', { todo: 'PA5-BUG-050-006: bảng hàng chờ vẫn mở khi bấm ngoài, 051-FR-008 yêu cầu đóng.' }, async (t) => {
-  const app = await listen(t, THREE)
-  await app.page.locator('#page-content h1').click()
-  await app.queuePanel.waitFor({ state: 'detached', timeout: 2000 })
+test('PA5-TC-050-001-01 chạm ngoài trên điện thoại vẫn giữ bảng', async (t) => {
+  const app = await openApp(t, { viewport: { width: 390, height: 844 }, context: { hasTouch: true, isMobile: true } })
+  const { page, compact, queuePanel } = app
+  await app.seedQueue(THREE)
+  await app.goto('/charts')
+  await button(compact, 'Phát').tap()
+  await app.playing(T(1))
+  await button(compact, 'Danh sách chờ').tap()
+  await queueIs(app, THREE)
+  const box = await queuePanel.boundingBox()
+  assert.ok(box.y > 60, `there is page content above the panel: ${JSON.stringify(box)}`)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y / 2)
+  await page.waitForTimeout(500)
+  await queueIs(app, THREE, 'after a tap outside')
+  await button(queuePanel, 'Đóng danh sách chờ').tap()
+  await queuePanel.waitFor({ state: 'detached' })
   await app.playing(T(1))
 })
 
@@ -585,29 +605,55 @@ test('PA5-TC-050-003-06 Play Next cho bài không khả dụng', async (t) => {
   const { page, state } = app
   await page.locator('#page-content [aria-disabled="true"]').filter({ hasText: titleOf(X) }).waitFor()
   assert.equal(await rowMenu(page, X).count(), 0, 'a song known as hidden offers no Play Next')
-  await queueIs(app, THREE)
-  // T4 is hidden while its row is still on screen: its turn is skipped with a message.
+  await mark(app)
+
+  // T4 is hidden while its row is still on screen: the menu closes, the server is asked, the queue does not move.
   songRow(state, T(4)).is_active = false
+  const release = state.hold(`/songs/${T(4)}`)
   await playNext(app, T(4))
+  await release.started
+  assert.equal(await page.getByRole('menu').count(), 0, 'the menu closes at once')
+  await queueIs(app, THREE, 'while the server is asked')
+  release()
+  await told(app, `“${titleOf(T(4))}” hiện không khả dụng.`)
+  await queueIs(app, THREE, 'after the refusal')
+
+  // A song that is hidden after it was queued is still skipped, with a message, when its turn comes.
+  await playNext(app, T(5))
+  await queueIs(app, [T(1), T(5), T(2), T(3)])
+  await uninterrupted(app)
+  songRow(state, T(5)).is_active = false
   await next(app)
-  await page.getByRole('status').filter({ hasText: titleOf(T(4)) }).filter({ hasText: UNAVAILABLE }).waitFor()
+  await told(app, `“${titleOf(T(5))}” hiện không khả dụng.`)
   await app.playing(T(2))
-  assert.equal(streams(app, T(4)), 0, 'the hidden source is never requested')
+  for (const id of [T(4), T(5)]) assert.equal(streams(app, id), 0, 'a hidden source is never requested')
 })
 
-test('PA5-TC-050-003-06 chờ chốt: từ chối ngay bài vừa bị ẩn trên máy chủ', { todo: '054-FR-008: app kiểm quyền phát khi tới lượt, không hỏi lại máy chủ lúc xếp hàng. Chờ Khoa duyệt mức kiểm.' }, async (t) => {
-  const app = await listen(t, THREE, { path: '/playlist/73', prepare: state => setPlaylist(state, '73', [X, T(4), T(5)]) })
+test('PA5-TC-050-003-06 máy chủ lỗi hoặc không trả lời trong 2 giây', async (t) => {
+  const app = await listen(t)
   const { page, state } = app
-  await queueIs(app, THREE)
-  // "Bài vừa bị hạn chế": T4 is hidden while its row is still on screen (054-FR-008).
-  songRow(state, T(4)).is_active = false
+  await mark(app)
+  const refused = page.getByRole('status').or(page.getByRole('alert')).filter({ hasText: `Chưa kiểm tra được “${titleOf(T(4))}”` })
+  state.fail.add(`/songs/${T(4)}`)
   await playNext(app, T(4))
-  const answer = await page.getByRole('status').filter({ hasText: titleOf(T(4)) }).or(page.getByRole('status').filter({ hasText: UNAVAILABLE })).first().innerText()
-  const { ids } = await readQueue(app.queuePanel)
-  await next(app)
-  await app.playing(T(2))
-  assert.equal(streams(app, T(4)), 0, 'the hidden source is never requested')
-  assert.deepEqual({ ids, refused: UNAVAILABLE.test(answer) }, { ids: THREE, refused: true }, `the app answered: ${answer}`)
+  await refused.first().waitFor()
+  await queueIs(app, THREE, 'after a failed check')
+  await refused.first().waitFor({ state: 'detached' })
+  state.fail.clear()
+
+  const release = state.hold(`/songs/${T(4)}`)
+  const asked = Date.now()
+  await playNext(app, T(4))
+  await release.started
+  await refused.first().waitFor()
+  const waited = Date.now() - asked
+  assert.ok(waited > 1800 && waited < 3500, `the listener is told after about 2 seconds: ${waited} ms`)
+  release()
+  await page.waitForTimeout(300)
+  await queueIs(app, THREE, 'a late answer changes nothing')
+  await playNext(app, T(4))
+  await queueIs(app, [T(1), T(4), T(2), T(3)], 'the same choice works when the server answers')
+  await uninterrupted(app)
 })
 
 test('PA5-TC-050-003-07 Play Next khi hàng chờ đã đầy', async (t) => {

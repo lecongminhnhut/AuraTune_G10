@@ -6,7 +6,7 @@ import { createEngine } from './useAudioPlayer.js'
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 const track = (id, albumId = null) => ({ id, title: `Song ${id}`, duration: '2:00', albumId })
 
-function setup(t, queue, { hidden = new Set(), verifyStart = async (item) => !hidden.has(item.id) } = {}) {
+function setup(t, queue, { hidden = new Set(), verifyStart = async (item) => !hidden.has(item.id), checkNext = async () => 'available' } = {}) {
   const original = { Audio: globalThis.Audio, window: globalThis.window }
   const timers = []
   globalThis.Audio = class extends EventTarget {
@@ -30,7 +30,7 @@ function setup(t, queue, { hidden = new Set(), verifyStart = async (item) => !hi
   }
   let status = 'idle'
   const notices = []
-  const engine = createEngine({ refs, verifyStart, onUnavailable: (item) => notices.push(item.id), setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
+  const engine = createEngine({ refs, verifyStart, checkNext, onUnavailable: (item) => notices.push(item.id), setState: () => {}, setError: () => {}, setListen: () => {}, setMediaDuration: () => {},
     setStatus: (next) => { status = typeof next === 'function' ? next(status) : next } })
   const play = async () => { engine.actions.playTrack(queue[0], { queue }); await settle() }
   const fail = () => { engine.audio.error = { code: 2 }; engine.handlers.error() }
@@ -285,6 +285,156 @@ test('a seek or a pause while the album song is checked keeps the album as its r
     await settle()
     assert.equal(app.state().track.id, '20', 'a later start is not tied to that album')
   }
+})
+
+test('retrying an album that cannot play stays inside that album until the listener chooses something else (082-FR-014)', async (t) => {
+  const waits = async () => { for (let i = 0; i < 6; i += 1) await settle() }
+  const album = [track('11', 'a'), track('12', 'a')]
+  const starts = [(app) => app.actions.playAlbumFrom(album[0], [album[1]], album), (app) => app.actions.playAlbum(album, album)]
+  const again = [(app) => app.actions.retry(), (app) => app.actions.togglePlayback(), (app) => app.actions.playFrom(20)]
+  for (const start of starts) {
+    for (const restart of again) {
+      const hidden = new Set(['11', '12'])
+      const app = setup(t, ['1', '2'].map((id) => track(id)), { hidden })
+      await app.play()
+      start(app)
+      await waits()
+      assert.deepEqual([app.state().track.id, app.state().isPlaying, app.status()], ['12', false, 'error'])
+      for (let round = 0; round < 2; round += 1) {
+        restart(app)
+        await waits()
+        assert.deepEqual([app.state().track.id, app.state().isPlaying, app.status(), app.audio.paused], ['12', false, 'error', true])
+      }
+      hidden.clear()
+      app.actions.retry()
+      await waits()
+      assert.deepEqual([app.state().track.id, app.audio.paused], ['12', false], 'the album song plays once it is back')
+      app.handlers.ended()
+      await waits()
+      assert.deepEqual([app.state().track.id, app.audio.paused], ['2', false], 'the waiting song follows the album as usual')
+    }
+  }
+})
+
+test('another choice after an album that cannot play is free of the album (082-FR-014)', async (t) => {
+  const waits = async () => { for (let i = 0; i < 6; i += 1) await settle() }
+  const album = [track('11', 'a'), track('12', 'a')]
+  const choices = [[(app) => app.actions.skipTrack(), '2'], [(app) => app.actions.playFromQueue('2'), '2'], [(app) => app.actions.playTrack(track('30'), { queue: [track('30'), track('2')] }), '2']]
+  for (const [choose, expected] of choices) {
+    const app = setup(t, ['1', '2'].map((id) => track(id)), { hidden: new Set(['11', '12', '30']) })
+    await app.play()
+    app.actions.playAlbumFrom(album[0], [album[1]], album)
+    await waits()
+    choose(app)
+    await waits()
+    assert.deepEqual([app.state().track.id, app.audio.paused, app.state().albumScope], [expected, false, null])
+  }
+})
+
+test('an album song that failed to load and was withdrawn meanwhile is not replaced by another song (082-FR-014)', async (t) => {
+  const hidden = new Set()
+  const app = setup(t, ['1', '2'].map((id) => track(id)), { hidden })
+  await app.play()
+  app.actions.playAlbumFrom(track('11', 'a'))
+  await settle()
+  assert.deepEqual([app.state().track.id, app.audio.paused], ['11', false])
+  app.fail()
+  app.audio.pause()
+  hidden.add('11')
+  app.actions.retry()
+  await settle()
+  assert.deepEqual([app.state().track.id, app.state().isPlaying, app.status()], ['11', false, 'error'])
+})
+
+test('once an album song has played, a Play Next choice and the waiting songs may follow it (054-FR-009, 041-FR-008)', async (t) => {
+  const waits = async () => { for (let i = 0; i < 6; i += 1) await settle() }
+  const album = [track('11', 'a'), track('12', 'a')]
+  const hidden = new Set()
+  const app = setup(t, ['1', '2'].map((id) => track(id)), { hidden })
+  await app.play()
+  app.handlers.playing() // a late event of the song before does not end the limit of the album
+  app.actions.playAlbumFrom(album[0], [album[1]], album)
+  app.handlers.playing()
+  assert.deepEqual([...app.state().albumScope], ['11', '12'])
+  await settle()
+  app.handlers.playing()
+  assert.equal(app.state().albumScope, null)
+  app.actions.playNext(track('30'))
+  app.actions.togglePlayback()
+  hidden.add('11')
+  app.actions.togglePlayback()
+  await waits()
+  assert.deepEqual([app.state().track.id, app.audio.paused], ['30', false], 'the chosen song plays next')
+
+  // Repeat one on the last album song: when it is withdrawn, the queue goes on.
+  app.actions.playAlbumFrom(album[1], [], album)
+  await settle()
+  app.handlers.playing()
+  app.actions.cycleRepeat()
+  app.actions.cycleRepeat()
+  hidden.add('12')
+  app.handlers.ended()
+  await waits()
+  assert.deepEqual([app.state().repeatMode, app.state().track.id, app.audio.paused], ['one', '2', false])
+})
+
+test('a late Play Next answer does not bring back what the listener has cleared, removed, replaced or left', async (t) => {
+  const songs = ['1', '2', '3'].map((id) => track(id))
+  const later = [
+    ['clear', (app) => app.actions.clearUpcoming(), ['1']],
+    ['remove in the panel', (app) => app.actions.removeUpcomingOccurrence(app.state().queue[2].occurrenceId), ['1', '2']],
+    ['remove by id', (app) => app.actions.removeFromQueue('3'), ['1', '2']],
+    ['another playlist', (app) => app.actions.playCollection([track('7'), track('8')]), ['7', '8']],
+    ['another list from a song row', (app) => app.actions.playTrack(track('7'), { queue: [track('7'), track('8')] }), ['7', '8']],
+    ['sign-out', (app) => app.actions.leaveCollection(['liked']), ['1']],
+  ]
+  for (const [name, act, expected] of later) {
+    const check = Promise.withResolvers()
+    const app = setup(t, songs, { checkNext: () => check.promise })
+    app.actions.playCollection(songs, { playlistId: 'liked' })
+    await settle()
+    const pending = app.actions.playNextVerified(track('3'))
+    act(app)
+    check.resolve('available')
+    assert.equal(await pending, 'dropped', name)
+    assert.deepEqual([ids(app.state()), app.state().pinnedNextIds], [expected, []], name)
+  }
+  // Another edit, or removing another song, keeps the choice.
+  const check = Promise.withResolvers()
+  const app = setup(t, songs, { checkNext: () => check.promise })
+  await app.play()
+  const pending = app.actions.playNextVerified(track('4'))
+  app.actions.removeUpcomingOccurrence(app.state().queue[1].occurrenceId)
+  app.actions.nextTrack()
+  check.resolve('available')
+  assert.equal(await pending, 'queued')
+  assert.deepEqual([app.state().track.id, ids(app.state())], ['3', ['1', '3', '4']])
+})
+
+test('Play Next changes the queue only after the server confirms the song (054-FR-008)', async (t) => {
+  const answers = new Map()
+  const app = setup(t, ['1', '2', '3'].map((id) => track(id)), { checkNext: (item) => new Promise((resolve) => answers.set(item.id, resolve)) })
+  await app.play()
+  const before = app.state()
+  for (const answer of ['unavailable', 'unconfirmed']) {
+    const pending = app.actions.playNextVerified(track('4'))
+    await settle()
+    assert.equal(app.state(), before, 'nothing changes while the server is asked')
+    answers.get('4')(answer)
+    assert.equal(await pending, answer)
+    assert.equal(app.state(), before)
+  }
+  assert.equal(await app.actions.playNextVerified(track('1')), 'playing')
+  assert.equal(answers.has('1'), false, 'the current song needs no check')
+  // The later choice comes first, also when its answer arrives first (054-FR-005).
+  const first = app.actions.playNextVerified(track('4'))
+  const second = app.actions.playNextVerified(track('3'))
+  answers.get('3')('available')
+  await settle()
+  assert.equal(app.state(), before)
+  answers.get('4')('available')
+  assert.deepEqual(await Promise.all([first, second]), ['queued', 'queued'])
+  assert.deepEqual([ids(app.state()), app.state().pinnedNextIds, app.audio.paused], [['1', '3', '4', '2'], ['3', '4'], false])
 })
 
 test('a pending Play Now choice survives an empty album and wins or yields to an assistant command by age', async (t) => {

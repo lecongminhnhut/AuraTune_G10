@@ -50,7 +50,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 1. **Actor:** Opens the "…" menu of a track.
 2. **System:** Shows the track menu with "Phát tiếp theo" as its first action (`054-FR-001`).
 3. **Actor:** Selects "Phát tiếp theo".
-4. **System:** Verifies that the track is available and is not the current track (`054-FR-007`, `054-FR-008`).
+4. **System:** Closes the menu, verifies that the track is not the current track (`054-FR-007`), and asks the server whether it is available (`054-FR-008`). The queue does not change yet.
 5. **System:** Places the track directly after the current track, keeping the order of the other upcoming tracks (`054-FR-002`, `054-FR-004`).
 6. **System:** Shows a confirmation, for example ""…" sẽ phát tiếp theo." (`054-FR-006`).
 7. **System:** Keeps the current track playing without interruption (`054-FR-010`).
@@ -110,6 +110,13 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 1. **System:** Refuses to add the track and tells the actor that the 50-track limit has been reached.
 - **Continuation:** Use case ends in failure. A track already in the queue can still be moved via AF-01.
 
+### EF-03 – Availability Cannot Be Checked
+Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Nguyễn Thanh Huy
+- **Starting step:** Step 4 of the Basic Flow.
+- **Condition:** The server returns an error or does not answer within about 2 seconds (`054-FR-008`).
+1. **System:** Leaves the queue unchanged and tells the actor to try again.
+- **Continuation:** Use case ends in failure; the actor can select "Phát tiếp theo" again.
+
 ---
 
 ## 8. Postconditions
@@ -162,7 +169,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 ![Already playing notice](prototypes/UC-050-003-AF-02-already-playing.png)
 *Figure 5: Notice shown when Play Next is chosen for the current track.*
 
-### Exception Flows – EF-01 and EF-02
+### Exception Flows – EF-01, EF-02 and EF-03
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 *[Prototype Pending - To be generated during UI implementation]*  

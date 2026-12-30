@@ -85,11 +85,15 @@ export const agentTools = {
     if (!track) {
       return { ok: false, output: 'Không tìm thấy bài hát' };
     }
-    const success = player?.playNext ? player.playNext(track) : false;
-    return {
-      ok: true,
-      output: success ? `“${track.title}” sẽ phát tiếp theo` : `“${track.title}” đang được phát`,
-    };
+    if (player?.track?.id === track.id) return { ok: true, output: `“${track.title}” đang được phát` };
+    // The application asks the server before it changes the queue (054-FR-008) and tells the listener
+    // why a song was not placed, so the answer can come later and can be "no".
+    const report = (queued) => ({
+      ok: Boolean(queued),
+      output: queued ? `“${track.title}” sẽ phát tiếp theo` : `Chưa xếp được “${track.title}” phát tiếp theo`,
+    });
+    const queued = player?.playNext ? player.playNext(track) : false;
+    return typeof queued?.then === 'function' ? queued.then(report) : report(queued);
   },
 
   clear_queue: (_args, { player } = {}) => {
@@ -139,7 +143,8 @@ export const agentTools = {
 
 /**
  * Executes a tool directive with defensive global error handling
- * strictly enforcing the Zero Audio Disruption Invariant (FR-008, SC-003)
+ * strictly enforcing the Zero Audio Disruption Invariant (FR-008, SC-003).
+ * Returns the result, or a promise of it for a tool that has to ask the server first.
  */
 export function executeTool(toolCall, context) {
   if (!toolCall || typeof toolCall !== 'object') {
@@ -149,15 +154,14 @@ export function executeTool(toolCall, context) {
   if (!tool) {
     return { ok: false, output: `Giao diện chưa hỗ trợ tool “${toolCall.name}”` };
   }
+  const normalize = (result) => ({ ok: Boolean(result?.ok), output: result?.output || '' });
+  // Isolated failure - Audio player MUST NOT be stopped or muted
+  const failed = (error) => ({ ok: false, output: error?.message || 'Lỗi thực thi công cụ' });
   try {
     const result = tool(toolCall.args ?? {}, context || {});
-    return {
-      ok: Boolean(result?.ok),
-      output: result?.output || '',
-    };
+    return typeof result?.then === 'function' ? result.then(normalize, failed) : normalize(result);
   } catch (error) {
-    // Isolated failure - Audio player MUST NOT be stopped or muted
-    return { ok: false, output: error?.message || 'Lỗi thực thi công cụ' };
+    return failed(error);
   }
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import BottomPlayer from './components/player/BottomPlayer.jsx'
 import FullScreenPlayer from './components/player/FullScreenPlayer.jsx'
 import FullscreenPlayerRoot from './components/player/FullscreenPlayerRoot.jsx'
@@ -141,7 +141,8 @@ function AppShell() {
   const { queueSources = [], leaveCollection } = player
   const known = userId ? queueSources.filter((id) => store.findPlaylistById(id)) : []
   if (known.length && (ownCollection.current?.userId ?? userId) === userId) ownCollection.current = { userId, ids: known }
-  useEffect(() => {
+  // Before the next paint: the guest never sees the songs of that list.
+  useLayoutEffect(() => {
     const own = ownCollection.current
     if (!own || own.userId === userId) return
     ownCollection.current = null
@@ -206,14 +207,18 @@ function AppShell() {
     return status === 'added'
   }
 
-  const playNext = (track) => {
+  // The queue stays as it is until the server confirms the song (054-FR-008).
+  const playNext = async (track) => {
     if (!store.isPlayable(track.id)) {
       store.toast(UNAVAILABLE_MESSAGE, 'error')
       return false
     }
-    const status = player.playNext(track)
+    const status = await player.playNextVerified(track)
     if (status === 'queued') store.toast(`“${track.title}” sẽ phát tiếp theo.`)
     else if (status === 'playing') store.toast('Bài hát này đang được phát.')
+    else if (status === 'unavailable') store.toast(`“${track.title}” hiện không khả dụng.`, 'error')
+    else if (status === 'dropped') return false // the listener cleared the queue, started another list or signed out meanwhile
+    else if (status === 'unconfirmed') store.toast(`Chưa kiểm tra được “${track.title}”, danh sách chờ giữ nguyên. Hãy thử lại.`, 'error')
     else store.toast(QUEUE_FULL_MESSAGE, 'error')
     return status === 'queued'
   }

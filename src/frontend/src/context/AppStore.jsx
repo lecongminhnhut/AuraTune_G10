@@ -173,6 +173,8 @@ export const formatTotalDuration = (seconds) => {
     const [remoteHistoryOwnerId, setRemoteHistoryOwnerId] = useState(null)
     const [remoteHistoryCursor, setRemoteHistoryCursor] = useState(null)
     const [remoteHistoryLoadingMore, setRemoteHistoryLoadingMore] = useState(false)
+    // Listener whose history could not be loaded; Home keeps saying so until a load succeeds (023-FR-010).
+    const [historyFailedFor, setHistoryFailedFor] = useState(null)
     const historyServerIds = useRef(new Map())
     const historyLoadSequence = useRef(0)
     const [albumDetailsById, setAlbumDetailsById] = useState({})
@@ -518,10 +520,11 @@ export const formatTotalDuration = (seconds) => {
       rememberTracks((entries || []).map((entry) => entry.song).filter(Boolean))
       setRemoteHistory((entries || []).map(fromApiHistoryEntry))
       setRemoteHistoryCursor(page.nextCursor)
+      setHistoryFailedFor(null)
       return true
     } catch (error) {
       if (requestId !== historyLoadSequence.current || stateRef.current.session?.userId !== ownerId) return false
-      setRemoteHistory([])
+      setHistoryFailedFor(ownerId) // plays recorded since the page opened stay in the list
       setRemoteHistoryCursor(null)
       toast(error.message || 'Không tải được lịch sử nghe.', 'error')
       return false
@@ -552,6 +555,7 @@ export const formatTotalDuration = (seconds) => {
   useEffect(() => {
     historyLoadSequence.current += 1
     historyServerIds.current = new Map()
+    setHistoryFailedFor(null)
     if (state.session?.source !== 'backend' || !currentUser) {
       setRemoteHistory(null)
       setRemoteHistoryOwnerId(null)
@@ -1302,7 +1306,7 @@ export const formatTotalDuration = (seconds) => {
   const clearHistory = useCallback(() => {
     if (stateRef.current.session?.source === 'backend') {
       return historyApi.clear()
-        .then(() => { historyServerIds.current = new Map(); setRemoteHistory([]); setRemoteHistoryCursor(null); return true })
+        .then(() => { historyLoadSequence.current += 1; historyServerIds.current = new Map(); setHistoryFailedFor(null); setRemoteHistory([]); setRemoteHistoryCursor(null); return true })
         .catch((error) => { toast(error.message, 'error'); return false })
     }
     updateLibrary((current) => ({ ...current, history: [] }))
@@ -1369,6 +1373,7 @@ export const formatTotalDuration = (seconds) => {
     saveAlbum, removeSavedAlbum, savedAlbumsLoading, savedAlbumsError, refreshSavedAlbums, isAlbumSaved, getAlbum,
     setFollow, isFollowing, followingList,
     recordPlay, updateListened, deleteHistoryEntry, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
+    historyFailed: Boolean(currentUser) && historyFailedFor === currentUser.id,
     remoteHistoryHasMore: remoteHistoryOwnerId === currentUser?.id && Boolean(remoteHistoryCursor), remoteHistoryLoadingMore, rememberTracks,
     aiAvailable: state.aiAvailable,
     comments: state.comments, addComment, deleteComment,

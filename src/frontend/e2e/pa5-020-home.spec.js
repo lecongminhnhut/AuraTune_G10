@@ -642,24 +642,37 @@ test('PA5-TC-020-003-08 API lịch sử lỗi', async (t) => {
   const { page, state } = app
   state.fail.add('/users/me/history')
   await home(app)
+  // The short notice leaves after 3.2 s; the section keeps saying so and offers a retry.
   await page.getByRole('status').filter({ hasText: 'Dịch vụ thử đang lỗi.' }).first().waitFor()
-  await absent(app, RECENT)
+  await page.getByText('Dịch vụ thử đang lỗi.').first().waitFor({ state: 'detached' })
+  const recent = app.section(RECENT)
+  const failed = recent.getByRole('alert').filter({ hasText: 'Không tải được lịch sử nghe gần đây.' })
+  await failed.waitFor()
   assert.deepEqual(await shortcuts(app), guestShortcuts)
   assert.deepEqual(await cards(app, PERSONAL), names([T(10), T(11), T(12), T(13), T(14)]))
   await page.getByRole('button', { name: 'Phát album Album Q' }).click()
   await app.playing(T(4))
-})
 
-test('PA5-TC-020-003-08 chờ chốt: Home còn báo lỗi lịch sử sau khi thông báo nổi ẩn', { todo: 'UC-020-003 EF-01 chỉ yêu cầu lối tắt thay thế. Chờ Khoa chốt có cần trạng thái lỗi cố định.' }, async (t) => {
-  const app = await openApp(t, { who: 'A' })
-  const { page, state } = app
+  const retry = failed.getByRole('button', { name: 'Thử lại' })
+  const reads = () => app.requests('/users/me/history').length
+  const before = reads()
+  await retry.click()
+  await page.waitForFunction(() => document.body.innerText.includes('Dịch vụ thử đang lỗi.'))
+  assert.equal(reads(), before + 1)
+  await failed.waitFor()
+  state.fail.delete('/users/me/history')
+  await retry.click()
+  assert.deepEqual(await cards(app, RECENT), names([T(2), T(1), T(3), T(4)]))
+  assert.equal(await failed.count(), 0)
+  assert.deepEqual(await shortcuts(app), [LIKED], 'the suggested playlists leave when the history is back')
+  await app.playing(T(4))
+
+  // The error belongs to A: a guest does not see it.
   state.fail.add('/users/me/history')
-  await home(app)
-  // The toast leaves after 3.2 s; the page itself must still say that the history was not loaded.
-  await page.getByRole('status').filter({ hasText: 'Dịch vụ thử đang lỗi.' }).first().waitFor()
-  await page.getByText('Dịch vụ thử đang lỗi.').first().waitFor({ state: 'detached' })
-  const main = page.locator('#page-content')
-  assert.equal(await main.getByRole('alert').or(main.getByRole('status')).filter({ hasText: /lịch sử|gần đây/i }).count(), 1, 'Home says that the history was not loaded')
+  await page.reload()
+  await failed.waitFor()
+  await app.logout('A')
+  await absent(app, RECENT)
 })
 
 test('PA5-TC-020-003-09 Phiên hết hạn trong lúc tải', async (t) => {

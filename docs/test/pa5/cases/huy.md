@@ -79,7 +79,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-003-05"></a>`PA5-TC-020-003-05` | Dịch vụ thật | Chọn xem lịch sử đầy đủ | Mở đúng trang lịch sử. |
 | <a id="pa5-tc-020-003-06"></a>`PA5-TC-020-003-06` | Dịch vụ thật | Nghe một bài mới đủ điều kiện rồi quay lại | Thứ tự gần đây cập nhật. |
 | <a id="pa5-tc-020-003-07"></a>`PA5-TC-020-003-07` | Fixture | Một bài lịch sử bị hạn chế | Loại X khỏi mục gần đây. Bài hợp lệ tiếp theo thế chỗ nếu còn. |
-| <a id="pa5-tc-020-003-08"></a>`PA5-TC-020-003-08` | Fallback | API lịch sử lỗi | Có trạng thái tải lỗi, các mục Home khác vẫn dùng. |
+| <a id="pa5-tc-020-003-08"></a>`PA5-TC-020-003-08` | Fallback | API lịch sử lỗi, chờ thông báo nổi ẩn, bấm Thử lại khi còn lỗi rồi khi đã phục hồi | Mục Nghe gần đây hiện lỗi cố định và nút Thử lại, lối tắt playlist gợi ý vẫn có, các mục Home khác vẫn dùng. Thử lại khi còn lỗi thì lỗi vẫn hiện. Khi phục hồi, T2, T1, T3, T4 thay cho thông báo lỗi. |
 | <a id="pa5-tc-020-003-09"></a>`PA5-TC-020-003-09` | Fixture | Phiên hết hạn trong lúc tải | Không còn thông tin riêng tư hiện trên Home. |
 | <a id="pa5-tc-020-003-10"></a>`PA5-TC-020-003-10` | Dịch vụ thật | Đổi từ A sang B | Danh sách phản ánh lịch sử của B. |
 
@@ -345,7 +345,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Kiểm riêng từng cách đóng: (a) nút đóng, (b) Escape, (c) bấm ra ngoài bảng. Cả ba phải đóng bảng theo 051-FR-008 và nhạc vẫn phát. Nếu cách nào không đóng được bảng, ghi Fail kèm actual và liên kết bug. |
+| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Kiểm riêng từng cách đóng: (a) nút đóng, (b) Escape, (c) nút Danh sách chờ trên thanh phát. Cả ba phải đóng bảng và nhạc vẫn phát. Mở lại rồi bấm chuột và chạm ngoài bảng: bảng vẫn mở, trang phản hồi bình thường (051-FR-008, chốt 30/12). |
 | <a id="pa5-tc-050-001-02"></a>`PA5-TC-050-001-02` | Dịch vụ thật | Hàng chờ chỉ có bài đang phát | Số bài tới bằng 0, có hướng dẫn và ẩn thao tác Dọn. |
 | <a id="pa5-tc-050-001-03"></a>`PA5-TC-050-001-03` | Dịch vụ thật | Bài chuyển trong lúc panel mở | Thứ tự và bài hiện tại cập nhật. |
 | <a id="pa5-tc-050-001-04"></a>`PA5-TC-050-001-04` | Dịch vụ thật | Chọn một bài sắp tới | Chọn T3 thì thanh phát chuyển ngay sang T3 và đồng hồ tăng. |
@@ -392,7 +392,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-050-003-03"></a>`PA5-TC-050-003-03` | Dịch vụ thật | Dùng cho bài đang phát | Có thông báo đang phát T1, không đổi vị trí T1 hoặc ghim T1. |
 | <a id="pa5-tc-050-003-04"></a>`PA5-TC-050-003-04` | Dịch vụ thật | Dùng liên tiếp cho hai ID | Chọn T4 rồi T5, phần sắp tới là T5, T4, T2, T3. |
 | <a id="pa5-tc-050-003-05"></a>`PA5-TC-050-003-05` | Dịch vụ thật | Dùng khi phần sắp phát rỗng | Tạo đúng mục đầu. |
-| <a id="pa5-tc-050-003-06"></a>`PA5-TC-050-003-06` | Fixture | Chọn bài không khả dụng | Không chiếm vị trí kế. |
+| <a id="pa5-tc-050-003-06"></a>`PA5-TC-050-003-06` | Fixture | Chọn bài vừa bị ẩn trên máy chủ. Lặp lại khi máy chủ trả lỗi và khi không trả lời | Menu đóng ngay, hàng chờ giữ nguyên trong lúc kiểm. Bài bị ẩn thì báo không khả dụng. Máy chủ lỗi hoặc không trả lời trong khoảng 2 giây thì báo chưa kiểm tra được. Cả ba trường hợp hàng chờ không đổi, T1 phát tiếp (054-FR-008, chốt 30/12). |
 | <a id="pa5-tc-050-003-07"></a>`PA5-TC-050-003-07` | Dịch vụ thật | Thử khi hàng chờ chạm giới hạn | Hàng đầy từ chối ID mới nhưng vẫn đưa một ID đã có lên đầu phần sắp phát, tổng vẫn 50. |
 | <a id="pa5-tc-050-003-08"></a>`PA5-TC-050-003-08` | Dịch vụ thật | Dùng khi shuffle đang bật | Ghim T4 rồi bấm Next. T4 phát trước T2 và T3 dù shuffle bật. |
 | <a id="pa5-tc-050-003-09"></a>`PA5-TC-050-003-09` | Dịch vụ thật | Đến cuối bài hiện tại | Phát đúng bài vừa được đặt lượt kế. |
