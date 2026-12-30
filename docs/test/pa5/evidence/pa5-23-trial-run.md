@@ -15,6 +15,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | Cả 220 ca sau review ngày 29/12 | `088e0ee` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau khi sửa thứ tự album (082-FR-014) | `a84b274` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau quyết định và review ngày 30/12 | `5e39c28` | 218 | 0 | 1 | 1 |
+| Cả 220 ca sau khi sửa nút Phát (040-013) | `a1bb6ef` | 218 | 0 | 1 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
@@ -26,7 +27,7 @@ Bản `a84b274` sửa thêm một lỗi Nhựt tìm ra: khi bật ngẫu nhiên,
 
 Trên `088e0ee`: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
 
-Ngày 30/12, Khoa chốt ba điểm: Home báo lỗi lịch sử cố định kèm nút Thử lại, Phát tiếp theo hỏi máy chủ trước khi đổi hàng chờ, bấm hoặc chạm ngoài không đóng bảng hàng chờ. Đặc tả, ứng dụng và ba ca 020-003-08, 050-003-06, 050-001-01 đổi theo. Còn 020-001-02 chờ Nhựt chốt. Bản `5e39c28` cũng sửa lỗi Nhựt tìm ra (Thử lại một album không phát được thì phát bài ngoài album) và lỗi bài của danh sách riêng lóe lên khi đăng xuất. Trên bản này: frontend 457/457, build thành công, 220 ca Chromium như bảng trên, `pa5-regressions` 7/7, `qa-regressions` 19 đạt và 1 bỏ qua, các ca trợ lý chat `agentWorkflow` 28/28. Backend không đổi.
+Ngày 30/12, Khoa chốt ba điểm: Home báo lỗi lịch sử cố định kèm nút Thử lại, Phát tiếp theo hỏi máy chủ trước khi đổi hàng chờ, bấm hoặc chạm ngoài không đóng bảng hàng chờ. Đặc tả, ứng dụng và ba ca 020-003-08, 050-003-06, 050-001-01 đổi theo. Còn 020-001-02 chờ Nhựt chốt. Bản `5e39c28` cũng sửa lỗi Nhựt tìm ra (Thử lại một album không phát được thì phát bài ngoài album) và lỗi bài của danh sách riêng lóe lên khi đăng xuất. Trên bản này: frontend 457/457, build thành công, 220 ca Chromium như bảng trên, `pa5-regressions` 7/7, `qa-regressions` 19 đạt và 1 bỏ qua, các ca trợ lý chat `agentWorkflow` 28/28. Backend không đổi. Bản `a1bb6ef` thêm lỗi 040-013 tìm thấy khi diễn tập trên dịch vụ thật, `pa5-regressions` 8/8, frontend 457/457.
 
 ## Chạy lại
 
