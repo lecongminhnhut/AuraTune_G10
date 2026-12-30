@@ -797,16 +797,28 @@ test('QA-26 two sessions edit through the real playlist API until the owner revo
   const member = await open(t, { apiSession: { token: process.env.QA_PLAYLIST_TOKEN_B, user: {
     id: 'qa-member', email: 'member-qa@example.invalid', display_name: 'Playlist Member', role: 'user',
   } } })
+  await member.page.addInitScript(() => {
+    const BrowserAudio = window.Audio
+    window.Audio = class extends BrowserAudio { constructor() { super(); this.volume = 0; window.qaAudio = this } }
+  })
   await owner.goto('/playlist/26')
   const manage = owner.page.getByRole('button', { name: 'Quản lý cộng tác' })
   await manage.click()
-  const dialog = owner.page.getByRole('dialog', { name: 'Playlist cộng tác' })
-  await dialog.getByLabel('Cho phép cộng tác').check()
-  await dialog.getByLabel('Mời bằng email').fill('member-qa@example.invalid')
+  const dialog = owner.page.getByRole('dialog', { name: 'Cộng tác playlist' })
+  const [enabled] = await Promise.all([
+    owner.page.waitForResponse(response => response.url().endsWith('/playlists/26/collaboration') && response.request().method() === 'PUT'),
+    dialog.getByLabel('Cho phép cộng tác').check(),
+  ])
+  assert.equal(enabled.status(), 200)
+  await dialog.getByLabel('Email người được mời').fill('member-qa@example.invalid')
   const [invited] = await Promise.all([owner.page.waitForResponse(response => response.url().endsWith('/playlists/26/collaborators')),
     dialog.getByRole('button', { name: 'Mời', exact: true }).click()])
   assert.equal(invited.status(), 201)
-  await dialog.getByRole('button', { name: 'Gỡ Playlist Member' }).waitFor()
+  await member.goto('/playlist-invitations')
+  await member.page.getByRole('link', { name: /Lời mời cộng tác: Collaboration Fixture/ }).click()
+  await member.page.getByRole('button', { name: 'Chấp nhận' }).click()
+  await member.page.waitForURL('**/playlist/26')
+  await member.page.getByRole('heading', { name: 'Collaboration Fixture' }).waitFor()
   await owner.page.reload()
   await manage.click()
   await dialog.getByText('member-qa@example.invalid', { exact: true }).waitFor()
@@ -824,12 +836,15 @@ test('QA-26 two sessions edit through the real playlist API until the owner revo
   const [reordered] = await Promise.all([member.page.waitForResponse(response => response.url().endsWith('/playlists/26/songs/order')),
     member.page.getByRole('button', { name: /Sắp xếp Playlist Guest Track/ }).press('ArrowUp')])
   assert.equal(reordered.status(), 200)
-  const readAsMember = () => member.page.evaluate(async (token) => {
+  const readPlaylist = (page, token) => page.evaluate(async (token) => {
     const response = await fetch('/api/v1/playlists/26', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
     return (await response.json()).data
-  }, process.env.QA_PLAYLIST_TOKEN_B)
+  }, token)
+  const readAsMember = () => readPlaylist(member.page, process.env.QA_PLAYLIST_TOKEN_B)
+  const readAsOwner = () => readPlaylist(owner.page, process.env.QA_PLAYLIST_TOKEN_A)
   const edited = await readAsMember()
   assert.deepEqual(edited.trackIds, ['91', '90'])
+  assert.deepEqual((await readAsOwner()).trackIds, edited.trackIds)
   assert.equal(edited.canEdit, true)
   assert.equal(edited.isOwner, false)
   assert.equal(Object.hasOwn(edited.collaborators[0], 'email'), false)
@@ -839,16 +854,19 @@ test('QA-26 two sessions edit through the real playlist API until the owner revo
   assert.deepEqual((await readAsMember()).trackIds, ['91'])
 
   await dialog.getByRole('button', { name: 'Gỡ Playlist Member' }).click()
-  await dialog.getByText(/Chưa có ai/).waitFor()
+  await dialog.getByText('Chưa có cộng tác viên.').waitFor()
   const forbidden = await member.page.evaluate(async token => (await fetch('/api/v1/playlists/26/songs', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ songIds: ['90'] }),
   })).status, process.env.QA_PLAYLIST_TOKEN_B)
   assert.equal(forbidden, 403)
+  assert.deepEqual((await readAsOwner()).trackIds, ['91'])
   await member.page.reload()
   await member.page.getByRole('heading', { name: 'Collaboration Fixture' }).waitFor()
   assert.equal(await addSong.count(), 0)
   assert.equal((await readAsMember()).canEdit, false)
   await member.page.getByRole('button', { name: 'Phát playlist', exact: true }).click()
-  await fullPlayer(member.page).getByRole('heading', { name: 'Playlist Guest Track' }).waitFor()
+  await playsInBottomPlayer(member.page, 'Playlist Guest Track')
+  await member.page.waitForFunction(() => window.qaAudio?.currentTime > 0.2 && !window.qaAudio.paused)
+  assert.equal(new URL(member.page.url()).pathname, '/playlist/26')
 })
