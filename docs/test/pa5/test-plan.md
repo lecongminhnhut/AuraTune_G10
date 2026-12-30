@@ -143,7 +143,7 @@ node docs/test/pa5/local-stack/start.mjs
 
 - **Windows x64** needs Node 24 and no Docker. If the Windows user name has Vietnamese letters, set `PA5_STACK_DIR` to a plain path such as `C:\auratune-pa5`. The script keeps everything in one folder of its own and refuses a folder that has files in it and that it did not make. A folder from the version of 29 December has to be deleted once by hand.
 - **macOS and Linux** run on top of an empty Supabase CLI stack, as described at the top of the script. That path has not been tried yet. Reset the stack for a new database.
-- `--data <name>` also loads `local-stack/data-<name>.sql`. [data-huy.sql](local-stack/data-huy.sql) serves HUY-1 to HUY-4. Each owner adds their own file for the data their cases need, and the reviewer approves it with the batch. The script loads the file twice and stops if the second load changes a play total or a row count. Loading it again another day with `--keep` gives the same starting data and deletes what testers added to those tables, such as plays, history and comments, so save the evidence first.
+- `--data <name>` also loads `local-stack/data-<name>.sql`. [data-huy.sql](local-stack/data-huy.sql) serves HUY-1 to HUY-4. [data-dang.sql](local-stack/data-dang.sql) serves 030-002-03, 030-002-07 and the album with one song. DANG-1, the other search cases and SC-001 run without it. Each owner adds their own file for the data their cases need, and the reviewer approves it with the batch. The script loads the file twice and stops if the second load changes a play total or a row count. Loading it again another day with `--keep` gives the same starting data and deletes what testers added to those tables, such as plays, history and comments, so save the evidence first.
 - `--keep` starts again with the data of the last run. On Windows every other start is a new database.
 - `--studio` switches on hide, unhide and delete in Studio. `--cloudinary` switches on upload and keeps the `CLOUDINARY_*` values of the shell.
 - `--check` also signs in and plays an album in Chromium, then stops.
@@ -234,7 +234,7 @@ HUY-1 and HUY-2 start first, once Mai Đăng Khoa approves both with [data-huy.s
 | KHOA-4 | 010-003 to 005, 009 | 40 | 23 | 17 | 0 | Google, Facebook and e-mail test setup | 4 Jan |
 | KHOA-5 | 060-011 to 016 | 60 | 40 | 20 | 0 | For `QA-26`, its own `qa-playlist.sql` data and sessions of `qa-owner` and `qa-member`. Gemini and labelled songs for 060-016 | 5 Jan |
 | KHOA-6 | 070-003, 004, 007 | 30 | 14 | 16 | 0 | An account whose history can be deleted | 4 Jan |
-| DANG-2 | 030-002, 003 | 20 | 8 | 12 | 0 | AI service with a vector index built from the pinned catalog | 4 Jan |
+| DANG-2 | 030-002, 003 | 20 | 8 | 12 | 0 | AI service with a vector index built from the pinned catalog. `--data dang` for 030-002-03 and 030-002-07 only | 4 Jan |
 | DANG-3 | 080-002, 003 | 20 | 16 | 4 | 0 | None | 5 Jan |
 | HOANG-3 | 090-005 to 008 | 40 | 21 | 19 | 0 | On E2: `--studio` for hide and delete, and `--cloudinary` with the approved test storage for upload. The upload service refuses a hosted Supabase project, so 090-005 cannot run on E3 | 4 Jan |
 | HOANG-4 | 110-004 to 006, 008 | 40 | 7 | 3 | 30 | Decisions `D08-01`, `D08-03` and `D08-05` | 5 Jan |
@@ -331,7 +331,7 @@ Decisions that can change code are due by 18:00 on 31 December, because the fixi
 | `DG-2` sign-in for semantic search. The use case requires it, `033` allows guests | 030-003-05 | Nhựt confirms Đăng's proposal | 31 December | Blocked |
 | `DISC-08` album playback by guests | 080-002-10 | Nhựt and Huy | 31 December | Blocked |
 | `DISC-10` one Share button, or Facebook, Instagram, X and Zalo as in `083-FR-011` | 080-003-06 | Nhựt and Đăng | 31 December | Run against `083-FR-011` |
-| Hidden artists in search results. `091-FR-018` hides them only on the artist page | 030-001-02, only that check | Nhựt and Đăng | 31 December | Blocked |
+| Hidden, unreviewed and banned artists in search results. The search returns them, and `091-FR-018` hides them only on the artist page | 030-001-02, only that check | Nhựt and Đăng | 31 December | Blocked |
 | Invitation to a playlist: access at once (`065-FR-065-03`) or after the invited user accepts, as built | 060-012 | Nhựt and Khoa | 31 December | Run against `065-FR-065-03` |
 | List of active sessions on screen. UC-010-007 requires it, a clarification in `013` asks for no session dashboard, and only the API exists | 010-007 | Nhựt and Khoa | 31 December | Run against UC-010-007 |
 | Facebook sign-in with an account that is not linked. UC-010-005 creates or links the account, the application refuses | 010-005 | Nhựt and Khoa | 31 December | Run against UC-010-005 |
