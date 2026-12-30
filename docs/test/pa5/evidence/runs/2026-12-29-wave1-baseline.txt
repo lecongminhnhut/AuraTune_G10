@@ -1,0 +1,167 @@
+29/12/2026 UTC+7 · Windows 11 · Node v24.22.1 · npm 11.19.1 · PA5-13 first environment check
+Build 6dd50cf69abe11fc8997e07fe1e8b1168328ddb9 (origin/main, clean install from the lockfiles)
+Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (Playwright 1.64.1, headless)
+Excerpts only. Every command starts in the repo root. RC = process exit code.
+
+FRONTEND 20:47
+cd src/frontend && npm ci && npm test && npm run build
+ℹ tests 413
+ℹ suites 82
+ℹ pass 413
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6103.7763
+✓ built in 6.74s
+RC=0
+
+MIGRATIONS AND SEED (PGlite) 20:47
+npm --prefix src/database ci; npm --prefix src/backend ci; node --test src/database/tests/pa5MigrationCatalog.test.mjs
+✔ canonical chain covers exactly 41 active migrations and excludes legacy 003_playlist_management.sql (0.9302ms)
+✔ fresh install applies all 41 migrations in canonical order cleanly (1525.0322ms)
+✔ upgrade install from 12-migration baseline through 012..030 succeeds cleanly (1047.5917ms)
+✔ disposable seed is idempotent and passes catalog, album, 50/51, RPC, trigger, and role checks (1010.7068ms)
+✔ negative checks: missing prerequisites fail explicitly and clean rebuild recovers (2142.5761ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+RC=0
+
+BACKEND 20:48
+cd src/backend && npm test
+ℹ tests 584
+ℹ pass 557
+ℹ fail 0
+ℹ skipped 27
+ℹ duration_ms 25107.1082
+RC=0. Skipped, each needs a disposable PostgreSQL container:
+﹣ independent transactions serialize duplicate/opposing moderation and preserve first reason on no-op
+﹣ Artist preference and Admin restriction cannot overwrite each other under concurrency
+﹣ terminal Artist deletion wins against a later Admin restore; no resurrection or historical deletion
+﹣ current actor demotion/revocation and failure rollback cannot acknowledge moderation
+﹣ public profile filtering, minimal owner reason and private privilege boundaries use real PostgreSQL
+﹣ real PostgreSQL exact aggregates, retained events, partial source failure and browser-role denial
+﹣ independent connections order duplicate and opposing bans without overwriting reasons
+﹣ ban serializes concurrent session creation, unban cannot revive old credentials
+﹣ session rotation and actor demotion order with bans; rollback preserves account/session state
+﹣ migration privilege boundaries and unrelated relationships survive real PostgreSQL actions
+﹣ profile content uses explicit credits, public albums and official playlists on PostgreSQL
+﹣ independent PostgreSQL connections: absent follow→unfollow and absent unfollow→follow
+﹣ concurrent duplicates preserve time; failed opposing transaction rolls back
+﹣ hide writer orders after follow; next successful list omits retained pair
+﹣ unfollow then refollow creates a new instant and both connections read committed membership
+﹣ hide before follow rejects; different owners retain separate pairs; delete respects supplied FK
+﹣ complete Group 090/110 migration integration, grants, RLS, ownership and legacy preservation
+﹣ disposable PostgreSQL lifecycle: authorization, state, preservation and rollback
+﹣ concurrent reservation is unique
+﹣ conditional lease acquisition and stale token
+﹣ concurrent authorized reservation retries return the same operation
+﹣ invalid transition, rollback and committed immutability
+﹣ direct table access denied
+﹣ authorized reservation, fenced upload and atomic new song finalization
+﹣ candidate functions denied to browser and service roles
+﹣ actual app multipart upload persists once, reconciles and streams controlled bytes
+﹣ upload migration reserves, authorizes, finalizes and preserves legacy data
+npm run test:artist-migrations
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+RC=0
+
+BROWSER REGRESSION 20:48
+cd src/frontend && node --test e2e/qa-regressions.spec.js
+✔ visual effects preserve the canvas and scroll through navigation and remain optional (4114.202ms)
+✔ cinematic scroll tracks native movement and artwork arrives without gating album navigation (2789.1494ms)
+✔ genre artwork tiles fit two columns on a narrow screen (575.3964ms)
+✔ the icon gallery exposes sizes, states and distinct artwork on desktop and mobile (881.7463ms)
+✔ wrapped discovery filters keep late selections and never request results just to expand (939.5325ms)
+✔ QA-01 album direct navigation and restore on chromium (7223.9575ms)
+✔ QA-01 album direct navigation and restore on firefox (8330.2888ms)
+✔ QA-01 album direct navigation and restore on webkit (7835.996ms)
+✔ QA-02/09/10/11/24 Home plays a one-track album, Explore and album render credits and album survives catalog failure (3367.446ms)
+✔ QA-03/08/19 Studio edits, hide and restore update the same tab and Explore retries the selected genre (4691.0118ms)
+✔ QA-04/17/21/23 authentication and player focus at 320x568 (2377.7714ms)
+✔ QA-04/17/21/23 authentication and player focus at 1366x768 (2822.0164ms)
+✔ queue stays open across page interactions and song detail toggles (3696.9403ms)
+✔ fullscreen owns the viewport and keeps one playback surface while resizing, switching tracks and returning to the page (1362.5691ms)
+✔ QA-12/13 album queue caps at 50, adds the remaining page and preserves unrelated tracks on replay (4182.6362ms)
+✔ QA-06/20 lyrics revalidate, follow playback and handle seeks (6045.103ms)
+✔ QA-18 history is keyboard reachable and leaves Search tabs clickable; QA-22 album sharing uses the single Share button (2490.1271ms)
+✔ QA-15 the search UI identifies keyword fallback even when there are no matches (1313.4537ms)
+﹣ QA-26 two sessions edit through the real playlist API until the owner revokes access (0.1094ms) # SKIP
+ℹ tests 19
+ℹ pass 18
+ℹ fail 0
+ℹ skipped 1
+ℹ duration_ms 65451.6286
+RC=0
+
+LOCAL STACK E2 22:20
+npm --prefix src/database ci; npm --prefix src/backend ci; npm --prefix src/frontend ci
+node docs/test/pa5/local-stack/start.mjs --data huy --check
+PostgreSQL 17, PostgREST 14.1, the backend and the frontend of this commit, no Docker
+ok  GET /api/health: 200
+ok  stream of 9300001 with Range: 206
+ok  songs and playable songs in the database: 62, 56
+ok  songs listed by the application: 54
+ok  streams of 9300052, 9300053, 9300054 (managed, restricted, managed): 503, 410, 503
+ok  Listener A signs in as: true, user
+ok  Listener B signs in as: true, user
+ok  Artist signs in as: true, artist
+ok  Admin signs in as: true, admin
+ok  Lockout signs in as: true, user
+ok  playlists of Listener A: 9400002, 9400003
+ok  private playlist 9400002 for A and B: true, false
+ok  Studio for Artist and Listener A: 200, 403
+ok  Admin statistics for Admin and Listener A: 200, 403
+ok  plays of 9300001 and 9300002, plays left with an alias: 100, 100, 0
+ok  data-huy.sql loaded
+ok  Chromium, Listener A plays album 9200001: /api/v1/songs/9300001/stream, 155 seconds long, clock running
+RC=0
+data-huy.sql read back through the API, last three digits of the song ID and plays:
+  history of A 002 001 002 053 003 004 005, of B empty
+  chart day 001:5 | week 002:9 001:5 030:4 031:4 005:1 ... | month 003:20 002:9 001:5 030:4 031:4 ...
+  new albums P, Q, R, Hidden Artist Album, Unavailable Only, Rainy Window Mixed, Focus Beats 51
+  album P 9300101 9300103, played in Chromium from 9300101; comments of 9300001: first page of 50
+Also checked: --keep after the data had changed; loading data-huy.sql twice (corrected on 30 December: this check missed that the second load raised the play
+totals, see 2026-12-30-local-stack.txt); Ctrl+C leaves no process behind; a start after the
+window was closed without Ctrl+C; a second start while one is running (refused, the first one goes on); another program on
+port 5000 of ::1 (refused, that program received no request); --cloudinary without values (stops with the reason).
+
+AI SERVICE ON E2 21:20
+python -m uvicorn main:app --port 8000 (Python 3.12, CPU, no Gemini key), with the values printed by start.mjs
+GET /recommendations/personalized as Listener A: 200, is_fallback false, 5 songs, 9300001 first
+GET /recommendations/personalized as Listener B: 200, is_fallback true, COLD_START, 5 songs
+GET /recommendations/mood-context?tag=chill: 200, is_service_degraded false, 5 songs
+GET /search?mode=semantic "nhạc chạy bộ sôi động": search_mode semantic, 9300003 workout, 9300046 edm, 9300062 workout, 9300042 workout, 9300023 workout
+GET /search?mode=semantic "nhạc nhẹ để học bài": search_mode semantic, 9300011 ambient, 9300022 ambient, 9300048 rnb, 9300020 rnb, 9300062 workout
+GET /search/lyrics "tiếng mưa rơi bên khung cửa": search_mode ai, 9300015, 9300044, 9300026
+These calls show that the services are connected. They are not case results.
+
+CATALOGUE
+node docs/test/pa5/evidence/pa5-13/pa5-13-check-catalog.mjs
+ok  use cases in the model and specification files: 84
+ok  use cases in the index and specification files: 84
+ok  unique case IDs: 840
+ok  ten IDs per use case, owner, reviewer, source and run date
+ok  waves {"1":440,"2":400}, features 46
+ok  modes {"Live service":525,"Fixture":183,"Fallback":70,"Live provider":16,"Live Gemini":15,"Decision pending":31}
+ok  test-plan.md owner, mode, schedule and appendix tables match the index
+ok  docs/test/pa5/cases/huy.md against the index: 220
+--  docs/test/pa5/cases/khoa.md is not in this build yet
+--  docs/test/pa5/cases/dang.md is not in this build yet
+--  docs/test/pa5/cases/hoang.md is not in this build yet
+--  docs/test/pa5/cases/nhut.md is not in this build yet
+All catalogue checks passed.
+RC=0
+
+CI ON THE SAME COMMIT https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/52509871796
+Frontend: 413 pass, 0 fail, build passed
+Backend: 559 pass, 0 fail, 25 skipped; artist migrations 8 pass
+Supabase and Firebase integration: 5 pass, 0 fail
+AI service: 88 passed, 1 skipped (disposable PostgREST fixture required)
+
+NOT RUN: E2 on macOS or Linux, shared Supabase, Google, Facebook, e-mail, Cloudinary, Gemini, speakers, touch devices.
