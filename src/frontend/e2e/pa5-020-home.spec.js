@@ -69,6 +69,7 @@ test('PA5-TC-020-001-01 Mở trang chủ ở phiên khách', async (t) => {
   const { page, state } = app
   await home(app)
   await page.getByRole('heading', { level: 1, name: 'Tối nay, nghe gì?' }).waitFor()
+  await page.getByTestId('home-hero').getByText('Xin chào!', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
   const shown = (await page.locator('#page-content h2').allInnerTexts()).filter(text => [PERSONAL, POPULAR, RECENT, ...sources.map(s => s.title), GENRES].includes(text))
   assert.deepEqual(shown, [POPULAR, ALBUMS, LOVED, ARTISTS, PLAYLISTS, GENRES])
@@ -92,10 +93,11 @@ test('PA5-TC-020-001-02 Listener có lịch sử đăng nhập', async (t) => {
   assert.deepEqual(await cards(app, PERSONAL), names([T(10), T(11), T(12), T(13), T(14)]))
   assert.deepEqual(await cards(app, RECENT), names([T(2), T(1), T(3), T(4)]))
   assert.equal(await page.getByRole('navigation', { name: SHORTCUTS }).getByRole('link', { name: LIKED }).getAttribute('href'), '/playlist/liked')
+  await page.getByTestId('home-hero').getByText(`Chào ${users.A.display_name}!`, { exact: true }).waitFor()
   await absent(app, POPULAR)
 })
 
-test('PA5-TC-020-001-02 chờ chốt: lời chào theo tên và vị trí lối tắt', { todo: 'd518b27 bỏ lời chào theo tên và dời lối tắt, 021-FR-002/FR-003 chưa đổi. Chờ Nhựt chốt.' }, async (t) => {
+test('PA5-TC-020-001-02 lời chào theo tên và vị trí lối tắt khi mở lại trang', async (t) => {
   const app = await openApp(t, { who: 'A' })
   const { page } = app
   await home(app)
@@ -106,7 +108,7 @@ test('PA5-TC-020-001-02 chờ chốt: lời chào theo tên và vị trí lối 
   const hero = 'Tối nay, nghe gì?'
   const expected = [hero, SHORTCUTS, PERSONAL, ALBUMS, LOVED, ARTISTS, PLAYLISTS, GENRES]
   assert.deepEqual({
-    greetsByName: (await page.locator('#page-content').innerText()).includes(users.A.display_name),
+    greetsByName: await page.getByTestId('home-hero').getByText(`Chào ${users.A.display_name}!`, { exact: true }).isVisible(),
     order: order.filter(text => expected.includes(text)),
   }, { greetsByName: true, order: expected })
 })
