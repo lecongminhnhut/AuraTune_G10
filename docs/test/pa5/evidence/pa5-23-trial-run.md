@@ -1,6 +1,6 @@
 # PA5-23 · Chạy thử 220 ca Home, trình phát và hàng chờ
 
-Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · Log rút gọn [28/12](runs/2026-12-28-huy-cases.txt), [29/12](runs/2026-12-29-huy-cases.txt)
+Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · Log rút gọn [28/12](runs/2026-12-28-huy-cases.txt), [29/12](runs/2026-12-29-huy-cases.txt), [30/12](runs/2026-12-30-huy-cases.txt)
 
 Đây là lượt chạy thử để tìm lỗi trước khi bộ ca được duyệt, **không phải kết quả nghiệm thu PA5-32**. Giao diện thật chạy trên Chromium không cửa sổ, mọi phản hồi API và âm thanh là dữ liệu mẫu trong [pa5Listener.js](../../../../src/frontend/e2e/fixtures/pa5Listener.js). Kết quả “Đạt” chưa chứng minh gì về Supabase, quyền ở máy chủ, Cloudinary, Firefox, loa hay thiết bị cảm ứng thật.
 
@@ -14,6 +14,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 29/12/2026 · Chờ Mai Đăng Kh
 | Cả 220 ca sau khi chốt F5 và âm lượng | `825f7a9` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau review ngày 29/12 | `088e0ee` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau khi sửa thứ tự album (082-FR-014) | `a84b274` | 215 | 1 | 3 | 1 |
+| Cả 220 ca sau quyết định và review ngày 30/12 | `5e39c28` | 218 | 0 | 1 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
@@ -21,9 +22,11 @@ Ngày 28/12, hai đặc tả được sửa: đang nghe mà F5 thì nhạc phát
 
 Ngày 29/12, sau review của Nhựt và Khoa: phát album giữ các bài đang chờ (PA4-D03), lượt kiểm quyền phát đến muộn không ghi đè thao tác mới, bình luận chỉ được báo đã gửi khi có phản hồi của máy chủ. Kỳ vọng của 020-005-04, 020-005-06, 040-009-09, 050-007-04, 050-007-05, 050-007-08 và 050-007-09 đổi theo, test cùng mã đã sửa và toàn bộ 220 ca chạy lại ở `088e0ee`.
 
-Bản `a84b274` sửa thêm một lỗi Nhựt tìm ra: khi bật ngẫu nhiên, bấm một dòng album mà bài đó vừa bị ẩn thì phát bài kế tiếp theo thứ tự album. Frontend 449/449, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua. Backend không đổi. Số liệu dưới đây là của `088e0ee`.
+Bản `a84b274` sửa thêm một lỗi Nhựt tìm ra: khi bật ngẫu nhiên, bấm một dòng album mà bài đó vừa bị ẩn thì phát bài kế tiếp theo thứ tự album. Frontend 449/449, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua. Backend không đổi.
 
-Trên cùng mã nguồn: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
+Trên `088e0ee`: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
+
+Ngày 30/12, Khoa chốt ba điểm: Home báo lỗi lịch sử cố định kèm nút Thử lại, Phát tiếp theo hỏi máy chủ trước khi đổi hàng chờ, bấm hoặc chạm ngoài không đóng bảng hàng chờ. Đặc tả, ứng dụng và ba ca 020-003-08, 050-003-06, 050-001-01 đổi theo. Còn 020-001-02 chờ Nhựt chốt. Bản `5e39c28` cũng sửa lỗi Nhựt tìm ra (Thử lại một album không phát được thì phát bài ngoài album) và lỗi bài của danh sách riêng lóe lên khi đăng xuất. Trên bản này: frontend 457/457, build thành công, 220 ca Chromium như bảng trên, `pa5-regressions` 7/7, `qa-regressions` 19 đạt và 1 bỏ qua, các ca trợ lý chat `agentWorkflow` 28/28. Backend không đổi.
 
 ## Chạy lại
 
@@ -88,7 +91,7 @@ Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lầ
 | [020-003-05](../cases/huy.md#pa5-tc-020-003-05) | Đạt | Đạt | Xem lịch sử mở /history với tiêu đề "Lịch sử nghe & Thống kê". Danh sách có T2, T1, T2, T3, T4, T5, gồm cả lượt lặp và T5 không có ở Home. |  |
 | [020-003-06](../cases/huy.md#pa5-tc-020-003-06) | Đạt | Đạt | Nghe T30 theo thời gian thật: qua mốc 20 giây chưa ghi, sau 30 giây có đúng một POST với listenedSeconds từ 30 trở lên. Quay lại và tải lại Home đều hiện T30, T2, T1, T3. Xóa lịch sử (T039) thì Home về lối tắt playlist. |  |
 | [020-003-07](../cases/huy.md#pa5-tc-020-003-07) | Đạt | Đạt | X không xuất hiện. Ẩn thêm T2 thì danh sách là T1, T3, T4, T5; ẩn tiếp T1 thì còn T3, T4, T5. |  |
-| [020-003-08](../cases/huy.md#pa5-tc-020-003-08) | Không đạt | Chờ chốt | Lịch sử trả 503: lối tắt playlist hiện thay, gợi ý và phát album T4 vẫn dùng được. Lỗi chỉ hiện bằng một toast rồi tự ẩn; sau đó trên Home không còn trạng thái lỗi hay nút thử lại cho lịch sử. | [020-008](../bugs/huy.md#pa5-bug-020-008) |
+| [020-003-08](../cases/huy.md#pa5-tc-020-003-08) | Không đạt | Đạt | Lịch sử trả 503: lối tắt playlist hiện thay, gợi ý và phát album T4 vẫn dùng được. Lỗi chỉ hiện bằng một toast rồi tự ẩn; sau đó trên Home không còn trạng thái lỗi hay nút thử lại cho lịch sử. 30/12: mục Nghe gần đây giữ thông báo lỗi và nút Thử lại sau khi toast ẩn. Khi dịch vụ phục hồi, bấm Thử lại thì hiện T2, T1, T3, T4. Khách không thấy lỗi này. | [020-008](../bugs/huy.md#pa5-bug-020-008) |
 | [020-003-09](../cases/huy.md#pa5-tc-020-003-09) | Đạt | Đạt | Trả 401 cho lịch sử hoặc gợi ý và refresh lỗi: Home về trạng thái khách với nút Đăng nhập và lối tắt playlist. Tên, email của A, Nghe gần đây và gợi ý riêng đều biến mất. |  |
 | [020-003-10](../cases/huy.md#pa5-tc-020-003-10) | Đạt | Đạt | A thấy T2, T1, T3, T4. Đổi sang B có lịch sử T21, T20, T21 thì hiện T21, T20, giữ nguyên sau khi tải lại; phát T21 cho hàng chờ T21, T20. |  |
 
@@ -226,7 +229,7 @@ Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lầ
 | [040-006-07](../cases/huy.md#pa5-tc-040-006-07) | Đạt | Đạt | Autoplay được phép: sau F5 T1 tự phát tiếp quanh giây 30, không có nút "Nghe tiếp". Autoplay bị chặn (NotAllowedError thật): T1 dừng quanh giây 30, hiện "Nghe tiếp", bấm thì phát tiếp. Khớp 045-FR-012 sau khi sửa ngày 28/12. |  |
 | [040-006-08](../cases/huy.md#pa5-tc-040-006-08) | Đạt | Đạt | Tạm dừng quanh giây 42 rồi F5: T1 vẫn dừng, thời gian hiển thị lệch không quá 1 giây, hàng vẫn là T1, T2, URL giữ nguyên. Bấm Phát thì chạy tiếp từ vị trí đó. |  |
 | [040-006-09](../cases/huy.md#pa5-tc-040-006-09) | Đạt | Đạt | Sáu snapshot hỏng (JSON sai, null, phiên bản lạ, trackId sai kiểu, ID không tồn tại, bài ẩn X) đều mở như lần đầu vào trang, ở trạng thái dừng. Snapshot sai một phần giữ T2, T3 và bỏ giá trị lỗi; phát, Next và chuyển trang vẫn dùng được. |  |
-| [040-006-10](../cases/huy.md#pa5-tc-040-006-10) | Không đạt | Đạt | Màn hình không còn tên, thư viện hay dấu thích của A; T1–T3 công khai nên bài đang phát chạy tiếp, bài bị ẩn sau đó được bỏ qua và không gọi stream. Nhưng localStorage còn id, email, tên của A, và khách vẫn thấy hàng chờ T3, T2, T1 lấy từ Bài hát đã thích của A với playlistId="liked". | [040-004](../bugs/huy.md#pa5-bug-040-004) |
+| [040-006-10](../cases/huy.md#pa5-tc-040-006-10) | Không đạt | Đạt | Màn hình không còn tên, thư viện hay dấu thích của A; T1–T3 công khai nên bài đang phát chạy tiếp, bài bị ẩn sau đó được bỏ qua và không gọi stream. Nhưng localStorage còn id, email, tên của A, và khách vẫn thấy hàng chờ T3, T2, T1 lấy từ Bài hát đã thích của A với playlistId="liked". 30/12: kiểm từng khung hình lúc đăng xuất, khách không thấy bài nào của danh sách riêng. | [040-004](../bugs/huy.md#pa5-bug-040-004) |
 
 ### UC-040-007
 
@@ -302,7 +305,7 @@ Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lầ
 
 | Mã ca | Lần đầu | Sau khi sửa | Quan sát lần đầu | Lỗi |
 | --- | --- | --- | --- | --- |
-| [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Đạt | Không đạt | Chờ chốt 051-FR-008: hiện bấm ngoài không đóng bảng. T1 hiện tại, T2 và T3 sắp tới, 3/50 bài. Bấm tiêu đề, mở menu một bài, qua tab hàng chờ rồi thu nhỏ, URL giữ nguyên /playlist/72. Sang /explore bảng vẫn mở, thứ tự giữ nguyên và T1 không bị ngắt. | [050-006](../bugs/huy.md#pa5-bug-050-006) |
+| [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Đạt | Đạt | 30/12: 051-FR-008 đổi thành giữ bảng mở khi bấm hoặc chạm ngoài, kiểm bằng chuột và cảm ứng giả lập ở 390 px. Nút đóng, nút Danh sách chờ và Escape đều đóng bảng, nhạc không ngắt. Lần đầu: T1 hiện tại, T2 và T3 sắp tới, 3/50 bài. Bấm tiêu đề, mở menu một bài, qua tab hàng chờ rồi thu nhỏ, URL giữ nguyên /playlist/72. Sang /explore bảng vẫn mở, thứ tự giữ nguyên và T1 không bị ngắt. | [050-006](../bugs/huy.md#pa5-bug-050-006) |
 | [050-001-02](../cases/huy.md#pa5-tc-050-001-02) | Đạt | Đạt | Next tới T1 là bài cuối: Tiếp theo · 0, 1/50 bài, có câu hướng dẫn và không còn nút Xóa tất cả. Bảng và tab trong trình phát đầy đủ giống nhau. |  |
 | [050-001-03](../cases/huy.md#pa5-tc-050-001-03) | Đạt | Đạt | T1 tự hết thì bảng thành T2 \| T3 và T2 phát. Bấm Next trong trình phát đầy đủ thì tab và bảng còn T3, 0 bài sắp tới. |  |
 | [050-001-04](../cases/huy.md#pa5-tc-050-001-04) | Đạt | Đạt | Bấm Phát ngay T3: nguồn chuyển sang 103, đồng hồ tăng, bảng còn T3 \| T4, không tải T2. Khi đang tạm dừng, bấm T4 cũng phát ngay. |  |
@@ -341,7 +344,7 @@ Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lầ
 | [050-003-03](../cases/huy.md#pa5-tc-050-003-03) | Đạt | Đạt | Báo “Bài hát này đang được phát.” Mảng vẫn T1, T2, T3, danh sách ghim rỗng. Next phát T2. |  |
 | [050-003-04](../cases/huy.md#pa5-tc-050-003-04) | Đạt | Đạt | Chọn T4 rồi T5: T1 \| T5, T4, T2, T3. Next lần lượt phát T5, T4, T2. |  |
 | [050-003-05](../cases/huy.md#pa5-tc-050-003-05) | Đạt | Đạt | Hàng chỉ có T1, chọn T4: T1 \| T4, 2/50 bài. Next phát T4. |  |
-| [050-003-06](../cases/huy.md#pa5-tc-050-003-06) | Không đạt | Chờ chốt | X đã biết là ẩn thì không có Phát tiếp theo. T4 vừa bị ẩn trên máy chủ vẫn được báo “sẽ phát tiếp theo” và chiếm vị trí kế: T1 \| T4, T2, T3. Khi Next, app bỏ qua T4, phát T2, không tải nguồn T4. | [050-005](../bugs/huy.md#pa5-bug-050-005) |
+| [050-003-06](../cases/huy.md#pa5-tc-050-003-06) | Không đạt | Đạt | X đã biết là ẩn thì không có Phát tiếp theo. T4 vừa bị ẩn trên máy chủ vẫn được báo “sẽ phát tiếp theo” và chiếm vị trí kế: T1 \| T4, T2, T3. Khi Next, app bỏ qua T4, phát T2, không tải nguồn T4. 30/12: menu đóng ngay, hàng chờ giữ T1, T2, T3 trong lúc hỏi máy chủ và sau khi bị từ chối. Máy chủ lỗi hoặc im lặng khoảng 2 giây thì báo chưa kiểm tra được, phản hồi đến muộn không đổi hàng chờ. | [050-005](../bugs/huy.md#pa5-bug-050-005) |
 | [050-003-07](../cases/huy.md#pa5-tc-050-003-07) | Đạt | Đạt | Hàng 50 bài: T51 bị từ chối có thông báo, hàng giữ nguyên. Chọn T50 đã có: T1 \| T50, T2–T49, tổng vẫn 50. Next phát T50. |  |
 | [050-003-08](../cases/huy.md#pa5-tc-050-003-08) | Đạt | Đạt | Shuffle bật, nguồn ngẫu nhiên cố định để luôn chọn bài cuối nếu không có ghim: Next phát T4 trước T2, T3. Ghim T5 rồi T6 thì phát T6, T5, kể cả khi bài tự hết. |  |
 | [050-003-09](../cases/huy.md#pa5-tc-050-003-09) | Đạt | Đạt | T1 tự hết thì T4 vừa chọn phát từ đầu, còn T2, T3. T4 hết thì phát T2. |  |
