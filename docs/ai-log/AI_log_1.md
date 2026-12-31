@@ -10105,33 +10105,33 @@ Codex đổi liên kết ở 123 sang mục 7.1 của PA5-07 trên main. Biên b
 
 <a id="pa5-10-baseline-confirmation"></a>
 
-## M?c 80: Ghi nh?n SHA g?c ?? duy?t cho PA5-10
+## Mục 80: Ghi nhận SHA gốc đã duyệt cho PA5-10
 
-| Tr??ng | N?i dung |
+| Trường | Nội dung |
 | --- | --- |
-| Ng?y | 2026-12-31 |
-| Ng??i th?c hi?n | L? C?ng Minh Nh?t |
-| Nh?m t?nh n?ng li?n quan | PA5-10 (D-32) |
-| C?ng c? AI | Codex (GPT-6) |
-| M?c ??ch | Ghi quy?t ??nh ch?n SHA g?c v?o bi?n b?n v? m? t? PR #143. |
+| Ngày | 2026-12-31 |
+| Người thực hiện | Lê Công Minh Nhựt |
+| Nhóm tính năng liên quan | PA5-10 (D-32) |
+| Công cụ AI | Codex (GPT-6) |
+| Mục đích | Ghi quyết định chọn SHA gốc vào biên bản và mô tả PR #143. |
 
-### Prompt ?? d?ng
+### Prompt đã dùng
 
 ```text
-ch??p nh??n Baseline ?? xu?t: 6dd50cf69abe11fc8997e07fe1e8b1168328ddb9, v? ?? ch?a #136, b? migration v? seed PA5-11, c?ng t?i li?u t?i kho?n PA5-12.
+chấp nhận Baseline đề xuất: 6dd50cf69abe11fc8997e07fe1e8b1168328ddb9, vì đã chứa #136, bộ migration và seed PA5-11, cùng tài liệu tài khoản PA5-12.
 ```
 
-### T?m t?t ph?n h?i c?a AI
+### Tóm tắt phản hồi của AI
 
-Codex ghi nh?n Nh?t ?? duy?t SHA g?c ng?y 31/12 v? gi? m?c 29/12 ?? ??i chi?u.
+Codex ghi nhận Nhựt đã duyệt SHA gốc ngày 31/12 và giữ mốc 29/12 để đối chiếu.
 
-### Ph?n ?? s? d?ng / ch?nh s?a / b?
+### Phần đã sử dụng / chỉnh sửa / bỏ
 
-| Ph?n | Quy?t ??nh | L? do |
+| Phần | Quyết định | Lý do |
 | --- | --- | --- |
-| SHA g?c | Ghi ?? duy?t | Nh?t x?c nh?n ??y ?? SHA. |
-| Ph?n c?ng v? Jira | Gi? tr?ng th?i ch? | X?c nh?n l?n n?y ch? ?p d?ng cho SHA g?c. |
+| SHA gốc | Ghi đã duyệt | Nhựt xác nhận đầy đủ SHA. |
+| Phân công và Jira | Giữ trạng thái chờ | Xác nhận lần này chỉ áp dụng cho SHA gốc. |
 
-### C?ch ki?m ch?ng
+### Cách kiểm chứng
 
-- [x] ??i chi?u SHA v?i `git ls-remote`. Origin tr? v? `main` t?i `6dd50cf` v? ch?a c? `develop`.
+- [x] Đối chiếu SHA với `git ls-remote`. Origin trả về `main` tại `6dd50cf` và chưa có `develop`.

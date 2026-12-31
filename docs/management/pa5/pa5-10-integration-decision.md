@@ -9,7 +9,7 @@ AuraTune · Group 10 · Milestone M1 · B1/G1 · D-32
 | Planned milestone | 29 December 2026 at 10:00 Vietnam time (UTC+7) |
 | Original ref check | 29 December 2026 at 14:51:11 Vietnam time (UTC+7) |
 | Latest ref check | 31 December 2026 (UTC+7) · `main` at `6dd50cf`, no remote `develop` |
-| Decision status | Proposed · Assignment, base approval and Jira key pending |
+| Decision status | Base approved by Nhựt on 31 December 2026 · Assignment, acceptance, Hoàng’s review and Jira key pending |
 
 D-32 calls for all 12 functional groups to be implemented through Spec Kit and integrated on `develop`. Nhựt assigns one integrator under the Team Contract. [Project Plan §2.4, D-32](../../proposal/project_plan.md#24-deliverables) · [Team Contract §1](../team-contract.md#1-team-roles-and-responsibilities) · Nhựt's PA5-10 plan (`ke-hoach/nhut.md#pa5-10`)
 
@@ -45,9 +45,9 @@ After fetching, `git ls-remote --heads origin refs/heads/main refs/heads/develop
 | [#142](https://github.com/lecongminhnhut/AuraTune_G10/pull/142) · `f3d649e` | PA5-11's migration ledger, disposable baseline SQL, seed, manifest and [PGlite verifier](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/src/database/tests/pa5MigrationCatalog.test.mjs). |
 | [#144](https://github.com/lecongminhnhut/AuraTune_G10/pull/144) · `6dd50cf` | [PA5-12 role mapping and account handoff](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/docs/test/pa5/audit/pa5-12-khoa-demo-accounts-and-roles.md). The fixture identities cannot sign in. |
 
-**Approved base.** On 31 December 2026, L? C?ng Minh Nh?t approved `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9` as the starting point for `develop`. It includes #136, the PA5-11 migration checks and seed, and the PA5-12 account documentation. The earlier proposal at `450e772` lacked all three. [Nh?t?s confirmation](../../ai-log/AI_log_1.md#pa5-10-baseline-confirmation)
+**Approved base.** On 31 December 2026, Lê Công Minh Nhựt approved `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9` as the starting point for `develop`. It includes #136, the PA5-11 migration checks and seed, and the PA5-12 account documentation. The earlier proposal at `450e772` lacked all three. [Nhựt’s confirmation](../../ai-log/AI_log_1.md#pa5-10-baseline-confirmation)
 
-Branch creation still waits for Nh?t to name the integrator and for that person to accept.
+Branch creation still waits for Nhựt to name the integrator and for that person to accept.
 
 Immediately before creation, the integrator checks both remote refs again. If `main` moves, show Nhựt the intervening changes and confirm the SHA. If `develop` exists, record both tips, their merge base and the commits unique to each side. Get Nhựt's approval for the synchronization plan before updating it. [Git workflow §1](../git-workflow.md#1-branching-strategy)
 
@@ -57,10 +57,10 @@ Immediately before creation, the integrator checks both remote refs again. If `m
 | --- | --- | --- |
 | Integrator's full name and reason for selection | Pending assignment | Lê Công Minh Nhựt names exactly one teammate and records the reason for the choice. |
 | Assignment and acceptance time | Pending both confirmations | Nhựt records when he assigned the work. The named teammate confirms acceptance and records the time they accepted, in UTC+7. |
-| Target branch and full base SHA | `develop` from `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9` proposed | Nhựt records the approved branch and full SHA. Nguyễn Khánh Đăng verifies the refs and SHA for the handoff. |
+| Target branch and full base SHA | `develop` from `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9` | Nhựt approved this base on 31 December 2026. Nguyễn Khánh Đăng verifies the refs and SHA for the handoff. |
 | PA5-10 Jira key | Pending confirmation | Thái Hoàng provides the verified key and ticket link from PA5-04. |
 
-Record the assignment as confirmed once the record links to both Nhựt's decision and the named teammate's acceptance. Add the source and actual time for each confirmation, plus Nhựt's approved branch and base. The local PA5-04 responsibility crosswalk and a Hoàng-confirmed Jira link for PA5-10 were unavailable in the sources checked. Use `PA5-10` to track this record until Hoàng supplies the mapping. Hoàng's PA5-04 plan (`ke-hoach/hoang.md#pa5-04`) · PA5 decision questions and owners (`ke-hoach.md`)
+Record the assignment as confirmed once the record links to both Nhựt's decision and the named teammate's acceptance. Add the source and actual time for each confirmation. The local PA5-04 responsibility crosswalk and a Hoàng-confirmed Jira link for PA5-10 were unavailable in the sources checked. Use `PA5-10` to track this record until Hoàng supplies the mapping. Hoàng's PA5-04 plan (`ke-hoach/hoang.md#pa5-04`) · PA5 decision questions and owners (`ke-hoach.md`)
 
 ## PR intake and approval
 
@@ -115,10 +115,10 @@ Run all four CI-equivalent groups on the integrated `develop` candidate. Capture
 
 ## Handoff for PA5-26
 
-Before integration, Nhựt confirms the branch and base and records the named integrator's acceptance. Hoàng confirms the PA5-10 Jira key and records the review. Đăng and Khoa hand over the approved migration/catalog and test accounts. The PR owners and reviewers close the findings above, confirm the final order and supply SHA-specific results.
+Before integration, Nhựt records the named integrator's acceptance. Hoàng confirms the PA5-10 Jira key and records the review. Đăng and Khoa hand over the approved migration/catalog and test accounts. The PR owners and reviewers close the findings above, confirm the final order and supply SHA-specific results.
 
 PA5-26 owns the merges and demo pin. By the planned handoff on 3 January 2027 at 12:00 UTC+7, the integrator gives Lê Công Minh Nhựt and Nguyễn Thanh Huy the full candidate SHA on `develop`, the ordered list of merged PRs and merge SHAs, and the check logs. Include the frontend build, backend and AI startup instructions, the migration and catalog versions, environment aliases, and any open or blocked checks with an owner. Nguyễn Khánh Đăng reviews the PA5-26 handoff. Huy uses the candidate and its evidence for PA5-27. PA5-26 (`ke-hoach/nhut.md#pa5-26`) · PA5-27 (`ke-hoach/huy.md#pa5-27`)
 
 ## Draft for Hoàng's review and Jira update
 
-> Hoàng, nhờ bạn review biên bản PA5-10, kiểm tra phần phân công và gửi mã cùng link Jira theo PA5-04. Ngày 31/12/2026, `main` đã tới `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`, chưa thấy `develop`. Mình đề xuất dùng SHA này vì đã có #136, #142 và #144. Chờ Nhựt chốt nhánh, SHA và người tích hợp. Khi người được phân công nhận việc, nhờ bạn ghi họ tên, thời điểm giao và nhận việc, nhánh, SHA và link xác nhận vào Jira. Ở PA5-26, người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy.
+> Hoàng, nhờ bạn review biên bản PA5-10, kiểm tra phần phân công và gửi mã cùng link Jira theo PA5-04. Ngày 31/12/2026, `main` đã tới `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`, chưa thấy `develop`. Nhựt đã chọn SHA này làm gốc cho `develop` vì đã có #136, #142 và #144. Nhóm vẫn chờ Nhựt phân công người tích hợp. Khi người được phân công nhận việc, nhờ bạn ghi họ tên, thời điểm giao và nhận việc, nhánh, SHA và link xác nhận vào Jira. Ở PA5-26, người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy.
