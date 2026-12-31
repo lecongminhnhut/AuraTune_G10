@@ -135,7 +135,7 @@ test('PA5-TC-040-005-04 tua bằng thanh tiến độ', async (t) => {
   const app = await lyricsApp(t)
   const box = await slider(app).boundingBox()
   const { duration } = await app.audio()
-  for (const [second, text] of [[60, LAST], [16, SECOND], [3, FIRST]]) {
+  for (const [second, text] of [[60, LAST], [16, SECOND], [7, FIRST]]) {
     await app.page.mouse.click(box.x + box.width * second / duration, box.y + box.height / 2)
     await until(() => current(app), [text], `line after seeking to ${second}`)
     near((await app.audio()).time, second, 4, 'media clock')
