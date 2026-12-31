@@ -18,6 +18,10 @@
 
 BEGIN;
 
+-- Normally made by test-audio.sql. This is for a database that was prepared without that file.
+CREATE SCHEMA IF NOT EXISTS pa5_local;
+CREATE TABLE IF NOT EXISTS pa5_local.seed_totals AS SELECT song_id, total_plays FROM public.songs;
+
 INSERT INTO public.artists (artist_id, name) VALUES
   (9100011, 'Khoa Artist Two'), (9100012, 'Khoa Artist Three')
 ON CONFLICT (artist_id) DO NOTHING;
