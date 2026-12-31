@@ -92,7 +92,7 @@ export default function HomePage() {
 
   return (
     <div className="pb-12">
-      <HomeHero track={spotlightTrack} catalogReady={catalogLoaded || Boolean(catalogError)} canPlayMix={publicTracks.length > 0}
+      <HomeHero listenerName={currentUser?.displayName} track={spotlightTrack} catalogReady={catalogLoaded || Boolean(catalogError)} canPlayMix={publicTracks.length > 0}
         onPlayMix={() => player.playCollection(publicTracks)} />
 
       {everythingFailed ? (
@@ -101,6 +101,25 @@ export default function HomePage() {
         </section>
       ) : (
         <>
+          <nav aria-label="Lối tắt phát nhạc" className="home-discovery-section mt-8 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {suggestShortcuts && shortcutPlaylists.map(item => (
+              <Link key={item.id} to={`/playlist/${item.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
+                <PlaylistArtwork playlist={item} className="h-10 w-10 shrink-0 rounded-md" />
+                <span className="truncate">{item.title}</span>
+              </Link>
+            ))}
+            {suggestShortcuts && !shortcutPlaylists.length && spotlightAlbum && (
+              <Link to={`/album/${spotlightAlbum.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
+                <AlbumArtwork album={spotlightAlbum} className="h-10 w-10 shrink-0 rounded-md" />
+                <span className="truncate">{spotlightAlbum.title}</span>
+              </Link>
+            )}
+            <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
+              <PlaylistArtwork playlist={likes} tracks={store.getPlaylistTracks(likes, { includeUnavailable: true })} className="h-10 w-10 shrink-0 rounded-md" />
+              <span className="truncate">Bài hát đã thích</span>
+            </Link>
+          </nav>
+
           <section data-aura-reveal className="home-discovery-section mt-8">
             <SectionHeading title={recommendedTitle} action="Xem tất cả" actionTo="/explore" />
             <RecommendationFeed className="mt-4" limit={HOME_PREVIEW_LIMIT} type="song" fallbackTracks={trending.length ? trending : publicTracks} onUnavailableChange={setRecommendationsUnavailable} />
@@ -121,25 +140,6 @@ export default function HomePage() {
               </div>}
             </section>
           )}
-
-          <nav aria-label="Lối tắt phát nhạc" className="home-discovery-section mt-8 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {suggestShortcuts && shortcutPlaylists.map(item => (
-              <Link key={item.id} to={`/playlist/${item.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
-                <PlaylistArtwork playlist={item} className="h-10 w-10 shrink-0 rounded-md" />
-                <span className="truncate">{item.title}</span>
-              </Link>
-            ))}
-            {suggestShortcuts && !shortcutPlaylists.length && spotlightAlbum && (
-              <Link to={`/album/${spotlightAlbum.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
-                <AlbumArtwork album={spotlightAlbum} className="h-10 w-10 shrink-0 rounded-md" />
-                <span className="truncate">{spotlightAlbum.title}</span>
-              </Link>
-            )}
-            <Link to={currentUser ? '/playlist/liked' : loginPath('/playlist/liked')} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
-              <PlaylistArtwork playlist={likes} tracks={store.getPlaylistTracks(likes, { includeUnavailable: true })} className="h-10 w-10 shrink-0 rounded-md" />
-              <span className="truncate">Bài hát đã thích</span>
-            </Link>
-          </nav>
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={newAlbums.status === 'loading'}>
             <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.newAlbums} />
