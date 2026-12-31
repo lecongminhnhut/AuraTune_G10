@@ -6,7 +6,7 @@ Nguyễn Thanh Huy · Người duyệt Mai Đăng Khoa · Bản soạn cho 22 UC
 
 Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa người chạy, điều kiện, nguồn và phần bổ sung của UC ngay phía trên. Khởi tạo lại dữ liệu trước mỗi hàng, ưu tiên biến thể trong hàng khi khác với trạng thái ban đầu. Ghi SHA, seed, browser, thiết bị và giờ thực tế. Với ca có nhiều biến thể, lưu từng quan sát.
 
-- Dùng A và B là hai tài khoản thử tách profile, quyền listener. Khách chưa đăng nhập. Chỉ dùng admin thử cho ca ghi rõ vai trò. T1–T51 là bí danh của các ID phát được khác nhau, X là bài bị ẩn. Ghi bảng ánh xạ theo seed được duyệt, không dùng ID giả trong dịch vụ thật.
+- Dùng A và B là hai tài khoản thử tách profile, quyền listener. Khách chưa đăng nhập. Chỉ dùng admin thử cho ca ghi rõ vai trò. T1–T51 là bí danh của các ID phát được khác nhau, X là bài bị ẩn. Trên hệ thống chạy trên máy, nạp dữ liệu bằng `start.mjs --data huy`. Đầu tệp [data-huy.sql](../local-stack/data-huy.sql) ghi ID của từng bí danh. Không dùng ID giả trong dịch vụ thật.
 - Dùng Chrome trên máy demo, đối chiếu Firefox với điều hướng, focus và F5. Ghi phiên bản thật. Kiểm bề rộng 320, 390, 820 và 1366 px theo ca. Chỉ kết luận về thiết bị cảm ứng hay Web Share khi đã chạy trên thiết bị phù hợp.
 - Dùng media thử hợp lệ. Chụp ID, URL đã bỏ tham số nhạy cảm, currentTime, paused, duration, trạng thái cache, autoplay và thứ tự trước và sau. Khi cần phát, lấy hai mẫu cách nhau một giây ngoài khoảng buffering. Khi cần pause, đồng hồ phải đứng yên. Đọc lại dữ liệu sau ghi. Thông báo đơn lẻ chưa xác nhận thành công.
 - 174 ca dịch vụ thật, 33 fixture và 13 fallback hoặc lỗi kiểm soát. Với fixture, thay đúng nguồn dữ liệu của ca bằng phản hồi định trước. Với lỗi kiểm soát, cô lập nguồn trong profile thử, ghi kiểu lỗi và khôi phục trước retry. Ghi chế độ thực tế khi chạy. Thiếu điều kiện thì ghi bị chặn.
@@ -108,7 +108,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 [Đặc tả](../../../../docs/requirements/use-cases/020-home-dashboard/UC-020-005-explore-new-album-releases.md) · Nhóm 020 · [025](../../../../specs/020-home-dashboard/025-new-releases/spec.md) · [Quickstart](../../../../specs/020-home-dashboard/quickstart.md) · Đợt 1 · Chờ Khoa duyệt, ghi giờ và liên kết review khi có.
 
-**Điều kiện và dữ liệu** — Có sáu album phát hành khác ngày, album P thứ tự T3, X, T1 và album dài 51 bài.
+**Điều kiện và dữ liệu** — Có sáu album phát hành khác ngày, album P thứ tự P1, PX, P3, trong đó PX bị ẩn, và album dài 51 bài. Trên E2 là 9300101, 9300102 và 9300103.
 
 **Bổ sung khi đối chiếu Spec Kit** — So ngày phát hành, ID album và thứ tự bài thực phát. Giữ T2 đang phát khi thử album rỗng.
 
@@ -118,7 +118,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-005-02"></a>`PA5-TC-020-005-02` | Dịch vụ thật | Mở thẻ album | Đúng ảnh, tên và danh sách bài. |
 | <a id="pa5-tc-020-005-03"></a>`PA5-TC-020-005-03` | Dịch vụ thật | Chọn xem thêm | Tới trang khám phá album. |
 | <a id="pa5-tc-020-005-04"></a>`PA5-TC-020-005-04` | Dịch vụ thật | Phát album hợp lệ từ thẻ, lần lượt khi chưa nghe gì và khi đang có bài khác chờ | Chưa nghe gì: hàng chờ chỉ còn album. Đang có bài chờ: phát bài đầu của album, các bài album đi liền nhau, bài chờ không thuộc album đứng sau (PA4-D03). Chỉ bài đã chọn Phát tiếp theo được đứng ngay sau bài đầu (054-FR-009). |
-| <a id="pa5-tc-020-005-05"></a>`PA5-TC-020-005-05` | Dịch vụ thật | Album có một số bài chưa khả dụng | Phát T3 rồi T1, bỏ X. Không thay đổi thứ tự tương đối. |
+| <a id="pa5-tc-020-005-05"></a>`PA5-TC-020-005-05` | Dịch vụ thật | Album có một số bài chưa khả dụng | Phát album P: P1 rồi P3, bỏ PX. Không thay đổi thứ tự tương đối. |
 | <a id="pa5-tc-020-005-06"></a>`PA5-TC-020-005-06` | Dịch vụ thật | Album dài hơn 50, và album ngắn khi hàng chờ đang đủ 50 | Album dài: chỉ nhận 50 bài khả dụng đầu, có thông báo và không tự ghi đè bài đầu. Album ngắn: vào đủ bài, các bài chờ ở cuối bị bỏ cho vừa 50 và có thông báo số bài bị bỏ. |
 | <a id="pa5-tc-020-005-07"></a>`PA5-TC-020-005-07` | Dịch vụ thật | Album không còn bài khả dụng | Thông báo album không có bài phát được. T2 tiếp tục phát. |
 | <a id="pa5-tc-020-005-08"></a>`PA5-TC-020-005-08` | Fixture | Catalog không có album mới | Hiện trạng thái chưa có album, các mục Home khác dùng được. |
@@ -213,7 +213,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 [Đặc tả](../../../../docs/requirements/use-cases/040-music-player/UC-040-005-view-synchronized-lyrics.md) · Nhóm 040 · [044](../../../../specs/040-music-player/044-synchronized-lyrics/spec.md) · [Quickstart](../../../../specs/040-music-player/quickstart.md) · Đợt 2 · Chờ Khoa duyệt, ghi giờ và liên kết review khi có.
 
-**Điều kiện và dữ liệu** — T1 có các mốc thử 0, 10, 25 giây. T2 chỉ có lời thường, T3 không có lời.
+**Điều kiện và dữ liệu** — T1 có các mốc thử 0, 10, 25 giây. LT là bài chỉ có lời thường, KL là bài không có lời. Trên E2 là 9300003 và 9300004.
 
 **Bổ sung khi đối chiếu Spec Kit** — So dòng active ngay trước, đúng và sau giây 10. Kiểm ID sau đổi bài, trạng thái pause và retry khi yêu cầu tải lời lỗi.
 
@@ -224,9 +224,9 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-005-03"></a>`PA5-TC-040-005-03` | Dịch vụ thật | Chọn một dòng có dấu thời gian | Trình phát nhảy đúng đoạn. |
 | <a id="pa5-tc-040-005-04"></a>`PA5-TC-040-005-04` | Dịch vụ thật | Tua bằng thanh tiến độ | Lời cập nhật theo vị trí mới. |
 | <a id="pa5-tc-040-005-05"></a>`PA5-TC-040-005-05` | Dịch vụ thật | Tạm dừng phát | Dòng lời không tự chuyển. |
-| <a id="pa5-tc-040-005-06"></a>`PA5-TC-040-005-06` | Dịch vụ thật | Bài có lời thường | Hiển thị lời không gán thời gian giả. |
-| <a id="pa5-tc-040-005-07"></a>`PA5-TC-040-005-07` | Dịch vụ thật | Bài không lời | Hiện trạng thái chưa có lời, không còn dòng active của T1 và T3 tiếp tục phát. |
-| <a id="pa5-tc-040-005-08"></a>`PA5-TC-040-005-08` | Dịch vụ thật | Chuyển sang bài mới khi đang xem lời | Đổi T1 sang T2. Chỉ hiển thị lời thường của T2 kể cả khi phản hồi T1 về muộn. |
+| <a id="pa5-tc-040-005-06"></a>`PA5-TC-040-005-06` | Dịch vụ thật | Bài có lời thường | Phát LT: hiển thị lời, không gán thời gian giả. |
+| <a id="pa5-tc-040-005-07"></a>`PA5-TC-040-005-07` | Dịch vụ thật | Bài không lời | Phát KL: hiện trạng thái chưa có lời, không còn dòng active của T1 và KL tiếp tục phát. |
+| <a id="pa5-tc-040-005-08"></a>`PA5-TC-040-005-08` | Dịch vụ thật | Chuyển sang bài mới khi đang xem lời | Đổi T1 sang LT. Chỉ hiển thị lời thường của LT kể cả khi phản hồi T1 về muộn. |
 | <a id="pa5-tc-040-005-09"></a>`PA5-TC-040-005-09` | Dịch vụ thật | Đổi tab qua bình luận rồi trở lại | Hiển thị đúng lời của bài hiện hành. |
 | <a id="pa5-tc-040-005-10"></a>`PA5-TC-040-005-10` | Fallback | Tải lời lỗi | Phát nhạc vẫn dùng được và UI báo lỗi/cho thử lại. |
 

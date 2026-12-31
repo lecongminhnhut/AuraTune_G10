@@ -4,9 +4,11 @@ Nguyễn Thanh Huy thực hiện, Lê Công Minh Nhựt duyệt. Dự kiến 03/
 
 ## Trước khi chạy
 
-1. Ghi SHA ứng viên, SHA triển khai thực tế của từng dịch vụ và SHA main nếu dùng staging. Ghi ngày giờ, máy, OS, trình duyệt, đầu ra âm thanh, cấu hình autoplay, seed, catalog, index, model và trạng thái nhà cung cấp. Đối chiếu `git diff --name-only <sha-dot-1> <sha-ung-vien>` cùng thay đổi cấu hình.
+1. Ghi SHA ứng viên, SHA triển khai thực tế của từng dịch vụ và SHA main nếu dùng staging. Ghi ngày giờ, máy, OS, trình duyệt, đầu ra âm thanh, cấu hình autoplay, seed, catalog, index, model và trạng thái nhà cung cấp. Đối chiếu `git diff --name-only <sha-dot-1> <sha-ung-vien>` cùng thay đổi cấu hình, lần lượt với SHA của từng đợt nhỏ trong đợt 1.
 2. Từ backend ứng viên, ghi HTTP và phản hồi đã lọc của `GET /api/health`. Kiểm profile và quyền với hai listener độc lập, artist và admin thử. Mở media có quyền sử dụng và kiểm đoạn tải, âm thanh, thời gian. Chỉ dùng môi trường và tài khoản thử đã cấp.
 3. Ghi từng dòng bằng URL bằng chứng, SHA, mode, giờ và actual. Với lỗi, ghi UC bị tác động, mã bug, người gỡ và mốc retest. Chuyển sự cố chặn cho Hoàng để theo dõi Jira. Bảo vệ thông tin đăng nhập và URL ký số trong ảnh, log.
+
+Luồng chính của 12 nhóm chạy trên E2. Phần cần nhà cung cấp thật chạy trên E3 và ghi kết quả riêng trong cùng ô: Google, Facebook và email ở 010, Gemini ở 060 và 120. Upload lên Cloudinary ở 090 chạy trên E2 với `--cloudinary`. [Môi trường](test-plan.md#environments)
 
 | Nhóm | Chủ | Luồng chính và dấu hiệu kiểm chứng | Kết quả và bằng chứng |
 | --- | --- | --- | --- |
@@ -25,4 +27,4 @@ Nguyễn Thanh Huy thực hiện, Lê Công Minh Nhựt duyệt. Dự kiến 03/
 
 ## Quyết định theo UC
 
-Đối chiếu [danh mục](case-index.csv) và [điều kiện](test-plan.md). Ghi từng UC đủ điều kiện, UC bị chặn, ID đợt 1 phải retest và lý do. Đổi xác thực cần kiểm lại quyền ở 040, 060, 090 và 110. Đổi player cần kiểm lại 020, 040, 050, 070, 080 và hành động 120. Nếu đổi catalog hoặc index, kiểm lại tìm kiếm và gợi ý. Nếu provider lỗi, cô lập những ca phụ thuộc và tiếp tục các ca còn đủ điều kiện. Chờ Nhựt duyệt trước khi mở đợt 2.
+Đối chiếu [danh mục](case-index.csv) và [điều kiện](test-plan.md). Ghi từng UC đủ điều kiện, UC bị chặn, ID đợt 1 phải retest và lý do. Phạm vi kiểm lại theo từng loại thay đổi nằm trong [bảng của Test Plan](test-plan.md#defects-and-retests). Nếu provider lỗi, cô lập những ca phụ thuộc và tiếp tục các ca còn đủ điều kiện. Chờ Nhựt duyệt trước khi mở đợt 2.
