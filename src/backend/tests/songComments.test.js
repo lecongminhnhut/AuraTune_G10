@@ -32,9 +32,9 @@ function createFakeRepository() {
       return row;
     },
     // Mirrors the repository: a preview of REPLY_PREVIEW_COUNT replies per thread and true counts.
-    async listBySong(songId, limit) {
+    async listBySong(songId, limit, { before = null } = {}) {
       if (this.failWith) throw this.failWith;
-      const matching = rows.filter((row) => String(row.song_id) === String(songId) && row.parent_id === null).sort((a, b) => b.id - a.id);
+      const matching = rows.filter((row) => String(row.song_id) === String(songId) && row.parent_id === null && (before === null || row.id < Number(before))).sort((a, b) => b.id - a.id);
       const page = matching.slice(0, limit);
       const replies = [];
       const replyCounts = new Map();
@@ -124,7 +124,7 @@ describe('GET /api/v1/songs/:id/comments (FR-006, FR-007, FR-014)', () => {
     assert.equal(payload.data[0].author.name, 'listener-two', 'falls back to the account name');
     assert.equal(payload.data.every((comment) => comment.can_delete === false), true, 'guests cannot delete');
     assert.match(payload.data[0].created_at, /^\d{4}-\d{2}-\d{2}T/);
-    assert.deepEqual(payload.pagination, { limit: 50, has_more: false });
+    assert.deepEqual(payload.pagination, { limit: 50, has_more: false, next_before: null });
   });
 
   test('a song without comments returns an empty list', async () => {
@@ -149,9 +149,22 @@ describe('GET /api/v1/songs/:id/comments (FR-006, FR-007, FR-014)', () => {
     for (let index = 0; index < 3; index += 1) repository.seed('17', 'u1', `c${index}`);
     const payload = await (await call('GET', '/songs/17/comments?limit=2')).json();
     assert.deepEqual(payload.data.map((comment) => comment.content), ['c2', 'c1']);
-    assert.deepEqual(payload.pagination, { limit: 2, has_more: true });
+    assert.deepEqual(payload.pagination, { limit: 2, has_more: true, next_before: '2' });
     assert.equal((await call('GET', '/songs/17/comments?limit=0')).status, 400);
     assert.equal((await call('GET', '/songs/17/comments?limit=101')).status, 400);
+  });
+
+  test('older comments are paged with next_before, also past a deleted comment without replies', async () => {
+    for (let index = 1; index <= 5; index += 1) repository.seed('17', 'u1', `c${index}`);
+    await repository.softDelete('4');
+    const pages = [];
+    for (let before = ''; before !== null;) {
+      const payload = await (await call('GET', `/songs/17/comments?limit=2${before && `&before=${before}`}`)).json();
+      pages.push(payload.data.map((comment) => comment.content));
+      before = payload.pagination.next_before;
+    }
+    assert.deepEqual(pages, [['c5'], ['c3', 'c2'], ['c1']]);
+    for (const before of ['', 'x', '-1', '1.5']) assert.equal((await (await call('GET', `/songs/17/comments?before=${before}`)).json()).error, 'invalid_before', before);
   });
 
   test('unknown songs, demo ids and storage errors', async () => {
@@ -228,7 +241,7 @@ describe('replies (one level)', () => {
     const payload = await (await call('GET', '/songs/17/comments?limit=1')).json();
     assert.equal(payload.data.length, 1);
     assert.equal(payload.data[0].reply_count, 3);
-    assert.deepEqual(payload.pagination, { limit: 1, has_more: false });
+    assert.deepEqual(payload.pagination, { limit: 1, has_more: false, next_before: null });
   });
 
   test('a long thread returns its true reply count and a preview; the rest is paged with /replies', async () => {
@@ -527,6 +540,12 @@ describe('createCommentRepository (Supabase query shape)', () => {
     const selects = client.calls.filter(([method]) => method === 'select').map(([, columns]) => columns);
     assert.match(selects[1], /parent_id$/);
     assert.doesNotMatch(selects[1], /deleted_at/);
+  });
+
+  test('an older page starts below the given comment', async () => {
+    const client = fakeClient([{ data: [], error: null }]);
+    await createCommentRepository(client).listBySong('17', 2, { before: '40' });
+    assert.deepEqual(client.calls.slice(2), [['eq', 'song_id', '17'], ['is', 'parent_id', null], ['lt', 'comment_id', '40'], ['order', 'comment_id', { ascending: false }], ['limit', 3]]);
   });
 
   test('an empty page reads no replies', async () => {

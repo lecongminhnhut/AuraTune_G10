@@ -76,6 +76,19 @@ describe('agentToolsQueue (T018 - US2 Queue Tools & Audio Continuity)', () => {
     assert.equal(mockPlayer.isPlaying, true);
   });
 
+  test('play_next reports the answer of an application that asks the server first', async () => {
+    const store = { findTrack: () => mockTrack2, isPlayable: () => true };
+    const run = (player) => executeTool({ name: 'play_next', args: { trackId: 't2' } }, { store, player });
+    const queued = await run({ playNext: async () => true });
+    assert.equal(queued.ok, true);
+    assert.match(queued.output, /sẽ phát tiếp theo/);
+    const refused = await run({ playNext: async () => false });
+    assert.equal(refused.ok, false);
+    assert.match(refused.output, /Chưa xếp được/);
+    assert.deepEqual(await run({ playNext: async () => { throw Error('offline'); } }), { ok: false, output: 'offline' });
+    assert.match(run({ track: mockTrack2, playNext: () => { throw Error('must not call'); } }).output, /đang được phát/);
+  });
+
   test('clear_queue clears upcoming tracks from player queue', () => {
     let cleared = false;
     const mockPlayer = {

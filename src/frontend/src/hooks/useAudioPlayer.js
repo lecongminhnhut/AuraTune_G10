@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDurationSeconds, pickAdjacentTrack, playThresholdSeconds } from '../utils/playback.js'
-import { browserStorage, loadPlayerSnapshot, savePlayerSnapshot, saveReloadIntent, takeReloadIntent } from '../utils/playerStorage.js'
+import { browserStorage, loadPlayerSnapshot, loadVolume, savePlayerSnapshot, saveReloadIntent, saveVolume, takeReloadIntent } from '../utils/playerStorage.js'
 import { addTracks, fitQueueFromIndex, freeSlots, MAX_QUEUE_ITEMS, removeTrack, uniqueTracks } from '../utils/queue.js'
 import { trackAudioUrl } from '../services/songApi.js'
-import { verifyPlaybackStart } from '../services/playbackEligibility.js'
+import { checkPlayNext, verifyPlaybackStart } from '../services/playbackEligibility.js'
 
 // Trình phát nhạc dùng chung (Group 040) phát âm thanh thật qua phần tử <audio>.
 // Giữ nguyên giao diện của useMockPlayer cũ để mọi trang dùng PlayerContext không phải sửa,
@@ -49,25 +49,53 @@ function initialState(options) {
   return { ...state, queue: fitQueueFromIndex(state.queue, activeIndex(state)) }
 }
 
+// After a refused album song: start `track` and keep the songs that were passed over waiting behind it.
+function withPassedSongsAfter(state, track, refusedIds) {
+  const from = activeIndex(state) + 1
+  const to = state.queue.indexOf(track)
+  if (to <= from) return state
+  const passed = state.queue.slice(from, to)
+  return { ...state, queue: [...state.queue.slice(0, from), ...passed.filter((item) => refusedIds.has(item.id)), track,
+    ...passed.filter((item) => !refusedIds.has(item.id)), ...state.queue.slice(to + 1)] }
+}
+
 // Bắt đầu một bài từ đầu, giữ nguyên trạng thái phát/dừng trừ khi được ghi đè.
+// `albumScope` holds the album songs that may replace this one when it cannot start (082-FR-014). It lasts
+// until this song has played, so "Thử lại" stays inside the album, and any other start drops it.
 const startTrack = (state, track, overrides = {}) => ({
-  ...state, track, elapsed: 0, playKey: state.playKey + 1,
+  ...state, track, elapsed: 0, playKey: state.playKey + 1, albumScope: null,
   currentOccurrenceId: track.occurrenceId ?? null,
   pinnedNextIds: state.pinnedNextIds.filter((id) => id !== track.id),
   ...overrides,
 })
 
-export function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, verifyStart = verifyPlaybackStart }) {
+export function createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, verifyStart = verifyPlaybackStart, checkNext = checkPlayNext, onUnavailable = () => {} }) {
   const { stateRef, optionsRef, durationRef, listenRef, loadedKeyRef, loadedTrackRef, pendingSeekRef, ignorePauseUntilRef } = refs
   const audio = typeof Audio === 'undefined' ? null : new Audio()
   if (audio) audio.preload = 'metadata'
   // Session whose playback is still waiting for its eligibility result. While set, nothing
   // in that session may reach audio.play(): a seek restarts the check instead.
   let awaitingVerification = null
+  // Where the listener was before a seek that has not finished yet (UC-040-003 EF-02).
+  let seekOrigin = null
+  // The latest thing the listener asked to hear. A "play now" choice in the queue panel that is
+  // still being checked is dropped once this moves on; a song that ends by itself does not move it.
+  let choice = 0
+  let checking = null
+  // "Phát tiếp theo" choices are applied in the order they were made, whichever answer comes first (054-FR-005).
+  let lastPlayNext = Promise.resolve()
+  // Choices whose song is still being checked. Clearing the queue, removing that song, starting another list or
+  // signing out comes later than the choice, so the late answer must not bring the song back.
+  const pendingNext = new Set()
+  const dropPendingNext = (match = () => true) => { for (const wish of pendingNext) if (match(wish.id)) pendingNext.delete(wish) }
 
   const resetListen = (state) => {
     listenRef.current = { key: sessionKey(state), seconds: 0, reported: 0, last: state.elapsed, counted: false }
     setListen({ seconds: 0, counted: false })
+  }
+
+  const rememberSeekOrigin = () => {
+    if (loadedKeyRef.current === sessionKey(stateRef.current)) seekOrigin ??= stateRef.current.elapsed
   }
 
   const applySeek = (seconds) => {
@@ -95,11 +123,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     loadedTrackRef.current = state.track.id
   }
 
-  const commit = (next, { seekTo = null, forceMedia = false, unavailableIds = new Set(), eligibilityChecked = false, preserveGeneration = false, skipUnavailable = true } = {}) => {
+  const commit = (next, { seekTo = null, forceMedia = false, unavailableIds = new Set(), eligibilityChecked = false, preserveGeneration = false, skipUnavailable = true, keepDefault = false } = {}) => {
     const previous = stateRef.current
     const keyChanged = sessionKey(previous) !== sessionKey(next)
     const changedPlayback = keyChanged || previous.isPlaying !== next.isPlaying || seekTo !== null
-    const entries = withOccurrences(next.queue)
+    // `listId` is the playlist a song was started from. An album keeps the songs that were waiting, so
+    // `playlistId` alone does not say that some of them belong to a private list (see leaveCollection).
+    const entries = withOccurrences(next.queue).map((entry) => (
+      entry.listId === undefined ? { ...entry, listId: (keyChanged && next.playlistId) || null } : entry))
     let index = entries.findIndex(entry => entry.occurrenceId === next.currentOccurrenceId && entry.id === next.track.id)
     if (index === -1) index = entries.findIndex(entry => entry.id === next.track.id)
     const currentOccurrenceId = entries[index]?.occurrenceId ?? null
@@ -109,6 +140,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       currentOccurrenceId !== previous.currentOccurrenceId ||
       previous.pinnedNextIds.join('|') !== next.pinnedNextIds.join('|')
     next = { ...next, queue, currentOccurrenceId,
+      defaultQueue: Boolean(next.defaultQueue && (keepDefault || (!changedQueue && !next.isPlaying && !keyChanged))),
       resumeBlocked: !changedPlayback && previous.resumeBlocked,
       generation: previous.generation + Number(!preserveGeneration && (changedPlayback || forceMedia)),
       queueRevision: previous.queueRevision + Number(changedQueue),
@@ -119,6 +151,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       resetListen(next)
       setError(null)
       setStatus('idle')
+      seekOrigin = null
     }
     if (!audio || !changedPlayback && !forceMedia) return
 
@@ -141,9 +174,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
           if(stateRef.current.generation!==generation)return false
           if(awaitingVerification===verifiedKey)awaitingVerification=null
           if(allowed)return commit(stateRef.current,{seekTo,forceMedia:true,eligibilityChecked:true,preserveGeneration:true})
+          // 041-FR-008: say it once, however many songs are skipped after this one.
+          if(skipUnavailable&&!unavailableIds.size)onUnavailable(next.track)
           unavailableIds.add(next.track.id)
-          const candidate=skipUnavailable && pickAdjacentTrack(stateRef.current,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&optionsRef.current.isPlayable(id)})
-          if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(stateRef.current,candidate,{isPlaying:true}),{unavailableIds})
+          // 082-FR-014: the replacement for an album song is the next one in album order, also with shuffle on.
+          const {albumScope}=stateRef.current
+          const order=albumScope?{...stateRef.current,shuffle:false}:stateRef.current
+          const candidate=skipUnavailable && pickAdjacentTrack(order,1,{...optionsRef.current,isPlayable:id=>!unavailableIds.has(id)&&(!albumScope||albumScope.has(id))&&optionsRef.current.isPlayable(id)})
+          if(candidate&&!unavailableIds.has(candidate.id))return commit(startTrack(albumScope?withPassedSongsAfter(stateRef.current,candidate,unavailableIds):stateRef.current,candidate,{isPlaying:true,albumScope}),{unavailableIds})
           commit({...stateRef.current,isPlaying:false},{preserveGeneration:true})
           setError('Bài hát không khả dụng. Không thể bắt đầu phát.');setStatus('error')
           return false
@@ -189,12 +227,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     // 042-FR-003/004: tua trong khoảng [0, thời lượng].
     seek(seconds) {
       const target = Math.max(0, Math.min(durationRef.current, Number(seconds) || 0))
+      rememberSeekOrigin()
       commit({ ...stateRef.current, elapsed: target }, { seekTo: target })
     },
 
     // 044-FR-012: chạm vào một dòng lời để tua tới đó và tiếp tục phát.
     playFrom(seconds) {
       const target = Math.max(0, Math.min(durationRef.current, Number(seconds) || 0))
+      rememberSeekOrigin()
       commit({ ...stateRef.current, elapsed: target, isPlaying: true }, { seekTo: target })
     },
 
@@ -202,6 +242,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const state = stateRef.current
       const next = pickAdjacentTrack(state, 1, optionsRef.current)
       return next ? commit(startTrack(state, next)) : stopAtEnd(state)
+    },
+
+    // 041-FR-009: "Bỏ qua" on a playback error starts the next song. The error had stopped playback,
+    // so nextTrack() alone would only show the next title.
+    skipTrack() {
+      const state = stateRef.current
+      const next = pickAdjacentTrack(state, 1, optionsRef.current)
+      return next ? commit(startTrack(state, next, { isPlaying: true })) : stopAtEnd(state)
     },
 
     previousTrack() {
@@ -223,6 +271,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
 
     playTrack(track, { queue, playlistId = null } = {}) {
       const state = stateRef.current
+      if (queue?.length) dropPendingNext()
       const baseQueue = queue?.length ? uniqueTracks(queue) : (state.queue.some((item) => item.id === track.id) ? state.queue : libraryQueue)
       const nextQueue = baseQueue.some((item) => item.id === track.id) ? baseQueue : [track, ...baseQueue]
       const pinned = queue?.length ? [] : state.pinnedNextIds.filter((id) => nextQueue.some((item) => item.id === id))
@@ -234,6 +283,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     playCollection(collectionTracks, { playlistId = null, shuffle = false } = {}) {
       const queue = uniqueTracks(collectionTracks)
       if (!queue.length) return
+      dropPendingNext()
       const state = stateRef.current
       const first = shuffle ? queue[Math.floor(Math.random() * queue.length)] : queue[0]
       commit(startTrack(state, first, { isPlaying: true, playlistId, queue, shuffle: shuffle || state.shuffle, pinnedNextIds: [] }))
@@ -241,21 +291,47 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
 
     playAlbum(collectionTracks, albumTracks) {
       const album = uniqueTracks(collectionTracks)
-      if (!album.length) return 0
+      if (!album.length) return { added: 0, dropped: 0 }
       const state = stateRef.current
       const albumIds = new Set(albumTracks.map((track) => track.id))
       const inAlbum = (track) => albumIds.has(track.id) || (album[0].albumId != null && track.albumId === album[0].albumId)
       const upcoming = upcomingOf(state)
-      const previouslyQueued = (state.playKey > 0 || state.queueRevision > 1 || state.pinnedNextIds.some((id) => albumIds.has(id))) &&
-        (inAlbum(state.track) || upcoming.some(inAlbum))
-      const otherTracks = previouslyQueued ? upcoming.filter((track) => !inAlbum(track)) : []
-      const firstAlbumIndex = upcoming.findIndex(inAlbum)
-      const insertAt = firstAlbumIndex >= 0 ? firstAlbumIndex : 0
-      const albumSegment = album.slice(0, MAX_QUEUE_ITEMS - otherTracks.length)
-      const queue = [albumSegment[0], ...otherTracks.slice(0, insertAt), ...albumSegment.slice(1), ...otherTracks.slice(insertAt)]
-      const pinnedNextIds = state.pinnedNextIds.filter((id) => otherTracks.some((track) => track.id === id))
-      commit(startTrack(state, queue[0], { isPlaying: true, playlistId: null, queue, shuffle: false, pinnedNextIds }))
-      return albumSegment.length
+      // PA4-D03: the album plays through and the other queued songs follow it. The catalog that fills
+      // the queue on a first visit was not chosen by the listener, so the album replaces it.
+      const others = state.defaultQueue ? [] : upcoming.filter((track) => !inAlbum(track))
+      // Songs chosen with "Phát tiếp theo" keep their place right after the first song (054-FR-009).
+      const chosenNext = others.filter((track) => state.pinnedNextIds.includes(track.id))
+      const rest = others.filter((track) => !chosenNext.includes(track))
+      // 082-SC-002, 082-FR-015: when 50 places are not enough, the album keeps them and the songs at the end leave.
+      const albumSegment = album.slice(0, MAX_QUEUE_ITEMS - chosenNext.length)
+      const queue = [albumSegment[0], ...chosenNext, ...albumSegment.slice(1), ...rest].slice(0, MAX_QUEUE_ITEMS)
+      const pinnedNextIds = state.pinnedNextIds.filter((id) => chosenNext.some((track) => track.id === id))
+      // 082-FR-014: a withdrawn album song is followed by the next song of the album, never by an unrelated one.
+      commit(startTrack(state, queue[0], { isPlaying: true, playlistId: null, queue, shuffle: false, pinnedNextIds, albumScope: albumIds }))
+      return { added: albumSegment.length, dropped: albumSegment.length + others.length - queue.length }
+    },
+
+    // 082-FR-006: a row of an album starts that song; the later album songs go right after it and before the
+    // songs that were waiting. The listener did not choose them with "Phát tiếp theo", so they are not pinned.
+    playAlbumFrom(track, following = [], albumTracks = [track, ...following]) {
+      const state = stateRef.current
+      const album = uniqueTracks([track, ...following]).slice(0, MAX_QUEUE_ITEMS)
+      const startIds = new Set(album.map((item) => item.id))
+      const pinned = new Set(state.pinnedNextIds)
+      const earlierIds = new Set(albumTracks.slice(0, Math.max(0, albumTracks.findIndex((item) => item.id === track.id))).map((item) => item.id))
+      const upcoming = state.defaultQueue ? [] : upcomingOf(state)
+      const played = state.defaultQueue ? [] : state.queue.slice(0, activeIndex(state) + 1)
+      // When the row itself was waiting, the earlier album songs in front of it count as played, so Previous
+      // reaches them. A "Phát tiếp theo" choice is never passed over.
+      const own = upcoming.findIndex((item) => item.id === track.id)
+      const passed = upcoming.filter((item, index) => index < own && earlierIds.has(item.id) && !pinned.has(item.id))
+      const before = [...played.filter((item) => !startIds.has(item.id)), ...passed]
+      const waiting = upcoming.filter((item) => !startIds.has(item.id) && !passed.includes(item))
+      const rest = waiting.slice(0, MAX_QUEUE_ITEMS - album.length)
+      const queue = [...before, ...album, ...rest]
+      const pinnedNextIds = state.pinnedNextIds.filter((id) => rest.some((item) => item.id === id))
+      commit(startTrack(state, album[0], { isPlaying: true, playlistId: null, queue, pinnedNextIds, albumScope: startIds }))
+      return { added: album.length, dropped: waiting.length - rest.length }
     },
 
     setCatalog(catalogTracks, resume = null) {
@@ -271,10 +347,14 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const resumePlaying = resume && state.generation === 0 && restored?.track.id === resume.trackId &&
         track.id === resume.trackId && valid.has(track.id)
       const elapsed = currentIsValid ? state.elapsed : (restored?.elapsed ?? 0)
-      commit({ ...state, track, queue: nextQueue, currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
+      commit({ ...state, track, queue: nextQueue, albumScope: currentIsValid ? state.albumScope : null,
+        defaultQueue: currentIsValid ? state.defaultQueue : (restored?.defaultQueue ?? true),
+        currentOccurrenceId: currentIsValid ? state.currentOccurrenceId : restored?.currentOccurrenceId,
         playlistId: currentIsValid ? state.playlistId : (restored?.playlistId ?? null),
+        // 054-FR-009: a Play Next choice is part of the queue and survives F5; shuffle and repeat do not (043).
+        pinnedNextIds: currentIsValid ? state.pinnedNextIds : (restored?.pinnedNextIds ?? []),
         elapsed: resumePlaying && Math.floor(resume.elapsed) === elapsed ? Number(resume.elapsed) : elapsed,
-        isPlaying: Boolean(resumePlaying || (currentIsValid && state.isPlaying)) }, { skipUnavailable: !resumePlaying })
+        isPlaying: Boolean(resumePlaying || (currentIsValid && state.isPlaying)) }, { skipUnavailable: !resumePlaying, keepDefault: true })
     },
 
     // ---------- Hàng chờ (Group 050) ----------
@@ -310,8 +390,24 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       return 'queued'
     },
 
+    // 054-FR-008: the server is asked first and the queue changes only after it confirms the song.
+    // Resolves to the result of playNext, 'unavailable', 'unconfirmed' when no answer came in time, or 'dropped'.
+    playNextVerified(track) {
+      if (track.id === stateRef.current.track.id) return Promise.resolve('playing')
+      const answer = checkNext(track)
+      const wish = { id: track.id }
+      pendingNext.add(wish)
+      const turn = lastPlayNext.then(() => answer).then((result) => {
+        if (!pendingNext.delete(wish)) return 'dropped'
+        return result === 'available' ? actions.playNext(track) : result
+      })
+      lastPlayNext = turn.catch(() => {}) // one failed choice does not hold up the next
+      return turn
+    },
+
     removeFromQueue(trackId) {
       const state = stateRef.current
+      dropPendingNext((id) => id === trackId)
       const next = removeTrack(state.queue, state.track.id, state.pinnedNextIds, trackId)
       if (next) commit({ ...state, ...next })
     },
@@ -334,24 +430,49 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       return entry ? actions.moveQueueTrack(entry.occurrenceId ?? entry.id, to) : false
     },
 
+    // UC-040-006 EF-02: at sign-out the current public song stays and the songs of the listener's own lists
+    // (`listIds`) leave; public songs that were waiting may stay.
+    leaveCollection(listIds) {
+      const state = stateRef.current
+      dropPendingNext()
+      const [current, ...upcoming] = visibleQueue(state)
+      const queue = [current && { ...current, listId: null }, ...upcoming.filter((entry) => !listIds.includes(entry.listId))].filter(Boolean)
+      commit({ ...state, playlistId: null, queue, pinnedNextIds: state.pinnedNextIds.filter((id) => queue.some((entry) => entry.id === id)) })
+    },
+
     clearUpcoming() {
       const state = stateRef.current
-      actions.replaceUpcoming(state.queueRevision, [])
+      actions.replaceUpcoming(state.queueRevision, [], { clear: true })
     },
 
     playFromQueue(trackId) {
       const state = stateRef.current
       const track = state.queue.find(item => item.occurrenceId === trackId) ?? state.queue.find(item => item.id === trackId)
-      if (track) commit(startTrack(state, track, { isPlaying: true }))
+      if (!track) return undefined
+      // UC-040-001 EF-01: a song that was withdrawn meanwhile is refused and the current one plays on.
+      const mine = checking = ++choice
+      return verifyStart(track).then((allowed) => {
+        if (checking === mine) checking = null
+        if (mine !== choice) return false
+        if (!allowed) { onUnavailable(track); return false }
+        const current = stateRef.current
+        const target = current.queue.find(item => item.occurrenceId === track.occurrenceId)
+        if (!target) return false
+        commit(startTrack(current, target, { isPlaying: true }), { eligibilityChecked: true })
+        return true
+      })
     },
 
-    replaceUpcoming(expectedRevision, upcoming, { pinId } = {}) {
+    // `clear` marks "remove everything", which also drops the Play Next choices still being checked. Taking out
+    // single songs drops only the choices of those songs, also when nothing is left waiting.
+    replaceUpcoming(expectedRevision, upcoming, { pinId, clear = false } = {}) {
       const state = stateRef.current
       const index = activeIndex(state)
       if (expectedRevision !== state.queueRevision || upcoming.length + Number(index >= 0) > MAX_QUEUE_ITEMS) return false
       const head = state.queue.slice(0, index + 1)
       const queue = [...head, ...upcoming]
       if (new Set(queue.map(item => item.occurrenceId)).size !== queue.length) return false
+      dropPendingNext((id) => clear || (upcomingOf(state).some(item => item.id === id) && !upcoming.some(item => item.id === id)))
       const pins = state.pinnedNextIds.filter(id => id !== pinId && upcoming.some(item => item.id === id))
       commit({ ...state, queue, pinnedNextIds: pinId ? [pinId, ...pins] : pins })
       return true
@@ -368,7 +489,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       return {
         track: state.track.id ? state.track : null,
         occurrenceId: state.currentOccurrenceId, upcoming: upcomingOf(state), pinnedNextIds: state.pinnedNextIds,
-        generation: state.generation, revision: state.queueRevision,
+        generation: state.generation, revision: state.queueRevision, choice,
         status: !state.track.id ? 'idle' : audio?.error && loadedTrackRef.current === state.track.id ? 'error' : !audio ? 'unverified' :
           loaded && !audio.paused && audio.readyState >= 2 && audio.currentSrc === audio.src ? 'playing' :
             audio.paused && !state.isPlaying ? 'paused' : 'unverified',
@@ -379,9 +500,10 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     },
   }
 
-  actions.controlAgentPlayback = async ({ expectedGeneration, action, track, occurrenceId, preserve = true, collection, playlistId = null, assertSession }) => {
+  actions.controlAgentPlayback = async ({ expectedGeneration, expectedChoice = choice, action, track, occurrenceId, preserve = true, collection, playlistId = null, assertSession }) => {
     const state = stateRef.current
-    if (!audio || state.generation !== expectedGeneration) return { stale: true }
+    // A song chosen in the queue panel after this command was given is newer, even while it is being checked.
+    if (!audio || state.generation !== expectedGeneration || (checking === choice && choice > expectedChoice)) return { stale: true }
     const before = actions.readAgentPlayer()
     const previousListen = { ...listenRef.current }
     if (action === 'pause' || action === 'resume') {
@@ -390,6 +512,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       const next = playing && state.elapsed >= durationRef.current - 0.5 && durationRef.current > 0
         ? { ...state, elapsed: 0, playKey: state.playKey + 1, isPlaying: true }
         : { ...state, isPlaying: playing }
+      choice += 1
       if (before.status === (playing ? 'playing' : 'paused')) return { before, after: before }
       const pending = commit(next, { forceMedia: true, skipUnavailable: false })
       const generation = stateRef.current.generation
@@ -414,6 +537,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       if (!target) return { before, after: before, empty: true }
       next = startTrack(state, target, { isPlaying: state.isPlaying })
     }
+    choice += 1
     const pending = commit(next, { skipUnavailable: false })
     const applied = stateRef.current
     await waitForMedia(pending, applied.generation, next.isPlaying)
@@ -426,7 +550,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     const latest = stateRef.current
     const revertQueue = latest.queueRevision === applied.queueRevision
     const restored = commit({ ...state, ...(revertQueue ? {} : { queue: latest.queue, pinnedNextIds: latest.pinnedNextIds }),
-      elapsed: before.elapsed }, { forceMedia: true, skipUnavailable: false })
+      elapsed: before.elapsed }, { forceMedia: true, skipUnavailable: false, keepDefault: revertQueue })
     if (before.track && previousListen.key === sessionKey(state)) {
       listenRef.current = { ...previousListen, last: before.elapsed }
       setListen({ seconds: previousListen.reported, counted: previousListen.counted })
@@ -455,6 +579,17 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       clearTimeout(timer)
       events.forEach(event => audio.removeEventListener(event, observe))
     })
+  }
+
+  // Each of these is a newer wish than a queue choice still being checked, unless it changed nothing.
+  for (const name of ['togglePlayback', 'retry', 'playFrom', 'nextTrack', 'skipTrack', 'previousTrack', 'playTrack', 'playCollection', 'playAlbum', 'playAlbumFrom']) {
+    const run = actions[name]
+    actions[name] = (...args) => {
+      const before = stateRef.current
+      const result = run(...args)
+      if (stateRef.current !== before) choice += 1
+      return result
+    }
   }
 
   // ---------- Sự kiện của phần tử <audio> ----------
@@ -495,11 +630,19 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
     waiting: () => setStatus('buffering'),
     seeking() {
       listenRef.current.last = audio.currentTime
-      window.setTimeout(() => { if (audio.seeking) setStatus('buffering') }, 150)
+      // A failed load can leave `seeking` true: the error message must stay.
+      window.setTimeout(() => { if (audio.seeking && !audio.error) setStatus('buffering') }, 150)
     },
-    seeked: () => setStatus((status) => (status === 'buffering' ? 'ready' : status)),
+    seeked() {
+      seekOrigin = null
+      setStatus((status) => (status === 'buffering' ? 'ready' : status))
+    },
     canplay: () => setStatus((status) => (status === 'error' ? status : 'ready')),
-    playing: () => setStatus('ready'),
+    playing() {
+      setStatus('ready')
+      const current = stateRef.current
+      if (current.albumScope && loadedKeyRef.current === sessionKey(current)) stateRef.current = { ...current, albumScope: null }
+    },
     ended() {
       const state = stateRef.current
       // 043-FR-009: lặp một bài được ưu tiên hơn ngẫu nhiên khi bài kết thúc.
@@ -512,15 +655,20 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       loadedKeyRef.current = null
       setError(ERROR_MESSAGES[audio.error?.code] ?? ERROR_MESSAGES[4])
       setStatus('error')
-      if (stateRef.current.isPlaying) {
-        stateRef.current = { ...stateRef.current, isPlaying: false }
+      // The position asked for never loaded: show, and retry from, the one before the seek.
+      const elapsed = seekOrigin ?? stateRef.current.elapsed
+      seekOrigin = null
+      if (stateRef.current.isPlaying || elapsed !== stateRef.current.elapsed) {
+        stateRef.current = { ...stateRef.current, isPlaying: false, elapsed }
         setState(stateRef.current)
       }
     },
     // Đồng bộ khi trình duyệt/hệ điều hành tự tạm dừng hoặc phát (tai nghe, phím media...).
     pause() {
       if (audio.ended || performance.now() < ignorePauseUntilRef.current) return
-      if (stateRef.current.isPlaying) commit({ ...stateRef.current, isPlaying: false })
+      if (!stateRef.current.isPlaying) return
+      choice += 1
+      commit({ ...stateRef.current, isPlaying: false })
     },
     play() {
       const current = stateRef.current
@@ -531,15 +679,18 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
   return { audio, actions, handlers }
 }
 
-export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = [], catalogReady = true } = {}) {
+export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = [], catalogReady = true, onUnavailable } = {}) {
+  const notifyUnavailable = useRef(onUnavailable)
+  notifyUnavailable.current = onUnavailable
   const options = { findTrack: findTrack ?? defaultFindTrack, isPlayable: isPlayable ?? (() => true), catalogTracks }
   const [state, setState] = useState(() => initialState(options))
   const [status, setStatus] = useState('idle') // idle | loading | buffering | ready | error
   const [error, setError] = useState(null)
   const [listen, setListen] = useState({ seconds: 0, counted: false })
   const [mediaDuration, setMediaDuration] = useState({ trackId: null, seconds: 0 })
-  const [volume, setVolumeState] = useState(68)
-  const [muted, setMuted] = useState(false)
+  const [savedSound] = useState(loadVolume)
+  const [volume, setVolumeState] = useState(savedSound.volume)
+  const [muted, setMuted] = useState(savedSound.muted)
 
   const duration = mediaDuration.trackId === state.track.id ? mediaDuration.seconds : getDurationSeconds(state.track.duration)
 
@@ -556,7 +707,7 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   refs.optionsRef.current = options
   refs.durationRef.current = duration
 
-  const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration }))
+  const [engine] = useState(() => createEngine({ refs, setState, setStatus, setError, setListen, setMediaDuration, onUnavailable: (track) => notifyUnavailable.current?.(track) }))
   const { audio, actions, handlers } = engine
 
   const firstCatalog = useRef(true)
@@ -564,13 +715,6 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     if (!catalogReady) return
     const resume = firstCatalog.current ? takeReloadIntent() : null
     firstCatalog.current = false
-    if (resume && audio && Number.isFinite(resume.volume)) {
-      const level = clampVolume(resume.volume * 100)
-      audio.volume = level / 100
-      audio.muted = resume.muted === true
-      setVolumeState(level)
-      setMuted(audio.muted)
-    }
     actions.setCatalog(catalogTracks, resume)
   }, [catalogTracks, catalogReady])
 
@@ -583,11 +727,12 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     }
   }, [audio, handlers])
 
-  // 042-FR-006..010: âm lượng 0–100, tắt tiếng giữ nguyên mức cũ, giữ qua các bài.
+  // 042-FR-006..010: âm lượng 0–100, tắt tiếng giữ nguyên mức cũ, giữ qua các bài và sau F5.
   useEffect(() => {
     if (!audio) return
     audio.volume = volume / 100
     audio.muted = muted
+    saveVolume(volume, muted)
   }, [audio, volume, muted])
 
   // 045-FR-012: lưu bài, hàng chờ và vị trí (làm tròn 5 giây) để khôi phục sau khi tải lại trang.
@@ -595,7 +740,7 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
   useEffect(() => {
     if (!catalogReady) return
     savePlayerSnapshot(browserStorage(), refs.stateRef.current)
-  }, [catalogReady, state.track, state.queue, state.playlistId, state.shuffle, state.repeatMode, state.pinnedNextIds, elapsedBucket])
+  }, [catalogReady, state.track, state.queue, state.playlistId, state.pinnedNextIds, state.defaultQueue, elapsedBucket])
 
   useEffect(() => {
     if (!catalogReady) return undefined
@@ -672,8 +817,11 @@ export default function useAudioPlayer({ findTrack, isPlayable, catalogTracks = 
     setMuted(false) // 042-FR-009: kéo thanh âm lượng thì bỏ tắt tiếng
   }
 
+  const queueSources = useMemo(() => [...new Set(state.queue.map((entry) => entry.listId).filter(Boolean))], [state.queue])
+
   return {
     ...state,
+    queueSources,
     duration,
     status,
     error,

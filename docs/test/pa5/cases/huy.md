@@ -31,7 +31,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
 | <a id="pa5-tc-020-001-01"></a>`PA5-TC-020-001-01` | Dịch vụ thật | Mở trang chủ ở phiên khách | Thấy các mục công khai, không lộ mục cá nhân. |
-| <a id="pa5-tc-020-001-02"></a>`PA5-TC-020-001-02` | Dịch vụ thật | Đăng nhập listener có lịch sử | Hiện các mục tương ứng theo cấu hình. |
+| <a id="pa5-tc-020-001-02"></a>`PA5-TC-020-001-02` | Dịch vụ thật | Đăng nhập listener có lịch sử | Trang chủ chào theo tên hiển thị, có lối tắt ngay dưới banner, sau đó là gợi ý cá nhân và mục Nghe gần đây. |
 | <a id="pa5-tc-020-001-03"></a>`PA5-TC-020-001-03` | Dịch vụ thật | Mở từ điều hướng chính | Quay lại trang chủ và giữ trạng thái phát. |
 | <a id="pa5-tc-020-001-04"></a>`PA5-TC-020-001-04` | Dịch vụ thật | Chọn xem tất cả từ một mục | Tới đúng trang đích. |
 | <a id="pa5-tc-020-001-05"></a>`PA5-TC-020-001-05` | Dịch vụ thật | Khách bấm lối tắt cá nhân | Nhận hướng dẫn đăng nhập. |
@@ -79,7 +79,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-020-003-05"></a>`PA5-TC-020-003-05` | Dịch vụ thật | Chọn xem lịch sử đầy đủ | Mở đúng trang lịch sử. |
 | <a id="pa5-tc-020-003-06"></a>`PA5-TC-020-003-06` | Dịch vụ thật | Nghe một bài mới đủ điều kiện rồi quay lại | Thứ tự gần đây cập nhật. |
 | <a id="pa5-tc-020-003-07"></a>`PA5-TC-020-003-07` | Fixture | Một bài lịch sử bị hạn chế | Loại X khỏi mục gần đây. Bài hợp lệ tiếp theo thế chỗ nếu còn. |
-| <a id="pa5-tc-020-003-08"></a>`PA5-TC-020-003-08` | Fallback | API lịch sử lỗi | Có trạng thái tải lỗi, các mục Home khác vẫn dùng. |
+| <a id="pa5-tc-020-003-08"></a>`PA5-TC-020-003-08` | Fallback | API lịch sử lỗi, chờ thông báo nổi ẩn, bấm Thử lại khi còn lỗi rồi khi đã phục hồi | Mục Nghe gần đây hiện lỗi cố định và nút Thử lại, lối tắt playlist gợi ý vẫn có, các mục Home khác vẫn dùng. Thử lại khi còn lỗi thì lỗi vẫn hiện. Khi phục hồi, T2, T1, T3, T4 thay cho thông báo lỗi. |
 | <a id="pa5-tc-020-003-09"></a>`PA5-TC-020-003-09` | Fixture | Phiên hết hạn trong lúc tải | Không còn thông tin riêng tư hiện trên Home. |
 | <a id="pa5-tc-020-003-10"></a>`PA5-TC-020-003-10` | Dịch vụ thật | Đổi từ A sang B | Danh sách phản ánh lịch sử của B. |
 
@@ -307,11 +307,11 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-009-02"></a>`PA5-TC-040-009-02` | Dịch vụ thật | Tải lại sau khi gửi | Bình luận vẫn có. |
 | <a id="pa5-tc-040-009-03"></a>`PA5-TC-040-009-03` | Dịch vụ thật | Dùng phím gửi theo thao tác hỗ trợ | Chỉ gửi một lần. |
 | <a id="pa5-tc-040-009-04"></a>`PA5-TC-040-009-04` | Dịch vụ thật | Khách thử bình luận | Yêu cầu đăng nhập. |
-| <a id="pa5-tc-040-009-05"></a>`PA5-TC-040-009-05` | Dịch vụ thật | Gửi rỗng hoặc toàn khoảng trắng | Báo lỗi, không tạo bản ghi. |
+| <a id="pa5-tc-040-009-05"></a>`PA5-TC-040-009-05` | Dịch vụ thật | Gửi rỗng hoặc toàn khoảng trắng | Nút gửi bị khóa, không có bình luận nào được tạo (UC-040-009 EF-02). |
 | <a id="pa5-tc-040-009-06"></a>`PA5-TC-040-009-06` | Fixture | Kiểm giới hạn ký tự ở mốc được duyệt | 299 và 300 ký tự hợp lệ. Không cho lưu quá 300. Đọc lại số ký tự và số bản ghi sau từng lần. |
 | <a id="pa5-tc-040-009-07"></a>`PA5-TC-040-009-07` | Dịch vụ thật | Đổi bài khi đang soạn | Chỉ gửi tới bài mà UI xác nhận. |
 | <a id="pa5-tc-040-009-08"></a>`PA5-TC-040-009-08` | Fixture | Phiên hết hạn trước khi gửi | Yêu cầu đăng nhập, không gán tác giả nhầm. |
-| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi, trước và sau khi máy chủ đã lưu | Báo lỗi, giữ bản nháp. Chưa lưu thì gửi lại tạo đúng một bình luận. Đã lưu thì lần gửi lại không tạo thêm: ứng dụng hiện bình luận đã có, báo có thể đã lưu và giữ bản nháp. Không báo thành công khi chưa có phản hồi của máy chủ. |
+| <a id="pa5-tc-040-009-09"></a>`PA5-TC-040-009-09` | Fallback | Mất mạng trong lúc gửi, trước và sau khi máy chủ đã lưu | Báo lỗi, giữ bản nháp. Chưa lưu thì gửi lại tạo đúng một bình luận. Đã lưu thì lần gửi lại không tạo thêm: ứng dụng hiện bình luận đã có, báo có thể đã lưu và giữ bản nháp. Sau thông báo đó, người nghe bấm gửi thêm lần nữa thì mới đăng bình luận thứ hai. Không báo thành công khi chưa có phản hồi của máy chủ. |
 | <a id="pa5-tc-040-009-10"></a>`PA5-TC-040-009-10` | Dịch vụ thật | Gửi nội dung tiếng Việt có dấu | Lưu lại nội dung hiển thị mong đợi. |
 
 ## UC-040-010 · Xóa bình luận bài hát
@@ -326,11 +326,11 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | --- | --- | --- | --- |
 | <a id="pa5-tc-040-010-01"></a>`PA5-TC-040-010-01` | Dịch vụ thật | Tác giả xóa bình luận mình viết | Mục biến mất sau reload. |
 | <a id="pa5-tc-040-010-02"></a>`PA5-TC-040-010-02` | Dịch vụ thật | Tác giả xóa bình luận cuối | Hiện trạng thái rỗng. |
-| <a id="pa5-tc-040-010-03"></a>`PA5-TC-040-010-03` | Dịch vụ thật | Hủy xác nhận nếu có | Bình luận giữ nguyên. |
+| <a id="pa5-tc-040-010-03"></a>`PA5-TC-040-010-03` | Dịch vụ thật | B là admin, mở bình luận của A rồi bị hạ quyền thành listener. B bấm xóa bình luận đó | Máy chủ từ chối, B thấy “Bạn chỉ có thể xóa bình luận của mình.”. Bình luận của A còn nguyên (UC-040-010 EF-01). |
 | <a id="pa5-tc-040-010-04"></a>`PA5-TC-040-010-04` | Dịch vụ thật | Listener B mở bình luận của A | B không thấy thao tác xóa. Yêu cầu xóa bình luận thử của A bằng phiên B bị từ chối 403. A vẫn đọc được sau F5. |
 | <a id="pa5-tc-040-010-05"></a>`PA5-TC-040-010-05` | Dịch vụ thật | Khách yêu cầu xóa | Cần đăng nhập. |
 | <a id="pa5-tc-040-010-06"></a>`PA5-TC-040-010-06` | Dịch vụ thật | Admin xóa bình luận thử | Admin được phép xóa theo 046-FR-010. Đọc lại thấy đúng mục của T1 biến mất và T3 không thay đổi. |
-| <a id="pa5-tc-040-010-07"></a>`PA5-TC-040-010-07` | Fixture | Phiên hết hạn khi đang mở hộp thoại | Thao tác bị từ chối đúng. |
+| <a id="pa5-tc-040-010-07"></a>`PA5-TC-040-010-07` | Fixture | Phiên của A hết hạn trước khi A bấm xóa | Yêu cầu bị từ chối, bình luận còn nguyên. A thấy thông báo phiên hết hạn, đăng nhập lại thì xóa được. |
 | <a id="pa5-tc-040-010-08"></a>`PA5-TC-040-010-08` | Fixture | Bình luận đã bị xóa ở cửa sổ khác | Xử lý mục không tồn tại. |
 | <a id="pa5-tc-040-010-09"></a>`PA5-TC-040-010-09` | Fallback | Backend xóa lỗi | Có thông báo và đọc lại bình luận còn tồn tại. |
 | <a id="pa5-tc-040-010-10"></a>`PA5-TC-040-010-10` | Dịch vụ thật | Đang xóa một bài rồi chuyển bài khác | Trạng thái xóa không làm mất bình luận của bài mới. |
@@ -345,7 +345,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Kiểm riêng từng cách đóng: (a) nút đóng, (b) Escape, (c) bấm ra ngoài bảng. Cả ba phải đóng bảng theo 051-FR-008 và nhạc vẫn phát. Nếu cách nào không đóng được bảng, ghi Fail kèm actual và liên kết bug. |
+| <a id="pa5-tc-050-001-01"></a>`PA5-TC-050-001-01` | Dịch vụ thật | Mở hàng chờ khi đang phát | T1 là hiện tại, T2 và T3 sắp tới. URL không đổi khi bật tắt. Kiểm riêng từng cách đóng: (a) nút đóng, (b) Escape, (c) nút Danh sách chờ trên thanh phát. Cả ba phải đóng bảng và nhạc vẫn phát. Mở lại rồi bấm chuột và chạm ngoài bảng: bảng vẫn mở, trang phản hồi bình thường (051-FR-008, chốt 30/12). |
 | <a id="pa5-tc-050-001-02"></a>`PA5-TC-050-001-02` | Dịch vụ thật | Hàng chờ chỉ có bài đang phát | Số bài tới bằng 0, có hướng dẫn và ẩn thao tác Dọn. |
 | <a id="pa5-tc-050-001-03"></a>`PA5-TC-050-001-03` | Dịch vụ thật | Bài chuyển trong lúc panel mở | Thứ tự và bài hiện tại cập nhật. |
 | <a id="pa5-tc-050-001-04"></a>`PA5-TC-050-001-04` | Dịch vụ thật | Chọn một bài sắp tới | Chọn T3 thì thanh phát chuyển ngay sang T3 và đồng hồ tăng. |
@@ -392,7 +392,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-050-003-03"></a>`PA5-TC-050-003-03` | Dịch vụ thật | Dùng cho bài đang phát | Có thông báo đang phát T1, không đổi vị trí T1 hoặc ghim T1. |
 | <a id="pa5-tc-050-003-04"></a>`PA5-TC-050-003-04` | Dịch vụ thật | Dùng liên tiếp cho hai ID | Chọn T4 rồi T5, phần sắp tới là T5, T4, T2, T3. |
 | <a id="pa5-tc-050-003-05"></a>`PA5-TC-050-003-05` | Dịch vụ thật | Dùng khi phần sắp phát rỗng | Tạo đúng mục đầu. |
-| <a id="pa5-tc-050-003-06"></a>`PA5-TC-050-003-06` | Fixture | Chọn bài không khả dụng | Không chiếm vị trí kế. |
+| <a id="pa5-tc-050-003-06"></a>`PA5-TC-050-003-06` | Fixture | Chọn bài vừa bị ẩn trên máy chủ. Lặp lại khi máy chủ trả lỗi và khi không trả lời | Menu đóng ngay, hàng chờ giữ nguyên trong lúc kiểm. Bài bị ẩn thì báo không khả dụng. Máy chủ lỗi hoặc không trả lời trong khoảng 2 giây thì báo chưa kiểm tra được. Cả ba trường hợp hàng chờ không đổi, T1 phát tiếp (054-FR-008, chốt 30/12). |
 | <a id="pa5-tc-050-003-07"></a>`PA5-TC-050-003-07` | Dịch vụ thật | Thử khi hàng chờ chạm giới hạn | Hàng đầy từ chối ID mới nhưng vẫn đưa một ID đã có lên đầu phần sắp phát, tổng vẫn 50. |
 | <a id="pa5-tc-050-003-08"></a>`PA5-TC-050-003-08` | Dịch vụ thật | Dùng khi shuffle đang bật | Ghim T4 rồi bấm Next. T4 phát trước T2 và T3 dù shuffle bật. |
 | <a id="pa5-tc-050-003-09"></a>`PA5-TC-050-003-09` | Dịch vụ thật | Đến cuối bài hiện tại | Phát đúng bài vừa được đặt lượt kế. |

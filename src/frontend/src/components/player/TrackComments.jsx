@@ -26,6 +26,11 @@ export default function TrackComments({ track, onNavigateAway, active = true }) 
           const error = await thread.loadReplies(threadId)
           if (error) store.toast(error, 'error')
         },
+        onLoadOlder: thread.hasOlder ? async () => {
+          const error = await thread.loadOlder()
+          if (error) store.toast(error, 'error')
+        } : null,
+        loadingOlder: thread.loadingOlder,
         onSubmit: thread.post,
         onDelete: async (commentId) => {
           const error = await thread.remove(commentId)
@@ -34,5 +39,5 @@ export default function TrackComments({ track, onNavigateAway, active = true }) 
       }
     : { comments: [], status: 'ready', canPost: false }
 
-  return <CommentThread key={track.id} title={track.title} signedIn={Boolean(user)} onNavigateAway={onNavigateAway} {...props} />
+  return <CommentThread key={track.id} title={track.title} signedIn={Boolean(user)} viewerId={user?.id ?? null} onNavigateAway={onNavigateAway} {...props} />
 }

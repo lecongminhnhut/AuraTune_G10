@@ -495,7 +495,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
           if (controller.signal.aborted) break
           updateEntry(runId, (entry) => ({ ...entry, retryPrompt: null }))
           updateItem(runId, event.id, { state: 'running' })
-          const result = executeTool(event, contextRef.current)
+          const result = await executeTool(event, contextRef.current)
           updateItem(runId, event.id, {
             state: result.ok ? 'ok' : 'error',
             output: result.output

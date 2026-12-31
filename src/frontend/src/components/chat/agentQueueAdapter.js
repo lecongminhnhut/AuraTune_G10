@@ -16,7 +16,7 @@ const queueFull = () => workflowProblem('Hàng chờ đã đủ ' + MAX_QUEUE_IT
 
 export function createAgentQueueAdapter({ getPlayer, resolveTrack }) {
   const read = () => getPlayer().readAgentPlayer();
-  const edit = (input, before, after, summary, confirmation = false, pinId) => ({
+  const edit = (input, before, after, summary, confirmation = false, { pinId, clear } = {}) => ({
     ...(confirmation ? { preview: {
       targetRevision: String(before.revision), active: before.occurrenceId,
       removalIds: before.upcoming.filter(item => !after.includes(item)).map(item => item.occurrenceId),
@@ -25,7 +25,7 @@ export function createAgentQueueAdapter({ getPlayer, resolveTrack }) {
     } } : {}),
     apply() {
       input.assertSession();
-      if (!getPlayer().replaceUpcoming(before.revision, after, { pinId })) {
+      if (!getPlayer().replaceUpcoming(before.revision, after, { pinId, clear })) {
         throw workflowProblem('Hàng chờ đã thay đổi. Hãy kiểm tra lại.', 'STALE_PREVIEW', { retryable: true });
       }
       const observed = read();
@@ -73,11 +73,11 @@ export function createAgentQueueAdapter({ getPlayer, resolveTrack }) {
       const existing = before.upcoming.find(item => item.id === track.id);
       if (!existing && !availableSlots(before)) throw queueFull();
       const occurrence = existing ?? makeOccurrence(track);
-      return edit(input, before, [occurrence, ...before.upcoming.filter(item => item !== occurrence)], 'Đã xếp ' + track.title + ' phát tiếp theo.', false, track.id);
+      return edit(input, before, [occurrence, ...before.upcoming.filter(item => item !== occurrence)], 'Đã xếp ' + track.title + ' phát tiếp theo.', false, { pinId: track.id });
     },
     'queue.clear': input => {
       const before = read();
-      return edit(input, before, [], 'Xóa ' + before.upcoming.length + ' mục khỏi hàng chờ.', before.upcoming.length > 0);
+      return edit(input, before, [], 'Xóa ' + before.upcoming.length + ' mục khỏi hàng chờ.', before.upcoming.length > 0, { clear: true });
     },
     'queue.clean': input => {
       const before = read();

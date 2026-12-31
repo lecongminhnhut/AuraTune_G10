@@ -67,7 +67,7 @@ As a guest or a new listener, I want a useful area instead of an empty one so th
 
 - **Repeated plays of one track**: The track appears once, at its most recent position.
 - **Unavailable track in history**: It is left out, and the next distinct track takes its place.
-- **History cannot load**: The area shows suggested shortcuts, and the rest of Home stays usable.
+- **History cannot load**: The recent section shows a lasting error with a retry, the suggested shortcuts are shown, and the rest of Home stays usable.
 - **History cleared**: Home returns to the empty state on its next load.
 - **Session expires**: Personal data is removed and the guest state is shown.
 
@@ -84,7 +84,7 @@ As a guest or a new listener, I want a useful area instead of an empty one so th
 - **FR-007**: The system MUST provide a link to the listening history page when recent tracks are shown.
 - **FR-008**: The system MUST show suggested playlist shortcuts to guests and to listeners with no history.
 - **FR-009**: The system MUST NOT show one listener's history to any other user.
-- **FR-010**: The system MUST keep the rest of Home usable when history cannot be loaded.
+- **FR-010**: When history cannot be loaded, the system MUST show an error with a retry action in the recent section until a load succeeds, show the suggested playlist shortcuts, and keep the rest of Home usable. (Updated 2026-12-30.)
 - **FR-011**: The system MUST NOT record, edit, or delete listening history within this feature.
 
 ### Key Entities *(include if feature involves data)*

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import PlaylistArtwork from '../../components/playlist/PlaylistArtwork.jsx'
 import { AlbumArtwork, AlbumCard, ArtistCard, GenreTile } from '../../components/playlist/MediaCards.jsx'
@@ -48,7 +48,9 @@ export default function HomePage() {
   // Ranked songs become known tracks, so they can be played even before the catalog arrives.
   useEffect(() => { if (popular.data?.items?.length) rememberTracks(popular.data.items) }, [popular.data, rememberTracks])
 
-  const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable }), [popular.data, findTrack, isPlayable])
+  // A week without plays is ranked by all-time plays: show those numbers and say so, as Charts does.
+  const rankedBy = popular.data?.ranked_by === 'total' ? 'total' : 'period'
+  const trending = useMemo(() => selectChartTracks(popular.data?.items, { toTrack: toCatalogTrack, findTrack, isPlayable, rankedBy }), [popular.data, findTrack, isPlayable, rankedBy])
   const albums = useMemo(() => (newAlbums.data?.items ?? []).map(toAlbumCard), [newAlbums.data])
   const artists = useMemo(() => (featured.data?.items ?? []).map(toArtistCard), [featured.data])
   const playlists = useMemo(() => (publicPlaylists.data ?? []).slice(0, HOME_PREVIEW_LIMIT).map(fromApiPlaylist), [publicPlaylists.data])
@@ -58,6 +60,7 @@ export default function HomePage() {
   const everythingFailed = allSectionsFailed([catalogStatus, popular.status, newAlbums.status, featured.status, publicPlaylists.status])
   const retryAll = () => {
     if (catalogError) reloadCatalog()
+    if (store.historyFailed) store.refreshRemoteHistory()
     for (const section of [popular, newAlbums, featured, publicPlaylists]) if (section.status === 'error') section.retry()
   }
 
@@ -75,18 +78,21 @@ export default function HomePage() {
   const playCatalogMix = (playlist) => player.playCollection(playlist.songs || [], { openPlayer: false })
   const openCatalogMix = (playlist) => navigate(`/playlist/recommended?${new URLSearchParams({ ids: playlist.trackIds.join(','), title: playlist.title })}`)
 
+  // 023-FR-008, 023-FR-010: suggested playlists stand in for recent songs that are missing or could not be loaded.
+  const suggestShortcuts = !recentTracks.length || store.historyFailed
   const shortcutPlaylists = playlists.slice(0, 3)
   const spotlightAlbum = albums.find(album => album.coverArt)
   const likes = store.likedPlaylist ?? { id: 'liked', title: 'Bài hát đã thích', cover: 'rose' }
   const nowPlaying = (player.isPlaying || player.playKey > 0) && trackArtwork(player.track) ? player.track : null
   const spotlightTrack = nowPlaying ?? trending.find(trackArtwork) ?? publicTracks.find(trackArtwork) ?? publicTracks[0]
-  const recommendedTitle = currentUser && aiAvailable
+  const [recommendationsUnavailable, setRecommendationsUnavailable] = useState(false)
+  const recommendedTitle = currentUser && aiAvailable && !recommendationsUnavailable
     ? 'Có thể bạn sẽ thích'
     : trending.length ? 'Phổ biến trên AuraTune' : 'Gợi ý từ kho nhạc'
 
   return (
     <div className="pb-12">
-      <HomeHero track={spotlightTrack} catalogReady={catalogLoaded || Boolean(catalogError)} canPlayMix={publicTracks.length > 0}
+      <HomeHero listenerName={currentUser?.displayName} track={spotlightTrack} catalogReady={catalogLoaded || Boolean(catalogError)} canPlayMix={publicTracks.length > 0}
         onPlayMix={() => player.playCollection(publicTracks)} />
 
       {everythingFailed ? (
@@ -95,34 +101,14 @@ export default function HomePage() {
         </section>
       ) : (
         <>
-          <section data-aura-reveal className="home-discovery-section mt-8">
-            <SectionHeading title={recommendedTitle} action="Xem tất cả" actionTo="/explore" />
-            <RecommendationFeed className="mt-4" limit={HOME_PREVIEW_LIMIT} type="song" fallbackTracks={trending.length ? trending : publicTracks} />
-          </section>
-
-          <section data-aura-reveal className="home-discovery-section mt-9">
-            <MoodDiscoverySection initialTag="chill" />
-          </section>
-
-          {recentTracks.length > 0 && (
-            <section data-aura-reveal className="home-discovery-section mt-9">
-              <SectionHeading title="Nghe gần đây" action="Xem lịch sử" actionTo="/history" />
-              <div data-cinematic-stagger className="recommendation-grid mt-4">
-                {recentTracks.map(track => <RecommendationSongCard key={track.id} item={recommendationSongItem(track)} testId={`recent-card-${track.id}`}
-                  onPlaySong={() => player.playTrack(track, recentTracks)}
-                  onPlayTrack={(item, options) => player.playTrack(item, recentTracks, null, options)} />)}
-              </div>
-            </section>
-          )}
-
           <nav aria-label="Lối tắt phát nhạc" className="home-discovery-section mt-8 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {!recentTracks.length && shortcutPlaylists.map(item => (
+            {suggestShortcuts && shortcutPlaylists.map(item => (
               <Link key={item.id} to={`/playlist/${item.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
                 <PlaylistArtwork playlist={item} className="h-10 w-10 shrink-0 rounded-md" />
                 <span className="truncate">{item.title}</span>
               </Link>
             ))}
-            {!recentTracks.length && !shortcutPlaylists.length && spotlightAlbum && (
+            {suggestShortcuts && !shortcutPlaylists.length && spotlightAlbum && (
               <Link to={`/album/${spotlightAlbum.id}`} data-aura-tilt="card" className="aura-card flex min-w-0 items-center gap-3 rounded-xl p-2.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-violet-300">
                 <AlbumArtwork album={spotlightAlbum} className="h-10 w-10 shrink-0 rounded-md" />
                 <span className="truncate">{spotlightAlbum.title}</span>
@@ -133,6 +119,27 @@ export default function HomePage() {
               <span className="truncate">Bài hát đã thích</span>
             </Link>
           </nav>
+
+          <section data-aura-reveal className="home-discovery-section mt-8">
+            <SectionHeading title={recommendedTitle} action="Xem tất cả" actionTo="/explore" />
+            <RecommendationFeed className="mt-4" limit={HOME_PREVIEW_LIMIT} type="song" fallbackTracks={trending.length ? trending : publicTracks} onUnavailableChange={setRecommendationsUnavailable} />
+          </section>
+
+          <section data-aura-reveal className="home-discovery-section mt-9">
+            <MoodDiscoverySection initialTag="chill" />
+          </section>
+
+          {(recentTracks.length > 0 || store.historyFailed) && (
+            <section data-aura-reveal className="home-discovery-section mt-9">
+              <SectionHeading title="Nghe gần đây" action="Xem lịch sử" actionTo="/history" />
+              {store.historyFailed && <SectionError message="Không tải được lịch sử nghe gần đây." onRetry={store.refreshRemoteHistory} />}
+              {recentTracks.length > 0 && <div data-cinematic-stagger className="recommendation-grid mt-4">
+                {recentTracks.map(track => <RecommendationSongCard key={track.id} item={recommendationSongItem(track)} testId={`recent-card-${track.id}`}
+                  onPlaySong={() => player.playTrack(track, recentTracks)}
+                  onPlayTrack={(item, options) => player.playTrack(item, recentTracks, null, options)} />)}
+              </div>}
+            </section>
+          )}
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={newAlbums.status === 'loading'}>
             <SectionHeading title="Album mới phát hành" action="Khám phá thêm" actionTo={SEE_ALL_PATHS.newAlbums} />
@@ -146,7 +153,7 @@ export default function HomePage() {
           </section>
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={popular.status === 'loading'}>
-            <SectionHeading title="Đang được yêu thích" subtitle="Lượt nghe trên AuraTune trong 7 ngày qua" action="Bảng xếp hạng" actionTo="/charts" />
+            <SectionHeading title="Đang được yêu thích" subtitle={rankedBy === 'total' ? 'Chưa có lượt nghe trong 7 ngày qua, đang xếp theo tổng lượt nghe' : 'Lượt nghe trên AuraTune trong 7 ngày qua'} action="Bảng xếp hạng" actionTo="/charts" />
             {popular.status === 'loading' && <SectionSkeleton variant="rows" label="Đang tải bài hát phổ biến" />}
             {popular.status === 'error' && <SectionError message="Không tải được bài hát phổ biến." onRetry={popular.retry} />}
             {popular.status === 'ready' && (trending.length ? (
@@ -157,7 +164,7 @@ export default function HomePage() {
           </section>
 
           <section data-aura-reveal className="mt-10 px-5 sm:px-8" aria-busy={featured.status === 'loading'}>
-            <SectionHeading title="Nghệ sĩ nổi bật" subtitle="Nhiều lượt nghe nhất trên AuraTune" action={(featured.data?.total ?? 0) > artists.length ? 'Xem thêm' : undefined} actionTo="/search?type=artists" />
+            <SectionHeading title="Nghệ sĩ nổi bật" subtitle="Nhiều lượt nghe nhất trên AuraTune" action={(featured.data?.total ?? 0) > artists.length ? 'Xem thêm' : undefined} actionTo={SEE_ALL_PATHS.artists} />
             {featured.status === 'loading' && <SectionSkeleton variant="avatars" label="Đang tải nghệ sĩ nổi bật" />}
             {featured.status === 'error' && <SectionError message="Không tải được nghệ sĩ nổi bật." onRetry={featured.retry} />}
             {featured.status === 'ready' && (artists.length ? (

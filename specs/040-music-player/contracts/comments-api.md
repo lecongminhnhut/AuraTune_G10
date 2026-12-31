@@ -30,16 +30,17 @@ Errors use the Group 040 envelope `{ "success": false, "error": "<code>", "messa
 - `author.name` is the account's `display_name`, else its `name`, else "Người nghe AuraTune". E-mail addresses are never returned.
 - `can_delete` is true when the request carries the token of the author or of an administrator (`users.role = 'admin'`). Guests always get false (046-FR-011).
 
-## GET /api/v1/songs/:id/comments?limit=50
+## GET /api/v1/songs/:id/comments?limit=50&before=
 
 Public (046-FR-006). A valid `Authorization: Bearer` token is optional; it only sets `can_delete`. An invalid token answers 401 instead of being treated as a guest.
 
-**200**: `{ "success": true, "message": "Comments retrieved", "data": [Comment, …], "pagination": { "limit": 50, "has_more": false } }`: top-level comments newest first, each with `replies` and `reply_count`. `limit` and `has_more` count top-level comments. A deleted comment without replies is not listed.
+**200**: `{ "success": true, "message": "Comments retrieved", "data": [Comment, …], "pagination": { "limit": 50, "has_more": false, "next_before": null } }`: top-level comments newest first, each with `replies` and `reply_count`. `limit` and `has_more` count top-level comments. When `has_more` is true, `next_before` is the value of `before` for the next (older) page; omit `before` for the newest page. A deleted comment without replies is not listed.
 
 | Status | `error` | When |
 | --- | --- | --- |
 | 400 | `invalid_song_id` | `:id` is not a catalog id (`^\d{1,18}$`) |
 | 400 | `invalid_limit` | `limit` is not an integer from 1 to 100 |
+| 400 | `invalid_before` | `before` is not a comment id |
 | 404 | `song_not_found` | No such song |
 | 503 | `comments_unavailable` | The table does not exist yet (migration 009 not applied) or the database is not configured |
 | 503 | `comment_storage_failed` / `song_lookup_failed` | Database error |

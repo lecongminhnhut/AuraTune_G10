@@ -49,7 +49,7 @@
 ## R7. Persistence (045-FR-012, 051-FR-011)
 
 - **Decision**:
-  - The snapshot stores ids only and is versioned (`v: 1`).
+  - The snapshot stores ids only and is versioned (`v: 2`; version 1 is still read).
   - It is restored through the store's `findTrack`/`isPlayable`, with the position clamped below the track length.
   - A track that was playing continues after a reload of the same tab (decided on 2026-12-28). In every other case the player starts paused.
   - Volume and mute are kept in `sessionStorage` for the tab and survive a reload (decided on 2026-12-28).

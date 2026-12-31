@@ -14,6 +14,7 @@ export default function RecommendationFeed({
   className = '',
   onPlaySong,
   fallbackTracks,
+  onUnavailableChange,
 }) {
   const store = useStore();
   const userId = store.currentUser?.id;
@@ -33,11 +34,16 @@ export default function RecommendationFeed({
     };
     getPersonalizedRecommendations({
       type, limit, signal: controller.signal,
-    }).then((response) => save(response.success ? response.data : {}))
-      .catch(() => save({}));
+    }).then((response) => save(response.success ? response.data : { unavailable: true }))
+      .catch(() => save({ unavailable: true }));
     return () => controller.abort();
   // Refresh on remount, account changes and when history becomes empty.
   }, [canLoad, key, type, limit, userId]);
+
+  // 022-FR-007: popular content replaces the suggestions, with a short notice, both when the AI
+  // service is down (the API says so) and when the API itself does not answer.
+  const unavailable = Boolean(data && (data.unavailable || data.fallback_reason === 'AI_SERVICE_UNAVAILABLE'));
+  useEffect(() => { onUnavailableChange?.(unavailable); }, [onUnavailableChange, unavailable]);
 
   const loading = canLoad && !data;
   const items = data?.items ?? ((type === 'all' || type === 'song')
@@ -62,7 +68,7 @@ export default function RecommendationFeed({
 
   return (
     <div className={`recommendation-feed-container ${className}`} data-testid="recommendation-feed">
-      {data?.fallback_reason === 'AI_SERVICE_UNAVAILABLE' && <FallbackNoticeBanner message={data.message} />}
+      {unavailable && <FallbackNoticeBanner message={data.message} />}
       {items.length === 0 ? (
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-8 text-center text-sm text-zinc-400">
           Chưa có nội dung gợi ý phù hợp. Hãy khám phá thêm bài hát yêu thích của bạn!

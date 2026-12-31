@@ -1,5 +1,8 @@
 // Hàm thuần cho trình phát (Group 040). Không phụ thuộc React hay phần tử <audio> để kiểm thử độc lập.
 
+// Nhãn nút lặp dùng chung cho thanh phát và trình phát đầy đủ (043-FR-010).
+export const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
+
 export const getDurationSeconds = (duration) => {
   if (typeof duration === 'number') return Number.isFinite(duration) && duration > 0 ? duration : 0
   if (typeof duration !== 'string' || !duration.includes(':')) return 0

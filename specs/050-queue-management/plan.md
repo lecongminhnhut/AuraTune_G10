@@ -104,7 +104,7 @@ src/frontend/tests/components/QueuePanel.test.jsx  # NEW
 | 053-FR-005, FR-006 current track cannot move; same position changes nothing | `moveUpcoming` returns `null` | `queue.test.js` |
 | 053-FR-007 later playback uses the new order | queue array order and `pickAdjacentTrack` | quickstart 5 |
 | 054-FR-001..FR-007 Play Next placement, no duplicate, order kept, newest first, confirmed, playing track unchanged | `playNextTrack` | `queue.test.js`; quickstart 3 |
-| 054-FR-008 unavailable tracks refused | `store.isPlayable` check in `App.jsx` | — |
+| 054-FR-008 unavailable tracks refused, queue unchanged until the server confirms | `store.isPlayable` in `App.jsx`, `playNextVerified` in `useAudioPlayer.js`, `checkPlayNext` | `useAudioPlayer.recovery.test.js`, `playbackEligibility.test.js`, `pa5-050-queue-add.spec.js` |
 | 054-FR-009 next even with shuffle | `pinnedNextIds` and `pickAdjacentTrack` (Group 040, T028) | `playback.test.js` |
 
 ## Open Items and Dependencies

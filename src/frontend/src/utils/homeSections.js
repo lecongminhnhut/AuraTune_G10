@@ -111,6 +111,7 @@ export const SEE_ALL_PATHS = {
   newAlbums: '/albums/new',
   forYouPlaylists: '/playlists/for-you',
   genres: '/genres',
+  artists: '/charts?view=artists',
 }
 // The backend caps list endpoints at 50 items.
 export const SEE_ALL_LIMIT = 50

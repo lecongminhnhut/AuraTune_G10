@@ -12,7 +12,7 @@ description: "Implementation tasks for Group 050 Queue Management"
 
 ## Phase 1: Already on `main`
 
-- [X] T001 [US051] Queue panel with current and upcoming tracks, count, play now, clear all, empty state, close by button, backdrop and Escape (051-FR-001..FR-010).
+- [X] T001 [US051] Queue panel with current and upcoming tracks, count, play now, clear all, empty state, close by button, queue control and Escape (051-FR-001..FR-010).
 - [X] T002 [US051] Restore the queue after a reload, paused (`utils/playerStorage.js`, 051-FR-011).
 - [X] T003 [US052] Add to queue from track menus and the full player; remove upcoming tracks (052-FR-001, FR-008..FR-011).
 - [X] T004 [US053] Drag and drop with drag and drop-target marks (053-FR-001, FR-003).

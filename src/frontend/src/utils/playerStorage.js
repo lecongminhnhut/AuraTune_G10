@@ -11,7 +11,7 @@ export function saveReloadIntent(state, audio) {
       return
     }
     window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({
-      trackId: state.track.id, elapsed: state.elapsed, volume: audio.volume, muted: audio.muted,
+      trackId: state.track.id, elapsed: state.elapsed,
     }))
   } catch { /* Trình duyệt có thể chặn sessionStorage. */ }
 }
@@ -25,9 +25,28 @@ export function takeReloadIntent() {
   } catch { return null }
 }
 
+// 042-FR-010: âm lượng và tắt tiếng giữ theo tab, nên F5 lúc đang phát hay tạm dừng đều nghe như cũ.
+const VOLUME_KEY = 'auratune:volume'
+export const DEFAULT_VOLUME = 68
+
+export function saveVolume(volume, muted) {
+  try {
+    window.sessionStorage.setItem(VOLUME_KEY, JSON.stringify({ volume, muted }))
+  } catch { /* Trình duyệt có thể chặn sessionStorage. */ }
+}
+
+export function loadVolume() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(VOLUME_KEY))
+    if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100) {
+      return { volume: saved.volume, muted: saved.muted === true }
+    }
+  } catch { /* Dữ liệu hỏng hoặc bị chặn: dùng mức mặc định. */ }
+  return { volume: DEFAULT_VOLUME, muted: false }
+}
+
 export const PLAYER_STORAGE_KEY = 'auratune:player'
 const VERSION = 2
-const REPEAT_MODES = ['off', 'all', 'one']
 
 export function browserStorage() {
   try {
@@ -37,18 +56,19 @@ export function browserStorage() {
   }
 }
 
+// Shuffle và lặp không được lưu: sau F5 cả hai về tắt (043).
 export function savePlayerSnapshot(storage, state) {
   if (!storage) return
   const snapshot = {
     v: VERSION,
     trackId: state.track.id,
+    defaultQueue: Boolean(state.defaultQueue),
+    queueLists: state.queue.map((track) => track.listId ?? null),
     queueIds: state.queue.map((track) => track.id),
     queueOccurrences: state.queue.map(track => track.occurrenceId ?? null),
     currentOccurrenceId: state.currentOccurrenceId ?? null,
     playlistId: state.playlistId ?? null,
     elapsed: Math.floor(state.elapsed),
-    shuffle: state.shuffle,
-    repeatMode: state.repeatMode,
     pinnedNextIds: state.pinnedNextIds ?? [],
   }
   try {
@@ -70,6 +90,8 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
   const track = findTrack(snapshot.trackId)
   if (!track || !isPlayable(track.id)) return null
 
+  // Written before the lists were kept per song: the whole queue came from the playlist that was playing.
+  const listOf = (index) => [Array.isArray(snapshot.queueLists) ? snapshot.queueLists[index] : snapshot.playlistId].find((id) => typeof id === 'string') ?? null
   const seen = new Set()
   const queue = (Array.isArray(snapshot.queueIds) ? snapshot.queueIds : []).flatMap((id, index) => {
     const item = typeof id === 'string' ? findTrack(id) : null
@@ -78,7 +100,7 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
     let occurrenceId = typeof saved === 'string' && saved && !seen.has(saved) ? saved : 'restored-' + index
     while (seen.has(occurrenceId)) occurrenceId += '-'
     seen.add(occurrenceId)
-    return [{ ...item, occurrenceId }]
+    return [{ ...item, occurrenceId, listId: listOf(index) }]
   })
   if (!queue.some(item => item.id === track.id)) {
     let occurrenceId = 'restored-active'
@@ -94,12 +116,11 @@ export function loadPlayerSnapshot(storage, { findTrack, isPlayable = () => true
 
   return {
     track: active,
+    defaultQueue: snapshot.defaultQueue === true,
     queue,
     currentOccurrenceId: active.occurrenceId,
     playlistId: typeof snapshot.playlistId === 'string' ? snapshot.playlistId : null,
     elapsed,
-    shuffle: snapshot.shuffle === true,
-    repeatMode: REPEAT_MODES.includes(snapshot.repeatMode) ? snapshot.repeatMode : 'off',
     pinnedNextIds: Array.isArray(snapshot.pinnedNextIds) ? snapshot.pinnedNextIds.filter((id) => ids.has(id) && id !== track.id) : [],
   }
 }

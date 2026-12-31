@@ -61,6 +61,11 @@ describe('shareLink (FR-002..FR-004)', () => {
     const denied = fakeDocument(true)
     assert.equal(await shareLink('/x', 't', { origin, nav: fakeNavigator({ clipboardFails: true }).nav, doc: denied.doc }), 'copied')
     assert.deepEqual(denied.log, [`append ${origin}/x`, 'select', 'copy', 'remove', 'focus restored'])
+    // From the full player (a modal dialog) the field must be inside the dialog to be selectable.
+    const modal = fakeDocument(true)
+    modal.doc.activeElement.closest = (selector) => selector === 'dialog[open]' ? { appendChild: (field) => modal.log.push(`dialog ${field.value}`) } : null
+    assert.equal(await shareLink('/x', 't', { origin, nav: undefined, doc: modal.doc }), 'copied')
+    assert.equal(modal.log[0], `dialog ${origin}/x`)
     const missing = fakeDocument(true)
     assert.equal(await shareLink('/y', 't', { origin, nav: fakeNavigator({ clipboard: false }).nav, doc: missing.doc }), 'copied')
     const refused = fakeDocument(false)

@@ -17,6 +17,8 @@ export class CommentApiError extends Error {
   }
 }
 
+const OFFLINE = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+
 const fallbackMessages = {
   401: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để bình luận.',
   403: 'Bạn chỉ có thể xóa bình luận của mình.',
@@ -30,7 +32,7 @@ export function createCommentApi(fetchImpl = apiFetch) {
       response = await fetchImpl(path, options)
     } catch (error) {
       if (error?.name === 'AbortError') throw error
-      throw new CommentApiError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', { status: 0 })
+      throw new CommentApiError(OFFLINE, { status: 0 })
     }
     const payload = await response.json().catch(() => null)
     if (!response.ok || payload?.success === false) {
@@ -39,13 +41,19 @@ export function createCommentApi(fetchImpl = apiFetch) {
         { status: response.status, code: typeof payload?.error === 'string' ? payload.error : payload?.error?.code },
       )
     }
+    // The connection broke off inside the answer: nothing is known about its content.
+    if (!payload && options.method !== 'DELETE') throw new CommentApiError(OFFLINE, { status: 0 })
     return payload
   }
 
   return {
-    async list(songId, { limit = 50, signal } = {}) {
-      const payload = await request(`/songs/${encodeURIComponent(songId)}/comments?limit=${limit}`, { signal })
-      return { comments: (payload.data ?? []).map(fromApiComment), hasMore: Boolean(payload.pagination?.has_more) }
+    // `before`: the `nextBefore` of the previous page; null on the newest page and after the oldest one.
+    async list(songId, { limit = 50, before = null, signal } = {}) {
+      const query = new URLSearchParams({ limit: String(limit) })
+      if (before) query.set('before', String(before))
+      const payload = await request(`/songs/${encodeURIComponent(songId)}/comments?${query}`, { signal })
+      const { has_more: hasMore, next_before: nextBefore } = payload.pagination ?? {}
+      return { comments: (payload.data ?? []).map(fromApiComment), hasMore: Boolean(hasMore), nextBefore: hasMore && nextBefore ? String(nextBefore) : null }
     },
     // With `parentId` the comment is a reply; the backend attaches replies to replies to the top-level comment.
     async create(songId, content, { parentId = null } = {}) {

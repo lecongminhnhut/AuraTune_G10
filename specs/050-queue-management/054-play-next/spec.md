@@ -18,6 +18,12 @@
 - Q: What if the track is already playing? → A: The queue does not change, and the listener is told.
 - Q: Does Play Next apply while shuffle is on? → A: Yes. An explicit Play Next choice takes priority over the next random selection.
 
+### Session 2026-12-30
+
+- Q: When is the availability of the track checked? → A: The server is asked when the listener selects Play Next, for at most about 2 seconds. The queue changes only after the server confirms the track. It is checked once more when its turn comes (`041-FR-008`).
+- Q: What if the listener clears the queue, removes that track, starts another list, or signs out before the server answers? → A: The later action wins, and the answer changes nothing.
+- Q: Does the time limit apply to the AI Host? → A: No. The AI Host asks the server in its own workflow (`123`), which shows its progress and can be cancelled. The queue also changes only after the confirmation.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Prioritize a Track (Priority: P1)
@@ -56,6 +62,7 @@ As a listener, I want the chosen track to play next so that I can rely on the qu
 
 - **Track already playing**: The queue does not change, and the listener is told.
 - **Unavailable track**: The action is refused with a message.
+- **No answer from the server**: The queue stays unchanged, and the listener is told to try again.
 - **Empty upcoming list**: The track becomes the only upcoming track.
 - **Repeated use**: The latest choice comes first.
 - **Repeat one on**: The current track repeats until next is pressed.
@@ -72,7 +79,7 @@ As a listener, I want the chosen track to play next so that I can rely on the qu
 - **FR-005**: The system MUST place the most recent choice first when Play Next is used repeatedly.
 - **FR-006**: The system MUST confirm the action.
 - **FR-007**: The system MUST inform the listener when the track is already playing and leave the queue unchanged.
-- **FR-008**: The system MUST refuse unavailable tracks and inform the listener.
+- **FR-008**: The system MUST ask the server whether the track is available before it changes the queue. If the track is unavailable, or if no answer arrives within about 2 seconds, the queue MUST stay unchanged and the listener MUST be told.
 - **FR-009**: The system MUST play the chosen track next, including when shuffle is on.
 - **FR-010**: The system MUST NOT interrupt the current track when Play Next is selected.
 
@@ -92,7 +99,7 @@ As a listener, I want the chosen track to play next so that I can rely on the qu
 ## Assumptions
 
 - Authentication and user roles are provided by group `010-authentication`.
-- API alignment: Play Next is client-side and needs no API.
+- API alignment: the queue is client-side. The availability check uses `GET /api/v1/songs/{id}?view=playback`.
 - Project documentation is maintained in English Markdown, in accordance with `docs/management/team-contract.md`.
 
 ### Known Gaps in the Current Prototype
@@ -100,7 +107,6 @@ As a listener, I want the chosen track to play next so that I can rely on the qu
 These gaps do not change the requirements. They record where the current UI differs from this specification.
 
 - With shuffle on, the prototype picks a random track and can skip the Play Next choice.
-- Play Next does not refuse unavailable tracks in the prototype.
 
 ## UI Screenshots
 

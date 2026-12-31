@@ -94,9 +94,11 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 - **Starting step:** Step 1 of the Basic Flow.
 - **Condition:** The listener's history cannot be retrieved (`023-FR-010`).
-1. **System:** Shows suggested playlist shortcuts in the quick access area.
+1. **System:** Shows an error with a "Thử lại" action in the recent section, and suggested playlist shortcuts in the quick access area.
 2. **System:** Keeps the rest of the Home Dashboard usable.
-- **Continuation:** Use case ends in fallback mode.
+3. **Actor:** Selects "Thử lại".
+4. **System:** Loads the history again. If it succeeds, the recent tracks replace the error and the suggested shortcuts.
+- **Continuation:** Resumes at Step 2 of the Basic Flow after a successful retry; otherwise the use case ends in fallback mode.
 
 ### EF-02 – Session Expires
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
@@ -168,7 +170,7 @@ Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê C
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 *[Prototype Pending - To be generated during UI implementation]*  
-*Planned Interface: Quick access area falling back to suggested shortcuts when history cannot be retrieved. The prototype stores history locally, so this failure cannot occur yet.*
+*Interface: The recent section shows "Không tải được lịch sử nghe gần đây." with "Thử lại", and the quick access area shows the suggested shortcuts.*
 
 ---
 
