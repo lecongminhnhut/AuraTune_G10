@@ -14,7 +14,7 @@
 **Điều kiện chốt theo [kế hoạch](../test-plan.md#schedule)**
 
 - HUY-1 và HUY-2 dùng mã ứng dụng của #140 (`173ecd8`). Chưa tìm thấy xác nhận của Mai Đăng Khoa cho hai bộ ca và `data-huy.sql`. Cần xác nhận trước khi tính vào báo cáo chính thức.
-- HUY-3 và HUY-4 chạy trước trên cùng bản. [Đối chiếu thêm trên develop](../evidence/runs/2026-12-31-2103-huy-develop.txt) tại `33406e7` đạt 110/110. Chờ chốt ứng viên PA5-26 và kiểm tra khởi động PA5-27 để chạy trên bản được duyệt. Không cộng lượt đối chiếu vào tổng.
+- HUY-3 và HUY-4 chạy trước trên cùng bản. [Đối chiếu thêm trên develop](../evidence/runs/2026-12-31-2103-huy-develop.txt) tại `33406e7` đạt 110/110. [Đối chiếu cả bốn đợt trên develop ngày 01/01](../evidence/runs/2027-01-01-0204-huy-develop.txt) cho cùng kết quả: 215 đạt, 5 chờ thiết bị. Chờ chốt ứng viên PA5-26 và kiểm tra khởi động PA5-27 để chạy trên bản được duyệt. Không cộng lượt đối chiếu vào tổng.
 - [Hai lỗi công cụ](../bugs/huy.md#pa5-bug-040-014) đã sửa ở `f624848`. Giữ lượt lỗi đầu tại `043c65d` để đối chiếu. Hai SHA khác `173ecd8` ở kiểm thử và tài liệu, mã chạy ứng dụng giữ nguyên.
 
 **Môi trường và cách chạy**
