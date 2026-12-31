@@ -226,12 +226,12 @@ export function setUseInMemory(value) {
   useInMemoryOnly = Boolean(value);
 }
 
-export async function loadMoodCatalog() {
+export async function loadMoodCatalog(managedMediaReady = false) {
   if (useInMemoryOnly) return indexCatalog({
     song: MOOD_SONG_CATALOG,
     playlist: MOOD_PLAYLIST_CATALOG.filter((row) => row.status === 'Public'),
   });
-  return loadCatalog();
+  return loadCatalog(managedMediaReady);
 }
 
 const MOOD_GENRES = {
