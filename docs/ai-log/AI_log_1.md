@@ -10135,3 +10135,440 @@ Codex ghi nhận Nhựt đã duyệt SHA gốc ngày 31/12 và giữ mốc 29/12
 ### Cách kiểm chứng
 
 - [x] Đối chiếu SHA với `git ls-remote`. Origin trả về `main` tại `6dd50cf` và chưa có `develop`.
+
+---
+
+## Mục 81: Soạn 70 ca gợi ý nhạc và AI Host cho PA5-14
+
+| Trường | Nội dung |
+| --- | --- |
+| Ngày | 2026-12-31 |
+| Người thực hiện | Lê Công Minh Nhựt |
+| Nhóm tính năng liên quan | 100 và 120 (PA5-14, D-30) |
+| Công cụ AI | Codex (GPT-6), Humanizer |
+| Mục đích | Soạn ca, đối chiếu Spec Kit, kiểm dữ liệu và chuẩn bị PR để Nguyễn Thanh Huy review. |
+
+### Prompt đã dùng
+
+```text
+Sử dụng $humanizer:humanizer trong toàn bộ quá trình viết tài liệu,
+AI log, commit message và nội dung PR.
+
+Thực hiện hoàn chỉnh PA5-14 cho Lê Công Minh Nhựt trong repository
+AuraTune_G10, từ bước phân tích yêu cầu đến tạo Pull Request
+và gửi Nguyễn Thanh Huy review.
+
+1. Thông tin công việc
+
+- Task: PA5-14
+- Nội dung: Soạn ca kiểm thử gợi ý nhạc và AI Host.
+- Owner: Lê Công Minh Nhựt.
+- Reviewer: Nguyễn Thanh Huy.
+- Milestone: M2.
+- Priority: P0.
+- Rubric: A2, A3, A4 (D-30).
+- Deadline: 31/12/2026 lúc 18:00 UTC+7.
+- Dependencies: PA5-02, PA5-05, PA5-13.
+- Output: docs/test/pa5/cases/nhut.md.
+- Branch đề xuất: docs/pa5-14-nhut-test-cases.
+
+Đọc kỹ kế hoạch cá nhân tại:
+docs/management/pa5/ke-hoach/nhut.md
+
+Lưu ý thư mục kế hoạch cá nhân có thể chỉ tồn tại ở local.
+Đọc trước khi tạo worktree và không tự ý đưa thư mục này lên GitHub.
+
+2. Chuẩn bị và nghiên cứu
+
+Fetch origin, kiểm tra main mới nhất, các PR liên quan và tình trạng
+working tree. Tạo branch riêng từ origin/main, ưu tiên Git worktree
+để bảo toàn công việc hiện tại.
+
+Đọc đầy đủ các nguồn sau trước khi soạn test case:
+
+- Kế hoạch PA5 tổng thể và kế hoạch cá nhân của Nhựt.
+- Đề bài, rubric PA5 và yêu cầu D-30 trong repository.
+- docs/test/pa5/test-plan.md
+- docs/test/pa5/case-index.csv
+- docs/test/pa5/smoke.md
+- docs/test/pa5/evidence/ của các feature 101, 102, 103,
+  121, 122, 123.
+- Kết quả audit PA5-05, bao gồm cập nhật mới nhất của PR #141.
+- Migration, seed, catalog và dữ liệu thử của PA5-11.
+- Tài khoản, vai trò và điều kiện môi trường của PA5-12.
+- docs/requirements/use-cases/100-ai-recommendations/
+- docs/requirements/use-cases/120-ai-conversational-agent/
+- specs/100-ai-recommendations/
+- specs/120-ai-conversational-agent/
+- spec.md, quickstart.md, contracts, data-model.md,
+  tasks.md và các tài liệu Spec Kit có liên quan.
+- src/backend/services/recommendationService.js
+- src/ai-service/main.py
+- Frontend, backend, AI service và các bài test hiện có liên quan
+  đến recommendation, AI Host, intent, SSE và công cụ phát nhạc.
+
+Đọc thêm các bộ ca và review GitHub sau để rút kinh nghiệm:
+
+- PR #140: test case và bằng chứng chạy thử của Huy.
+- PR #145: Test Plan, catalog checker và local stack.
+- PR #146: cách Hoàng đối chiếu test case với Spec Kit.
+- PR #147: đặc biệt đọc các góp ý Request changes về test case
+  viết theo mẫu chung, thiếu dữ liệu và expected cụ thể.
+- PR #148: cách Đăng mô tả dữ liệu, fixture và kết quả quan sát.
+
+Phân biệt rõ tài liệu đã merge với nội dung đang chờ review.
+Không mặc định mọi thay đổi trên PR đang mở đều đã được duyệt.
+
+3. Phạm vi 70 test case
+
+Soạn đúng 10 test case độc lập cho mỗi UC.
+
+Nhóm 100 - AI Recommendations
+
+- UC-100-001: View Listening History Analysis.
+  Feature 101, NHUT-1.
+
+- UC-100-002: Receive Personalized Recommendations.
+  Feature 102, NHUT-2.
+
+- UC-100-003: Discover Music by Mood and Context.
+  Feature 103, NHUT-1.
+
+Nhóm 120 - AI Conversational Agent
+
+- UC-120-001: Converse with AI Music Host.
+  Feature 121, NHUT-2.
+
+- UC-120-002: Interpret Music Intent via Chat.
+  Feature 122, NHUT-3.
+
+- UC-120-003: Real-time Music Assistance.
+  Feature 123, NHUT-3.
+
+- UC-120-004: Clear Conversation History.
+  Feature 121, NHUT-1.
+
+Lấy case-index.csv làm nguồn chính thức cho từng case ID,
+feature ID, wave, batch, ngày chạy, planned mode, owner,
+reviewer và source.
+
+Đối chiếu phân bổ hiện tại:
+
+- 70 test case.
+- 7 UC, 6 feature.
+- Wave 1: 30 ca.
+- Wave 2: 40 ca.
+- Live service: 33 ca.
+- Fixture: 19 ca.
+- Live Gemini: 12 ca.
+- Fallback: 6 ca.
+
+Tự tính lại từ CSV trước khi thực hiện. Nếu số liệu thay đổi,
+báo rõ chênh lệch và căn cứ sử dụng.
+
+Giữ nguyên mã và planned mode của từng ca.
+Không sửa case-index.csv hoặc Test Plan chỉ để checker chạy qua.
+
+4. Yêu cầu nội dung test case
+
+Mỗi test case phải đủ thông tin để một thành viên khác trong nhóm
+có thể tự chạy, quan sát và kết luận Pass hoặc Fail mà không phải
+hỏi lại người viết.
+
+Mỗi ca cần có:
+
+- Case ID và tên tình huống cụ thể.
+- UC, feature và nguồn FR hoặc acceptance scenario.
+- Actor và quyền truy cập.
+- Điều kiện ban đầu.
+- Dữ liệu đầu vào cụ thể.
+- Chế độ kiểm thử đúng case-index.csv.
+- Các bước thực hiện theo thứ tự.
+- Kết quả mong đợi có thể quan sát và kiểm chứng.
+- Trạng thái dữ liệu hoặc hệ thống sau thao tác nếu có.
+- Điều kiện khôi phục dữ liệu giữa các lần chạy nếu cần.
+- Minh chứng cần thu thập khi thực hiện PA5-28.
+
+Có thể đặt thông tin dùng chung ở đầu mỗi UC để tránh lặp lại.
+
+Ưu tiên bảng Markdown dễ đọc trên GitHub. Dùng anchor ổn định
+cho từng case ID và định dạng tương thích catalog checker.
+
+Không dùng những câu chung chung như:
+
+- Perform the primary action.
+- Verify the expected result.
+- The system works correctly.
+- Use valid input.
+- Handle errors appropriately.
+
+Không tạo 10 mẫu cố định rồi thay tên UC.
+Mỗi ca phải kiểm tra một hành vi hoặc rủi ro cụ thể của chức năng.
+
+5. Yêu cầu nghiệp vụ cần chú ý
+
+Đối chiếu từng nội dung dưới đây với đặc tả và mã nguồn trước khi
+đưa vào test case. Không tự đặt thêm business rule.
+
+UC-100-001
+
+- Lịch sử nghe rỗng và có dữ liệu.
+- Cách tính thống kê theo dữ liệu nghe.
+- Khoảng thời gian và các giá trị biên được đặc tả.
+- Phân biệt dữ liệu giữa hai listener.
+- Trạng thái loading, empty, lỗi và thử lại.
+
+UC-100-002
+
+- Chuẩn bị hai listener có lịch sử nghe khác nhau.
+- Xác định dữ liệu và ID dùng để kiểm tra tính cá nhân hóa.
+- Người dùng mới hoặc chưa đủ lịch sử.
+- Bài không khả dụng, trùng lặp và điều kiện lọc.
+- Trường hợp dịch vụ gợi ý gặp sự cố.
+- Kiểm tra fallback theo đúng hợp đồng.
+
+UC-100-003
+
+- Mood và context hợp lệ.
+- Thay đổi lựa chọn của người dùng.
+- Dữ liệu không phù hợp hoặc không có kết quả.
+- Trạng thái phản hồi chậm, lỗi và fallback.
+- Kiểm tra thao tác phát từ danh sách gợi ý.
+
+UC-120-001
+
+- Gửi và nhận tin nhắn.
+- Nội dung rỗng, giới hạn ký tự và trường hợp biên.
+- Hội thoại nhiều lượt.
+- Nội dung và thứ tự sự kiện SSE theo contract.
+- Lỗi kết nối, gián đoạn stream và phục hồi.
+- Phân biệt phản hồi Gemini thật với fixture và fallback.
+
+UC-120-002
+
+- Câu lệnh rõ ràng bằng tiếng Việt.
+- Nhận diện intent, entity và tham số.
+- Câu thiếu nghệ sĩ, tên bài hoặc thông tin cần thiết.
+- Yêu cầu mơ hồ cần hỏi lại.
+- Câu ngoài phạm vi hỗ trợ.
+- Kiểm tra đầu ra có cấu trúc theo schema.
+- Phân biệt kết quả xử lý bằng luật với Gemini thật.
+
+UC-120-003
+
+- Thực thi công cụ phát nhạc theo intent đã xác nhận.
+- Đối chiếu trạng thái player và queue trước, sau thao tác.
+- Bài không tồn tại hoặc không khả dụng.
+- Yêu cầu cần xác nhận.
+- Lỗi công cụ, timeout và gián đoạn AI.
+- Tránh phát nhầm bài hoặc thực hiện thao tác hai lần.
+- Kiểm tra yêu cầu catalog T085 cho PA5-TC-120-003-04.
+
+UC-120-004
+
+- Xóa hội thoại có dữ liệu.
+- Hủy thao tác xóa.
+- Hội thoại trống.
+- Kiểm tra sau khi tải lại hoặc mở phiên mới.
+- Quyền sở hữu và cách ly dữ liệu giữa hai tài khoản.
+- Trường hợp API xóa thất bại.
+- Trạng thái hội thoại khi còn phản hồi đang xử lý nếu có
+  yêu cầu tương ứng trong đặc tả.
+
+6. Chuẩn bị dữ liệu và kiểm thử AI
+
+Sử dụng dữ liệu thực tế từ seed, local stack và fixture hiện có.
+
+- Kiểm tra ID bài hát, nghệ sĩ, album, tài khoản và lịch sử nghe
+  trước khi đưa vào tài liệu.
+- Ghi rõ cách chuẩn bị và reset dữ liệu.
+- Nếu thiếu dữ liệu, xác định chính xác phần thiếu và cách
+  bổ sung trong môi trường thử nghiệm.
+- Có thể bổ sung fixture tối thiểu phục vụ riêng PA5-14 nếu
+  thực sự cần thiết, phù hợp quy ước repository và đã kiểm chứng.
+- Không sửa database dùng chung hoặc production.
+- Không ghi API key, token, mật khẩu hay dữ liệu nhạy cảm.
+
+Với các ca AI:
+
+- Đưa ra câu nhập cụ thể.
+- Xác định intent, entity, tool call hoặc hành vi cần quan sát.
+- Không bắt buộc Gemini trả đúng từng chữ nếu đặc tả chỉ yêu cầu
+  đúng ý nghĩa.
+- Kiểm tra các tác động thực tế lên player, queue và dữ liệu.
+- Gắn ca Gemini thật với ca điều khiển và ca outage tương ứng.
+- Chỉ rõ cách phân biệt Live Gemini, Live service, Fixture
+  và Fallback.
+- Không sử dụng kết quả mock, rule-based hoặc fallback làm
+  bằng chứng Gemini thật.
+- Nếu thiếu cấu hình Gemini, ghi điều kiện bị chặn khi chạy
+  và vẫn hoàn thiện thiết kế test case.
+
+Tách các benchmark 122 SC-001, SC-002 và 123 SC-004 khỏi
+70 test case chức năng theo Test Plan.
+
+7. Đối chiếu Spec Kit
+
+Bổ sung bảng traceability trong nhut.md.
+
+Với từng scenario hoặc test gốc trong Spec Kit, ghi rõ:
+
+- Feature và nguồn tham chiếu.
+- FR, acceptance scenario hoặc quickstart tương ứng.
+- Case ID PA5 liên quan.
+- Phân loại Giữ nguyên, Điều chỉnh hoặc Bổ sung.
+- Lý do điều chỉnh và kỳ vọng mới nếu có.
+- Các điểm chưa thống nhất giữa đặc tả và implementation.
+
+Kiểm tra coverage theo cả hai chiều:
+
+- Mỗi ca PA5 truy được về yêu cầu hoặc lý do bổ sung.
+- Mỗi scenario gốc thuộc phạm vi đều có ca tương ứng hoặc
+  giải thích rõ vì sao chưa đưa vào.
+
+Nếu implementation khác yêu cầu đã duyệt, giữ expected theo
+yêu cầu và ghi nhận chênh lệch để xử lý ở PA5-19.
+Không sửa expected theo hành vi lỗi chỉ để ca có thể Pass.
+
+8. Giới hạn phạm vi
+
+PA5-14 là nhiệm vụ thiết kế test case.
+
+- Chưa thực hiện đợt chạy chính thức PA5-28.
+- Không tự ghi Pass, Fail hoặc kết quả chưa chạy.
+- Không tạo kết quả thực thi giả.
+- Không tự phê duyệt ca thay Nguyễn Thanh Huy.
+- Chừa thông tin reviewer, trạng thái duyệt và thời điểm duyệt
+  cho từng UC. Chỉ điền khi có bằng chứng GitHub thực tế.
+- Không sửa logic sản phẩm thuộc PA5-19.
+- Không thay đổi tài liệu của thành viên khác ngoài phạm vi cần thiết.
+
+Được phép chạy các kiểm tra kỹ thuật, test có sẵn và truy vấn
+trên database thử nghiệm để xác minh fixture, dữ liệu và expected.
+Ghi rõ đây là bước xác minh thiết kế.
+
+9. Kiểm tra chất lượng trước khi bàn giao
+
+Chạy ít nhất:
+
+node docs/test/pa5/evidence/pa5-13/pa5-13-check-catalog.mjs
+
+git diff --check
+
+Thực hiện thêm các kiểm tra:
+
+- Đủ 70 case ID duy nhất.
+- Mỗi UC đúng 10 ca.
+- Khớp từng ID và planned mode với CSV.
+- Đúng wave, batch, owner, reviewer và ngày chạy.
+- Đúng số liệu phân bổ theo chế độ.
+- Không có case trùng mục đích hoặc sao chép máy móc.
+- Các đường dẫn Markdown và anchor hợp lệ.
+- Các ID dữ liệu thử có căn cứ.
+- Không có expected mâu thuẫn đặc tả.
+- Không có bằng chứng hoặc trạng thái duyệt bị bịa.
+- Các bảng Markdown hiển thị đúng trên GitHub.
+
+Tự review toàn bộ 70 ca theo tiêu chuẩn của người review độc lập.
+Đặc biệt kiểm tra những lỗi từng bị góp ý ở PR #147 và #148.
+
+Nếu checker hoặc bước xác minh thất bại, tìm nguyên nhân và sửa
+trong phạm vi PA5-14. Không nới lỏng checker để che lỗi.
+
+10. Văn phong và AI log
+
+Áp dụng $humanizer:humanizer.
+
+- Viết tiếng Việt tự nhiên, rõ ràng, đúng văn phong tài liệu
+  kiểm thử của sinh viên ngành Công nghệ phần mềm.
+- Giữ nguyên thuật ngữ kỹ thuật và tên hiển thị thực tế trên UI.
+- Tránh câu văn quảng cáo, sáo rỗng và diễn đạt theo khuôn mẫu.
+- Không lạm dụng in đậm, emoji hoặc tiêu đề trang trí.
+- Nội dung đủ chi tiết để chạy nhưng tránh lặp thông tin.
+- Kiểm tra quy định AI log hiện có của nhóm.
+- Cập nhật đúng docs/ai-log/AI_log_1.md của Nhựt nếu quy định
+  yêu cầu, ghi trung thực phạm vi sử dụng AI và bước kiểm chứng.
+- Không chỉnh sửa hoặc xóa lịch sử AI log trước đó.
+
+11. Git và Pull Request
+
+Sau khi hoàn thành và kiểm tra:
+
+- Review git diff và chỉ stage các file thuộc phạm vi công việc.
+- Commit theo convention của repository, có PA5-14.
+- Push branch riêng lên origin.
+- Tạo Pull Request vào main theo workflow PA5 hiện tại.
+- Tiêu đề đề xuất:
+  [PA5-14] Bổ sung 70 ca kiểm thử gợi ý nhạc và AI Host
+- Viết mô tả PR bằng tiếng Việt tự nhiên.
+- Nêu phạm vi, phân bổ test case, đối chiếu Spec Kit,
+  dữ liệu cần chuẩn bị, kết quả kiểm tra và các điểm cần xác nhận.
+- Request review Nguyễn Thanh Huy (huyokazu).
+- Đề nghị Huy duyệt từng bộ UC để chuẩn bị cho PA5-28.
+- Theo dõi CI, xử lý lỗi thuộc phạm vi thay đổi nếu có.
+- Không tự approve, không merge, không force push.
+
+12. Báo cáo cuối cùng
+
+Trả về:
+
+- Danh sách file đã tạo hoặc cập nhật.
+- Bảng thống kê 70 ca theo UC, wave và planned mode.
+- Kết quả đối chiếu Spec Kit.
+- Các điểm lệch giữa đặc tả và mã nguồn.
+- Dữ liệu hoặc cấu hình còn thiếu cho PA5-28.
+- Kết quả thực tế của từng lệnh kiểm tra.
+- Branch, commit SHA, link PR và trạng thái CI.
+- Những nội dung còn chờ Huy xác nhận.
+
+Thực hiện công việc đến khi hoàn tất, không chỉ dừng ở bước
+phân tích hoặc đề xuất kế hoạch. Chủ động xử lý các vấn đề
+trong phạm vi được giao và bảo toàn thay đổi hiện có của người dùng.
+```
+
+### Tóm tắt phản hồi của AI
+
+Codex soạn [bộ ca PA5-14](../test/pa5/cases/nhut.md), viết SQL dựng hai bộ lịch sử và đối chiếu từng nhóm với Spec Kit. Mỗi UC có chỗ để Huy ghi quyết định. Mục 78 đến 80 nằm ở PR #143 khi mở nhánh này.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+| --- | --- | --- |
+| Mã, lịch và chế độ | Giữ | 70 dòng của Nhựt khớp danh mục PA5-02. |
+| ID bài và thứ hạng | Sửa | Catalog PA5-05 khác seed hiện tại. Dùng ID của PA5-11 và tính lại thứ hạng từ dữ liệu thử. |
+| Lỗi API xóa hội thoại | Bỏ | /clear chạy trong bộ nhớ trình duyệt. Kiểm cả lúc đang xử lý và khi frame cũ đến muộn. |
+| Gemini và T085 | Tách điều kiện chạy | API luật không chứng minh Gemini đã trả lời. Seed hiện tại chưa có đủ nhãn cho T085. |
+
+### Cách kiểm chứng
+
+- [x] So danh mục, FR và quickstart với từng nhóm. Kiểm bảng và anchor bằng GitHub Markdown API.
+- [x] Chạy hai bộ SQL trên PGlite, lấy catalog thử đưa vào rank_personalized. Kiểm 127 test backend và database, 54 test frontend.
+- [ ] Huy review từng UC. PA5-28 sẽ ghi kết quả chạy thật theo SHA, môi trường và chế độ.
+
+---
+
+## Mục 82: Kiểm tra AI và sửa lỗi trước demo (PA5-19)
+
+| Trường | Nội dung |
+| --- | --- |
+| Ngày | 2026-12-31 |
+| Người thực hiện | Lê Công Minh Nhựt |
+| Nhóm tính năng liên quan | 100 và 120 |
+| Công cụ AI | Codex (GPT-6), Humanizer |
+| Mục đích | Kiểm tra bản main và chuẩn bị bằng chứng cho Huy review. |
+
+### Prompt đã dùng
+
+Một yêu cầu trong prompt là "Chỉ sửa lỗi tái hiện được hoặc thay đổi phạm vi đã được duyệt."
+
+### Tóm tắt phản hồi của AI
+
+Codex dựng stack riêng, so thống kê với SQL và dùng Chromium để kiểm tra phản hồi chậm, nguồn Gemini, audio và hàng chờ. Khi đối chiếu stream với kết quả xếp hạng, Codex tìm thấy một bài Studio chưa có nguồn phát trên máy thử.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+Dùng bản sửa lọc bài, khóa nhập khi AI Host tạm ngưng, nhận diện yêu cầu thiếu nghệ sĩ và thêm bài vào cuối hàng chờ. Giữ nguyên cơ chế xử lý phản hồi mood đến muộn vì không tái hiện lỗi. Không thay seed chung.
+
+### Cách kiểm chứng
+
+[Minh chứng PA5-19](../test/pa5/evidence/pa5-19-ai-demo-readiness.md) ghi các test trước và sau sửa, thứ tự ID và nguồn từng lượt. T085 còn thiếu catalog được duyệt. Chưa chạy đủ 70 ca trên bản demo và chưa có kết luận review của Huy.
