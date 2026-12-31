@@ -19,7 +19,7 @@ Baseline `b0c659b9ce7cd73814b33696ba6022a6b1cb42c2`. Mã ca dưới đây bỏ t
 | 123 UC-120-002-03, FR-002/005 | Thêm S02 vào cuối, giữ bài đang phát | E2 Gemini trả needs_clarification. Bộ phân tích dùng chung không nhận "vào cuối hàng chờ" | Confirmed bug. Thử lại cùng tên và nghệ sĩ, kiểm tra bước queue.add |
 | 102/103 UC-100-002-01, FR-008, SC-005 | Chỉ đề xuất bài truy cập được | E2 không có Studio adapter. B nhận 9300052 thứ ba nhưng stream trả 503 | Confirmed bug. Dùng điều kiện phát của catalog trước khi xếp hạng |
 ﻿﻿
-## Lượt chạy ngày 31/12/2026, 09:07 đến 09:28 UTC+7
+## Lượt chạy ngày 31/12/2026, 09:07 đến 09:32 UTC+7
 
 Bản sửa cuối `62fb7ced50251d87c2c8d7a1fd5b9a9161fc00ea`. [Dữ liệu SQL, ID theo thứ tự, SSE và hàng chờ](runs/2026-12-31-pa5-19.json). Các dòng trong bảng dùng số UC kèm số ca cuối, ví dụ UC-100-003-05 ứng với PA5-TC-100-003-05 trong [bản ca #151](https://github.com/lecongminhnhut/AuraTune_G10/blob/6a7ab75/docs/test/pa5/cases/nhut.md).
 
@@ -42,15 +42,23 @@ Giữ một lượt seed sẵn của mỗi listener. Thêm sáu dòng vào liste
 
 ### 103
 
-Chromium giữ phản hồi chill chỉ có 9300004, trả focus chỉ có 9300013 trước rồi nhả chill. Thấy skeleton và nhãn Tập trung. Cả trước lẫn sau khi nhả đều thấy Calm Breath Focus 13. Bấm phát mở đúng /api/v1/songs/9300013/stream. Không tái hiện lỗi FR-015. Khi FastAPI tắt, chill vẫn có năm bài local, is_service_degraded=true và ba lựa chọn focus, late_night, study_work. Component đã có banner và MoodSuggestions cho trường hợp còn bài. Chưa xác nhận trực tiếp thao tác bấm nhãn trên banner khi mất dịch vụ.
+Chromium giữ phản hồi chill chỉ có 9300004, trả focus chỉ có 9300013 trước rồi nhả chill. Thấy skeleton và nhãn Tập trung. Cả trước lẫn sau khi nhả đều thấy Calm Breath Focus 13. Bấm phát mở đúng /api/v1/songs/9300013/stream. Không tái hiện lỗi FR-015. Khi FastAPI tắt, chill vẫn có năm bài local, is_service_degraded=true và ba lựa chọn focus, late_night, study_work. Component đã có banner và MoodSuggestions cho trường hợp còn bài. Lượt UI bổ sung bên dưới dùng phản hồi HTTP giả lập để kiểm tra các trạng thái lỗi.
 
 ### 121 đến 123
 
 - [Regression 121](../../../../src/frontend/e2e/agentSuspension.spec.js) trên Chromium dùng setter của AppStore trong fixture. Điều kiện cũ loại v2 khỏi kiểm tra tạm ngưng. Sau 3d607a9, cả ô nhập và Gửi đều khóa, submit trực tiếp giữ bản nháp, audio chạy tiếp, bật lại gửi được. Đây là trạng thái store. Mất mạng riêng một lượt không tự đặt cờ này. Khi đang chạy vẫn soạn được, nút gửi khóa. Khoảng trắng không gửi được. /clear xóa phần hội thoại, ArrowUp lần đầu nhớ /clear và 9300013 tiếp tục phát.
-- [Regression 122](../../../../src/backend/tests/services/intentPlaybackExtraction.test.js) có hai lỗi trước 8554a8e. Mẫu bắt tên chung nhận "của" là nghệ sĩ và "nhạc" là tên bài trong "mở nhạc của ca sĩ Trịnh". Tách ràng buộc nghệ sĩ trước mẫu tên bài. API trả missing_parameters, không có artistName khi thiếu, test giữ Trịnh khi đủ. Nhóm intent qua 24/24. POST /api/v1/agent/intent/analyze dùng rawPrompt, gọi /analyze nếu có URL. FastAPI hiện không cung cấp route này nên kết quả là luật. "phát bài Nắng ấm xa dần" cho play_music, "thời tiết hôm nay" cho general_chitchat.
+- [Regression 122](../../../../src/backend/tests/services/intentPlaybackExtraction.test.js) có hai lỗi trước 8554a8e. Mẫu bắt tên chung nhận "của" là nghệ sĩ và "nhạc" là tên bài trong "mở nhạc của ca sĩ Trịnh". Tách ràng buộc nghệ sĩ trước mẫu tên bài. API trả missing_parameters, không có artistName khi thiếu, test giữ Trịnh khi đủ. Nhóm intent qua 24/24. POST /api/v1/agent/intent/analyze dùng rawPrompt. Với localhost:8000 hoặc 127.0.0.1:8000, analyzeIntent đi thẳng vào luật. URL ngoài hai địa chỉ này mới thử /analyze với timeout mặc định 1200 ms. FastAPI trong repo không có route /analyze. "phát bài Nắng ấm xa dần" cho play_music, "thời tiết hôm nay" cho general_chitchat.
 - Chat v2 gửi prompt và workflowId qua Express đến /ai/agent/stream. Backend đối chiếu plan với resolveMusicIntent. SSE ready kết thúc lập kế hoạch. Runner ở trình duyệt mới gọi adapter và đọc lại kết quả. Không có frame tool riêng trong các lượt này. Health cấu hình gemini-2.5-flash, done.source trả gemini và gemini-3.5-flash-lite. Chromium hỏi bài hiện tại, nhận player.read và hiển thị đúng Calm Breath Focus 13.
 - [Regression 123](../../../../src/backend/tests/contracts/agentWorkflowV2.contract.test.js) trước 8d77e62. Câu "Thêm Soft Desk Lamp 02 của AuraTune Public Artist vào cuối hàng chờ" không khớp mẫu "vào hàng chờ", intent không có steps, UI yêu cầu làm rõ. Bổ sung từ tùy chọn "cuối". Test hợp đồng từ 9 đạt, 1 lỗi sang 10 đạt. Lần chạy sau sửa gặp local_fallback/provider_error sau 3647 ms, không đổi queue. Lượt độc lập 2668 ms nhận catalog.search rồi queue.add, UI xác minh thêm một bài. Player vẫn ở 9300013, giữ đủ 18 bài sắp phát và thêm đúng một 9300002 sau 9300041. Bộ nhớ 50 phần tử bỏ 9300058 ở phần đã phát. Lượt này dùng bài hiện tại khác S03 của ca chính thức.
 - [Chromium fixture](../../../../src/frontend/e2e/agentWorkflowPlayback.spec.js) từ C, chờ Q, tìm nhạc học không lời rồi thêm và phát. Kết quả A phát, còn Q,B. [Kiểm tra phân loại và thứ tự](../../../../src/frontend/e2e/agentWorkflowQueue.spec.js) và [lỗi stream, retry](../../../../src/frontend/e2e/agentWorkflowResilience.spec.js) chạy riêng. Gemini thật trả kế hoạch ba bước sau 4201 ms. SQL đếm 0/62 bài có is_instrumental khác NULL, 0 nhãn indie-viet. Chưa có cặp I1/I2 theo thứ tự, bài có lời đối chứng và năm bài Indie Việt kèm true/false/thiếu dòng. Không gán ID 851xx. T085 bị chặn, T086 chưa đủ bằng chứng.
+
+## Kiểm tra UI trên 62fb7ce lúc 09:30 đến 09:32
+
+Bật lại backend và Vite trên cổng 5020 và 5200 với cùng DB riêng. Hai phiên Chromium độc lập hiển thị đúng năm ID đầu của A và B trong JSON trước và sau reload. Bấm thẻ đầu, stream lần lượt trả 206 cho 9300001 và 9300017. Dán 501 ký tự vào AI Host chỉ giữ 500. Chưa kiểm tra đăng xuất rồi đổi tài khoản ngay trong một tab.
+
+Ở /history, giữ phản hồi 900 ms rồi trả HTTP 500 DATABASE_ERROR bằng Playwright. UI hiện "Đang tải thống kê nghe nhạc..." rồi "Không thể tải thống kê." Chuyển tab và mở lại với hasSufficientData=false thấy hướng dẫn nghe thêm. Lượt thứ ba bỏ lỗi, UI hiện lại ba bài của A. Ở trang chủ, trả 503 cho chill thấy banner, trả items rỗng cho focus thấy trạng thái trống. Bấm Năng lượng tải được thẻ bài. Đây là đối chứng UI, không thay cho lỗi DB thật.
+
+[CI 926b588](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/52886698778) qua cả bốn job frontend, backend, AI service và tích hợp Supabase/Firebase. [Kiểm tra GitHub theo commit của PR #152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152/checks).
 
 ## Hồi quy PA5-19
 
