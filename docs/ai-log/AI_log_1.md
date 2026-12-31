@@ -10100,3 +10100,38 @@ Codex đổi liên kết ở 123 sang mục 7.1 của PA5-07 trên main. Biên b
 - [x] Kiểm anchor bằng GitHub Markdown API, đối chiếu SQL và thứ tự trong bộ kiểm PA5-11.
 - [x] So GitHub với lịch sử Git, refs trên origin và hợp đồng 061. Trên `6dd50cf`, Node chạy qua 5 test migration/catalog và 10 test lưu playlist bằng PGlite.
 - [ ] Nhựt duyệt SHA và phân công, người nhận xác nhận. Hoàng kiểm tra biên bản và mã Jira.
+
+---
+
+<a id="pa5-10-baseline-confirmation"></a>
+
+## M?c 80: Ghi nh?n SHA g?c ?? duy?t cho PA5-10
+
+| Tr??ng | N?i dung |
+| --- | --- |
+| Ng?y | 2026-12-31 |
+| Ng??i th?c hi?n | L? C?ng Minh Nh?t |
+| Nh?m t?nh n?ng li?n quan | PA5-10 (D-32) |
+| C?ng c? AI | Codex (GPT-6) |
+| M?c ??ch | Ghi quy?t ??nh ch?n SHA g?c v?o bi?n b?n v? m? t? PR #143. |
+
+### Prompt ?? d?ng
+
+```text
+ch??p nh??n Baseline ?? xu?t: 6dd50cf69abe11fc8997e07fe1e8b1168328ddb9, v? ?? ch?a #136, b? migration v? seed PA5-11, c?ng t?i li?u t?i kho?n PA5-12.
+```
+
+### T?m t?t ph?n h?i c?a AI
+
+Codex ghi nh?n Nh?t ?? duy?t SHA g?c ng?y 31/12 v? gi? m?c 29/12 ?? ??i chi?u.
+
+### Ph?n ?? s? d?ng / ch?nh s?a / b?
+
+| Ph?n | Quy?t ??nh | L? do |
+| --- | --- | --- |
+| SHA g?c | Ghi ?? duy?t | Nh?t x?c nh?n ??y ?? SHA. |
+| Ph?n c?ng v? Jira | Gi? tr?ng th?i ch? | X?c nh?n l?n n?y ch? ?p d?ng cho SHA g?c. |
+
+### C?ch ki?m ch?ng
+
+- [x] ??i chi?u SHA v?i `git ls-remote`. Origin tr? v? `main` t?i `6dd50cf` v? ch?a c? `develop`.
