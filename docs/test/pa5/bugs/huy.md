@@ -143,6 +143,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | Mức độ | Low |
 | Trạng thái | Chờ chốt |
 | Cần quyết định | Thay đổi có chủ ý ở `d518b27`. Nhựt chốt sửa giao diện hay sửa đặc tả. |
+| Phương án theo đặc tả | Giữ tiêu đề, thêm lời chào trong banner và đặt lối tắt ngay bên dưới. Đã kiểm tra lại bằng Chromium với dữ liệu mẫu và PostgreSQL cục bộ, gồm phiên khách và Listener A. Chờ Nhựt duyệt trước khi chốt kết quả đợt 1. |
 
 <a id="pa5-bug-020-008"></a>
 

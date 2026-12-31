@@ -31,7 +31,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | Mã ca | Chế độ | Thao tác | Kết quả mong đợi |
 | --- | --- | --- | --- |
 | <a id="pa5-tc-020-001-01"></a>`PA5-TC-020-001-01` | Dịch vụ thật | Mở trang chủ ở phiên khách | Thấy các mục công khai, không lộ mục cá nhân. |
-| <a id="pa5-tc-020-001-02"></a>`PA5-TC-020-001-02` | Dịch vụ thật | Đăng nhập listener có lịch sử | Hiện các mục tương ứng theo cấu hình. |
+| <a id="pa5-tc-020-001-02"></a>`PA5-TC-020-001-02` | Dịch vụ thật | Đăng nhập listener có lịch sử | Trang chủ chào theo tên hiển thị, có lối tắt ngay dưới banner, sau đó là gợi ý cá nhân và mục Nghe gần đây. |
 | <a id="pa5-tc-020-001-03"></a>`PA5-TC-020-001-03` | Dịch vụ thật | Mở từ điều hướng chính | Quay lại trang chủ và giữ trạng thái phát. |
 | <a id="pa5-tc-020-001-04"></a>`PA5-TC-020-001-04` | Dịch vụ thật | Chọn xem tất cả từ một mục | Tới đúng trang đích. |
 | <a id="pa5-tc-020-001-05"></a>`PA5-TC-020-001-05` | Dịch vụ thật | Khách bấm lối tắt cá nhân | Nhận hướng dẫn đăng nhập. |
