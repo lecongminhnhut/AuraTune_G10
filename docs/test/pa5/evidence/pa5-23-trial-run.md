@@ -1,6 +1,6 @@
 # PA5-23 · Chạy thử 220 ca Home, trình phát và hàng chờ
 
-Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · Log rút gọn [28/12](runs/2026-12-28-huy-cases.txt), [29/12](runs/2026-12-29-huy-cases.txt), [30/12](runs/2026-12-30-huy-cases.txt)
+Nguyễn Thanh Huy · 28/12/2026, cập nhật 31/12/2026 · Chờ Mai Đăng Khoa duyệt. [Bộ ca](../cases/huy.md) · [Báo cáo lỗi](../bugs/huy.md) · Log rút gọn [28/12](runs/2026-12-28-huy-cases.txt), [29/12](runs/2026-12-29-huy-cases.txt), [30/12](runs/2026-12-30-huy-cases.txt), [31/12](runs/2026-12-31-huy-cases.txt)
 
 Đây là lượt chạy thử để tìm lỗi trước khi bộ ca được duyệt, **không phải kết quả nghiệm thu PA5-32**. Giao diện thật chạy trên Chromium không cửa sổ, mọi phản hồi API và âm thanh là dữ liệu mẫu trong [pa5Listener.js](../../../../src/frontend/e2e/fixtures/pa5Listener.js). Kết quả “Đạt” chưa chứng minh gì về Supabase, quyền ở máy chủ, Cloudinary, Firefox, loa hay thiết bị cảm ứng thật.
 
@@ -16,6 +16,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | Cả 220 ca sau khi sửa thứ tự album (082-FR-014) | `a84b274` | 215 | 1 | 3 | 1 |
 | Cả 220 ca sau quyết định và review ngày 30/12 | `5e39c28` | 218 | 0 | 1 | 1 |
 | Cả 220 ca sau khi sửa nút Phát (040-013) | `a1bb6ef` | 218 | 0 | 1 | 1 |
+| Cả 220 ca sau khi gộp #149 và review ngày 31/12 | `7e32cd6` | 219 | 0 | 0 | 1 |
 
 Ca 050-007-08 lần đầu tính là đạt vì test chỉ ghi lại hành vi hiện có, trong đó số bài đã lưu bị báo sai. Lỗi này vẫn được ghi ở 050-004. Ba ca chờ chốt có một phần kỳ vọng cần nhóm quyết định, phần còn lại đã đạt. Ba ca không đạt (040-002-10, 040-006-07, 050-001-01) lần đầu chỉ ghi lại hành vi hiện có. Sau review của Khoa trên #136, kỳ vọng được chốt theo đặc tả nên ba ca này tính là không đạt, lỗi ghi ở 040-012 và 050-006.
 
@@ -28,6 +29,8 @@ Bản `a84b274` sửa thêm một lỗi Nhựt tìm ra: khi bật ngẫu nhiên,
 Trên `088e0ee`: frontend 447/447, backend 560 đạt và 27 bỏ qua vì cần container, build thành công, `qa-regressions` 19 đạt và 1 bỏ qua, G120 28/28.
 
 Ngày 30/12, Khoa chốt ba điểm: Home báo lỗi lịch sử cố định kèm nút Thử lại, Phát tiếp theo hỏi máy chủ trước khi đổi hàng chờ, bấm hoặc chạm ngoài không đóng bảng hàng chờ. Đặc tả, ứng dụng và ba ca 020-003-08, 050-003-06, 050-001-01 đổi theo. Còn 020-001-02 chờ Nhựt chốt. Bản `5e39c28` cũng sửa lỗi Nhựt tìm ra (Thử lại một album không phát được thì phát bài ngoài album) và lỗi bài của danh sách riêng lóe lên khi đăng xuất. Trên bản này: frontend 457/457, build thành công, 220 ca Chromium như bảng trên, `pa5-regressions` 7/7, `qa-regressions` 19 đạt và 1 bỏ qua, các ca trợ lý chat `agentWorkflow` 28/28. Backend không đổi. Bản `a1bb6ef` thêm lỗi 040-013 tìm thấy khi diễn tập trên dịch vụ thật, `pa5-regressions` 8/8, frontend 457/457.
+
+Ngày 31/12, Nhựt duyệt lời chào theo tên và vị trí lối tắt (#149) nên 020-001-02 không còn chờ chốt. Bản `7e32cd6` sửa thêm lỗi 050-007 Nhựt tìm ra: bỏ riêng bài cuối đang chờ không còn làm mất lựa chọn Phát tiếp theo của bài khác. Trên bản này: frontend 458/458, build thành công, 220 ca Chromium như bảng trên, `pa5-regressions` 9/9, `qa-regressions` 19 đạt và 1 bỏ qua, `agentWorkflow` 28/28. Ca bỏ qua là 040-010-03 vì ứng dụng không có hộp thoại xác nhận xóa.
 
 ## Chạy lại
 
@@ -52,7 +55,7 @@ Cột quan sát ghi ở lần chạy đầu, phần có ngày 29/12 ghi ở lầ
 | Mã ca | Lần đầu | Sau khi sửa | Quan sát lần đầu | Lỗi |
 | --- | --- | --- | --- | --- |
 | [020-001-01](../cases/huy.md#pa5-tc-020-001-01) | Đạt | Đạt | Khách thấy đúng thứ tự các mục: Phổ biến trên AuraTune, Album mới, Đang được yêu thích, Nghệ sĩ nổi bật, Tuyển tập, Thể loại (5 thẻ gợi ý, 5 bài, 5 album, 4 playlist, 6 thể loại). Không có mục cá nhân, không gửi request /users hay /recommendations, không hiện bài X. |  |
-| [020-001-02](../cases/huy.md#pa5-tc-020-001-02) | Không đạt | Chờ chốt | Sau khi đăng nhập A, mục gợi ý hiện T10–T14 và Nghe gần đây hiện T2, T1, T3, T4 đúng. Trang không có lời chào chứa "Listener A", và khối Lối tắt phát nhạc nằm sau mục gợi ý thay vì ngay sau hero. | [020-007](../bugs/huy.md#pa5-bug-020-007) |
+| [020-001-02](../cases/huy.md#pa5-tc-020-001-02) | Không đạt | Đạt | Sau khi đăng nhập A, mục gợi ý hiện T10–T14 và Nghe gần đây hiện T2, T1, T3, T4 đúng. Trang không có lời chào chứa "Listener A", và khối Lối tắt phát nhạc nằm sau mục gợi ý thay vì ngay sau hero. | [020-007](../bugs/huy.md#pa5-bug-020-007) |
 | [020-001-03](../cases/huy.md#pa5-tc-020-001-03) | Đạt | Đạt | Đang phát T2 ở /charts, bấm Trang chủ thì URL thành /. T2 vẫn phát cùng nguồn, đồng hồ đi tiếp, âm lượng và hàng chờ không đổi. |  |
 | [020-001-04](../cases/huy.md#pa5-tc-020-001-04) | Không đạt | Đạt | Năm liên kết tới đúng /explore, /albums/new, /charts, /playlists/for-you, /genres và T1 vẫn phát. "Xem thêm" của Nghệ sĩ nổi bật mở /search?type=artists chỉ có "Enter at least 2 characters", không có nghệ sĩ nào. | [020-003](../bugs/huy.md#pa5-bug-020-003) |
 | [020-001-05](../cases/huy.md#pa5-tc-020-001-05) | Đạt | Đạt | Khách bấm Bài hát đã thích thì tới /login?next=/playlist/liked. Đăng nhập A xong về /playlist/liked và thấy T9 đã thích. |  |
