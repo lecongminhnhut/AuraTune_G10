@@ -10008,3 +10008,95 @@ Cuối biên bản, chuẩn bị một đoạn ngắn để Hoàng review và c�
 - [x] Đối chiếu nhánh đang checkout, SHA của `HEAD` và kết quả `git ls-remote` với `git log -1 --oneline origin/main`.
 - [x] So thứ tự nhận PR, vai trò và các mục còn chờ với kế hoạch PA5, D-32 và Team Contract. Kiểm điều kiện gộp vào `main` theo Constitution và hai workflow.
 - [ ] Nhựt xác nhận người nhận việc và SHA gốc. Hoàng review biên bản, đối chiếu mã Jira.
+
+---
+
+## Mục 79: Rà lại thứ tự migration PA5-05 và đề xuất SHA gốc cho PA5-10
+
+| Trường | Nội dung |
+| --- | --- |
+| Ngày | 2026-12-31 |
+| Người thực hiện | Lê Công Minh Nhựt |
+| Nhóm tính năng liên quan | PA5-05 (122, 123) và PA5-10 (D-32) |
+| Công cụ AI | Codex (GPT-6), Humanizer |
+| Mục đích | Đối chiếu góp ý của Huy ở #141 và #143, sửa tài liệu và phản hồi review. |
+
+### Prompt đã dùng
+
+```text
+Đọc toàn bộ review, inline comment và conversation mới nhất của PR
+#141 và #143. Đối chiếu với source code, tài liệu, lịch sử Git và
+trạng thái thực tế trên GitHub trước khi chỉnh sửa.
+
+1. PR #141 - PA5-05
+Branch: docs/pa5-05-huy-followup
+
+- Xử lý góp ý của Huy về liên kết migration order.
+- Thay tham chiếu PR #139 bằng tài liệu đã tích hợp trên main:
+  docs/test/pa5/audit/pa5-07-search-album-schema.md, mục 7.1.
+- Kiểm tra anchor và thứ tự migration thực tế.
+- Giữ nguyên nội dung đã được xác nhận đúng về Gemini, API
+  theo luật và migration 023.
+- Kiểm tra các tham chiếu liên quan để tránh thông tin lỗi thời.
+
+2. PR #143 - PA5-10
+Branch: docs/pa5-10-integration-decision
+
+- Cập nhật biên bản quyết định tích hợp theo review của Huy.
+- Giữ nguyên bằng chứng lịch sử ngày 29/12, bổ sung trạng thái
+  mới kèm ngày kiểm tra và SHA thực tế.
+- Cập nhật #136 đã merge tại 5532820 và hợp đồng 061 về
+  trường hợp lỗi 503 trước và sau khi ghi dữ liệu.
+- Kiểm tra trạng thái mới nhất của main, develop, #140, #142,
+  #144, #145 và các PR liên quan đến kế hoạch tích hợp.
+- Đánh giá lại baseline 450e772 so với main mới nhất.
+  Ưu tiên đề xuất baseline đã chứa migration, seed và test
+  cần thiết của PA5-11 và PA5-12.
+- Làm rõ trình tự tích hợp, điều kiện chạy baseline,
+  trách nhiệm của integrator và các bước kiểm tra sau tích hợp.
+- Phân biệt thông tin đã xác nhận với đề xuất đang chờ duyệt.
+- Giữ trạng thái chờ Hoàng xác nhận phân công và Jira nếu
+  chưa có bằng chứng xác nhận mới.
+- Không tự tạo develop, tự quyết định nhân sự hoặc merge PR.
+
+Yêu cầu chung:
+
+- Xử lý từng PR trên đúng branch riêng, ưu tiên Git worktree
+  để tránh ảnh hưởng workspace hiện tại.
+- Không sửa ngoài phạm vi review nếu không có lý do cụ thể.
+- Giữ nguyên ngôn ngữ và phong cách tài liệu hiện có.
+- Áp dụng Humanizer cho tài liệu, commit message và phản hồi
+  review. Viết tự nhiên, cụ thể, đúng văn phong sinh viên.
+- Tuân thủ quy định AI log của repository.
+- Không bịa kết quả kiểm thử, SHA, ngày tháng hoặc Jira.
+- Kiểm tra liên kết Markdown, git diff --check, các test
+  liên quan và khả năng tích hợp với main.
+- Commit và push riêng lên từng branch PR hiện có.
+- Phản hồi trực tiếp trên GitHub cho từng review của Huy,
+  bằng tiếng Việt, nêu nội dung đã sửa, SHA và kết quả kiểm tra.
+- Chỉ resolve những thread đã thực sự xử lý xong.
+- Request re-review từ reviewer phù hợp sau khi hoàn tất.
+- Không force push, không merge, không tự approve.
+
+Cuối cùng, báo cáo theo từng PR gồm góp ý ban đầu, nội dung
+đã sửa, commit SHA, kết quả kiểm tra, link GitHub và các vấn đề
+còn chờ quyết định.
+```
+
+### Tóm tắt phản hồi của AI
+
+Codex đổi liên kết ở 123 sang mục 7.1 của PA5-07 trên main. Biên bản giữ lượt kiểm 29/12 và bổ sung lượt 31/12, hai kết quả khi thử lưu lại playlist theo 061 và các bước kiểm trước khi nhận PR tính năng.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+| --- | --- | --- |
+| Liên kết ở 123 | Sửa | #134 đã đưa thứ tự migration vào main. |
+| SHA gốc | Đề xuất 6dd50cf | SHA này có #136, #142 và #144. Mốc 450e772 thiếu bộ kiểm và seed PA5-11. |
+| Phân công và Jira | Chờ xác nhận | Review kỹ thuật của Huy chưa xác nhận hai mục này. |
+
+### Cách kiểm chứng
+
+- [x] Kiểm anchor bằng GitHub Markdown API, đối chiếu SQL và thứ tự trong bộ kiểm PA5-11.
+- [x] So GitHub với lịch sử Git, refs trên origin và hợp đồng 061. Trên `6dd50cf`, Node chạy qua 5 test migration/catalog và 10 test lưu playlist bằng PGlite.
+- [ ] Nhựt duyệt SHA và phân công, người nhận xác nhận. Hoàng kiểm tra biên bản và mã Jira.
