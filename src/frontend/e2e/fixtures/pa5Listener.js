@@ -12,7 +12,7 @@ import { chartGenre, listChartGenres, periodStart, rankSongs, sortNewAlbums, wit
 import { mediaWave } from './agentWorkflowV2.js'
 
 // PA5_LIVE=1 runs the same cases on the local stack with real services (pa5Live.js).
-const live = process.env.PA5_LIVE ? await import('./pa5Live.js') : null
+const live = process.env.PA5_LIVE === '1' ? await import('./pa5Live.js') : null
 export const LIVE = Boolean(live)
 
 const SECONDS = 120

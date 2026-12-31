@@ -17,7 +17,7 @@ const read = file => readFileSync(path.join(root, file), 'utf8').replace(/^\uFEF
 const args = process.argv.slice(2)
 const record = args.includes('--record')
 const batches = args.filter(name => /^HUY-\d$/.test(name))
-if (!batches.length) { console.error('Name at least one batch, for example HUY-1.'); process.exit(1) }
+if (!batches.length || batches.some(batch => !/^HUY-[1-4]$/.test(batch))) { console.error('Name at least one batch, for example HUY-1.'); process.exit(1) }
 
 // Touch screens and the share sheet are imitated here. huy.md accepts these cases only from a fitting device.
 const NEEDS_DEVICE = { '020-001-06': 'cảm ứng', '040-002-09': 'cảm ứng', '040-006-05': 'cảm ứng', '040-007-05': 'bảng chia sẻ', '040-007-06': 'bảng chia sẻ' }
@@ -51,21 +51,24 @@ const rounds = [
 const planned = rounds.flat().flatMap(({ rows }) => rows)
 if (planned.length !== cases.length) { console.error('Not every case has a place in the run.', cases.filter(row => !planned.includes(row)).map(row => row.short)); process.exit(1) }
 
+let processFailed = false
 const outcomes = new Map(cases.map(row => [row.case_id, { tests: [], notes: [] }]))
 function run({ name, rows, env }) {
   return new Promise((resolve) => {
     const pattern = rows.map(row => row.case_id).join('|')
-    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${pattern}`, ...new Set(rows.map(row => `e2e/${row.file}`))], { cwd: frontend, env: { ...process.env, ...env } })
+    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${pattern}`, ...new Set(rows.map(row => `e2e/${row.file}`))], { cwd: frontend, env: { ...process.env, PA5_LIVE: '', PA5_LIVE_A: '', ...env } })
     let tap = ''
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { tap += chunk })
-    child.on('exit', () => {
+    // Wait for the last TAP output, even after the child has exited.
+    child.on('close', (code) => {
+      if (code !== 0) processFailed = true
       let current = null
       for (const line of tap.split('\n')) {
         const [, state, title] = /^(ok|not ok) \d+ - (.*)$/.exec(line) ?? []
         if (state) {
           const id = /^PA5-TC-\d{3}-\d{3}-\d{2}/.exec(title)?.[0]
           current = rows.some(row => row.case_id === id) ? outcomes.get(id) : null
-          if (/# SKIP/.test(title)) current?.tests.push({ title, state: 'skipped' })
+          if (/# (?:SKIP|TODO)\b/i.test(title)) current?.tests.push({ title, state: 'skipped' })
           else current?.tests.push({ title, state: state === 'ok' ? 'passed' : 'failed' })
         } else if (/^ {2}error: /.test(line) || /^ {4}\S/.test(line)) current?.tests.at(-1).state === 'failed' && current.notes.push(line.trim())
         else if (/^# (ACTUAL|recommended|play →|stream answers)/.test(line)) current?.notes.push(line.slice(2).trim())
@@ -95,18 +98,21 @@ const actual = (row) => {
 }
 const status = (row) => {
   const { tests } = outcomes.get(row.case_id)
-  if (!tests.length || tests.every(test => test.state === 'skipped')) return 'Chưa chạy'
   if (tests.some(test => test.state === 'failed')) return 'Fail'
+  const required = holds.get(row.file).split(`test('${row.case_id} `).length - 1
+  if (tests.length < required || tests.some(test => test.state === 'skipped')) return 'Chưa chạy'
   return NEEDS_DEVICE[row.short] ? 'Chờ thiết bị' : 'Pass'
 }
 const counts = {}
 for (const row of cases) {
   row.status = status(row)
   counts[row.status] = (counts[row.status] ?? 0) + 1
-  if (row.status !== 'Pass') console.log(`${row.status.padEnd(12)} ${row.short}  ${row.status === 'Chờ thiết bị' ? `phép kiểm đạt với ${NEEDS_DEVICE[row.short]} giả lập` : actual(row)}`)
+  if (row.status === 'Chưa chạy') console.log(`Chưa chạy    ${row.short}  thiếu hoặc bỏ qua phép kiểm bắt buộc`)
+  else if (row.status !== 'Pass') console.log(`${row.status.padEnd(12)} ${row.short}  ${row.status === 'Chờ thiết bị' ? `phép kiểm đạt với ${NEEDS_DEVICE[row.short]} giả lập` : actual(row)}`)
 }
 console.log(`${batches.join(', ')}: ${cases.length} cases, ${Object.entries(counts).map(([name, n]) => `${name} ${n}`).join(', ')}, ${Math.round((Date.now() - started) / 1000)} s`)
-if (!record) process.exit(0)
+if (processFailed || counts.Fail || counts['Chưa chạy']) process.exitCode = 1
+if (!record) process.exit(process.exitCode ?? 0)
 
 // ---- Run records ----------------------------------------------------------------------------------
 const git = (...command) => execFileSync('git', command, { cwd: root, encoding: 'utf8' }).trim()
@@ -130,9 +136,10 @@ for (const row of cases) {
   const mode = live(row) ? 'Dịch vụ thật' : MODES[row.planned_mode]
   const bug = row.status === 'Fail' ? [...bugs.matchAll(/^\| \[(\d{3}-\d{3})\]\(#(pa5-bug-[\d-]+)\) \| ([^|]*)\|.*$/gm)].find(match => match[3].includes(`[${row.short}]`)) : null
   pages.push(`<a id="${id.toLowerCase()}"></a>`, '', `## ${id} · ${row.status}`, '', `[${row.case_id}](../../cases/huy.md#${row.case_id.toLowerCase()}) · ${mode} · [${row.file}](../../../../../src/frontend/e2e/${row.file})`, '',
-    ...tests.map(test => `- ${test.state === 'passed' ? 'Đạt' : 'Không đạt'}: ${test.title}`), '', '```text', ...notes, '```', '')
+    ...tests.map(test => `- ${test.state === 'passed' ? 'Đạt' : test.state === 'skipped' ? 'Bỏ qua' : 'Không đạt'}: ${test.title}`), '', '```text', ...notes, '```', '')
   written.push([row, `| [${row.case_id}](../cases/huy.md#${row.case_id.toLowerCase()}) | \`${id}\` | ${day} | Nguyễn Thanh Huy | \`${sha}\` | \`pa5-fixture-v1\` + \`data-huy\` | ${mode} | ${row.status} | ${actual(row)} | [Log](../evidence/runs/${path.basename(evidence)}#${id.toLowerCase()}) | ${bug ? `[PA5-BUG-${bug[1]}](../bugs/huy.md#${bug[2]})` : ''} |`])
 }
+if (!written.length) { console.log('No completed cases to record.'); process.exit(process.exitCode ?? 0) }
 if (existsSync(path.join(root, evidence))) { console.error(`${evidence} exists already.`); process.exit(1) }
 const waiting = book.indexOf('## Ca chưa chạy hoặc bị chặn')
 let done = book.slice(0, waiting).trimEnd()
