@@ -307,7 +307,7 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | <a id="pa5-tc-040-009-02"></a>`PA5-TC-040-009-02` | Dịch vụ thật | Tải lại sau khi gửi | Bình luận vẫn có. |
 | <a id="pa5-tc-040-009-03"></a>`PA5-TC-040-009-03` | Dịch vụ thật | Dùng phím gửi theo thao tác hỗ trợ | Chỉ gửi một lần. |
 | <a id="pa5-tc-040-009-04"></a>`PA5-TC-040-009-04` | Dịch vụ thật | Khách thử bình luận | Yêu cầu đăng nhập. |
-| <a id="pa5-tc-040-009-05"></a>`PA5-TC-040-009-05` | Dịch vụ thật | Gửi rỗng hoặc toàn khoảng trắng | Báo lỗi, không tạo bản ghi. |
+| <a id="pa5-tc-040-009-05"></a>`PA5-TC-040-009-05` | Dịch vụ thật | Gửi rỗng hoặc toàn khoảng trắng | Nút gửi bị khóa, không có bình luận nào được tạo (UC-040-009 EF-02). |
 | <a id="pa5-tc-040-009-06"></a>`PA5-TC-040-009-06` | Fixture | Kiểm giới hạn ký tự ở mốc được duyệt | 299 và 300 ký tự hợp lệ. Không cho lưu quá 300. Đọc lại số ký tự và số bản ghi sau từng lần. |
 | <a id="pa5-tc-040-009-07"></a>`PA5-TC-040-009-07` | Dịch vụ thật | Đổi bài khi đang soạn | Chỉ gửi tới bài mà UI xác nhận. |
 | <a id="pa5-tc-040-009-08"></a>`PA5-TC-040-009-08` | Fixture | Phiên hết hạn trước khi gửi | Yêu cầu đăng nhập, không gán tác giả nhầm. |
@@ -326,11 +326,11 @@ Mỗi hàng là một ca độc lập. Tên thao tác là tên ca. Kế thừa n
 | --- | --- | --- | --- |
 | <a id="pa5-tc-040-010-01"></a>`PA5-TC-040-010-01` | Dịch vụ thật | Tác giả xóa bình luận mình viết | Mục biến mất sau reload. |
 | <a id="pa5-tc-040-010-02"></a>`PA5-TC-040-010-02` | Dịch vụ thật | Tác giả xóa bình luận cuối | Hiện trạng thái rỗng. |
-| <a id="pa5-tc-040-010-03"></a>`PA5-TC-040-010-03` | Dịch vụ thật | Hủy xác nhận nếu có | Bình luận giữ nguyên. |
+| <a id="pa5-tc-040-010-03"></a>`PA5-TC-040-010-03` | Dịch vụ thật | B là admin, mở bình luận của A rồi bị hạ quyền thành listener. B bấm xóa bình luận đó | Máy chủ từ chối, B thấy “Bạn chỉ có thể xóa bình luận của mình.”. Bình luận của A còn nguyên (UC-040-010 EF-01). |
 | <a id="pa5-tc-040-010-04"></a>`PA5-TC-040-010-04` | Dịch vụ thật | Listener B mở bình luận của A | B không thấy thao tác xóa. Yêu cầu xóa bình luận thử của A bằng phiên B bị từ chối 403. A vẫn đọc được sau F5. |
 | <a id="pa5-tc-040-010-05"></a>`PA5-TC-040-010-05` | Dịch vụ thật | Khách yêu cầu xóa | Cần đăng nhập. |
 | <a id="pa5-tc-040-010-06"></a>`PA5-TC-040-010-06` | Dịch vụ thật | Admin xóa bình luận thử | Admin được phép xóa theo 046-FR-010. Đọc lại thấy đúng mục của T1 biến mất và T3 không thay đổi. |
-| <a id="pa5-tc-040-010-07"></a>`PA5-TC-040-010-07` | Fixture | Phiên hết hạn khi đang mở hộp thoại | Thao tác bị từ chối đúng. |
+| <a id="pa5-tc-040-010-07"></a>`PA5-TC-040-010-07` | Fixture | Phiên của A hết hạn trước khi A bấm xóa | Yêu cầu bị từ chối, bình luận còn nguyên. A thấy thông báo phiên hết hạn, đăng nhập lại thì xóa được. |
 | <a id="pa5-tc-040-010-08"></a>`PA5-TC-040-010-08` | Fixture | Bình luận đã bị xóa ở cửa sổ khác | Xử lý mục không tồn tại. |
 | <a id="pa5-tc-040-010-09"></a>`PA5-TC-040-010-09` | Fallback | Backend xóa lỗi | Có thông báo và đọc lại bình luận còn tồn tại. |
 | <a id="pa5-tc-040-010-10"></a>`PA5-TC-040-010-10` | Dịch vụ thật | Đang xóa một bài rồi chuyển bài khác | Trạng thái xóa không làm mất bình luận của bài mới. |

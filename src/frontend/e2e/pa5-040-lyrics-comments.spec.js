@@ -974,7 +974,7 @@ test('PA5-TC-040-010-01 tác giả xóa bình luận của mình', async (t) => 
   app.page.on('dialog', (dialog) => { dialogs.push(dialog.message()); return dialog.dismiss() })
   await trash(app, a.content).click()
   await shows(app, [b.id])
-  // UC-040-010 has no confirmation step and the app shows none (see PA5-TC-040-010-03).
+  // UC-040-010 has no confirmation step and the app shows none.
   assert.deepEqual(dialogs, [])
   assert.deepEqual(deletes(app).map(({ path, who }) => ({ path, who })), [{ path: `/comments/${a.id}`, who: 'A' }])
   await reload(app, T1)
@@ -998,7 +998,20 @@ test('PA5-TC-040-010-02 xóa bình luận cuối cùng', async (t) => {
   assert.deepEqual(table.threads(T1), [])
 })
 
-test('PA5-TC-040-010-03 hủy xác nhận xóa', { skip: 'Ứng dụng xóa ngay khi bấm, không có bước xác nhận để hủy; Basic Flow của UC-040-010 cũng không yêu cầu (ca 010-01 kiểm không có hộp thoại nào).' }, () => {})
+test('PA5-TC-040-010-03 mất quyền admin trước khi bấm xóa', async (t) => {
+  // EF-01: B was an administrator when the list was read and is not any more.
+  const { table, a, b } = disposable()
+  const app = await commentsApp(t, table, { who: 'B', admins: ['B'] })
+  await shows(app, [a.id, b.id])
+  app.api.admins.clear()
+  await trash(app, a.content).click()
+  await app.toast('Bạn chỉ có thể xóa bình luận của mình.').waitFor()
+  assert.deepEqual(await idsOf(app), [a.id, b.id])
+  assert.ok(table.find(a.id))
+  await reload(app, T1)
+  await shows(app, [a.id, b.id])
+  assert.equal(await trash(app, a.content).count(), 0, 'the control is gone with the role')
+})
 
 test('PA5-TC-040-010-04 listener B không xóa được bình luận của A', async (t) => {
   const { table, a, b } = disposable()
@@ -1012,14 +1025,6 @@ test('PA5-TC-040-010-04 listener B không xóa được bình luận của A', a
   assert.deepEqual([refused.status, refused.error], [403, 'forbidden'])
   await reload(appA, T1)
   await shows(appA, [a.id, b.id])
-  // EF-01: B was an administrator when the list was read and is not any more.
-  const demoted = await commentsApp(t, table, { who: 'B', admins: ['B'] })
-  await shows(demoted, [a.id, b.id])
-  demoted.api.admins.clear()
-  await trash(demoted, a.content).click()
-  await demoted.toast('Bạn chỉ có thể xóa bình luận của mình.').waitFor()
-  assert.deepEqual(await idsOf(demoted), [a.id, b.id])
-  assert.ok(table.find(a.id))
 })
 
 test('PA5-TC-040-010-05 khách không xóa được', async (t) => {
