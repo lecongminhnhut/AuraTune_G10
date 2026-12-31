@@ -178,6 +178,14 @@ export function extractSlots(text, context = {}) {
   }
 
   // 6. Song Title & Artist extraction
+  // "nhạc của" introduces an artist constraint, not a title or a broad play request.
+  const byArtist = /^(?:bật|phát|mở|nghe|chơi)\s+nhạc\s+của(?:\s+(.+))?$/i.exec(trimmed);
+  if (byArtist) {
+    slots.artistName = byArtist[1]?.replace(/^(?:ca sĩ|nghệ sĩ)(?:\s+|$)/i, '').trim() || null;
+    slots.controlAction = CONTROL_ACTIONS.PLAY;
+    return slots;
+  }
+
   // Pattern A: "bật bài [Title] của [Artist]" or "phát [Title] của [Artist]"
   const playPrefixMatch = /^(?:bật|phát|mở|nghe|chơi)\s+(?:bài|bài hát)?\s*/i.exec(trimmed);
   if (playPrefixMatch) {
@@ -316,6 +324,15 @@ export function classifyClauseIntent(clauseText, slots, context = {}) {
       confidenceScore: 0.95,
       completenessStatus: COMPLETENESS_STATUS.COMPLETE,
       suggestedAction: SUGGESTED_ACTIONS.REAL_TIME_ASSISTANCE,
+    };
+  }
+
+  if (slots.controlAction === CONTROL_ACTIONS.PLAY && !hasMoodOrActivity) {
+    return {
+      intentType: INTENT_TYPES.PLAY_MUSIC,
+      confidenceScore: 0.9,
+      completenessStatus: COMPLETENESS_STATUS.MISSING_PARAMETERS,
+      suggestedAction: SUGGESTED_ACTIONS.DIALOGUE_RESPONSE,
     };
   }
 
