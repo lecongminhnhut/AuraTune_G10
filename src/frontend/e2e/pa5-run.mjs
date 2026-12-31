@@ -86,10 +86,19 @@ function run({ name, rows, env }) {
   })
 }
 
+// The build is named before the first case, so a commit or an edit during the run cannot change what the record says.
+const git = (...command) => execFileSync('git', command, { cwd: root, encoding: 'utf8' }).trim()
+const sha = record ? git('rev-parse', '--short', 'HEAD') : ''
+const edited = () => git('status', '--porcelain', '--', 'src')
+if (record && edited()) { console.error('src has uncommitted changes, so no build can be named. Nothing was run.'); process.exit(1) }
+
 const started = new Date()
 if (cases.some(live)) {
   const answer = await fetch('http://localhost:5000/api/health').catch(() => null)
   if (!answer?.ok) { console.error('Start the local stack with --data huy first.'); process.exit(1) }
+  // Vite names the file it serves. A stack that was started from another folder tests another build.
+  const served = record && /[fF]ileName\s*[=:]\s*"([^"]+)\/src\/frontend\/src\/App\.jsx"/.exec(await (await fetch('http://localhost:5173/src/App.jsx')).text())?.[1]
+  if (served && path.relative(served, root)) { console.error(`The stack runs the code in ${served}, not in this folder. Nothing was run.`); process.exit(1) }
   if (batches.includes('HUY-1') && !(await fetch('http://localhost:8000/docs').catch(() => null))?.ok) { console.error('Start the AI service first, with the values that start.mjs prints.'); process.exit(1) }
 }
 for (const round of rounds) await Promise.all(round.map(run))
@@ -122,9 +131,7 @@ if (processFailed || counts.Fail || counts['Chưa chạy']) process.exitCode = 1
 if (!record) process.exit(process.exitCode ?? 0)
 
 // ---- Run records ----------------------------------------------------------------------------------
-const git = (...command) => execFileSync('git', command, { cwd: root, encoding: 'utf8' }).trim()
-const sha = git('rev-parse', '--short', 'HEAD')
-if (git('status', '--porcelain', '--', 'src')) { console.error('src has uncommitted changes, so no build can be named. Nothing was recorded.'); process.exit(1) }
+if (edited() || git('diff', '--name-only', sha, '--', 'src')) { console.error(`src changed since ${sha} while the cases ran. Nothing was recorded.`); process.exit(1) }
 const two = value => String(value).padStart(2, '0')
 const day = `${two(started.getDate())}/${two(started.getMonth() + 1)}/${started.getFullYear()} ${two(started.getHours())}:${two(started.getMinutes())}`
 const stamp = `${started.getFullYear()}-${two(started.getMonth() + 1)}-${two(started.getDate())}-${two(started.getHours())}${two(started.getMinutes())}`
