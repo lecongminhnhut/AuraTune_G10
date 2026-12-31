@@ -70,6 +70,25 @@ test('every data file gives the same state when it is loaded again', async (t) =
       (SELECT count(*)::int FROM public.public_play_events WHERE song_id = song.song_id) AS events
       FROM public.songs AS song LEFT JOIN pa5_local.seed_totals AS seed USING (song_id) ORDER BY 1`);
     await loadData(db, name, accounts); // loads twice and compares the totals and row counts itself
+    if (name === 'nhut-h') {
+      // Switch profiles without rebuilding the seed. Neither loader may rely on the original history IDs.
+      const history = () => db.rows(`SELECT user_id, count(*)::int AS entries,
+        sum(duration_listened) FILTER (WHERE played_at >= now() - interval '365 days')::int AS seconds
+        FROM public.listening_history WHERE user_id IN ('test-listener-a','test-listener-b')
+        GROUP BY user_id ORDER BY user_id`);
+      const h = [
+        { user_id: 'test-listener-a', entries: 6, seconds: 226 },
+        { user_id: 'test-listener-b', entries: 1, seconds: 75 },
+      ];
+      assert.deepEqual(await history(), h);
+      await loadData(db, 'nhut-r', accounts);
+      assert.deepEqual(await history(), [
+        { user_id: 'test-listener-a', entries: 3, seconds: 135 },
+        { user_id: 'test-listener-b', entries: 3, seconds: 135 },
+      ]);
+      await loadData(db, name, accounts);
+      assert.deepEqual(await history(), h);
+    }
     if (name !== 'huy') continue;
     const loaded = await totals();
     for (const { id, plays, seed, events } of loaded) assert.equal(plays ?? 0, (seed ?? 0) + events, `total plays of ${id}`);
