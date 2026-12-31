@@ -126,9 +126,15 @@ Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edit
 | ID | Environment | Data | Used for | State on 29 December |
 | --- | --- | --- | --- | --- |
 | E1 | Browser with prepared API responses. Playwright 1.64.1 with Chromium 156.0.8078.4, Firefox 157.0 and WebKit 27.2 | Fixtures in `src/frontend/e2e` | `Fixture` and `Fallback` cases in the browser | Ready. After a clean install, run one test file alone first, because files that start together compete for the Vite cache |
-| E2 | Local stack: PostgreSQL 17, PostgREST, Express on Node 24 and the Vite frontend. FastAPI on Python 3.13 is started separately | `pa5-fixture-v1` from [PA5-11](database/pa5-11-migration-and-catalog.md) | `Live service` cases in both waves and the main smoke path | Ready on Windows, see below |
-| E3 | Candidate with real providers | Version recorded in PA5-26 | `Live provider` and `Live Gemini` cases, provider smoke checks and the demo | Blocked. Staging configuration and accounts are missing ([PA5-12](audit/pa5-12-khoa-demo-accounts-and-roles.md#4-verification-and-evidence-ledger)) |
+| E2 | Local stack: PostgreSQL 17, PostgREST, Express on Node 24 and the Vite frontend. FastAPI on Python 3.13 is started separately | `pa5-fixture-v1` from [PA5-11](database/pa5-11-migration-and-catalog.md) | `Live service` cases in both waves, seed-dependent Gemini checks below and the main smoke path | Ready on Windows, see below |
+| E3 | Candidate with real providers | Version recorded in PA5-26 | `Live provider` and other `Live Gemini` cases, provider smoke checks and the demo | Blocked. Staging configuration and accounts are missing ([PA5-12](audit/pa5-12-khoa-demo-accounts-and-roles.md#4-verification-and-evidence-ledger)) |
 | E4 | Shared Supabase project | 166 songs, 34 of 41 migrations | Read-only comparison | No seed, reset, migration or role change without approval from Nhựt and Hoàng |
+
+**Gemini checks that require the PA5 seed**
+
+For [Nhựt’s AI Host cases](cases/nhut.md) that require the exact titles or IDs in `pa5-fixture-v1`, use E2 with a dedicated Gemini key supplied only to FastAPI, as agreed in [PR #151](https://github.com/lecongminhnhut/AuraTune_G10/pull/151). Keep the case mode from the index. This also applies to the Gemini-dependent steps of 120-004-10 and 120-002-08. Record **Blocked** if the approved environment or model access is unavailable.
+
+Record the model, response ID when available and a redacted trace of the real request. For chat v2, check `done.source.provider=gemini`, an outcome of `ready` or `reply`, and the expected content or action. A rule-based answer, a replacement from Express or a fallback does not establish a successful Gemini call. Keep secrets out of the browser, repository and evidence. E3 remains the target for staging smoke checks and the demo.
 
 **Starting E2**
 
