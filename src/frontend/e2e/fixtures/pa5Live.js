@@ -61,6 +61,7 @@ export async function reset() {
 export const T = n => String(9300000 + n)
 export const X = '9300053'
 const titles = new Map((await sql('SELECT song_id::text AS id, title FROM songs')).map(row => [row.id, row.title]))
+export const songIds = [...titles.keys()]
 export const titleOf = id => titles.get(id) ?? id
 // PA5_LIVE_A lets a second process use its own listener, so that two processes do not change the same rows.
 const person = name => { const { id, email } = accounts.find(account => account.name === name); return { id, email, display_name: name, password } }
@@ -120,7 +121,12 @@ export function commentTable() {
 /** The playlists of A. Everything A owns is removed first, so use a listener without seed playlists (Lockout). */
 export function playlistServer(app) {
   const mine = [users.A.id]
-  const clear = () => sqlNow('DELETE FROM playlists WHERE user_id_creator = $1', mine)
+  const clear = () => {
+    for (const table of ['playlist_songs', 'playlist_bookmarks', 'playlist_shared_users']) {
+      sqlNow(`DELETE FROM ${table} WHERE playlist_id IN (SELECT playlist_id FROM playlists WHERE user_id_creator = $1)`, mine)
+    }
+    sqlNow('DELETE FROM playlists WHERE user_id_creator = $1', mine)
+  }
   assert.equal(users.A.display_name, 'Lockout', 'the playlists of Listener A belong to the seed')
   clear()
   app.undo(clear)
@@ -153,7 +159,7 @@ export async function openApp(t, { who = null, viewport = { width: 1366, height:
       const [gate, started] = [Promise.withResolvers(), Promise.withResolvers()]
       const address = url => url.href.startsWith(API + prefix)
       const opened = context.route(address, async (route) => { started.resolve(); await gate.promise; await route.continue().catch(() => {}) })
-      const release = () => { gate.resolve(); void context.unroute(address) }
+      const release = () => { gate.resolve(); context.unroute(address).catch(() => {}) }
       release.started = opened.then(() => started.promise)
       restore.push(() => { started.resolve(); release() })
       return release

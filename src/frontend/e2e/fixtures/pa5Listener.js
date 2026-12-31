@@ -28,6 +28,7 @@ export const artistName = live?.artistName ?? artist.name
 /** The public playlists: long holds T1 to T51, own is the one a case may fill itself. */
 export const lists = live?.lists ?? { long: '72', hidden: '74', mixed: '73', own: '71' }
 export const OUTSIDE = live?.OUTSIDE ?? T(52)
+export const songIds = live?.songIds ?? [...Array.from({ length: 52 }, (_, i) => T(i + 1)), X]
 /** Synced lines of T2: the first one at 0 and one at 60 seconds. */
 export const lyricLines = live?.lyricLines ?? { start: 'Mưa rơi', minute: 'Phút thứ nhất' }
 export const users = live?.users ?? {

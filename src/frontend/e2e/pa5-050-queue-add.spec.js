@@ -2,11 +2,11 @@
 // Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture, or from the real server with PA5_LIVE=1.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { OUTSIDE, T, X, albums, artistName, lists, openApp, titleOf } from './fixtures/pa5Listener.js'
+import { OUTSIDE, T, X, albums, artistName, lists, openApp, songIds, titleOf } from './fixtures/pa5Listener.js'
 
 const THREE = [T(1), T(2), T(3)]
 const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => T(from + i))
-const idOf = title => [...span(1, 51), X, OUTSIDE].find(id => titleOf(id) === title) ?? title
+const idOf = title => songIds.find(id => titleOf(id) === title) ?? title
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const near = (actual, wanted, slack, what) => assert.ok(Math.abs(actual - wanted) <= slack, `${what}: ${actual}, expected ${wanted} ± ${slack}`)
 const UNAVAILABLE = /không khả dụng/
