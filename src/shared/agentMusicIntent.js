@@ -154,7 +154,7 @@ export function resolveMusicIntent(input) {
       queue(resultRef(precedingSearch, 'tracks'));
     } else if ((match = /^thêm (?:các bài trong\s+)?(playlist|album|nghệ sĩ)\s+(.+?)\s+vào hàng chờ$/iu.exec(clause))) {
       collect(match[1], match[2], 'queue');
-    } else if ((match = /^thêm (.+?) vào hàng chờ$/iu.exec(clause))) {
+    } else if ((match = /^thêm (.+?) vào (?:cuối )?hàng chờ$/iu.exec(clause))) {
       const target = match[1].replace(/^bài(?: hát)?\s+/iu, '');
       const ref = trackReference(match[1]);
       queue(ref ? [ref] : resultRef(findTrack(target), 'tracks'));

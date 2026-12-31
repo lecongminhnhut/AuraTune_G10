@@ -79,3 +79,12 @@ test('v2 binds named play and queue plans to the track title and artist from the
     assert.equal(admitWorkflowPlan(conflict, request), null);
   }
 });
+
+test('adding a named song to the end of the queue preserves the artist and never starts playback', () => {
+  const prompt = 'Thêm Soft Desk Lamp 02 của AuraTune Public Artist vào cuối hàng chờ';
+  const intent = resolveMusicIntent(prompt);
+  assert.deepEqual(intent?.steps.map(step => step.op), ['catalog.search', 'queue.add']);
+  assert.equal(intent.steps[0].args.query, 'Soft Desk Lamp 02');
+  assert.equal(intent.steps[0].args.artist, 'AuraTune Public Artist');
+  assert.deepEqual(intent, resolveMusicIntent(prompt.replace('vào cuối', 'vào')));
+});
