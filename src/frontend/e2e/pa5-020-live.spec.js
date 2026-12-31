@@ -116,7 +116,7 @@ test('PA5-TC-020-001-02 Listener có lịch sử đăng nhập', async (t) => {
   assert.deepEqual(await cards(app, RECENT), names([T(2), T(1), T(3), T(4)]))
   assert.ok((await cards(app, PERSONAL)).length > 0)
   assert.equal(await page.getByRole('navigation', { name: SHORTCUTS }).getByRole('link', { name: LIKED }).getAttribute('href'), '/playlist/liked')
-  // 021-FR-002 and FR-003, open decision: a greeting by name and the shortcuts right after the hero.
+  // 021-FR-002 and FR-003: a greeting by name and the shortcuts right below the banner.
   const order = await content(page).locator(`:is(h2, nav[aria-label="${SHORTCUTS}"])`).evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label') ?? node.textContent.trim()))
   assert.deepEqual({ greeting: (await content(page).innerText()).includes(users.A.display_name), first: order[0] }, { greeting: true, first: SHORTCUTS })
 })
