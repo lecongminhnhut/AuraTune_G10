@@ -9,7 +9,7 @@ AuraTune · Group 10 · Milestone M1 · B1/G1 · D-32
 | Planned milestone | 29 December 2026 at 10:00 Vietnam time (UTC+7) |
 | Original ref check | 29 December 2026 at 14:51:11 Vietnam time (UTC+7) |
 | Latest ref check | 31 December 2026 (UTC+7) · `main` at `173ecd8`, no remote `develop` |
-| Decision status | Updated base awaiting confirmation by Nhựt · Assignment, acceptance, Hoàng’s review and Jira key pending |
+| Decision status | Nhựt confirmed `173ecd8` on 31 December 2026 · Assignment, acceptance, Hoàng’s review and Jira key pending |
 
 D-32 calls for all 12 functional groups to be implemented through Spec Kit and integrated on `develop`. Nhựt assigns one integrator under the Team Contract. [Project Plan §2.4, D-32](../../proposal/project_plan.md#24-deliverables) · [Team Contract §1](../team-contract.md#1-team-roles-and-responsibilities) · Nhựt's PA5-10 plan (`ke-hoach/nhut.md#pa5-10`)
 
@@ -49,7 +49,7 @@ After fetching, `git ls-remote --heads origin refs/heads/main refs/heads/develop
 
 ## Follow-up after [#140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) merged
 
-The latest remote check on 31 December returned only `refs/heads/main` at [`173ecd8e463a99c829ae66797d0a0d6cc579a4eb`](https://github.com/lecongminhnhut/AuraTune_G10/commit/173ecd8e463a99c829ae66797d0a0d6cc579a4eb). Use this commit as the proposed base for `develop`. It includes the following changes since the earlier approval.
+The latest remote check on 31 December returned only `refs/heads/main` at [`173ecd8e463a99c829ae66797d0a0d6cc579a4eb`](https://github.com/lecongminhnhut/AuraTune_G10/commit/173ecd8e463a99c829ae66797d0a0d6cc579a4eb). Lê Công Minh Nhựt confirmed this commit as the base for `develop`, replacing `6dd50cf`. It includes the following changes since the earlier approval.
 
 | Merge | What the integrator can use |
 | --- | --- |
@@ -57,7 +57,7 @@ The latest remote check on 31 December returned only `refs/heads/main` at [`173e
 | [#141](https://github.com/lecongminhnhut/AuraTune_G10/pull/141) `787164f` | PA5-05 evidence for rule-based intent and migration order. |
 | [#140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) `173ecd8` | Home, playback and queue fixes, including [#149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149) merged into the #140 branch at `e621ea7`. Retest these on the integration build. |
 
-Before creating the branch, record Nhựt’s confirmation of the new SHA, the integrator’s name and their acceptance. The earlier approval covers only `6dd50cf`.
+Before creating the branch, record the integrator’s name and when they accepted the assignment.
 
 Immediately before creation, the integrator checks both remote refs again. If `main` moves, show Nhựt the intervening changes and confirm the SHA. If `develop` exists, record both tips, their merge base and the commits unique to each side. Get Nhựt's approval for the synchronization plan before updating it. [Git workflow §1](../git-workflow.md#1-branching-strategy)
 
@@ -67,7 +67,7 @@ Immediately before creation, the integrator checks both remote refs again. If `m
 | --- | --- | --- |
 | Integrator's full name and reason for selection | Pending assignment | Lê Công Minh Nhựt names exactly one teammate and records the reason for the choice. |
 | Assignment and acceptance time | Pending both confirmations | Nhựt records when he assigned the work. The named teammate confirms acceptance and records the time they accepted, in UTC+7. |
-| Target branch and full base SHA | Proposed `develop` from `173ecd8e463a99c829ae66797d0a0d6cc579a4eb` | Nhựt confirms the updated SHA. Nguyễn Khánh Đăng rechecks both refs for the handoff. |
+| Target branch and full base SHA | `develop` from `173ecd8e463a99c829ae66797d0a0d6cc579a4eb` | Nhựt confirmed this SHA on 31 December 2026. Nguyễn Khánh Đăng rechecks both refs for the handoff. |
 | PA5-10 Jira key | Pending confirmation | Thái Hoàng provides the verified key and ticket link from PA5-04. |
 
 Record the assignment as confirmed once the record links to both Nhựt's decision and the named teammate's acceptance. Add the source and actual time for each confirmation. The local PA5-04 responsibility crosswalk and a Hoàng-confirmed Jira link for PA5-10 were unavailable in the sources checked. Use `PA5-10` to track this record until Hoàng supplies the mapping. Hoàng's PA5-04 plan (`ke-hoach/hoang.md#pa5-04`) · PA5 decision questions and owners (`ke-hoach.md`)
@@ -134,4 +134,4 @@ PA5-26 owns the merges and demo pin. By the planned handoff on 3 January 2027 at
 
 ## Draft for Hoàng's review and Jira update
 
-> Hoàng, nhờ bạn review biên bản PA5-10, kiểm tra phần phân công và gửi mã cùng link Jira theo PA5-04. Ngày 31/12/2026, `main` đã tới `173ecd8e463a99c829ae66797d0a0d6cc579a4eb`, chưa thấy `develop`. Đề xuất dùng SHA này vì đã có Test Plan, local stack và bản sửa trình phát của #140. Nhựt cần xác nhận lại SHA trước khi tạo nhánh. Nhóm vẫn chờ Nhựt phân công người tích hợp. Khi người được phân công nhận việc, nhờ bạn ghi họ tên, thời điểm giao và nhận việc, nhánh, SHA và link xác nhận vào Jira. Ở PA5-26, người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy.
+> Hoàng, nhờ bạn review biên bản PA5-10, kiểm tra phần phân công và gửi mã cùng link Jira theo PA5-04. Ngày 31/12/2026, `main` đã tới `173ecd8e463a99c829ae66797d0a0d6cc579a4eb`, chưa thấy `develop`. Nhựt đã chốt SHA này làm gốc cho `develop` vì đã có Test Plan, local stack và bản sửa trình phát của #140. Nhóm vẫn chờ Nhựt phân công người tích hợp. Khi người được phân công nhận việc, nhờ bạn ghi họ tên, thời điểm giao và nhận việc, nhánh, SHA và link xác nhận vào Jira. Ở PA5-26, người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy.
