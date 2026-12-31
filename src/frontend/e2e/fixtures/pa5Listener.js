@@ -56,6 +56,7 @@ before(async () => {
   process.chdir(root)
   vite = await createServer({
     root, configFile: false, plugins: [react()], logLevel: 'error',
+    cacheDir: 'node_modules/.vite-pa5', // the other browser suites may run at the same time with another configuration
     define: Object.fromEntries(Object.entries({ VITE_API_BASE_URL: '/api/v1', VITE_FIREBASE_API_KEY: 'fixture-key', VITE_FIREBASE_PROJECT_ID: 'auratune-fixture' })
       .map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)])),
     server: { host: '127.0.0.1', port: 0, hmr: false },

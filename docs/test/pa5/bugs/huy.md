@@ -1,8 +1,8 @@
 # PA5-23 · Báo cáo lỗi Home, trình phát và hàng chờ
 
-Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
+Nguyễn Thanh Huy · 28/12/2026, cập nhật 31/12/2026 · Chờ Mai Đăng Khoa duyệt. [Lượt chạy thử](../evidence/pa5-23-trial-run.md) · [Mẫu báo cáo lỗi](../../../management/templates/pa5/bug-report.md)
 
-28 lỗi tìm được khi chạy thử 220 ca và diễn tập trên dịch vụ thật: 26 đã sửa, 1 đóng do đổi đặc tả (050-006) và 1 chờ chốt (020-007). Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`. Phần bổ sung sau review của Nhựt và Khoa ngày 29/12 đạt ở `088e0ee`, riêng thứ tự album khi bật ngẫu nhiên (020-005) ở `a84b274`. Phần bổ sung sau review ngày 30/12 (020-005, 020-008, 040-004, 050-005) đạt ở `5e39c28`, lỗi 040-013 đạt ở `a1bb6ef`.
+29 lỗi tìm được khi chạy thử 220 ca, diễn tập trên dịch vụ thật và qua review: 28 đã sửa, 1 đóng do đổi đặc tả (050-006). Mã Jira chờ Thái Hoàng cấp. Môi trường: Windows 11, Node 24.22.1, Chromium 156 không cửa sổ, dữ liệu mẫu `pa5Listener.js`. Lỗi của đợt 1 tìm thấy ở `0b567be`, sửa ở `e6c6482`. Lỗi của đợt 2 tìm thấy ở `409926d`, sửa ở `11b43c8`. Các lỗi đã sửa đạt khi chạy lại ở `11b43c8`, riêng 040-012 ở `825f7a9`. Phần bổ sung sau review của Nhựt và Khoa ngày 29/12 đạt ở `088e0ee`, riêng thứ tự album khi bật ngẫu nhiên (020-005) ở `a84b274`. Phần bổ sung sau review ngày 30/12 (020-005, 020-008, 040-004, 050-005) đạt ở `5e39c28`, lỗi 040-013 đạt ở `a1bb6ef`. Hai lỗi 020-007 và 050-007 đạt ở `7e32cd6`.
 
 | Lỗi | Mã ca | Mô tả | Mức độ | Trạng thái |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | [020-004](#pa5-bug-020-004) | [020-003-02](../cases/huy.md#pa5-tc-020-003-02), [020-004-07](../cases/huy.md#pa5-tc-020-004-07) | Lần đầu bấm Play ở bài nạp sẵn thì hàng chờ là kho nhạc | Medium | Đã sửa |
 | [020-005](#pa5-bug-020-005) | [020-005-04](../cases/huy.md#pa5-tc-020-005-04) | Bài khác chen vào giữa album khi phát album | Medium | Đã sửa |
 | [020-006](#pa5-bug-020-006) | [020-005-06](../cases/huy.md#pa5-tc-020-005-06) | Album dài hơn 50 bài bị cắt mà không báo | Medium | Đã sửa |
-| [020-007](#pa5-bug-020-007) | [020-001-02](../cases/huy.md#pa5-tc-020-001-02) | Home không chào theo tên và khối lối tắt nằm sau mục gợi ý | Low | Chờ chốt |
+| [020-007](#pa5-bug-020-007) | [020-001-02](../cases/huy.md#pa5-tc-020-001-02) | Home không chào theo tên và khối lối tắt nằm sau mục gợi ý | Low | Đã sửa |
 | [020-008](#pa5-bug-020-008) | [020-003-08](../cases/huy.md#pa5-tc-020-003-08) | Lỗi tải lịch sử chỉ hiện bằng thông báo tự ẩn | Low | Đã sửa |
 | [040-001](#pa5-bug-040-001) | [040-007-08](../cases/huy.md#pa5-tc-040-007-08) | Báo đã sao chép liên kết dù bộ nhớ tạm không đổi | Medium | Đã sửa |
 | [040-002](#pa5-bug-040-002) | [040-001-10](../cases/huy.md#pa5-tc-040-001-10) | Bấm Bỏ qua sau lỗi phát không phát bài kế | Medium | Đã sửa |
@@ -33,6 +33,7 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | [050-004](#pa5-bug-050-004) | [050-007-08](../cases/huy.md#pa5-tc-050-007-08) | Thông báo lưu hàng chờ ghi sai số bài | Medium | Đã sửa |
 | [050-005](#pa5-bug-050-005) | [050-003-06](../cases/huy.md#pa5-tc-050-003-06) | Phát tiếp theo nhận bài vừa bị ẩn trên máy chủ | Low | Đã sửa |
 | [050-006](#pa5-bug-050-006) | [050-001-01](../cases/huy.md#pa5-tc-050-001-01) | Bấm ngoài không đóng bảng hàng chờ | Low | Đóng, đổi đặc tả |
+| [050-007](#pa5-bug-050-007) | Ngoài bộ ca | Bỏ bài cuối đang chờ làm mất lựa chọn Phát tiếp theo của bài khác | Low | Đã sửa |
 | [060-001](#pa5-bug-060-001) | Ngoài bộ ca | Khách mở thẳng link playlist công khai phải chờ khoảng 10 giây | Medium | Đã sửa |
 
 <a id="pa5-bug-020-001"></a>
@@ -141,9 +142,9 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | Căn cứ | 021-FR-002, 021-FR-003 |
 | Kết quả thực tế | Khách và A thấy cùng nội dung “Tối nay, nghe gì?”. Lối tắt đứng sau mục gợi ý và tâm trạng. |
 | Mức độ | Low |
-| Trạng thái | Chờ chốt |
-| Cần quyết định | Thay đổi có chủ ý ở `d518b27`. Nhựt chốt sửa giao diện hay sửa đặc tả. |
-| Phương án theo đặc tả | Giữ tiêu đề, thêm lời chào trong banner và đặt lối tắt ngay bên dưới. Đã kiểm tra lại bằng Chromium với dữ liệu mẫu và PostgreSQL cục bộ, gồm phiên khách và Listener A. Chờ Nhựt duyệt trước khi chốt kết quả đợt 1. |
+| Trạng thái | Đã sửa |
+| Quyết định 31/12 | Nhựt duyệt [#149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149): giữ tiêu đề, chào theo tên trong banner, đặt lối tắt ngay dưới banner. |
+| Phần sửa | `HomeHero.jsx`, `HomePage.jsx` |
 
 <a id="pa5-bug-020-008"></a>
 
@@ -451,6 +452,21 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 30/12/2026 · Chờ Mai Đăng Kh
 | Mức độ | Low |
 | Trạng thái | Đóng, đổi đặc tả |
 | Quyết định 30/12 | Khoa chốt bấm hoặc chạm ngoài không đóng bảng, chỉ đóng bằng nút hoặc điều khiển rõ ràng. 051-FR-008, UC-050-001 và ca 050-001-01 đã sửa theo, chờ Nhựt duyệt cùng #140. |
+
+<a id="pa5-bug-050-007"></a>
+
+## PA5-BUG-050-007 · Bỏ bài cuối đang chờ làm mất lựa chọn Phát tiếp theo của bài khác
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | Ngoài bộ ca. Nhựt tìm ra khi review `0e06ee1` |
+| Bước tái hiện | T1 đang phát, T2 chờ. Chọn Phát tiếp theo cho T4, rồi bỏ riêng T2 trước khi máy chủ trả lời về T4. |
+| Kết quả mong đợi | Hàng chờ còn T1 và T4. Chỉ “Xóa tất cả” mới hủy lựa chọn đang chờ kiểm. |
+| Căn cứ | 054-FR-008, 052-FR-008 |
+| Kết quả thực tế | Lựa chọn T4 bị hủy, hàng chờ chỉ còn T1, không có thông báo. |
+| Mức độ | Low |
+| Trạng thái | Đã sửa |
+| Phần sửa | `useAudioPlayer.js`, `agentQueueAdapter.js`. Trợ lý chat cũng phân biệt dọn hàng chờ với bỏ từng bài. |
 
 <a id="pa5-bug-060-001"></a>
 

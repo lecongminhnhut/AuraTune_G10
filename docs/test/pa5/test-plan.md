@@ -1,15 +1,15 @@
 # AuraTune Test Plan (PA5-13)
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 | Item | Record |
 | --- | --- |
 | Deliverable | [D-29](../../proposal/project_plan.md#245-sprint-5--pa5-23-nov--6-dec-2026), AuraTune, Group 10 |
-| Version | 1.1, 30 December 2026, after the reviews of Nhựt, Khoa and Đăng. Replaces the 28 December draft merged in [PR #136](https://github.com/lecongminhnhut/AuraTune_G10/pull/136) |
-| Status | Proposed. The approval planned for 12:00 on 30 December moved because of review findings. New target: 09:00 on 31 December 2026, by Lê Công Minh Nhựt in the pull request |
+| Version | 1.2, 31 December 2026. Adds the approval, the wave 1 build and the Home decision to version 1.1. Replaces the 28 December draft merged in [PR #136](https://github.com/lecongminhnhut/AuraTune_G10/pull/136) |
+| Status | Approved by Lê Công Minh Nhựt at 08:04 on 31 December 2026 in [PR #145](https://github.com/lecongminhnhut/AuraTune_G10/pull/145#pullrequestreview-6568582838) |
 | Times | Vietnam time (UTC+7) |
 
-Wave 1 starts as soon as this plan is approved. Please settle these six points in the pull request.
+These six points were proposed with the plan.
 
 | Point | Proposal | Confirmed by |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Wave 1 starts as soon as this plan is approved. Please settle these six points i
 
 ## Objectives and scope
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 The tests show whether the 12 functional groups work as specified, record every defect found, and give the team the evidence it needs to pin the demo build in PA5-38.
 
@@ -32,7 +32,7 @@ The tests show whether the 12 functional groups work as specified, record every 
 
 ## Features and responsibilities
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 Each feature owner writes and runs the cases of their own groups. A different member approves the case set and checks the results. Nguyễn Thanh Huy keeps this plan, runs the smoke test (PA5-27) and consolidates the results (PA5-39). Thái Hoàng keeps the Jira tickets. The appendix lists every use case.
 
@@ -47,7 +47,7 @@ Each feature owner writes and runs the cases of their own groups. A different me
 
 ## Test approach
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 **Reusing Spec Kit tests.** Each use case names the quickstart scenarios or automated tests its cases come from and says what was changed or added. Expected results follow the approved specification.
 
@@ -57,7 +57,7 @@ Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pendin
 
 ### Execution modes
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 The planned mode comes from each owner's case list. The run record states the mode that was actually used. A `Fixture` or `Fallback` result never replaces a live result.
 
@@ -85,7 +85,7 @@ A planned mode does not mean that a case can run now. These cases have one and a
 
 ### AI features
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 Every AI run records the input, expected IDs or intent, returned order, model, index version, latency and actual mode.
 
@@ -105,23 +105,23 @@ The benchmarks in `122` SC-001 and SC-002 and `123` SC-004 are also outside the 
 
 ## Test environment and tools
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 ### Builds
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 | Use | Build | State |
 | --- | --- | --- |
-| Wave 1 | Merge commit of this plan on `main`. Nhựt records the SHA here | Adds only documents and test tools to `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`, which was checked on 29 December, see below. That application code is identical to `450e772`, the `develop` base proposed in [PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143) |
-| Next wave 1 build, if merged into `main` | Merge commit of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) | Open. The review findings of 30 December are fixed, approval pending. It changes Home, Charts, player, queue, comments, sharing, album playback, what sign-out clears, and the player connection of the AI Host. On the code of `6dd50cf`, 15 of Huy's wave 1 cases fail. This pull request fixes 14. The last one, 020-001-02, waits for a decision |
+| Wave 1 | `8836e60d66cbc90cbf275702300ebac74833866f`, merge commit of this plan | Adds only documents and test tools to `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`, which was checked on 29 December, see below. That application code is identical to `450e772`, the `develop` base proposed in [PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143) |
+| Next wave 1 build, if merged into `main` | Merge commit of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) | Open. The review findings of 31 December are fixed, approval pending. It changes Home, Charts, player, queue, comments, sharing, album playback, what sign-out clears, and the player connection of the AI Host. On the code of `6dd50cf`, 15 of Huy's wave 1 cases fail. This pull request fixes all of them |
 | Wave 2 | Candidate on `develop` from PA5-26 | Due 12:00 on 3 January 2027. The branch does not exist yet, and Nhựt names the integrator. The candidate must contain the PA5-11 seed and `docs/test/pa5/local-stack` |
 
 **Changing the build.** Nhựt announces the new SHA and this table is updated. A batch that has started stays on its build unless a blocking fix is needed. The owner compares both SHAs and reruns the cases in the [retest table](#defects-and-retests). Earlier results stay in the history with their own SHA.
 
 ### Environments
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 | ID | Environment | Data | Used for | State on 29 December |
 | --- | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ Before the first case, copy the read-back lines into the run evidence with the S
 
 ### First environment check
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 Run on 29 December at `6dd50cf` on Windows 11 with Node 24.22.1 and npm 11.19.1. [Commands and results](evidence/runs/2026-12-29-wave1-baseline.txt). The local stack changed after the review, so its rows were run again on 30 December. [Output](evidence/runs/2026-12-30-local-stack.txt).
 
@@ -174,7 +174,7 @@ Not checked yet: E2 on macOS or Linux, shared Supabase, real providers, speakers
 
 ### Accounts and data
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 The aliases and their purpose are in the [PA5-12 matrix](audit/pa5-12-khoa-demo-accounts-and-roles.md#2-persona-and-role-matrix). On E2 the script registers Listener A, Listener B, Artist, Admin and Lockout through the application and moves the seeded playlists, saved album, follow, history and artist profile of each alias to its account. Khoa confirms this use of the aliases. Keep A and B in separate browser profiles. Staging credentials go through the team's private channel, never into Git, screenshots or logs.
 
@@ -188,7 +188,7 @@ The aliases and their purpose are in the [PA5-12 matrix](audit/pa5-12-khoa-demo-
 
 ## Schedule
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 ```mermaid
 gantt
@@ -257,7 +257,7 @@ At two to five minutes per case, 840 first runs take 28 to 70 hours. Each owner 
 
 ## Entry and exit criteria
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 | Gate | Conditions |
 | --- | --- |
@@ -273,7 +273,7 @@ If a case set changes after approval, the reviewer approves the changed part aga
 
 ## Recording results
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 Each owner records runs and waiting cases in `docs/test/pa5/results/<name>.md` and bugs in `docs/test/pa5/bugs/<name>.md`, and opens a pull request for each finished batch. The reviewer of the case set checks it. For every `Fail`, send the case ID, bug and evidence to Thái Hoàng, who opens or updates the Jira ticket. All results reach Nguyễn Thanh Huy by 18:00 on 5 January.
 
@@ -290,7 +290,7 @@ The summary counts the latest valid status of each ID by use case, by feature an
 
 ### Defects and retests
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 | Severity | Meaning |
 | --- | --- |
@@ -318,7 +318,7 @@ A bug has an ID such as `PA5-BUG-040-001` and records steps, expected and actual
 
 ## Open decisions
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 If the approved specification already gives an expected result, run the case against it, even while the team discusses a change. Use `Blocked` only when there is no agreed expected result or the feature cannot run.
 
@@ -326,7 +326,6 @@ Decisions that can change code are due by 18:00 on 31 December, because the fixi
 
 | Decision | Cases | Decided by | Needed by | Until then |
 | --- | --- | --- | --- | --- |
-| Greeting and shortcut position on Home (`021-FR-002`, `021-FR-003`) | 020-001-02 | Nhựt | 31 December | Fail |
 | `DG-1` semantic lyrics search (`032-FR-002`) | 030-002-02 | Nhựt confirms Đăng's proposal | 31 December | Run |
 | `DG-2` sign-in for semantic search. The use case requires it, `033` allows guests | 030-003-05 | Nhựt confirms Đăng's proposal | 31 December | Blocked |
 | `DISC-08` album playback by guests | 080-002-10 | Nhựt and Huy | 31 December | Blocked |
@@ -354,6 +353,8 @@ Decisions that can change code are due by 18:00 on 31 December, because the fixi
 | Staging project, test identities and credentials | Cases on E3 | Hoàng provides, Khoa checks roles and sessions | 2 January | Blocked |
 | Owner of the Google and Facebook setup | 010-004, 010-005, 010-009 | Nhựt names one member | 31 December | Blocked |
 
+**Settled on 31 December.** Lê Công Minh Nhựt approved the greeting by name and the shortcuts right below the banner on Home (`021-FR-002`, `021-FR-003`, case 020-001-02) in [PR #149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149). It counts from the merge of PR #140. On a build without it, record the case as `Fail`.
+
 **Settled on 30 December.** Mai Đăng Khoa decided three points in the review of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140), which changes the specification, the application and the cases. The third one was a decision for the whole group, so it is final when Nhựt approves that pull request and nobody objects there. All three count from its merge. On a build without it, record 020-003-08 as `Fail`.
 
 | Decision | Case | Result |
@@ -366,7 +367,7 @@ The largest risks are the 320 cases of one owner, the review of 460 cases by Ngu
 
 ## Appendix: use case catalogue
 
-Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt, pending] | Edited by: [Nguyễn Thanh Huy]
+Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edited by: [Nguyễn Thanh Huy]
 
 Each row stands for the ten IDs `PA5-TC-<use case>-01` to `-10` in [case-index.csv](case-index.csv). The batch gives the wave and dates. Two use cases have no feature folder and keep their requirement ID, `FR-110-006` and `FR-110-008`.
 
