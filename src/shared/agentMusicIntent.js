@@ -42,6 +42,8 @@ function namedTrack(text) {
   return artist && title ? { title, artist } : { title: text };
 }
 
+// Descriptions on the suggestion chips name a mood or activity, not a track.
+const describesMusic = text => /^(?:nhạc (?:năng lượng|thư giãn|chill)|(?:nhạc |lo-?fi )?chill để .+)$/iu.test(text);
 const broadPlayback = /^(?:bat|phat|mo) (?:nhac|vai bai|gi do cho minh nghe)(?: di)?$|^cho minh nghe (?:nhac|vai bai)(?: di)?$|^chon nhac roi phat giup minh$|^chon vai bai cho minh nghe(?: di)?$/u;
 
 export function resolveMusicIntent(input) {
@@ -87,7 +89,7 @@ export function resolveMusicIntent(input) {
     return add('catalog.collection', { kind, id, action });
   };
 
-  if (broadPlayback.test(folded)) {
+  if (broadPlayback.test(folded) || folded === 'bat nhac len') {
     play(pick(add('catalog.discover', { view: 'personalized' })));
     return done();
   }
@@ -127,7 +129,7 @@ export function resolveMusicIntent(input) {
   if (mood) return add('catalog.discover', { view: 'mood', query: mood[1].trim() }) && done();
 
   let precedingSearch = null;
-  const compoundSearch = /^(?:tìm(?: kiếm)?)\s+và\s+thêm\s+(.+?)\s+vào\s+hàng\s+chờ$/iu.exec(trimmed);
+  const compoundSearch = /^(?:tìm(?: kiếm)?)\s+và\s+thêm\s+(.+?)\s+vào\s+(?:cuối\s+)?hàng\s+chờ$/iu.exec(trimmed);
   if (compoundSearch) {
     queue(resultRef(search(compoundSearch[1]), 'tracks'));
     return done();
@@ -145,19 +147,23 @@ export function resolveMusicIntent(input) {
       add('player.volume', { percent: Number(match[1]) });
     } else if ((match = /^tìm (?:nhạc |bài hát )?(?:theo lời|có câu hát)\s+(.+)$/iu.exec(clause))) {
       precedingSearch = search(match[1], 'tracks', { mode: 'lyrics' });
+    } else if ((match = /^tìm (?:cho (?:mình|tôi) )?(?:mấy|vài|một số) bài (.+)$/iu.exec(clause))) {
+      precedingSearch = search(match[1], 'tracks', { mode: 'semantic' });
     } else if ((match = /^gợi ý\s+(.+)$/iu.exec(clause))) {
       precedingSearch = search(match[1], 'tracks', { mode: 'semantic' });
     } else if ((match = /^(?:tìm(?: kiếm)?|kiếm)\s+(?:(bài hát|bài|nghệ sĩ|album|playlist)\s+)?(.+)$/iu.exec(clause))) {
       const entity = { 'nghe si': 'artists', album: 'albums', playlist: 'playlists' }[foldMusicText(match[1] || '')];
       precedingSearch = search(match[2], entity || 'tracks');
-    } else if (/^thêm (?:vào )?hàng chờ$/iu.test(clause) && precedingSearch) {
+    } else if (/^thêm (?:vào (?:cuối )?)?hàng chờ$/iu.test(clause) && precedingSearch) {
       queue(resultRef(precedingSearch, 'tracks'));
-    } else if ((match = /^thêm (?:các bài trong\s+)?(playlist|album|nghệ sĩ)\s+(.+?)\s+vào hàng chờ$/iu.exec(clause))) {
+    } else if ((match = /^thêm (?:các bài trong\s+)?(playlist|album|nghệ sĩ)\s+(.+?)\s+vào (?:cuối )?hàng chờ$/iu.exec(clause))) {
       collect(match[1], match[2], 'queue');
     } else if ((match = /^thêm (.+?) vào (?:cuối )?hàng chờ$/iu.exec(clause))) {
       const target = match[1].replace(/^bài(?: hát)?\s+/iu, '');
       const ref = trackReference(match[1]);
-      queue(ref ? [ref] : resultRef(findTrack(target), 'tracks'));
+      if (describesMusic(target)) {
+        queue(resultRef(search(target, 'tracks', { mode: 'semantic' }), 'tracks'));
+      } else queue(ref ? [ref] : resultRef(findTrack(target), 'tracks'));
     } else if ((match = /^(?:xếp|đặt)\s+(.+?)\s+phát tiếp theo$/iu.exec(clause))) {
       add('queue.playNext', { track: songName(match[1]) });
     } else if ((match = /^xóa (?:bài|mục) (?:thứ )?(.+?) khỏi hàng chờ$/iu.exec(clause)) && ordinal(match[1])) {
@@ -175,7 +181,14 @@ export function resolveMusicIntent(input) {
       } else collect(match[2], match[3], verb === 'phat' ? 'play' : 'details');
     } else if ((match = /^(?:phát|bật|mở|nghe)\s+(?:bài(?: hát)?\s+)?(.+)$/iu.exec(clause))) {
       const index = ordinal(match[1]);
-      if (precedingSearch && index) {
+      const artist = /^nhạc của(?: (.+))?$/iu.exec(match[1]);
+      if (artist && !/(?:^|\s)của\s/iu.test(artist[1] || '')) {
+        const name = artist[1]?.replace(/^(?:nghệ sĩ|ca sĩ)(?:\s+|$)/iu, '').trim();
+        if (!name) return null;
+        collect('nghệ sĩ', name, 'play');
+      } else if (describesMusic(match[1])) {
+        play(pick(search(match[1], 'tracks', { mode: 'semantic' })));
+      } else if (precedingSearch && index) {
         play(resultRef(precedingSearch, 'track_at', index));
       } else {
         const ref = trackReference('bài ' + match[1]);

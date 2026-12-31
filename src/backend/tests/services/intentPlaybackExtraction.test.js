@@ -83,7 +83,7 @@ describe('intentPlaybackExtraction (T010 - US1 Playback & Control Extraction - F
 });
 
 test('an explicit artist request needs a name before playback', async () => {
-  for (const prompt of ['mở nhạc của', 'Bật nhạc của ca sĩ', 'nghe nhạc của nghệ sĩ']) {
+  for (const prompt of ['mở nhạc của?', 'Mở nhạc của ca sĩ?', 'mở nhạc của', 'Bật nhạc của ca sĩ', 'nghe nhạc của nghệ sĩ']) {
     const result = await analyzeIntent(prompt);
     assert.equal(result.intentType, 'play_music');
     assert.equal(result.extractedEntities.artistName, null);
@@ -99,4 +99,14 @@ test('the artist qualifier is not part of the song title or artist name', async 
   assert.equal(result.extractedEntities.artistName, 'Trịnh');
   assert.equal(result.extractedEntities.songTitle, null);
   assert.equal(result.completenessStatus, 'complete');
+});
+
+test('terminal punctuation and a second artist separator keep the correct playback slots', async () => {
+  for (const [prompt, title, artist] of [
+    ['mở nhạc của Trịnh Công Sơn.', null, 'Trịnh Công Sơn'],
+    ['mở nhạc của rừng của Hiền Thục', 'nhạc của rừng', 'Hiền Thục'],
+  ]) {
+    const { extractedEntities: slots } = await analyzeIntent(prompt);
+    assert.deepEqual([slots.songTitle, slots.artistName], [title, artist]);
+  }
 });

@@ -88,3 +88,26 @@ test('adding a named song to the end of the queue preserves the artist and never
   assert.equal(intent.steps[0].args.artist, 'AuraTune Public Artist');
   assert.deepEqual(intent, resolveMusicIntent(prompt.replace('vào cuối', 'vào')));
 });
+
+test('queue suffix preserves collection and compound searches', () => {
+  for (const target of ['album Rainy Window', 'playlist Đi học', 'nghệ sĩ Vũ']) {
+    const result = resolveMusicIntent('thêm ' + target + ' vào cuối hàng chờ');
+    assert.equal(result.steps[0].op, 'catalog.collection');
+    assert.deepEqual(result, resolveMusicIntent('thêm ' + target + ' vào hàng chờ'));
+  }
+  for (const prefix of ['tìm và thêm Rainy Window', 'tìm Rainy Window rồi thêm']) {
+    const result = resolveMusicIntent(prefix + ' vào cuối hàng chờ');
+    assert.deepEqual(result.steps.map(s => s.op), ['catalog.search', 'queue.add']);
+    assert.deepEqual(result, resolveMusicIntent(prefix + ' vào hàng chờ'));
+  }
+});
+
+test('distinguishes artists, broad playback and descriptions from exact titles', () => {
+  assert.deepEqual(resolveMusicIntent('phát nhạc của Vũ?'), resolveMusicIntent('phát nghệ sĩ Vũ'));
+  assert.equal(resolveMusicIntent('mở nhạc của ca sĩ?'), null);
+  assert.equal(resolveMusicIntent('mở nhạc của rừng của Hiền Thục').steps[0].args.query, 'nhạc của rừng');
+  assert.deepEqual(resolveMusicIntent('Bật nhạc lên'), resolveMusicIntent('Bật nhạc'));
+  for (const prompt of ['Tìm cho mình mấy bài chill để học bài đêm khuya', 'phát lofi chill để code', 'thêm nhạc năng lượng vào hàng chờ, âm lượng 40%']) {
+    assert.equal(resolveMusicIntent(prompt).steps[0].args.mode, 'semantic');
+  }
+});

@@ -69,7 +69,7 @@ export function resolveRelativeVolume(clauseText, context = {}) {
  * @returns {object} Extracted entity slots
  */
 export function extractSlots(text, context = {}) {
-  const trimmed = text.trim();
+  const trimmed = text.trim().replace(/[.!?…]+$/u, '').trimEnd();
   const normalized = normalizeStr(trimmed);
 
   const slots = {
@@ -180,7 +180,7 @@ export function extractSlots(text, context = {}) {
   // 6. Song Title & Artist extraction
   // "nhạc của" introduces an artist constraint, not a title or a broad play request.
   const byArtist = /^(?:bật|phát|mở|nghe|chơi)\s+nhạc\s+của(?:\s+(.+))?$/i.exec(trimmed);
-  if (byArtist) {
+  if (byArtist && !/(?:^|\s)của\s/iu.test(byArtist[1] || '')) {
     slots.artistName = byArtist[1]?.replace(/^(?:ca sĩ|nghệ sĩ)(?:\s+|$)/i, '').trim() || null;
     slots.controlAction = CONTROL_ACTIONS.PLAY;
     return slots;

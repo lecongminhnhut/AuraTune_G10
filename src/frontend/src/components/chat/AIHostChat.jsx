@@ -323,7 +323,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
   }
 
   async function runWorkflow(prompt) {
-    if (runningRef.current) return
+    if (!available || runningRef.current) return
     const parsed = parseWorkflowInput(prompt, supports)
     const error = parsed?.error ? parsed.error + (parsed.choices ? ' Bạn có thể dùng ' + parsed.choices + '.' : '') : null
     const session = currentAuthIdentity()

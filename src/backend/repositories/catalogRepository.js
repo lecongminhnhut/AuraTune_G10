@@ -108,7 +108,7 @@ export function recommendationSongs(songRows, publicArtistIds, albumsById, manag
         ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
         albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
       });
-      if (!isCatalogPlaybackEligible(song, managedMediaReady)) return null;
+      if ((!song.managed && !song.audio_url) || !isCatalogPlaybackEligible(song, managedMediaReady)) return null;
       return {
         ...song, id: song.song_id, image_url: song.cover_url,
         total_plays: Number(row.total_plays) || 0, mood_tags: row.mood_tags,

@@ -176,5 +176,6 @@ test('managed recommendations require a playback source even for public artists'
   assert.equal(eligible(row, artists, true), true);
   assert.equal(eligible(row, new Set(), true), false);
   assert.equal(eligible({ ...row, admin_restricted: true }, artists, true), false);
-  assert.equal(eligible({ ...row, management_artist_id: null }, artists, false), true);
+  assert.equal(eligible({ ...row, management_artist_id: null }, artists, false), false);
+  assert.equal(eligible({ ...row, management_artist_id: null, audio_url }, artists, false), true);
 });
