@@ -1,0 +1,178 @@
+{
+  "date": "2026-12-31",
+  "timezone": "UTC+7",
+  "baseline": "b0c659b9ce7cd73814b33696ba6022a6b1cb42c2",
+  "code": "62fb7ced50251d87c2c8d7a1fd5b9a9161fc00ea",
+  "rangeAll": {
+    "A": {
+      "plays": 5,
+      "seconds": 278,
+      "bySong": {
+        "9300001": 162,
+        "9300002": 85,
+        "9300003": 31
+      }
+    },
+    "B": {
+      "plays": 5,
+      "seconds": 338,
+      "bySong": {
+        "9300016": 42,
+        "9300017": 85,
+        "9300018": 31,
+        "9300052": 180
+      }
+    }
+  },
+  "ranked": {
+    "A": [
+      9300001,
+      9300002,
+      9300003,
+      9300030,
+      9300009
+    ],
+    "B_before": [
+      9300017,
+      9300018,
+      9300052,
+      9300016,
+      9300010
+    ],
+    "B": [
+      9300017,
+      9300018,
+      9300016,
+      9300010,
+      9300038
+    ],
+    "chill": [
+      9300004,
+      9300030,
+      9300051,
+      9300012,
+      9300029
+    ],
+    "focus": [
+      9300004,
+      9300030,
+      9300051,
+      9300013,
+      9300006
+    ]
+  },
+  "fallback": {
+    "personalized": [
+      9300003,
+      9300007,
+      9300027,
+      9300014,
+      9300037
+    ],
+    "chillAlternatives": [
+      "focus",
+      "late_night",
+      "study_work"
+    ]
+  },
+  "sse_v2_projection": [
+    {
+      "mode": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "api_ms": 2995,
+      "events": [
+        "1 thinking",
+        "2 plan",
+        "3 done ready"
+      ],
+      "browser_op": "player.read",
+      "readback": 9300013
+    },
+    {
+      "mode": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "api_ms": 4201,
+      "events": [
+        "1 thinking",
+        "2 plan (3 steps)",
+        "3 done ready"
+      ],
+      "prompt": "Tìm nhạc không lời để học, thêm vào hàng chờ rồi phát bài đầu",
+      "execution": "blocked on T085"
+    },
+    {
+      "mode": "gemini",
+      "before": "8d77e62",
+      "events": [
+        "1 thinking",
+        "2 text",
+        "3 done needs_clarification"
+      ],
+      "prompt": "Thêm Soft Desk Lamp 02 của AuraTune Public Artist vào cuối hàng chờ"
+    },
+    {
+      "mode": "local_fallback",
+      "reason": "provider_error",
+      "browser_ms": 3647,
+      "events": [
+        "1 thinking",
+        "2 text",
+        "3 done unavailable"
+      ],
+      "mutation": false
+    },
+    {
+      "mode": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "browser_ms": 2668,
+      "events": [
+        "1 thinking",
+        "2 plan catalog.search -> queue.add",
+        "3 done ready"
+      ],
+      "current_before": 9300013,
+      "current_after": 9300013,
+      "upcoming_before": [
+        9300039,
+        9300006,
+        9300034,
+        9300048,
+        9300020,
+        9300043,
+        9300024,
+        9300009,
+        9300031,
+        9300049,
+        9300011,
+        9300040,
+        9300016,
+        9300033,
+        9300021,
+        9300050,
+        9300022,
+        9300041
+      ],
+      "upcoming_after": [
+        9300039,
+        9300006,
+        9300034,
+        9300048,
+        9300020,
+        9300043,
+        9300024,
+        9300009,
+        9300031,
+        9300049,
+        9300011,
+        9300040,
+        9300016,
+        9300033,
+        9300021,
+        9300050,
+        9300022,
+        9300041,
+        9300002
+      ]
+    }
+  ]
+}

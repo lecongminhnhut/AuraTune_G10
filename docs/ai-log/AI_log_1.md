@@ -9941,3 +9941,29 @@ Hãy fix lỗi PR 133 theo các comment của Khoa và Hoàng nữa, tấ
 - [x] Đọc lại hai cửa sổ và `range=all` trước, sau khi thêm đối chứng vào Supabase thử. Đối chiếu SQL thô, tổng giây, số lượt và thứ hạng thể loại. [Kết quả API](../test/pa5/evidence/runs/2026-12-28-listening-window.json).
 - [x] Hai nhóm Node backend qua 14 và 22 test. Pytest qua 10, nhóm frontend qua 13. Bộ Chromium qua 27/28 ca trước khi chỉnh bước tải trang. Hai ca confirmation qua khi chạy lại bằng fixture chính thức. [Kết quả tự động](../test/pa5/evidence/runs/2026-12-28-automated-results.txt).
 - [x] Đối chiếu trạng thái 17 ca ngày 27/12 và mã lượt trong các tệp minh chứng. Giữ riêng lượt đối chứng ngày 28/12.
+﻿﻿
+## Mục 78: Kiểm tra AI và sửa lỗi trước demo (PA5-19)
+
+| Trường | Nội dung |
+| --- | --- |
+| Ngày | 2026-12-31 |
+| Người thực hiện | Lê Công Minh Nhựt |
+| Nhóm tính năng liên quan | 100 và 120 |
+| Công cụ AI | Codex (GPT-6), Humanizer |
+| Mục đích | Kiểm tra bản main và chuẩn bị bằng chứng cho Huy review. |
+
+### Prompt đã dùng
+
+Một yêu cầu trong prompt là "Chỉ sửa lỗi tái hiện được hoặc thay đổi phạm vi đã được duyệt."
+
+### Tóm tắt phản hồi của AI
+
+Codex dựng stack riêng, so thống kê với SQL và dùng Chromium để kiểm tra phản hồi chậm, nguồn Gemini, audio và hàng chờ. Khi đối chiếu stream với kết quả xếp hạng, Codex tìm thấy một bài Studio chưa có nguồn phát trên máy thử.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+Dùng bản sửa lọc bài, khóa nhập khi AI Host tạm ngưng, nhận diện yêu cầu thiếu nghệ sĩ và thêm bài vào cuối hàng chờ. Giữ nguyên cơ chế xử lý phản hồi mood đến muộn vì không tái hiện lỗi. Không thay seed chung.
+
+### Cách kiểm chứng
+
+[Minh chứng PA5-19](../test/pa5/evidence/pa5-19-ai-demo-readiness.md) ghi các test trước và sau sửa, thứ tự ID và nguồn từng lượt. T085 còn thiếu catalog được duyệt. Chưa chạy đủ 70 ca trên bản demo và chưa có kết luận review của Huy.
