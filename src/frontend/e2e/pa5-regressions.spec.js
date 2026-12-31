@@ -102,6 +102,42 @@ test('PA5-BUG-050-005 a Play Next check that ends after sign-out does not bring 
   await app.playing(now)
 })
 
+test('PA5-BUG-050-007 removing the last waiting song keeps a Play Next choice that is still being checked', async (t) => {
+  const app = await openApp(t)
+  const { page, state } = app
+  await app.goto('/album/34')
+  await page.getByRole('button', { name: 'Phát album', exact: true }).click()
+  await app.playing(T(4))
+  await app.route('/album/31')
+  await app.footer.getByRole('button', { name: 'Danh sách chờ', exact: true }).click()
+  const choose = async () => {
+    const release = state.hold(`/songs/${T(1)}`)
+    await page.locator('#page-content').getByRole('button', { name: `Tùy chọn cho ${titleOf(T(1))}`, exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Phát tiếp theo', exact: true }).click()
+    await release.started
+    return release
+  }
+  const queue = (ids) => page.waitForFunction(want => JSON.parse(localStorage.getItem('auratune:player')).queueIds.join() === want, ids.join())
+
+  let release = await choose()
+  await app.queuePanel.getByRole('button', { name: `Xóa ${titleOf(T(5))} khỏi danh sách chờ`, exact: true }).click()
+  await queue([T(4)])
+  release()
+  await queue([T(4), T(1)])
+  await app.queuePanel.getByText(titleOf(T(1)), { exact: true }).waitFor()
+
+  // "Remove all" is a different wish: the choice that is still being checked goes too.
+  release = await choose()
+  await app.queuePanel.getByRole('button', { name: 'Xóa tất cả', exact: true }).click()
+  await queue([T(4)])
+  const answered = page.waitForResponse(response => new URL(response.url()).pathname === `/api/v1/songs/${T(1)}`)
+  release()
+  await answered
+  await page.waitForTimeout(500)
+  assert.deepEqual((await app.storedQueue()).ids, [T(4)])
+  await app.playing(T(4))
+})
+
 test('retrying an album that was withdrawn never starts a song from outside it (082-FR-014)', async (t) => {
   const app = await openApp(t)
   const { page, state, footer } = app

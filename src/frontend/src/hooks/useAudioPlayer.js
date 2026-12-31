@@ -442,7 +442,7 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
 
     clearUpcoming() {
       const state = stateRef.current
-      actions.replaceUpcoming(state.queueRevision, [])
+      actions.replaceUpcoming(state.queueRevision, [], { clear: true })
     },
 
     playFromQueue(trackId) {
@@ -463,14 +463,16 @@ export function createEngine({ refs, setState, setStatus, setError, setListen, s
       })
     },
 
-    replaceUpcoming(expectedRevision, upcoming, { pinId } = {}) {
+    // `clear` marks "remove everything", which also drops the Play Next choices still being checked. Taking out
+    // single songs drops only the choices of those songs, also when nothing is left waiting.
+    replaceUpcoming(expectedRevision, upcoming, { pinId, clear = false } = {}) {
       const state = stateRef.current
       const index = activeIndex(state)
       if (expectedRevision !== state.queueRevision || upcoming.length + Number(index >= 0) > MAX_QUEUE_ITEMS) return false
       const head = state.queue.slice(0, index + 1)
       const queue = [...head, ...upcoming]
       if (new Set(queue.map(item => item.occurrenceId)).size !== queue.length) return false
-      dropPendingNext((id) => !upcoming.length || (upcomingOf(state).some(item => item.id === id) && !upcoming.some(item => item.id === id)))
+      dropPendingNext((id) => clear || (upcomingOf(state).some(item => item.id === id) && !upcoming.some(item => item.id === id)))
       const pins = state.pinnedNextIds.filter(id => id !== pinId && upcoming.some(item => item.id === id))
       commit({ ...state, queue, pinnedNextIds: pinId ? [pinId, ...pins] : pins })
       return true

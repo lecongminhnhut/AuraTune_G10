@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createEngine } from './useAudioPlayer.js'
+import { createAgentQueueAdapter } from '../components/chat/agentQueueAdapter.js'
 
 // PA5-23: skipping after a playback error, a seek that fails to load, and the queue after Play Album.
 const settle = () => new Promise((resolve) => setImmediate(resolve))
@@ -409,6 +410,31 @@ test('a late Play Next answer does not bring back what the listener has cleared,
   check.resolve('available')
   assert.equal(await pending, 'queued')
   assert.deepEqual([app.state().track.id, ids(app.state())], ['3', ['1', '3', '4']])
+})
+
+test('taking out the last waiting song keeps a Play Next choice for another song, clearing the queue does not', async (t) => {
+  const songs = [track('1'), track('2')]
+  const session = { assertSession() {}, startContext: {} }
+  const assistant = (app, name, args) => createAgentQueueAdapter({ getPlayer: () => app.actions })[name]({ ...session, args }).apply()
+  const occurrence = (app) => app.state().queue[1].occurrenceId
+  const edits = [
+    ['removed in the panel', (app) => app.actions.removeUpcomingOccurrence(occurrence(app)), 'queued', ['1', '4']],
+    ['removed by id', (app) => app.actions.removeFromQueue('2'), 'queued', ['1', '4']],
+    ['removed by the assistant', (app) => assistant(app, 'queue.remove', { occurrenceIds: [occurrence(app)] }), 'queued', ['1', '4']],
+    ['cleared in the panel', (app) => app.actions.clearUpcoming(), 'dropped', ['1']],
+    ['cleared by the assistant', (app) => assistant(app, 'queue.clear'), 'dropped', ['1']],
+  ]
+  for (const [name, act, answer, expected] of edits) {
+    const check = Promise.withResolvers()
+    const app = setup(t, songs, { checkNext: () => check.promise })
+    await app.play()
+    const pending = app.actions.playNextVerified(track('4'))
+    act(app)
+    assert.deepEqual(ids(app.state()), ['1'], name)
+    check.resolve('available')
+    assert.equal(await pending, answer, name)
+    assert.deepEqual([ids(app.state()), app.state().pinnedNextIds], [expected, expected.slice(1)], name)
+  }
 })
 
 test('Play Next changes the queue only after the server confirms the song (054-FR-008)', async (t) => {
