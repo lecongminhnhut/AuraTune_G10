@@ -6,7 +6,8 @@
 --
 -- Listener A history: exactly 51 rows in the last 51 hours, a same-time pair (9300011 and
 -- 9300012), and song 9300001 twice. 49 rows last 60 seconds, the two rows of 9300063 less than 30.
--- Artist history: 12 rows from 1 to 60 days ago for the 7/30-day windows, one of 29 and one of 30 seconds.
+-- Artist history: 12 rows from 1 to 60 calendar days ago for the 7/30-day windows, one of 29 and one of 30 seconds.
+--   They were played at 12:00 or 13:00 in Vietnam, so the daily chart is the same whatever the hour of loading.
 --   Last 7 days: 880 s, 7 counted plays, 5 songs. 30 days: 1080 s, 9 plays, 6 songs. All: 1200 s, 10 plays, 7 songs.
 -- Song 9300063 lasts 20 seconds. Song 9300072 has two genre labels. 9300071 and 9300072 belong to two
 -- artists of this fixture, because every playable song of the seed has the same single artist.
@@ -156,22 +157,23 @@ ON CONFLICT (user_id, event_id) DO UPDATE SET
   duration_listened = EXCLUDED.duration_listened;
 
 INSERT INTO public.listening_history (user_id, song_id, played_at, duration_listened, event_id)
-SELECT '{{Artist}}', song_id, now() - age, listened_seconds,
+SELECT '{{Artist}}', song_id,
+       ((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - days_ago + clock) AT TIME ZONE 'Asia/Ho_Chi_Minh', listened_seconds,
        ('10000000-0000-4000-8000-' || lpad((200 + row_number() OVER (ORDER BY ordinal))::text, 12, '0'))::uuid
 FROM (VALUES
-  (1, 9300007::bigint, interval '1 day', 60),
-  (2, 9300008::bigint, interval '2 days', 90),
-  (3, 9300071::bigint, interval '3 days', 170),
-  (4, 9300071::bigint, interval '73 hours', 170),
-  (5, 9300072::bigint, interval '4 days', 135),
-  (6, 9300072::bigint, interval '97 hours', 135),
-  (7, 9300001::bigint, interval '6 days', 120),
-  (8, 9300002::bigint, interval '6 days', 29),
-  (9, 9300071::bigint, interval '28 days', 170),
-  (10, 9300003::bigint, interval '29 days', 30),
-  (11, 9300004::bigint, interval '31 days', 120),
-  (12, 9300063::bigint, interval '60 days', 20)
-) AS history(ordinal, song_id, age, listened_seconds)
+  (1, 9300007::bigint, 1, time '12:00', 60),
+  (2, 9300008::bigint, 2, time '12:00', 90),
+  (3, 9300071::bigint, 3, time '13:00', 170),
+  (4, 9300071::bigint, 3, time '12:00', 170),
+  (5, 9300072::bigint, 4, time '13:00', 135),
+  (6, 9300072::bigint, 4, time '12:00', 135),
+  (7, 9300001::bigint, 6, time '13:00', 120),
+  (8, 9300002::bigint, 6, time '12:00', 29),
+  (9, 9300071::bigint, 28, time '12:00', 170),
+  (10, 9300003::bigint, 29, time '12:00', 30),
+  (11, 9300004::bigint, 31, time '12:00', 120),
+  (12, 9300063::bigint, 60, time '12:00', 20)
+) AS history(ordinal, song_id, days_ago, clock, listened_seconds)
 ON CONFLICT (user_id, event_id) DO UPDATE SET
   song_id = EXCLUDED.song_id,
   played_at = EXCLUDED.played_at,

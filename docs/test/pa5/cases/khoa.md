@@ -199,7 +199,7 @@ Nạp `--data khoa` trong ngày chạy ca và sau 1 giờ sáng, vì các lượ
 | Tài khoản | Lịch sử sau khi nạp |
 | --- | --- |
 | A | 51 lượt trong 51 giờ gần nhất. Từ mới đến cũ: 9300001, 9300001, rồi mỗi bài một lượt từ 9300002 đến 9300048, cuối cùng là hai lượt 9300063 dài 18 và 17 giây. 49 lượt đầu đều dài 60 giây. 9300012 và 9300011 có cùng giờ nghe, 9300012 đứng trước |
-| Artist | 12 lượt cách đây 1 đến 60 ngày, trong đó một lượt 29 giây, một lượt 30 giây và một lượt 9300063 dài 20 giây |
+| Artist | 12 lượt cách đây 1 đến 60 ngày theo lịch, lúc 12:00 hoặc 13:00 giờ Việt Nam, trong đó một lượt 29 giây, một lượt 30 giây và một lượt 9300063 dài 20 giây |
 | B | Một lượt 9300052, 180 giây, ngày 28/12/2026 |
 | Lockout, Admin | Chưa có lượt nào |
 
