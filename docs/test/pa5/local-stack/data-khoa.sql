@@ -4,12 +4,34 @@
 -- Keep the row older than 365 days out of this file; add it only in UC-070-007-01
 -- so the retention test can assert the exact number removed.
 --
--- Listener A history: exactly 51 rows, a same-time pair, and song 9300001 twice
--- on one day. Artist history: fixed relative dates for the 7/30-day windows,
--- including 29- and 30-second events. Song 9300063 lasts 20 seconds and has
--- two genre labels. Playlist IDs 9400101-9400106 belong only to this fixture.
+-- Listener A history: exactly 51 rows in the last 51 hours, a same-time pair (9300011 and
+-- 9300012), and song 9300001 twice. 49 rows last 60 seconds, the two rows of 9300063 less than 30.
+-- Artist history: 12 rows from 1 to 60 days ago for the 7/30-day windows, one of 29 and one of 30 seconds.
+--   Last 7 days: 880 s, 7 counted plays, 5 songs. 30 days: 1080 s, 9 plays, 6 songs. All: 1200 s, 10 plays, 7 songs.
+-- Song 9300063 lasts 20 seconds. Song 9300072 has two genre labels. 9300071 and 9300072 belong to two
+-- artists of this fixture, because every playable song of the seed has the same single artist.
+--
+-- Playlists 9400101-9400106 belong only to this fixture. Listener A owns all but the last one:
+--   9400101 private, 9300001 to 9300005        9400102 public, 9300006, restricted 9300053, 9300007, 9300008
+--   9400103 collaborative with B, two songs    9400104 private, empty
+--   9400105 private, 9300001 to 9300051        9400106 public, owned by Listener B, 9300007
 
 BEGIN;
+
+INSERT INTO public.artists (artist_id, name) VALUES
+  (9100011, 'Khoa Artist Two'), (9100012, 'Khoa Artist Three')
+ON CONFLICT (artist_id) DO NOTHING;
+INSERT INTO public.albums (album_id, artist_id, title, release_date) VALUES
+  (9200021, 9100011, 'Khoa Album Two', '2025-03-01'),
+  (9200022, 9100012, 'Khoa Album Three', '2025-03-01'),
+  (9200023, 9100001, 'Khoa Short Single', '2025-01-05')
+ON CONFLICT (album_id) DO NOTHING;
+INSERT INTO public.songs (song_id, album_id, title, genre, duration, audio_url, total_plays, release_date, track_number) VALUES
+  (9300071, 9200021, 'Khoa Track Two', 'pop', 180, '/api/v1/songs/9300071/stream', 0, '2025-03-01', 1),
+  (9300072, 9200022, 'Khoa Two Genre Track', 'lofi,ambient', 180, '/api/v1/songs/9300072/stream', 0, '2025-03-01', 1)
+ON CONFLICT (song_id) DO NOTHING;
+INSERT INTO public.artist_song_credits (artist_id, song_id) VALUES (9100011, 9300071), (9100012, 9300072)
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.songs (
   song_id, album_id, title, genre, duration, audio_url, image_url, lyrics,
@@ -17,9 +39,9 @@ INSERT INTO public.songs (
   deleted_at, release_date, featured_artist_id, track_number
 )
 VALUES (
-  9300063, 9200002, 'Short Two Genre Test Track', 'lofi,ambient', 20,
+  9300063, 9200023, 'Short Two Genre Test Track', 'lofi,ambient', 20,
   '/api/v1/songs/9300063/stream', '/images/covers/song-12.webp', NULL,
-  0, NULL, 'hidden', false, NULL, DATE '2026-12-01', NULL, 6
+  0, NULL, 'hidden', false, NULL, DATE '2025-01-05', NULL, 1
 )
 ON CONFLICT (song_id) DO UPDATE SET
   album_id = EXCLUDED.album_id,
@@ -43,6 +65,8 @@ FROM public.artists
 WHERE user_id = '{{Artist}}'
 ON CONFLICT (artist_id, song_id) DO NOTHING;
 
+DELETE FROM public.playlist_invitations
+WHERE playlist_id BETWEEN 9400101 AND 9400106;
 DELETE FROM public.playlist_shared_users
 WHERE playlist_id BETWEEN 9400101 AND 9400106;
 DELETE FROM public.playlist_songs
@@ -56,7 +80,7 @@ INSERT INTO public.playlists (
 )
 VALUES
   (9400101, '{{Listener A}}', 'Khoa Private Five', 'Five playable songs for private playlist cases.', 'Private', false, false),
-  (9400102, '{{Listener A}}', 'Khoa Restricted Public', 'Contains restricted song 9300053.', 'Public', false, false),
+  (9400102, '{{Listener A}}', 'Khoa Restricted Public', 'Three playable songs around restricted song 9300053.', 'Public', false, false),
   (9400103, '{{Listener A}}', 'Khoa Shared With B', 'Collaborative playlist for Listener A and Listener B.', 'Public', false, true),
   (9400104, '{{Listener A}}', 'Khoa Empty Playlist', 'Empty playlist for empty-state cases.', 'Private', false, false),
   (9400105, '{{Listener A}}', 'Khoa Fifty One Songs', 'All 51 playable tracks from album 9200001.', 'Private', false, false),
@@ -74,7 +98,8 @@ SELECT 9400101, song_id, row_number() OVER (ORDER BY song_id) - 1, '{{Listener A
 FROM public.songs
 WHERE song_id BETWEEN 9300001 AND 9300005
 UNION ALL
-SELECT 9400102, 9300053, 0, '{{Listener A}}'
+SELECT 9400102, song_id, position, '{{Listener A}}'
+FROM (VALUES (9300006::bigint, 0), (9300053::bigint, 1), (9300007::bigint, 2), (9300008::bigint, 3)) AS mixed(song_id, position)
 UNION ALL
 SELECT 9400103, song_id, row_number() OVER (ORDER BY song_id) - 1,
        CASE WHEN song_id = 9300008 THEN '{{Listener B}}' ELSE '{{Listener A}}' END
@@ -100,12 +125,19 @@ WHERE event_id IN (
 DELETE FROM public.listening_history
 WHERE user_id IN ('{{Listener A}}', '{{Artist}}');
 
+-- The fixed event IDs below may stay in the public ledger after a case has cleared the history of A.
+-- A trigger adds every play to songs.total_plays and nothing takes one away, so the totals start from the seed again.
+DELETE FROM public.public_play_events WHERE event_id::text LIKE '10000000-0000-4000-8000-%';
+UPDATE public.songs AS song SET total_plays = seed.total_plays
+FROM pa5_local.seed_totals AS seed WHERE seed.song_id = song.song_id;
+UPDATE public.songs SET total_plays = 0 WHERE song_id IN (9300063, 9300071, 9300072);
+
 INSERT INTO public.listening_history (user_id, song_id, played_at, duration_listened, event_id)
 SELECT '{{Listener A}}',
        CASE
          WHEN n IN (1, 2) THEN 9300001
          WHEN n IN (50, 51) THEN 9300063
-         ELSE 9300001 + ((n - 3) % 51)
+         ELSE 9300001 + ((n - 2) % 51)
        END,
        CASE
          WHEN n IN (12, 13) THEN now() - interval '12 hours'
@@ -125,11 +157,16 @@ SELECT '{{Artist}}', song_id, now() - age, listened_seconds,
 FROM (VALUES
   (1, 9300007::bigint, interval '1 day', 60),
   (2, 9300008::bigint, interval '2 days', 90),
-  (3, 9300001::bigint, interval '6 days', 120),
-  (4, 9300002::bigint, interval '7 days', 29),
-  (5, 9300003::bigint, interval '29 days', 30),
-  (6, 9300004::bigint, interval '30 days', 45),
-  (7, 9300063::bigint, interval '60 days', 20)
+  (3, 9300071::bigint, interval '3 days', 170),
+  (4, 9300071::bigint, interval '73 hours', 170),
+  (5, 9300072::bigint, interval '4 days', 135),
+  (6, 9300072::bigint, interval '97 hours', 135),
+  (7, 9300001::bigint, interval '6 days', 120),
+  (8, 9300002::bigint, interval '6 days', 29),
+  (9, 9300071::bigint, interval '28 days', 170),
+  (10, 9300003::bigint, interval '29 days', 30),
+  (11, 9300004::bigint, interval '31 days', 120),
+  (12, 9300063::bigint, interval '60 days', 20)
 ) AS history(ordinal, song_id, age, listened_seconds)
 ON CONFLICT (user_id, event_id) DO UPDATE SET
   song_id = EXCLUDED.song_id,

@@ -219,7 +219,7 @@ On 30 December only HUY-1 and HUY-2 can run, once Mai Đăng Khoa approves both,
 | HUY-3 | 040-005, 008 to 010 | 40 | 30 | 10 | 0 | `--data huy` | 4 Jan |
 | HUY-4 | 050-001 to 007 | 70 | 59 | 11 | 0 | `--data huy` | 5 Jan |
 | KHOA-4 | 010-003 to 005, 009 | 40 | 23 | 17 | 0 | Google, Facebook and e-mail test setup | 4 Jan |
-| KHOA-5 | 060-011 to 016 | 60 | 40 | 20 | 0 | Run QA-26 manually with Listener A and Listener B in separate profiles; use the corrected fixture selectors from `qa-playlist.sql` only if they resolve to current seeded IDs. Load `local-stack/data-khoa.sql` for playlist/history cases. Gemini and labelled songs for 060-016 | 5 Jan |
+| KHOA-5 | 060-011 to 016 | 60 | 40 | 20 | 0 | For `QA-26`, its own `qa-playlist.sql` data and sessions of `qa-owner` and `qa-member`. Gemini and labelled songs for 060-016 | 5 Jan |
 | KHOA-6 | 070-003, 004, 007 | 30 | 14 | 16 | 0 | An account whose history can be deleted | 4 Jan |
 | DANG-2 | 030-002, 003 | 20 | 8 | 12 | 0 | AI service with a vector index built from the pinned catalog | 4 Jan |
 | DANG-3 | 080-002, 003 | 20 | 16 | 4 | 0 | None | 5 Jan |
@@ -333,7 +333,6 @@ If the approved specification already gives an expected result, run the case aga
 | Integrator and `develop` branch | Wave 2 | Nhựt | 30 December | Wave 2 waits |
 | Staging project, test identities and credentials | Cases on E3 | Hoàng provides, Khoa checks roles and sessions | 2 January | Blocked |
 | Owner of the Google and Facebook setup | 010-004, 010-005, 010-009 | Nhựt names one member | 31 December | Blocked |
-| Invitation acceptance, API-only session listing, Facebook account linking and Google relink policy | 060-012, 010-007, 010-005, 010-009 | Nhựt and Huy; use the proposed outcomes stated in the PR review discussion | Before case approval | Proposed; dependent cases remain blocked until confirmed |
 
 The largest risks are the 320 cases of one owner, the review of 460 cases by Nguyễn Thanh Huy by 18:00 on 31 December, and staging that is not ready. Reviewers start as soon as part of a batch arrives, and E2 covers live cases without staging.
 
