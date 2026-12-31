@@ -5,7 +5,7 @@ Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edit
 | Item | Record |
 | --- | --- |
 | Deliverable | [D-29](../../proposal/project_plan.md#245-sprint-5--pa5-23-nov--6-dec-2026), AuraTune, Group 10 |
-| Version | 1.2, 31 December 2026. Adds the approval, the wave 1 build and the Home decision to version 1.1. Replaces the 28 December draft merged in [PR #136](https://github.com/lecongminhnhut/AuraTune_G10/pull/136) |
+| Version | 1.3, 1 January 2027. Adds the merged builds, `develop`, real Gemini calls on E2 and the data files of Khoa and Nhựt to version 1.2. Replaces the 28 December draft merged in [PR #136](https://github.com/lecongminhnhut/AuraTune_G10/pull/136) |
 | Status | Approved by Lê Công Minh Nhựt at 08:04 on 31 December 2026 in [PR #145](https://github.com/lecongminhnhut/AuraTune_G10/pull/145#pullrequestreview-6568582838) |
 | Times | Vietnam time (UTC+7) |
 
@@ -14,7 +14,7 @@ These six points were proposed with the plan.
 | Point | Proposal | Confirmed by |
 | --- | --- | --- |
 | 1. Build | Merge this plan first, then [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140). Wave 1 runs on the merge commit of this plan. HUY-1 and HUY-2 run on the merge commit of PR #140 if it is in `main` before they start | Nhựt |
-| 2. Local stack | The real frontend, backend and database running on one computer count as `Live service`. Cases that need Google, Facebook, e-mail, Cloudinary or Gemini still need the real provider | Nhựt |
+| 2. Local stack | The real frontend, backend and database running on one computer count as `Live service`. Cases that need Google, Facebook, e-mail, Cloudinary or Gemini still need the real provider. Real Gemini calls may run from E2, see [Environments](#environments) | Nhựt |
 | 3. Test audio | The backend's generated tone is the approved audio on the local stack for playback, clock, seek and Range checks. It proves nothing about real media files or Cloudinary | Nhựt, Đăng |
 | 4. Control songs (`SUP-02`) | Hidden, restricted and deleted songs exist only in disposable databases. The shared Supabase project gets no PA5 seed | Hoàng, Đăng |
 | 5. SC-001 | Đăng rates the semantic search queries and Nhựt cross-checks at least 20 | Nhựt, Đăng |
@@ -114,8 +114,9 @@ Performed by: [Nguyễn Thanh Huy] | Reviewed by: [Lê Công Minh Nhựt] | Edit
 | Use | Build | State |
 | --- | --- | --- |
 | Wave 1 | `8836e60d66cbc90cbf275702300ebac74833866f`, merge commit of this plan | Adds only documents and test tools to `6dd50cf69abe11fc8997e07fe1e8b1168328ddb9`, which was checked on 29 December, see below. That application code is identical to `450e772`, the `develop` base proposed in [PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143) |
-| Next wave 1 build, if merged into `main` | Merge commit of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) | Open. The review findings of 31 December are fixed, approval pending. It changes Home, Charts, player, queue, comments, sharing, album playback, what sign-out clears, and the player connection of the AI Host. On the code of `6dd50cf`, 15 of Huy's wave 1 cases fail. This pull request fixes all of them |
-| Wave 2 | Candidate on `develop` from PA5-26 | Due 12:00 on 3 January 2027. The branch does not exist yet, and Nhựt names the integrator. The candidate must contain the PA5-11 seed and `docs/test/pa5/local-stack` |
+| HUY-1 and HUY-2 | `173ecd8e463a99c829ae66797d0a0d6cc579a4eb`, merge commit of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) | Merged at 20:22 on 31 December. It changes Home, Charts, player, queue, comments, sharing, album playback, what sign-out clears, and the player connection of the AI Host. On the code of `6dd50cf`, 15 of Huy's wave 1 cases fail. This pull request fixes all of them |
+| Wave 1 batches that have not started | Proposed: `33406e75c3d6d3e11f8398d748fc5f2c1393d232`, on `main` and `develop` since 31 December | Nhựt confirms. Adds the recommendation and AI Host fixes of [PR #152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152) and the cases of [PR #151](https://github.com/lecongminhnhut/AuraTune_G10/pull/151) |
+| Wave 2 | Candidate on `develop` from PA5-26 | Due 12:00 on 3 January 2027. Lê Công Minh Nhựt is the integrator and created `develop` at `33406e7` on 31 December ([PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143#issuecomment-8255940231)). The candidate must contain the PA5-11 seed and `docs/test/pa5/local-stack` |
 
 **Changing the build.** Nhựt announces the new SHA and this table is updated. A batch that has started stays on its build unless a blocking fix is needed. The owner compares both SHAs and reruns the cases in the [retest table](#defects-and-retests). Earlier results stay in the history with their own SHA.
 
@@ -149,7 +150,7 @@ node docs/test/pa5/local-stack/start.mjs
 
 - **Windows x64** needs Node 24 and no Docker. If the Windows user name has Vietnamese letters, set `PA5_STACK_DIR` to a plain path such as `C:\auratune-pa5`. The script keeps everything in one folder of its own and refuses a folder that has files in it and that it did not make. A folder from the version of 29 December has to be deleted once by hand.
 - **macOS and Linux** run on top of an empty Supabase CLI stack, as described at the top of the script. That path has not been tried yet. Reset the stack for a new database.
-- `--data <name>` also loads `local-stack/data-<name>.sql`. [data-huy.sql](local-stack/data-huy.sql) serves HUY-1 to HUY-4. [data-dang.sql](local-stack/data-dang.sql) serves 030-002-03, 030-002-07 and the album with one song. DANG-1, the other search cases and SC-001 run without it. Each owner adds their own file for the data their cases need, and the reviewer approves it with the batch. The script loads the file twice and stops if the second load changes a play total or a row count. Loading it again another day with `--keep` gives the same starting data and deletes what testers added to those tables, such as plays, history and comments, so save the evidence first.
+- `--data <name>` also loads `local-stack/data-<name>.sql`. [data-huy.sql](local-stack/data-huy.sql) serves HUY-1 to HUY-4. [data-dang.sql](local-stack/data-dang.sql) serves 030-002-03, 030-002-07 and the album with one song. DANG-1, the other search cases and SC-001 run without it. [data-nhut-h.sql](local-stack/data-nhut-h.sql) serves 100-001 and [data-nhut-r.sql](local-stack/data-nhut-r.sql) serves 100-002. `data-khoa.sql` arrives with [PR #147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147) and serves KHOA-2, KHOA-3, KHOA-5 and KHOA-6. Each owner adds their own file for the data their cases need, and the reviewer approves it with the batch. The script loads the file twice and stops if the second load changes a play total or a row count. Loading it again another day with `--keep` gives the same starting data and deletes what testers added to those tables, such as plays, history and comments, so save the evidence first.
 - `--keep` starts again with the data of the last run. On Windows every other start is a new database.
 - `--studio` switches on hide, unhide and delete in Studio. `--cloudinary` switches on upload and keeps the `CLOUDINARY_*` values of the shell.
 - `--check` also signs in and plays an album in Chromium, then stops.
@@ -227,9 +228,9 @@ gantt
 | DANG-1 | 030-001, 030-004, 080-001 | 30 | 20 | 10 | 0 | [30 Dec](https://github.com/lecongminhnhut/AuraTune_G10/pull/148) | 31 Dec 12:00 | 1 Jan |
 | HOANG-1 | 090-001 to 004 | 40 | 25 | 15 | 0 | [30 Dec](https://github.com/lecongminhnhut/AuraTune_G10/pull/146) | 31 Dec 12:00 | 1 Jan |
 | HOANG-2 | 110-001 to 003, 007 | 40 | 24 | 15 | 1 | [30 Dec](https://github.com/lecongminhnhut/AuraTune_G10/pull/146) | 31 Dec 18:00 | 2 Jan |
-| NHUT-1 | 100-001, 100-003, 120-004 | 30 | 21 | 9 | 0 | 30 Dec 20:00 | 31 Dec 12:00 | 1 Jan |
+| NHUT-1 | 100-001, 100-003, 120-004 | 30 | 21 | 9 | 0 | [31 Dec](https://github.com/lecongminhnhut/AuraTune_G10/pull/151) | 31 Dec 20:47 | 1 Jan |
 
-HUY-1 and HUY-2 start first, once Mai Đăng Khoa approves both with [data-huy.sql](local-stack/data-huy.sql) in the pull request. The case sets of Khoa, Hoàng and Đăng were handed in on 30 December with both waves, and the set of Nhựt follows.
+HUY-1 and HUY-2 start first, once Mai Đăng Khoa approves both with [data-huy.sql](local-stack/data-huy.sql) in the pull request. The case sets of Khoa, Hoàng and Đăng were handed in on 30 December with both waves, and the set of Nhựt on 31 December. Approved in the pull requests on 31 December: Hoàng ([#146](https://github.com/lecongminhnhut/AuraTune_G10/pull/146)), Đăng ([#148](https://github.com/lecongminhnhut/AuraTune_G10/pull/148)) and Nhựt ([#151](https://github.com/lecongminhnhut/AuraTune_G10/pull/151)). The approval of HUY-1 to HUY-4 and of the set of Khoa ([#147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147)) is still open.
 
 **Wave 2.** NHUT-2 and NHUT-3 are handed in by 12:00 on 31 December. All case sets are approved by 18:00 that day.
 
@@ -244,7 +245,7 @@ HUY-1 and HUY-2 start first, once Mai Đăng Khoa approves both with [data-huy.s
 | DANG-3 | 080-002, 003 | 20 | 16 | 4 | 0 | None | 5 Jan |
 | HOANG-3 | 090-005 to 008 | 40 | 21 | 19 | 0 | On E2: `--studio` for hide and delete, and `--cloudinary` with the approved test storage for upload. The upload service refuses a hosted Supabase project, so 090-005 cannot run on E3 | 4 Jan |
 | HOANG-4 | 110-004 to 006, 008 | 40 | 7 | 3 | 30 | Decisions `D08-01`, `D08-03` and `D08-05` | 5 Jan |
-| NHUT-2 | 100-002, 120-001 | 20 | 13 | 7 | 0 | Gemini for 120-001 | 4 Jan |
+| NHUT-2 | 100-002, 120-001 | 20 | 13 | 7 | 0 | `--data nhut-r` for 100-002. Gemini for 120-001 | 4 Jan |
 | NHUT-3 | 120-002, 003 | 20 | 11 | 9 | 0 | Gemini, `T085` catalog for 120-003-04 | 5 Jan |
 
 **SC-001.** Đăng runs it on 4 January with the DANG-2 index and finishes the ratings by 12:00 on 5 January. Nhựt finishes the cross-check by 18:00 on 5 January. The query set is approved together with DANG-2.
@@ -337,10 +338,10 @@ Decisions that can change code are due by 18:00 on 31 December, because the fixi
 | `DISC-08` album playback by guests | 080-002-10 | Nhựt and Huy | 31 December | Blocked |
 | `DISC-10` one Share button, or Facebook, Instagram, X and Zalo as in `083-FR-011` | 080-003-06 | Nhựt and Đăng | 31 December | Run against `083-FR-011` |
 | Hidden, unreviewed and banned artists in search results. The search returns them, and `091-FR-018` hides them only on the artist page | 030-001-02, only that check | Nhựt and Đăng | 31 December | Blocked |
-| Invitation to a playlist: access at once (`065-FR-065-03`) or after the invited user accepts, as built | 060-012 | Nhựt and Khoa | 31 December | Run against `065-FR-065-03` |
-| List of active sessions on screen. UC-010-007 requires it, a clarification in `013` asks for no session dashboard, and only the API exists | 010-007 | Nhựt and Khoa | 31 December | Run against UC-010-007 |
-| Facebook sign-in with an account that is not linked. UC-010-005 creates or links the account, the application refuses | 010-005 | Nhựt and Khoa | 31 December | Run against UC-010-005 |
-| Google sign-in after unlinking. UC-010-009 refuses it, UC-010-004 links the same e-mail again | 010-009-07 | Nhựt and Khoa | 31 December | Blocked |
+| Invitation to a playlist: access at once (`065-FR-065-03`) or after the invited user accepts, as built. Khoa proposes access only after the invited user accepts. Huy agreed on 31 December ([PR #147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147#issuecomment-8255062075)), Nhựt has not confirmed yet | 060-012 | Nhựt and Khoa | 31 December | Run against `065-FR-065-03` |
+| List of active sessions on screen. UC-010-007 requires it, a clarification in `013` asks for no session dashboard, and only the API exists. Khoa proposes the API only, with the screen as separate work. Huy agreed on 31 December ([PR #147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147#issuecomment-8255062075)), Nhựt has not confirmed yet | 010-007 | Nhựt and Khoa | 31 December | Run against UC-010-007 |
+| Facebook sign-in with an account that is not linked. UC-010-005 creates or links the account, the application refuses. Khoa proposes a new account for a new verified e-mail and no automatic link to an existing one. Huy agreed on 31 December ([PR #147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147#issuecomment-8255062075)), Nhựt has not confirmed yet | 010-005 | Nhựt and Khoa | 31 December | Run against UC-010-005 |
+| Google sign-in after unlinking. UC-010-009 refuses it, UC-010-004 links the same e-mail again. Khoa proposes no automatic link by e-mail after unlinking. Huy agreed on 31 December ([PR #147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147#issuecomment-8255062075)), Nhựt has not confirmed yet | 010-009-07 | Nhựt and Khoa | 31 December | Blocked |
 | Relevance threshold for AI playlists | 060-016-01 | Nhựt and Khoa | 31 December | Blocked |
 | `D08-01` role changes, and lifting a ban from an Admin account | 110-004, 110-003-08 | Nhựt and Đăng | 31 December | Blocked |
 | `F07` which followers count in the total of an artist | 090-002-04, only the count | Đăng and Hoàng | 31 December | Blocked |
@@ -355,11 +356,10 @@ Decisions that can change code are due by 18:00 on 31 December, because the fixi
 | Pending reviews of the catalog ([PA5-11](database/pa5-11-migration-and-catalog.md)) and the accounts ([PA5-12](audit/pa5-12-khoa-demo-accounts-and-roles.md)) | Every case on E2 | Hoàng | 31 December | Run |
 | Catalog snapshot approval | SC-001 | Hoàng | 2 January | Not concluded |
 | `SUP-01` seven missing migrations on the shared project | 090, 110 and 120-003 outside E2 | Hoàng and Nhựt | 31 December | Use E2 |
-| Integrator and `develop` branch (PA5-10, [PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143)) | Wave 2 | Nhựt | 31 December | Wave 2 waits |
 | Staging project, test identities and credentials | Cases on E3 | Hoàng provides, Khoa checks roles and sessions | 2 January | Blocked |
 | Owner of the Google and Facebook setup | 010-004, 010-005, 010-009 | Nhựt names one member | 31 December | Blocked |
 
-**Settled on 31 December.** Lê Công Minh Nhựt approved the greeting by name and the shortcuts right below the banner on Home (`021-FR-002`, `021-FR-003`, case 020-001-02) in [PR #149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149). It counts from the merge of PR #140. On a build without it, record the case as `Fail`.
+**Settled on 31 December.** Lê Công Minh Nhựt took the role of integrator and created `develop` at `33406e7` (PA5-10, [PR #143](https://github.com/lecongminhnhut/AuraTune_G10/pull/143#issuecomment-8255940231)). He also approved the greeting by name and the shortcuts right below the banner on Home (`021-FR-002`, `021-FR-003`, case 020-001-02) in [PR #149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149). It counts from the merge of PR #140. On a build without it, record the case as `Fail`.
 
 **Settled on 30 December.** Mai Đăng Khoa decided three points in the review of [PR #140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140), which changes the specification, the application and the cases. The third one was a decision for the whole group, so it is final when Nhựt approves that pull request and nobody objects there. All three count from its merge. On a build without it, record 020-003-08 as `Fail`.
 
