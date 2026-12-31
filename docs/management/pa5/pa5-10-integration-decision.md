@@ -8,8 +8,8 @@ AuraTune · Group 10 · Milestone M1 · B1/G1 · D-32
 | PA5-10 reviewer | Thái Hoàng · Review pending |
 | Planned milestone | 29 December 2026 at 10:00 Vietnam time (UTC+7) |
 | Original ref check | 29 December 2026 at 14:51:11 Vietnam time (UTC+7) |
-| Latest ref check | 31 December 2026 (UTC+7) · `main` at `173ecd8`, no remote `develop` |
-| Decision status | Nhựt confirmed `173ecd8` on 31 December 2026 · Assignment, acceptance, Hoàng’s review and Jira key pending |
+| Latest ref check | 31 December 2026 (UTC+7) · Both `main` and `develop` pointed to `33406e7` immediately after branch creation. |
+| Decision status | Lê Công Minh Nhựt accepted the integration role and created `develop`. Hoàng’s review and Jira confirmation are pending. |
 
 D-32 calls for all 12 functional groups to be implemented through Spec Kit and integrated on `develop`. Nhựt assigns one integrator under the Team Contract. [Project Plan §2.4, D-32](../../proposal/project_plan.md#24-deliverables) · [Team Contract §1](../team-contract.md#1-team-roles-and-responsibilities) · Nhựt's PA5-10 plan (`ke-hoach/nhut.md#pa5-10`)
 
@@ -49,7 +49,7 @@ After fetching, `git ls-remote --heads origin refs/heads/main refs/heads/develop
 
 ## Follow-up after [#140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) merged
 
-The latest remote check on 31 December returned only `refs/heads/main` at [`173ecd8e463a99c829ae66797d0a0d6cc579a4eb`](https://github.com/lecongminhnhut/AuraTune_G10/commit/173ecd8e463a99c829ae66797d0a0d6cc579a4eb). Lê Công Minh Nhựt confirmed this commit as the base for `develop`, replacing `6dd50cf`. It includes the following changes since the earlier approval.
+The check immediately after #140 returned only `refs/heads/main` at [`173ecd8e463a99c829ae66797d0a0d6cc579a4eb`](https://github.com/lecongminhnhut/AuraTune_G10/commit/173ecd8e463a99c829ae66797d0a0d6cc579a4eb). Lê Công Minh Nhựt confirmed this commit as the base for `develop`, replacing `6dd50cf`. It includes the following changes since the earlier approval.
 
 | Merge | What the integrator can use |
 | --- | --- |
@@ -57,20 +57,30 @@ The latest remote check on 31 December returned only `refs/heads/main` at [`173e
 | [#141](https://github.com/lecongminhnhut/AuraTune_G10/pull/141) `787164f` | PA5-05 evidence for rule-based intent and migration order. |
 | [#140](https://github.com/lecongminhnhut/AuraTune_G10/pull/140) `173ecd8` | Home, playback and queue fixes, including [#149](https://github.com/lecongminhnhut/AuraTune_G10/pull/149) merged into the #140 branch at `e621ea7`. Retest these on the integration build. |
 
-Before creating the branch, record the integrator’s name and when they accepted the assignment.
+## Branch creation on 31 December 2026
 
-Immediately before creation, the integrator checks both remote refs again. If `main` moves, show Nhựt the intervening changes and confirm the SHA. If `develop` exists, record both tips, their merge base and the commits unique to each side. Get Nhựt's approval for the synchronization plan before updating it. [Git workflow §1](../git-workflow.md#1-branching-strategy)
+After [#151](https://github.com/lecongminhnhut/AuraTune_G10/pull/151) added the 70 test cases at `82a19c6` and [#152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152) added the recommendation and AI Host fixes at `33406e7`, Nhựt [confirmed the new base and accepted the assignment](https://github.com/lecongminhnhut/AuraTune_G10/pull/143#issuecomment-8255940231). This decision supersedes `173ecd8`.
 
-## Confirmations to record
+Nhựt checked both remote refs before creating the branch. Only `main` existed. After the push, `git ls-remote origin refs/heads/main refs/heads/develop` returned the same [commit](https://github.com/lecongminhnhut/AuraTune_G10/commit/33406e75c3d6d3e11f8398d748fc5f2c1393d232) for both branches.
 
-| Item | Status | Who supplies the confirmation |
+For later updates, compare both tips, their merge base and the commits unique to each side. Confirm the synchronization plan before updating `develop`. [Git workflow §1](../git-workflow.md#1-branching-strategy)
+
+## Assignment and baseline checks
+
+| Item | Decision | Evidence or next step |
 | --- | --- | --- |
-| Integrator's full name and reason for selection | Pending assignment | Lê Công Minh Nhựt names exactly one teammate and records the reason for the choice. |
-| Assignment and acceptance time | Pending both confirmations | Nhựt records when he assigned the work. The named teammate confirms acceptance and records the time they accepted, in UTC+7. |
-| Target branch and full base SHA | `develop` from `173ecd8e463a99c829ae66797d0a0d6cc579a4eb` | Nhựt confirmed this SHA on 31 December 2026. Nguyễn Khánh Đăng rechecks both refs for the handoff. |
+| Integrator | Lê Công Minh Nhựt | Nhựt owns architecture, deployment and the PA5-26 demo build. Another authorized reviewer merges his PRs. |
+| Assignment and acceptance | 31 December 2026, 20:58:04 UTC+7 | Nhựt [assigned himself the role and accepted it in the same comment](https://github.com/lecongminhnhut/AuraTune_G10/pull/143#issuecomment-8255940231). |
+| Branch and base SHA | `develop` from `33406e75c3d6d3e11f8398d748fc5f2c1393d232` | Nguyễn Khánh Đăng rechecks both refs at handoff. |
 | PA5-10 Jira key | Pending confirmation | Thái Hoàng provides the verified key and ticket link from PA5-04. |
 
-Record the assignment as confirmed once the record links to both Nhựt's decision and the named teammate's acceptance. Add the source and actual time for each confirmation. The local PA5-04 responsibility crosswalk and a Hoàng-confirmed Jira link for PA5-10 were unavailable in the sources checked. Use `PA5-10` to track this record until Hoàng supplies the mapping. Hoàng's PA5-04 plan (`ke-hoach/hoang.md#pa5-04`) · PA5 decision questions and owners (`ke-hoach.md`)
+On this checkout, Node.js 24.13.1 passed all 19 local tests with no skips on disposable PGlite. These checks cover migrations, the seed, playlist save retries and local stack data reloads. The catalog checker also passed for the files present. The PA5-26 candidate still needs its own build, CI and smoke evidence.
+
+```powershell
+$env:NODE_ENV = 'test'
+node --test src/database/tests/pa5MigrationCatalog.test.mjs src/backend/tests/playlist-save-idempotency.test.js docs/test/pa5/local-stack/local-stack.test.mjs
+node docs/test/pa5/evidence/pa5-13/pa5-13-check-catalog.mjs
+```
 
 ## PR intake and approval
 
@@ -78,7 +88,7 @@ The integrator takes the approved PRs from PA5-19 through PA5-23 for `develop`, 
 
 | Work | Owner | Planned reviewer and proposed merger if the integrator authored the PR | Affected application areas and checks | Evidence at intake |
 | --- | --- | --- | --- | --- |
-| PA5-19 (`ke-hoach/nhut.md#pa5-19`) | Lê Công Minh Nhựt | Nguyễn Thanh Huy | 100/120 recommendations, AI Host, Express/FastAPI, SSE and player/queue actions. Check catalog IDs, ordering, Gemini smoke and fallback. | [#152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152) awaits review of the fixes and regression evidence. |
+| PA5-19 (`ke-hoach/nhut.md#pa5-19`) | Lê Công Minh Nhựt | Nguyễn Thanh Huy | 100/120 recommendations, AI Host, Express/FastAPI, SSE and player/queue actions. Check catalog IDs, ordering, Gemini smoke and fallback. | [#152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152) merged at `33406e7`. Repeat the AI checks on the candidate. |
 | PA5-20 (`ke-hoach/khoa.md#pa5-20`) | Mai Đăng Khoa | Nguyễn Thanh Huy | 010/060/070 auth and refresh, collaboration, playlist saves and listening history. Check two-account QA-26, save retries, history readback and the 064 flow. | PR, approval and test log pending. |
 | PA5-21 (`ke-hoach/dang.md#pa5-21`) | Nguyễn Khánh Đăng | Lê Công Minh Nhựt | 030/080 search and albums. Check vector and keyword fallback, album order, saved albums and queue preservation. | PR, approval and test log pending. |
 | PA5-22 (`ke-hoach/hoang.md#pa5-22`) | Thái Hoàng | Nguyễn Khánh Đăng | 090/110 Artist Studio, Admin and storage, including public visibility and playback. Check ownership, moderation readback, upload and byte ranges in the approved environment. | PR, approval and test log pending. |
@@ -93,8 +103,6 @@ PR #136 reported 18 browser regression checks passed at `309c8ca7f786be302ae5d4d
 | Open PRs on 31 December | Action before integration |
 | --- | --- |
 | [#147](https://github.com/lecongminhnhut/AuraTune_G10/pull/147) and [#155](https://github.com/lecongminhnhut/AuraTune_G10/pull/155) | Check the revised Khoa cases and repeat the data load after #155 lands on the #147 branch. #147 has changes requested. |
-| [#151](https://github.com/lecongminhnhut/AuraTune_G10/pull/151) | Huy reviews Nhựt’s seven case sets and confirms the Gemini environment before execution. |
-| [#152](https://github.com/lecongminhnhut/AuraTune_G10/pull/152) | Verify recommendations, Host workflows and queue operations with the player changes from #140. |
 | [#153](https://github.com/lecongminhnhut/AuraTune_G10/pull/153) | Isolate the backend watcher fix from the unapproved #147 commits before integration. |
 | [#154](https://github.com/lecongminhnhut/AuraTune_G10/pull/154) · draft | Check the runner’s handling of skipped and failed tests before recording results. |
 | [#150](https://github.com/lecongminhnhut/AuraTune_G10/pull/150) · `2606647` · review required | Check which QA-26 script is present before testing invitation, editing and revocation with two sessions. |
@@ -109,7 +117,7 @@ Require approval from at least one teammate other than the author. The author re
    The [PA5-11 environment findings](https://github.com/lecongminhnhut/AuraTune_G10/blob/6dd50cf69abe11fc8997e07fe1e8b1168328ddb9/docs/test/pa5/database/pa5-11-migration-and-catalog.md#4-live-supabase-review-notes-decisions-required-before-shared-db-changes) reported seven missing migrations on shared Supabase. Nhựt and Hoàng must confirm the staging schema plan. The `pa5-fixture-v1` manifest still says `approved: false`. Keep the seed local. Block playback until real media passes a stream check, T085 until a separate catalog is approved, and login and QA-26 until Khoa supplies approved accounts and isolated sessions.
 
 3. **Merge API and catalog providers.** Start with PA5-20 auth, history and playlist contracts. The `create_playlist_with_songs` RPC and its backend `POST /api/v1/playlists` handler must be ready before the PA5-23 queue-save client. Follow with PA5-22 visibility and stream changes before features that consume the public catalog. Merge PA5-21 search and album changes before the players and queue flows consuming any revised album payload or ordering.
-4. **Merge AI consumers and client changes.** Merge PA5-19 after the history and catalog contracts it uses. Land any Express/FastAPI or SSE/action contract changes before the UI consuming them. Merge PA5-23 once the affected providers are ready and the integrator has verified that the base contains #136. In #140, the `GET /songs/:id/comments` backend support for `before` and `next_before` must land with or ahead of the frontend pagination client. If a PR changes shared player/queue behavior consumed by PA5-19 or PA5-21, schedule that provider change before its consumers and agree on the final order with the affected owners. PA5-26 integration plan (`ke-hoach/nhut.md#pa5-26`) · [#140 dependency and API notes](https://github.com/lecongminhnhut/AuraTune_G10/pull/140)
+4. **Verify AI and client dependencies.** The base includes PA5-19, PA5-23 and #136. Retest the player and queue with AI Host after provider changes. In #140, the `GET /songs/:id/comments` backend support for `before` and `next_before` must land with or ahead of the frontend pagination client. If a PR changes shared player/queue behavior consumed by PA5-19 or PA5-21, schedule that provider change before its consumers and agree on the final order with the affected owners. PA5-26 integration plan (`ke-hoach/nhut.md#pa5-26`) · [#140 dependency and API notes](https://github.com/lecongminhnhut/AuraTune_G10/pull/140)
 
 ## Candidate checks and workflow evidence
 
@@ -128,10 +136,10 @@ Run all four CI-equivalent groups on the integrated `develop` candidate. Capture
 
 ## Handoff for PA5-26
 
-Before integration, Nhựt records the named integrator's acceptance. Hoàng confirms the PA5-10 Jira key and records the review. Đăng and Khoa hand over the approved migration/catalog and test accounts. The PR owners and reviewers close the findings above, confirm the final order and supply SHA-specific results.
+Hoàng confirms the PA5-10 Jira key and records the review. Đăng and Khoa hand over the approved migration/catalog and test accounts. The PR owners and reviewers close the findings above, confirm the final order and supply SHA-specific results.
 
-PA5-26 owns the merges and demo pin. By the planned handoff on 3 January 2027 at 12:00 UTC+7, the integrator gives Lê Công Minh Nhựt and Nguyễn Thanh Huy the full candidate SHA on `develop`, the ordered list of merged PRs and merge SHAs, and the check logs. Include the frontend build, backend and AI startup instructions, the migration and catalog versions, environment aliases, and any open or blocked checks with an owner. Nguyễn Khánh Đăng reviews the PA5-26 handoff. Huy uses the candidate and its evidence for PA5-27. PA5-26 (`ke-hoach/nhut.md#pa5-26`) · PA5-27 (`ke-hoach/huy.md#pa5-27`)
+PA5-26 owns the merges and demo pin. By the planned handoff on 3 January 2027 at 12:00 UTC+7, Nhựt gives Nguyễn Thanh Huy and Nguyễn Khánh Đăng the full candidate SHA on `develop`, the ordered list of merged PRs and merge SHAs, and the check logs. Include the frontend build, backend and AI startup instructions, the migration and catalog versions, environment aliases, and any open or blocked checks with an owner. Nguyễn Khánh Đăng reviews the PA5-26 handoff. Huy uses the candidate and its evidence for PA5-27. PA5-26 (`ke-hoach/nhut.md#pa5-26`) · PA5-27 (`ke-hoach/huy.md#pa5-27`)
 
-## Draft for Hoàng's review and Jira update
+## Review and Jira follow-up
 
-> Hoàng, nhờ bạn review biên bản PA5-10, kiểm tra phần phân công và gửi mã cùng link Jira theo PA5-04. Ngày 31/12/2026, `main` đã tới `173ecd8e463a99c829ae66797d0a0d6cc579a4eb`, chưa thấy `develop`. Nhựt đã chốt SHA này làm gốc cho `develop` vì đã có Test Plan, local stack và bản sửa trình phát của #140. Nhóm vẫn chờ Nhựt phân công người tích hợp. Khi người được phân công nhận việc, nhờ bạn ghi họ tên, thời điểm giao và nhận việc, nhánh, SHA và link xác nhận vào Jira. Ở PA5-26, người tích hợp sẽ giao SHA ứng viên, danh sách PR đã gộp và log kiểm cho Nhựt và Huy.
+Nhựt [asked Hoàng to review this decision and update Jira](https://github.com/lecongminhnhut/AuraTune_G10/pull/143#issuecomment-8255940231). Record the ticket key and link here when Hoàng confirms them.
