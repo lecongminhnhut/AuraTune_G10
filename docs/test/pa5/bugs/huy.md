@@ -492,4 +492,3 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 31/12/2026 · Chờ Mai Đăng Kh
 - UC-040-007 bước 2 ghi bài thuộc album thì mở trang album. Mã đang chủ ý dùng liên kết tìm kiếm.
 - Nhấp đúp vào nút bỏ một bài trong hàng chờ có thể bỏ luôn bài kế tiếp. Sau khi bỏ bài bằng bàn phím, tiêu điểm không còn ở trong bảng.
 - Lưu hàng chờ xong, ứng dụng mở luôn trang playlist. UC-050-007 bước 6 mô tả thông báo có liên kết.
-- Ca 040-009-05 ghi “Báo lỗi”, nhưng UC-040-009 EF-02 yêu cầu khóa nút gửi. Ca 040-010-03 và 040-010-07 nhắc hộp thoại xác nhận mà UC-040-010 không có. Đề nghị sửa chữ khi duyệt ca.
