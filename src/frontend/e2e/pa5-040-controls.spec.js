@@ -660,7 +660,7 @@ test('PA5-TC-040-003-06 chọn một dòng lời đồng bộ', async (t) => {
 })
 
 // The same case on the real server. A slow line replaces the held answer of the fixture; every byte is the server's.
-if (LIVE) test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60000 }, async (t) => {
+async function seekOnSlowConnection(t) {
   for (const pausedFirst of [false, true]) {
     const app = await ready(t, { at: 10 })
     const answers = []
@@ -701,8 +701,10 @@ if (LIVE) test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60
     const size = Number(parts[0].range.split('/')[1])
     assert.ok(parts.some(part => part.asked > size * 0.8 && part.asked <= size * 0.92), 'the browser asked for the bytes around second 110')
   }
-})
-else test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60000 }, async (t) => {
+}
+
+test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60000 }, async (t) => {
+  if (LIVE) return seekOnSlowConnection(t)
   for (const pausedFirst of [false, true]) {
     const app = await seekPastBuffer(t, { pausedFirst })
     await app.page.waitForTimeout(1000)

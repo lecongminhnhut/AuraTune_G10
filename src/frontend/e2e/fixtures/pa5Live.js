@@ -25,29 +25,32 @@ await db.connect()
 export const sql = async (text, values) => (await db.query(text, values)).rows
 
 // The comment and playlist cases read their table inside an expression, so this one waits for its rows on the spot.
-const ready = new Int32Array(new SharedArrayBuffer(4))
-const { port1: ask, port2 } = new MessageChannel()
-const reader = new Worker(`const { workerData: { pg, connectionString, port, ready } } = require('node:worker_threads')
+const reader = new Worker(`const { workerData: { pg, connectionString }, parentPort } = require('node:worker_threads')
   const { Client } = require(pg)
   const db = new Client({ connectionString })
   const connected = db.connect()
-  port.on('message', async ({ text, values }) => {
+  parentPort.on('message', async ({ text, values, port, ready }) => {
     let answer
     try { await connected; answer = { rows: (await db.query(text, values)).rows } } catch (error) { answer = { problem: error.message } }
     port.postMessage(answer)
     Atomics.store(ready, 0, 1)
     Atomics.notify(ready, 0)
-  })`, { eval: true, workerData: { pg: createRequire(path.join(home, 'package.json')).resolve('pg'), connectionString, port: port2, ready }, transferList: [port2] })
+    port.close()
+  })`, { eval: true, workerData: { pg: createRequire(path.join(home, 'package.json')).resolve('pg'), connectionString } })
 reader.unref()
-ask.unref()
-/** The same as sql, without a promise. */
+/** Keep each reply and wake-up private so a late query cannot answer the next one. */
 export function sqlNow(text, values) {
-  Atomics.store(ready, 0, 0)
-  ask.postMessage({ text, values })
-  assert.notEqual(Atomics.wait(ready, 0, 0, 10000), 'timed-out', `no answer from the database: ${text}`)
-  const { rows, problem } = receiveMessageOnPort(ask).message
-  assert.equal(problem, undefined, text)
-  return rows
+  const ready = new Int32Array(new SharedArrayBuffer(4))
+  const { port1, port2 } = new MessageChannel()
+  try {
+    reader.postMessage({ text, values, port: port2, ready }, [port2])
+    assert.notEqual(Atomics.wait(ready, 0, 0, 10000), 'timed-out', `no answer from the database: ${text}`)
+    const { rows, problem } = receiveMessageOnPort(port1).message
+    assert.equal(problem, undefined, text)
+    return rows
+  } finally {
+    port1.close()
+  }
 }
 const dataFile = new URL('../../../../docs/test/pa5/local-stack/data-huy.sql', import.meta.url)
 /** The test data of data-huy.sql again, and no likes of A and B from an earlier case. */
@@ -140,7 +143,7 @@ export function playlistServer(app) {
 }
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
-after(async () => { await browser.close(); await db.end(); await reader.terminate(); ask.close() })
+after(async () => { await browser.close(); await db.end(); await reader.terminate() })
 
 const listenerOf = (header) => {
   if (!header?.startsWith('Bearer ')) return null

@@ -4,6 +4,7 @@
 //   node src/frontend/e2e/pa5-run.mjs HUY-1                 rehearsal: prints the outcome of each case
 //   node src/frontend/e2e/pa5-run.mjs HUY-1 --record        also writes the evidence file and docs/test/pa5/results/huy.md
 //
+//   node src/frontend/e2e/pa5-run.mjs HUY-2 --only=040-003-07 --record  rerun just one case
 // Cases planned as "Live service" run on that stack, the others on prepared answers, as case-index.csv says.
 // A case passes only when every test that carries its ID passes. "chờ chốt" checks count as failures.
 import { execFileSync, spawn } from 'node:child_process'
@@ -23,7 +24,13 @@ if (!batches.length || batches.some(batch => !/^HUY-[1-4]$/.test(batch))) { cons
 const NEEDS_DEVICE = { '020-001-06': 'cảm ứng', '040-002-09': 'cảm ứng', '040-006-05': 'cảm ứng', '040-007-05': 'bảng chia sẻ', '040-007-06': 'bảng chia sẻ' }
 
 const [head, ...lines] = read('docs/test/pa5/case-index.csv').trim().split('\n').map(line => line.split(','))
-const cases = lines.map(cells => Object.fromEntries(head.map((name, i) => [name, cells[i]]))).filter(row => batches.includes(row.batch))
+const selected = new Set(args.filter(arg => arg.startsWith('--only=')).flatMap(arg => arg.slice(7).split(',')))
+const cases = lines.map(cells => Object.fromEntries(head.map((name, i) => [name, cells[i]]))).filter(row =>
+  batches.includes(row.batch) && (!selected.size || selected.has(row.case_id.slice(7))))
+if (selected.size && selected.size !== cases.length) {
+  console.error('Every --only ID must belong to the requested batches, for example --only=040-003-07.')
+  process.exit(1)
+}
 const live = row => row.planned_mode.startsWith('Live')
 const files = readdirSync(path.join(frontend, 'e2e')).filter(name => /^pa5-0\d0.*\.spec\.js$/.test(name))
 const holds = new Map(files.map(name => [name, read(`src/frontend/e2e/${name}`)]))

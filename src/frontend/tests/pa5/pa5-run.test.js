@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 // Exercise the actual CLI and Node TAP output without starting a database or changing PA5 evidence.
-function rehearse(t, checks) {
+function rehearse(t, checks, args = []) {
   const root = mkdtempSync(path.join(tmpdir(), 'pa5-run-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const e2e = path.join(root, 'src/frontend/e2e')
@@ -21,9 +21,9 @@ function rehearse(t, checks) {
       `test('PA5-TC-020-001-01 check ${i}', t => { ${body} })`).join('\n'))
   const env = { ...process.env, PA5_LIVE: '1', PA5_LIVE_A: 'Lockout' }
   delete env.NODE_TEST_CONTEXT
-  const result = spawnSync(process.execPath, ['src/frontend/e2e/pa5-run.mjs', 'HUY-1'], { cwd: root, env, encoding: 'utf8' })
+  const result = spawnSync(process.execPath, ['src/frontend/e2e/pa5-run.mjs', 'HUY-1', ...args], { cwd: root, env, encoding: 'utf8' })
   assert.ifError(result.error)
-  assert.equal(result.stderr, '')
+  if (!args.length) assert.equal(result.stderr, '')
   return result
 }
 
@@ -50,4 +50,13 @@ test('PA5 reports a failed rehearsal to the caller', t => {
   const run = rehearse(t, ['', "throw Error('example failure')"])
   assert.equal(run.status, 1)
   assert.match(run.stdout, /1 cases, Fail 1/)
+})
+
+test('PA5 --only selects a case and rejects unrelated IDs before running', t => {
+  const selected = rehearse(t, [''], ['--only=020-001-01'])
+  assert.equal(selected.status, 0)
+  assert.match(selected.stdout, /1 cases, Pass 1/)
+  const unknown = rehearse(t, [''], ['--only=040-003-07'])
+  assert.equal(unknown.status, 1)
+  assert.match(unknown.stderr, /must belong to the requested batches/)
 })
