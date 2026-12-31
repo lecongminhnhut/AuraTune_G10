@@ -492,3 +492,27 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 31/12/2026 · Chờ Mai Đăng Kh
 - UC-040-007 bước 2 ghi bài thuộc album thì mở trang album. Mã đang chủ ý dùng liên kết tìm kiếm.
 - Nhấp đúp vào nút bỏ một bài trong hàng chờ có thể bỏ luôn bài kế tiếp. Sau khi bỏ bài bằng bàn phím, tiêu điểm không còn ở trong bảng.
 - Lưu hàng chờ xong, ứng dụng mở luôn trang playlist. UC-050-007 bước 6 mô tả thông báo có liên kết.
+
+## Lỗi công cụ phát hiện khi ghi kết quả ngày 31/12/2026
+
+Hai lỗi dưới đây được theo dõi riêng với 29 lỗi đã thống kê khi chạy thử. Môi trường và lệnh tái hiện nằm trong [sổ chạy](../results/huy.md). Cả hai được phát hiện ở `043c65d` và đã kiểm tra lại trên `f624848`.
+
+<a id="pa5-bug-040-014"></a>
+
+### PA5-BUG-040-014 · Truy vấn quá hạn có thể làm lệch dữ liệu của lần gọi tiếp theo
+
+- Mức độ cao. Đã sửa trong công cụ. Người phụ trách Nguyễn Thanh Huy.
+- Chạy HUY-3 trên stack cục bộ, tạo nhiều bình luận ở [040-008-08](../evidence/runs/2026-12-31-2056-huy-2-huy-3-huy-4.md#pa5-run-040-008-08-01). Mong đợi mỗi truy vấn nhận đúng các dòng của nó, kể cả sau khi lần trước hết thời gian.
+- Một INSERT không trả lời trong 10 giây. Sau đó 14 ca lỗi khi đọc id lúc tạo dữ liệu. Kênh trả lời chung cho phép đọc nhầm kết quả đến muộn. Chưa xác định nguyên nhân lần quá hạn đầu tiên.
+- `pa5Live.js` dùng kênh trả lời và cờ đánh thức riêng cho mỗi truy vấn. [Chạy lại](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-008-08-02) đạt cả 15 ca. Các mã dưới đây có lượt 01 lỗi và lượt 02 đạt.
+
+[040-008-08](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-008-08-02), [040-009-01](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-01-02), [040-009-02](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-02-02), [040-009-03](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-03-02), [040-009-04](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-04-02), [040-009-05](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-05-02), [040-009-07](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-07-02), [040-009-10](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-009-10-02), [040-010-01](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-01-02), [040-010-02](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-02-02), [040-010-03](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-03-02), [040-010-04](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-04-02), [040-010-05](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-05-02), [040-010-06](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-06-02), [040-010-10](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-010-10-02)
+
+<a id="pa5-bug-040-015"></a>
+
+### PA5-BUG-040-015 · Ca tua đến đoạn chưa tải bị tính thiếu
+
+- Mức độ trung bình. Đã sửa trong công cụ. Người phụ trách Nguyễn Thanh Huy.
+- Chạy HUY-2 trên dịch vụ thật. [040-003-07](../cases/huy.md#pa5-tc-040-003-07) cần chạy đúng nhánh kiểm tra của môi trường đang dùng.
+- Công cụ đếm hai khai báo loại trừ nhau thành hai phép kiểm bắt buộc và ghi Chưa chạy ở [lượt đầu](../evidence/runs/2026-12-31-2056-huy-2-huy-3-huy-4.md).
+- Dùng một khai báo kiểm thử, chọn cách tua theo môi trường. [Lượt kiểm tra lại](../evidence/runs/2026-12-31-2105-huy-2-huy-3.md#pa5-run-040-003-07-01) đạt, yêu cầu Range sau tua trả HTTP 206.
