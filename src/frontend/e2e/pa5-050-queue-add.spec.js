@@ -1,12 +1,12 @@
 // PA5 (Group 10): UC-050-001 view the queue, UC-050-002 add to the queue, UC-050-003 Play Next.
-// Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture.
+// Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture, or from the real server with PA5_LIVE=1.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, X, openApp, titleOf } from './fixtures/pa5Listener.js'
+import { OUTSIDE, T, X, albums, artistName, lists, openApp, titleOf } from './fixtures/pa5Listener.js'
 
 const THREE = [T(1), T(2), T(3)]
 const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => T(from + i))
-const idOf = title => [...span(1, 51), X].find(id => titleOf(id) === title) ?? title
+const idOf = title => [...span(1, 51), X, OUTSIDE].find(id => titleOf(id) === title) ?? title
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const near = (actual, wanted, slack, what) => assert.ok(Math.abs(actual - wanted) <= slack, `${what}: ${actual}, expected ${wanted} ± ${slack}`)
 const UNAVAILABLE = /không khả dụng/
@@ -46,9 +46,9 @@ const queueTab = async ({ full }) => {
 }
 
 /** The first id plays in the bottom bar, the queue panel is open next to a page that lists T1..T51. */
-async function listen(t, ids = THREE, { path = '/playlist/72', prepare, panel = true, ...options } = {}) {
+async function listen(t, ids = THREE, { path = `/playlist/${lists.long}`, prepare, panel = true, ...options } = {}) {
   const app = await openApp(t, options)
-  prepare?.(app.state)
+  await prepare?.(app)
   await app.seedQueue(ids)
   await app.goto('/charts')
   await app.expandButton(ids[0]).waitFor()
@@ -73,7 +73,6 @@ const told = ({ page }, text) => page.getByRole('status').filter({ hasText: text
 const next = ({ footer }) => button(footer, 'Bài tiếp theo').click()
 const streams = ({ state }, id) => state.calls.filter(call => call.path === `/songs/${id}/stream`).length
 const songRow = (state, id) => state.songs.find(row => row.song_id === id)
-const setPlaylist = (state, id, trackIds) => Object.assign(state.playlists.find(list => list.id === id), { trackIds, songs: trackIds.map(song => songRow(state, song)) })
 
 /** Without a pin, shuffle then always takes the last candidate, so a wrong pick shows. */
 const pickLast = page => page.evaluate(() => { Math.random = () => 0.999 })
@@ -102,7 +101,7 @@ test('PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn gi�
   await openQueue(app)
   await queueIs(app, THREE)
   const now = queuePanel.locator('p', { hasText: /^Đang phát$/ }).locator('xpath=following-sibling::div[1]')
-  assert.match(await now.innerText(), /Khúc nhạc 1\s+Nghệ sĩ Mẫu/)
+  assert.equal((await now.innerText()).replace(/\s+/g, ' ').trim(), `${titleOf(T(1))} ${artistName}`)
   assert.equal(await button(footer, 'Danh sách chờ').getAttribute('aria-expanded'), 'true')
   assert.equal(page.url(), url)
 
@@ -211,7 +210,7 @@ test('PA5-TC-050-001-04 chọn một bài sắp tới', async (t) => {
 
 test('PA5-TC-050-001-05 hàng chờ dài cuộn được tới cuối', async (t) => {
   const long = `${'Tên bài rất dài '.repeat(20)}hết`
-  const app = await listen(t, span(1, 50), { panel: false, prepare: state => { songRow(state, T(49)).title = long } })
+  const app = await listen(t, span(1, 50), { panel: false, prepare: ({ rename }) => rename(T(49), long.trim()) })
   const { page, queuePanel } = app
   await openQueue(app)
   const list = queuePanel.locator('.overflow-y-auto')
@@ -240,13 +239,13 @@ test('PA5-TC-050-001-05 hàng chờ dài cuộn được tới cuối', async (t
 })
 
 test('PA5-TC-050-001-06 phát bộ sưu tập trên 50 bài', async (t) => {
-  for (const [path, name] of [['/album/32', 'Phát album'], ['/playlist/72', 'Phát playlist']]) {
+  for (const [path, name] of [[`/album/${albums.long.album_id}`, 'Phát album'], [`/playlist/${lists.long}`, 'Phát playlist']]) {
     const app = await openApp(t)
     // The player holds a song from outside the collection, so its Play button starts the collection.
-    app.state.songs.push({ ...songRow(app.state, T(51)), song_id: T(52), title: titleOf(T(52)) })
-    await app.seedQueue([T(52)])
+    app.state.songs?.push({ ...songRow(app.state, T(51)), song_id: OUTSIDE, title: titleOf(OUTSIDE) })
+    await app.seedQueue([OUTSIDE])
     await app.goto('/charts')
-    await app.expandButton(T(52)).waitFor()
+    await app.expandButton(OUTSIDE).waitFor()
     await app.route(path)
     await button(app.page, name).click()
     await told(app, 'tối đa 50 bài')
@@ -439,14 +438,17 @@ test('PA5-TC-050-002-05 thêm từ trình phát đầy đủ', async (t) => {
   await uninterrupted(app)
   await queueIs(app, THREE, 'T1 is not added', tab)
   // The suggestions of the same tab add another song at the end.
-  await button(tab, `Thêm ${titleOf(T(6))} vào danh sách chờ`).click()
-  await queueIs(app, [...THREE, T(6)], 'a suggestion', tab)
+  const suggestion = tab.getByRole('button', { name: /^Thêm .+ vào danh sách chờ$/ }).first()
+  const suggested = idOf((await suggestion.getAttribute('aria-label')).slice('Thêm '.length, -' vào danh sách chờ'.length))
+  assert.equal(THREE.includes(suggested), false)
+  await suggestion.click()
+  await queueIs(app, [...THREE, suggested], 'a suggestion', tab)
   await uninterrupted(app)
 })
 
 test('PA5-TC-050-002-06 thêm một nhóm bài', async (t) => {
   // A playlist in its own order; T2 and T1 are already in the queue.
-  const app = await listen(t, THREE, { path: '/playlist/71', prepare: state => setPlaylist(state, '71', [T(9), T(2), T(7), T(1), T(5)]) })
+  const app = await listen(t, THREE, { path: `/playlist/${lists.own}`, prepare: ({ setList }) => setList(lists.own, [T(9), T(2), T(7), T(1), T(5)]) })
   const { page } = app
   await mark(app)
   await button(page, 'Thêm vào danh sách chờ').click()
@@ -460,7 +462,7 @@ test('PA5-TC-050-002-06 thêm một nhóm bài', async (t) => {
   // An album of 51: only the songs that fit are added, the rest can follow once there is room.
   const rest = [...span(10, 50), T(4), T(6), T(8)].sort()
   const full = [...THREE, T(9), T(7), T(5), ...rest]
-  await app.route('/album/32')
+  await app.route(`/album/${albums.long.album_id}`)
   await button(page, 'Thêm tất cả vào danh sách chờ').click()
   await told(app, 'Đã thêm 44 bài vào danh sách chờ. 1 bài còn lại không được thêm')
   await queueIs(app, full, 'a long album')
@@ -472,9 +474,9 @@ test('PA5-TC-050-002-06 thêm một nhóm bài', async (t) => {
 })
 
 test('PA5-TC-050-002-07 bài bị hạn chế hoặc thiếu nguồn', async (t) => {
-  const app = await listen(t, THREE, { path: '/playlist/73', prepare: (state) => {
+  const app = await listen(t, THREE, { path: '/playlist/73', prepare: ({ state, setList }) => {
     Object.assign(songRow(state, T(8)), { is_playable: false, audio_url: null }) // the backend marks a song without a source like this
-    setPlaylist(state, '73', [X, T(6), T(8), T(7)])
+    return setList('73', [X, T(6), T(8), T(7)])
   } })
   const { page, state } = app
   await mark(app)
@@ -601,7 +603,7 @@ test('PA5-TC-050-003-05 Play Next khi phần sắp phát rỗng', async (t) => {
 })
 
 test('PA5-TC-050-003-06 Play Next cho bài không khả dụng', async (t) => {
-  const app = await listen(t, THREE, { path: '/playlist/73', prepare: state => setPlaylist(state, '73', [X, T(4), T(5)]) })
+  const app = await listen(t, THREE, { path: '/playlist/73', prepare: ({ setList }) => setList('73', [X, T(4), T(5)]) })
   const { page, state } = app
   await page.locator('#page-content [aria-disabled="true"]').filter({ hasText: titleOf(X) }).waitFor()
   assert.equal(await rowMenu(page, X).count(), 0, 'a song known as hidden offers no Play Next')

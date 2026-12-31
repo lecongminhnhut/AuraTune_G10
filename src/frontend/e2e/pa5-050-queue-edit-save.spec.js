@@ -1,12 +1,14 @@
 // PA5 (Group 10): UC-050-004 reorder, UC-050-005 remove, UC-050-006 clear, UC-050-007 save the queue.
-// Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture and `playlistServer` below.
+// Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture and `playlistServer` below. With PA5_LIVE=1
+// they come from the real server, and app.server.rows are the playlists of A in its database.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, openApp, titleOf, users } from './fixtures/pa5Listener.js'
+import { LIVE, T, albums, livePlaylists, openApp, titleOf, users } from './fixtures/pa5Listener.js'
 
 const FOUR = [T(1), T(2), T(3), T(4)]
 const FIFTY = Array.from({ length: 50 }, (_, i) => T(i + 1))
 const EMPTY = 'Chưa có bài nào trong hàng chờ. Chọn “Thêm vào danh sách chờ” ở menu “…” của một bài hát.'
+const ALBUM = `/album/${albums.long.album_id}` // T1 to T51
 const FULL = 'Danh sách chờ đã đủ 50 bài. Hãy xóa bớt bài rồi thêm lại.'
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const near = (actual, wanted, slack, what) => assert.ok(Math.abs(actual - wanted) <= slack, `${what}: ${actual}, expected ${wanted} ± ${slack}`)
@@ -60,14 +62,14 @@ async function uninterrupted(app, id = T(1)) {
   }), { sameElement: true, newPlayers: 0, sameSource: true, forward: true, breaks: [] })
 }
 
-/** Open an album page (T1..T50, or `page`) with this queue in the open panel. The first id plays. */
+/** Open the album page (the fixture may show only the songs of `page`) with this queue in the open panel. The first id plays. */
 async function listen(t, ids = FOUR, { extra, server, page: listed, ...options } = {}) {
   const app = await openApp(t, options)
   app.queuePanel = app.page.locator('#playback-queue') // by name it is confused with the save dialog
-  if (server) app.server = playlistServer(app)
-  if (listed) app.state.albums = app.state.albums.map(album => album.album_id === '32' ? { ...album, tracks: listed } : album)
+  if (server) app.server = LIVE ? livePlaylists(app) : playlistServer(app)
+  if (listed && !LIVE) app.state.albums = app.state.albums.map(album => album.album_id === '32' ? { ...album, tracks: listed } : album)
   await app.seedQueue(ids, extra)
-  await app.goto('/album/32')
+  await app.goto(ALBUM)
   if (options.who) await app.signedIn(options.who)
   await app.expandButton(ids[0]).waitFor()
   await button(app.footer, 'Phát').click() // also opens the full player
@@ -90,14 +92,19 @@ const next = async (app, id) => { await button(app.footer, 'Bài tiếp theo').c
 
 /** Let the song reach its natural end; resolves after the browser fired `ended`. */
 async function finish({ page, nearEnd }) {
-  const ended = page.evaluate(() => new Promise(resolve => window.pa5Audio.addEventListener('ended', () => resolve(window.pa5Audio.currentTime), { once: true })))
+  const ended = page.evaluate(() => new Promise((resolve) => {
+    window.pa5Ended = window.pa5Audio.duration
+    window.pa5Audio.addEventListener('ended', () => resolve(window.pa5Audio.currentTime), { once: true })
+  }))
   await nearEnd()
-  assert.ok(await ended > 119, 'the song was heard to its end')
+  const heard = await ended
+  assert.ok(heard > 100 && heard >= await page.evaluate(() => window.pa5Ended) - 1, `the song was heard to its end: ${heard}`)
 }
 
 /** Use the "…" menu of a song on the page behind the panel. */
 async function fromMenu({ page }, id, item) {
   const menu = button(page.locator('#page-content'), `Tùy chọn cho ${titleOf(id)}`)
+  if (!await menu.count()) await button(page, 'Hiện thêm bài hát').click() // the page starts with 50 songs
   await menu.scrollIntoViewIfNeeded()
   await menu.click()
   await page.getByRole('menuitem', { name: item, exact: true }).click()
@@ -183,9 +190,10 @@ const confirmSave = dialog => button(dialog, 'Lưu playlist').click()
 const defaultName = page => page.evaluate(() => `Danh sách chờ ${new Date().toLocaleDateString('vi-VN')}`)
 const stored = ({ server }) => server.rows.map(({ ownerId, status, title, songIds }) => ({ ownerId, status, title, songIds }))
 
-/** The open playlist page: its address, title and songs from top to bottom. */
-async function pageShows({ page }, id, title, ids) {
-  await page.waitForURL(`**/playlist/${id}`)
+/** The page of the playlist that A saved last: its address, title and songs from top to bottom. */
+async function pageShows({ page, server }, title, ids) {
+  await page.waitForURL(url => /^\/playlist\/\d+$/.test(url.pathname))
+  assert.equal(new URL(page.url()).pathname, `/playlist/${server.rows.at(-1).id}`)
   await page.getByRole('heading', { name: title, exact: true, level: 1 }).waitFor()
   await eventually(page, () => page.locator('#page-content [data-drag-handle]').evaluateAll(nodes => nodes.map(node => node.dataset.dragHandle)), ids, 'songs of the playlist page')
   assert.deepEqual(await page.locator('#page-content [data-drag-handle]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label').replace(/^Sắp xếp (.*), vị trí.*$/, '$1'))), ids.map(titleOf))
@@ -736,7 +744,7 @@ test('PA5-TC-050-007-01 lưu bài đang phát và hai bài tiếp theo', async (
   await dialog.getByText('3 bài đang phát và tiếp theo sẽ được thêm theo đúng thứ tự trong danh sách chờ.', { exact: true }).waitFor()
   assert.equal(posts(app).length, 0)
   await confirmSave(dialog)
-  await pageShows(app, '901', title, MIXED)
+  await pageShows(app, title, MIXED)
   await app.toast(`Đã lưu 3 bài từ danh sách chờ vào “${title}”.`).waitFor()
   assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title, songIds: MIXED }])
   assert.equal(posts(app).length, 1)
@@ -746,7 +754,7 @@ test('PA5-TC-050-007-01 lưu bài đang phát và hai bài tiếp theo', async (
   await libraryIs(app, [title])
   await openFromLibrary(app, title)
   await page.reload()
-  await pageShows(app, '901', title, MIXED)
+  await pageShows(app, title, MIXED)
 })
 
 test('PA5-TC-050-007-02 đổi thứ tự rồi lưu với tên PA5 Huy', async (t) => {
@@ -756,14 +764,14 @@ test('PA5-TC-050-007-02 đổi thứ tự rồi lưu với tên PA5 Huy', async 
   const dialog = await askToSave(app)
   await nameField(dialog).fill('PA5 Huy')
   await confirmSave(dialog)
-  await pageShows(app, '901', 'PA5 Huy', THREE)
+  await pageShows(app, 'PA5 Huy', THREE)
   await uninterrupted(app)
   await libraryIs(app, ['PA5 Huy'])
   await app.page.reload()
   await app.signedIn('A')
   await libraryIs(app, ['PA5 Huy'])
   await openFromLibrary(app, 'PA5 Huy')
-  await pageShows(app, '901', 'PA5 Huy', THREE)
+  await pageShows(app, 'PA5 Huy', THREE)
   assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title: 'PA5 Huy', songIds: THREE }])
 })
 
@@ -804,10 +812,10 @@ test('PA5-TC-050-007-04 khách mở lưu, trở về rồi đăng nhập', async
   await app.toast('Đăng nhập để lưu danh sách chờ thành playlist.').waitFor({ state: 'detached' })
   // Signed in the second time.
   await button(app.queuePanel, 'Lưu thành playlist').click()
-  await page.waitForURL('**/login?next=%2Falbum%2F32')
+  await page.waitForURL(`**/login?next=${encodeURIComponent(ALBUM)}`)
   await app.toast('Đăng nhập để lưu danh sách chờ thành playlist.').waitFor()
   await page.locator('main input[type="email"]').fill(users.A.email)
-  await page.locator('main input[type="password"]').fill('Fixture-Only-1!')
+  await page.locator('main input[type="password"]').fill(users.A.password ?? 'Fixture-Only-1!')
   await page.locator('main button[type="submit"]').click()
   await app.signedIn('A')
   await page.waitForURL(url)
@@ -820,7 +828,7 @@ test('PA5-TC-050-007-04 khách mở lưu, trở về rồi đăng nhập', async
   const dialog = await askToSave(app)
   assert.equal(posts(app).length, 0)
   await confirmSave(dialog)
-  await pageShows(app, '901', title, MIXED)
+  await pageShows(app, title, MIXED)
   assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title, songIds: MIXED }])
 })
 
@@ -860,7 +868,7 @@ test('PA5-TC-050-007-06 tên playlist không hợp lệ', async (t) => {
   await nameField(dialog).fill('Tên đã sửa')
   assert.equal(await dialog.getByRole('alert').count(), 0)
   await confirmSave(dialog)
-  await pageShows(app, '901', 'Tên đã sửa', MIXED)
+  await pageShows(app, 'Tên đã sửa', MIXED)
   assert.equal(app.server.rows[0].description, 'Nghe buổi tối')
   assert.equal(app.server.rows.length, 1)
 })
@@ -874,10 +882,10 @@ test('PA5-TC-050-007-07 lưu hàng chờ 50 bài', async (t) => {
   await dialog.getByText(/^50 bài đang phát và tiếp theo/).waitFor()
   await nameField(dialog).fill('Năm mươi bài')
   await confirmSave(dialog)
-  await pageShows(app, '901', 'Năm mươi bài', FIFTY)
+  await pageShows(app, 'Năm mươi bài', FIFTY)
   await uninterrupted(app)
   await app.page.reload()
-  await pageShows(app, '901', 'Năm mươi bài', FIFTY)
+  await pageShows(app, 'Năm mươi bài', FIFTY)
   assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title: 'Năm mươi bài', songIds: FIFTY }])
   assert.deepEqual((await app.storedQueue()).ids, FIFTY)
 })
@@ -888,7 +896,7 @@ test('PA5-TC-050-007-08 bài bị ẩn trước lúc lưu', async (t) => {
   const dialog = await askToSave(app)
   await nameField(dialog).fill('Có bài ẩn')
   await confirmSave(dialog)
-  await pageShows(app, '901', 'Có bài ẩn', [T(1), T(2)])
+  await pageShows(app, 'Có bài ẩn', [T(1), T(2)])
   assert.deepEqual(posts(app)[0].body.songIds, MIXED)
   assert.deepEqual(app.server.rows[0].songIds, [T(1), T(2)])
   await app.toast('Đã lưu 2 bài từ danh sách chờ vào “Có bài ẩn”. 1 bài không còn khả dụng nên không được lưu.').waitFor()
@@ -913,7 +921,7 @@ test('PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại', async (t
     await confirmSave(dialog)
     // Only a save that had been stored comes back as a repeated one (contract 061).
     assert.equal((await (await answer).json()).data.deduplicated, failure === 'down' ? undefined : true)
-    await pageShows(app, '901', name, MIXED)
+    await pageShows(app, name, MIXED)
     assert.equal(posts(app).length, 3)
     assert.equal(new Set(posts(app).map(call => call.body.requestKey)).size, 1, 'every try is the same request')
     assert.deepEqual(stored(app), [{ ownerId: users.A.id, status: 'Private', title: name, songIds: MIXED }])
@@ -931,22 +939,23 @@ test('PA5-TC-050-007-10 B không đọc được playlist riêng của A', async
   const dialog = await askToSave(app)
   await nameField(dialog).fill('Riêng của A')
   await confirmSave(dialog)
-  await pageShows(app, '901', 'Riêng của A', MIXED)
+  await pageShows(app, 'Riêng của A', MIXED)
   await app.toast(/^Đã lưu 3 bài/).waitFor({ state: 'detached' }) // the message to A names the playlist for 3 s
   await app.logout('A')
   await app.login('B')
-  await libraryIs(app, [])
-  const seen = app.requests('/playlists/901').length
-  await app.route('/playlist/901')
+  await libraryIs(app, LIVE ? ['PA5 Shared Collab'] : []) // the seed shares this one with B
+  const [{ id }] = app.server.rows
+  const seen = app.requests(`/playlists/${id}`).length
+  await app.route(`/playlist/${id}`)
   await page.getByText('Không tìm thấy playlist', { exact: true }).waitFor()
-  assert.ok(app.requests('/playlists/901').slice(seen).some(call => call.who === 'B'), 'B asked the server')
+  assert.ok(app.requests(`/playlists/${id}`).slice(seen).some(call => call.who === 'B'), 'B asked the server')
   assert.equal(await page.getByText('Riêng của A').count(), 0)
   assert.equal(await page.locator('#page-content [data-drag-handle]').count(), 0)
   await app.logout('B')
   await app.login('A')
   await libraryIs(app, ['Riêng của A'])
   await openFromLibrary(app, 'Riêng của A')
-  await pageShows(app, '901', 'Riêng của A', MIXED)
+  await pageShows(app, 'Riêng của A', MIXED)
   await button(page, 'Phát playlist').click()
   await app.playing(T(1))
   await next(app, T(3))

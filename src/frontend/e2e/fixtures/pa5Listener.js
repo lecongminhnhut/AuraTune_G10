@@ -25,12 +25,17 @@ export const T = live?.T ?? (n => String(100 + n))
 export const X = live?.X ?? '900'
 export const titleOf = live?.titleOf ?? (id => id === X ? 'Bài bị ẩn' : id === T(2) ? 'Mưa Cuối Hạ' : `Khúc nhạc ${Number(id) - 100}`)
 export const artistName = live?.artistName ?? artist.name
+/** The public playlists: long holds T1 to T51, own is the one a case may fill itself. */
+export const lists = live?.lists ?? { long: '72', hidden: '74', mixed: '73', own: '71' }
+export const OUTSIDE = live?.OUTSIDE ?? T(52)
 /** Synced lines of T2: the first one at 0 and one at 60 seconds. */
 export const lyricLines = live?.lyricLines ?? { start: 'Mưa rơi', minute: 'Phút thứ nhất' }
 export const users = live?.users ?? {
   A: { id: 'listener-a', email: 'a@example.invalid', display_name: 'Listener A', role: 'user' },
   B: { id: 'listener-b', email: 'b@example.invalid', display_name: 'Listener B', role: 'user' },
 }
+export const API = live?.API ?? '/api/v1'
+export const [liveComments, livePlaylists, liveLyrics] = [live?.commentTable, live?.playlistServer, live?.lyrics]
 const tokenOf = who => `fixture.${Buffer.from(JSON.stringify({ user_id: users[who].id, session_id: `${users[who].id}-session` })).toString('base64url')}.fixture`
 
 const genreOf = n => n <= 25 ? 'Ballad' : n <= 45 ? 'Soul-RnB' : 'Vinahouse'
@@ -248,9 +253,10 @@ async function openFixture(t, { who = null, viewport = { width: 1366, height: 76
   t.after(() => assert.deepEqual(state.errors, [], 'the page threw no uncaught error'))
   return {
     page, context, state, origin, ...helpers(page, state),
-    /** Listeners lose this song as if an admin had just restricted it. The live mode has the same three functions. */
+    /** Listeners lose this song as if an admin had just restricted it. The live mode has the same functions. */
     hide: async (id) => { songById(id).is_active = false },
     rename: async (id, title) => { songById(id).title = title },
+    setList: async (id, trackIds) => { Object.assign(state.playlists.find(list => list.id === id), { trackIds, songs: trackIds.map(songById) }) },
     like: async (key, ids) => { state.liked[key] = [...ids] },
   }
 }

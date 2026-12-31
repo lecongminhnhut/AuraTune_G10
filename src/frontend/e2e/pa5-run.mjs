@@ -34,7 +34,7 @@ for (const row of cases) {
   if (!row.file) { console.error(`${row.case_id} has no test.`); process.exit(1) }
 }
 
-// Two processes on the stack at a time. The second one has its own listener, and no pair changes the same rows.
+// Up to three processes on the stack at a time. No two of them change the same rows, and playlists are saved as Lockout.
 const part = (name, rows, env = {}) => ({ name, rows, env })
 const pick = (uc, isLive) => cases.filter(row => live(row) === isLive && uc.some(prefix => row.short.startsWith(prefix)))
 const second = { PA5_LIVE: '1', PA5_LIVE_A: 'Lockout' }
@@ -42,7 +42,11 @@ const rounds = [
   [part('live 020', pick(['020'], true), { PA5_LIVE: '1' }), part('live 040-001, 003', pick(['040-001', '040-003'], true), second),
     part('fixture 020-001 to 003', pick(['020-001', '020-002', '020-003'], false)), part('fixture 020-004, 005', pick(['020-004', '020-005'], false))],
   [part('live 040-002', pick(['040-002'], true), second), part('live 040-004, 006', pick(['040-004', '040-006'], true), second), part('live 040-007', pick(['040-007'], true), second),
-    part('fixture 040', pick(['040'], false)), part('050', cases.filter(row => row.group_id === '050'))],
+    part('fixture 040-001 to 007', pick(['040-001', '040-002', '040-003', '040-004', '040-005', '040-006', '040-007'], false))],
+  [part('live 040-005', pick(['040-005'], true), { PA5_LIVE: '1' }), part('live 040-008 to 010', pick(['040-008', '040-009', '040-010'], true), { PA5_LIVE: '1' }),
+    part('fixture 040-008 to 010', pick(['040-008', '040-009', '040-010'], false))],
+  [part('live 050-001 to 003', pick(['050-001', '050-002', '050-003'], true), { PA5_LIVE: '1' }), part('live 050-004 to 006', pick(['050-004', '050-005', '050-006'], true), { PA5_LIVE: '1' }),
+    part('live 050-007', pick(['050-007'], true), second), part('fixture 050', pick(['050'], false))],
 ].map(round => round.filter(({ rows }) => rows.length)).filter(round => round.length)
 const planned = rounds.flat().flatMap(({ rows }) => rows)
 if (planned.length !== cases.length) { console.error('Not every case has a place in the run.', cases.filter(row => !planned.includes(row)).map(row => row.short)); process.exit(1) }
