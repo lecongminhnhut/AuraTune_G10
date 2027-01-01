@@ -243,7 +243,14 @@ export const authApi = {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
-    return res.json();
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error = new Error(payload?.message || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.');
+      error.status = res.status;
+      error.code = payload?.code;
+      throw error;
+    }
+    return payload;
   },
 
   async getSessions(token) {

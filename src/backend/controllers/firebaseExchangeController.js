@@ -98,41 +98,20 @@ export async function firebaseExchange(req, res) {
 
     if (!user) {
       if (provider === 'facebook') {
-        return res.status(403).json({
-          success: false,
-          code: 'FACEBOOK_ACCOUNT_NOT_LINKED',
-          message: 'Link this Facebook identity from your signed-in AuraTune account before using it to sign in.'
-        });
-      }
-
-      if (!decoded.email || decoded.email_verified !== true) {
-        return res.status(403).json({
-          success: false,
-          code: 'EMAIL_VERIFICATION_REQUIRED',
-          message: 'Your provider account must include a verified email address.'
-        });
-      }
-
-      const existingUserByEmail = await db.findUserByEmail(email);
-
-      // If an AuraTune account with this verified email already exists, link Google UID to it
-      if (existingUserByEmail) {
-        await db.addOAuthLink(existingUserByEmail.id, provider, firebaseUid);
-        user = existingUserByEmail;
-      } else {
-        // Firebase sign-in alone does not imply consent for new accounts
-        if (req.body?.terms_accepted !== true) {
-          if (provider === 'google') {
-            return res.status(404).json({
-              success: false,
-              code: 'GOOGLE_ACCOUNT_NOT_REGISTERED',
-              message: 'Tài khoản Google này chưa có tài khoản AuraTune. Hãy đăng ký trước.'
-            });
-          }
-          return res.status(400).json({
+        if (!email || decoded.email_verified !== true) {
+          return res.status(403).json({
             success: false,
-            code: 'TERMS_ACCEPTANCE_REQUIRED',
-            message: 'Accept the terms before registration'
+            code: 'EMAIL_VERIFICATION_REQUIRED',
+            message: 'Tài khoản mạng xã hội của bạn chưa liên kết email hoặc chưa được xác minh. Vui lòng cập nhật email trên Facebook hoặc sử dụng phương thức đăng nhập bằng Email.'
+          });
+        }
+
+        const existingUserByEmail = await db.findUserByEmail(email);
+        if (existingUserByEmail) {
+          return res.status(403).json({
+            success: false,
+            code: 'FACEBOOK_ACCOUNT_NOT_LINKED',
+            message: 'Email này đã có tài khoản AuraTune. Hãy đăng nhập bằng phương thức đã có rồi liên kết Facebook trong Cài đặt tài khoản.'
           });
         }
 
@@ -140,7 +119,6 @@ export async function firebaseExchange(req, res) {
           || (typeof decoded.name === 'string' ? decoded.name.trim() : '')
           || email.split('@')[0]).slice(0, 50);
 
-        // 4. Create AuraTune user with minimum privilege
         user = await db.createUser({
           id: `u-${crypto.randomUUID()}`,
           email,
@@ -150,8 +128,57 @@ export async function firebaseExchange(req, res) {
           terms_accepted_at: new Date().toISOString()
         });
 
-        await db.addOAuthLink(user.id, provider, firebaseUid);
+        await db.addOAuthLink(user.id, 'facebook', firebaseUid);
         isNewUser = true;
+      } else {
+        if (!decoded.email || decoded.email_verified !== true) {
+          return res.status(403).json({
+            success: false,
+            code: 'EMAIL_VERIFICATION_REQUIRED',
+            message: 'Your provider account must include a verified email address.'
+          });
+        }
+
+        const existingUserByEmail = await db.findUserByEmail(email);
+
+        // If an AuraTune account with this verified email already exists, link Google UID to it
+        if (existingUserByEmail) {
+          await db.addOAuthLink(existingUserByEmail.id, provider, firebaseUid);
+          user = existingUserByEmail;
+        } else {
+          // Firebase sign-in alone does not imply consent for new accounts
+          if (req.body?.terms_accepted !== true) {
+            if (provider === 'google') {
+              return res.status(404).json({
+                success: false,
+                code: 'GOOGLE_ACCOUNT_NOT_REGISTERED',
+                message: 'Tài khoản Google này chưa có tài khoản AuraTune. Hãy đăng ký trước.'
+              });
+            }
+            return res.status(400).json({
+              success: false,
+              code: 'TERMS_ACCEPTANCE_REQUIRED',
+              message: 'Accept the terms before registration'
+            });
+          }
+
+          const displayName = (requestedDisplayName
+            || (typeof decoded.name === 'string' ? decoded.name.trim() : '')
+            || email.split('@')[0]).slice(0, 50);
+
+          // 4. Create AuraTune user with minimum privilege
+          user = await db.createUser({
+            id: `u-${crypto.randomUUID()}`,
+            email,
+            display_name: displayName,
+            role: 'user',
+            password_hash: null,
+            terms_accepted_at: new Date().toISOString()
+          });
+
+          await db.addOAuthLink(user.id, provider, firebaseUid);
+          isNewUser = true;
+        }
       }
     }
 

@@ -80,11 +80,27 @@ export default function PasswordRecoveryPage({ mode }) {
         </> : <label className="block text-xs font-semibold text-zinc-200">Email
           <input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="ten@email.com" className={inputClass} />
         </label>}
-        {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs text-rose-300">
+            {error}{' '}
+            {isReset && (
+              <Link to="/forgot-password" className="text-violet-300 underline hover:text-violet-200">
+                Yêu cầu liên kết mới
+              </Link>
+            )}
+          </p>
+        )}
         {message && <p role="status" className="text-xs leading-5 text-emerald-200">{message}</p>}
         <button type="submit" disabled={busy || (isReset && (!token || !passwordIsValid || !passwordsMatch))} className="h-12 w-full rounded-full bg-violet-300 text-sm font-bold text-zinc-950 disabled:opacity-50">{busy ? 'Đang xử lý…' : isReset ? 'Cập nhật mật khẩu' : 'Gửi liên kết đặt lại'}</button>
       </form>
-      {isReset && !token && <p className="mt-3 text-xs text-rose-300">Liên kết không hợp lệ hoặc thiếu mã đặt lại.</p>}
+      {isReset && !token && (
+        <p className="mt-3 text-xs text-rose-300">
+          Liên kết không hợp lệ hoặc thiếu mã đặt lại.{' '}
+          <Link to="/forgot-password" className="text-violet-300 underline hover:text-violet-200">
+            Yêu cầu liên kết mới
+          </Link>
+        </p>
+      )}
     </section>
   </div>
 }

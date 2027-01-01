@@ -145,4 +145,25 @@ export const db = {
     const now = new Date().toISOString();
     return unwrap(await client().from('user_sessions').select('*').eq('user_id', userId).eq('is_revoked', false).gt('expires_at', now).gt('inactive_at', now));
   },
+  async revokeAllActiveUserSessions(userId) {
+    if (!supabase) {
+      const sessions = memDb.getActiveUserSessions(userId);
+      for (const session of sessions) {
+        memDb.updateSession(session.session_id, { is_revoked: true });
+      }
+      return sessions.length;
+    }
+    const now = new Date().toISOString();
+    const rows = unwrap(
+      await client()
+        .from('user_sessions')
+        .update({ is_revoked: true })
+        .eq('user_id', userId)
+        .eq('is_revoked', false)
+        .gt('expires_at', now)
+        .gt('inactive_at', now)
+        .select('session_id')
+    );
+    return Array.isArray(rows) ? rows.length : 0;
+  },
 };

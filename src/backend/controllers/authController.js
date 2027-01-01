@@ -78,8 +78,17 @@ export async function register(req, res) {
       }
     });
   } catch (error) {
+    if (error?.code === '23505') {
+      return res.status(400).json({
+        success: false,
+        message: 'Email đã được sử dụng.'
+      });
+    }
     console.error('Register error:', error);
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng ký.' });
+    return res.status(503).json({
+      success: false,
+      message: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -185,7 +194,10 @@ export async function login(req, res) {
       return res.status(error.code === 'P0403' ? 403 : 401).json({success:false,message:'Account or session is unavailable.',data:null,error:{code:error.code === 'P0403' ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
     }
     console.error('Login error:', error.code || 'INTERNAL_ERROR');
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng nhập.' });
+    return res.status(503).json({
+      success: false,
+      message: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -424,12 +436,7 @@ export async function logoutAll(req, res) {
       return res.status(401).json({ status: 'error', message: 'Unauthorized' });
     }
 
-    const activeSessions = await db.getActiveUserSessions(userId);
-    let count = 0;
-    for (const s of activeSessions) {
-      await db.updateSession(s.session_id, { is_revoked: true });
-      count++;
-    }
+    const count = await db.revokeAllActiveUserSessions(userId);
 
     clearRefreshTokenCookie(res);
 
@@ -439,7 +446,10 @@ export async function logoutAll(req, res) {
       revoked_count: count
     });
   } catch (error) {
-    return res.status(500).json({ status: 'error', message: 'Lỗi đăng xuất tất cả thiết bị.' });
+    return res.status(500).json({
+      status: 'error',
+      message: 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.'
+    });
   }
 }
 
@@ -468,7 +478,10 @@ export async function getSessions(req, res) {
       data: sessions
     });
   } catch (error) {
-    return res.status(500).json({ status: 'error', message: 'Lỗi truy xuất danh sách phiên.' });
+    return res.status(500).json({
+      status: 'error',
+      message: 'Không thể tải danh sách phiên làm việc. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -553,6 +566,7 @@ export async function forgotPassword(req, res) {
   // Keep the response identical for known and unknown addresses to prevent account discovery.
   const accepted = { success: true, message: 'Nếu tài khoản có mật khẩu AuraTune và email hợp lệ, hướng dẫn đặt lại sẽ được gửi đến hộp thư.' };
   let pendingTokenHash = null;
+  let deliveryAttempted = false;
   try {
     const user = await db.findUserByEmail(email);
     if (!user?.password_hash || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return res.status(200).json(accepted);
@@ -563,6 +577,7 @@ export async function forgotPassword(req, res) {
     pendingTokenHash = tokenHash;
     const appUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
     const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
+    deliveryAttempted = true;
     const delivery = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -572,6 +587,11 @@ export async function forgotPassword(req, res) {
       await db.consumePasswordResetToken(tokenHash);
       pendingTokenHash = null;
       console.error('Password reset email delivery failed:', delivery.status);
+      return res.status(503).json({
+        success: false,
+        code: 'EMAIL_DELIVERY_FAILED',
+        message: 'Hệ thống đang gặp sự cố gửi email. Vui lòng thử lại sau.'
+      });
     } else {
       pendingTokenHash = null;
     }
@@ -584,6 +604,13 @@ export async function forgotPassword(req, res) {
       }
     }
     console.error('Password recovery request failed:', error.message);
+    if (deliveryAttempted) {
+      return res.status(503).json({
+        success: false,
+        code: 'EMAIL_DELIVERY_FAILED',
+        message: 'Hệ thống đang gặp sự cố gửi email. Vui lòng thử lại sau.'
+      });
+    }
   }
   return res.status(200).json(accepted);
 }
