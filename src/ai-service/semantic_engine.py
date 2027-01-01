@@ -22,6 +22,12 @@ except Exception:
 WEIGHTS = {"metadata": 0.3, "lyrics": 0.4, "audio": 0.3}
 HYBRID_METADATA_WEIGHTS = {"vector": 0.7, "lexical": 0.3}
 HYBRID_LYRICS_WEIGHTS = {"vector": 0.85, "lexical": 0.15}
+# Every text has some similarity with every other one. A song is a lyrics match when it holds most of the words, or
+# when its score reaches both limits: an absolute one, and a share of the best score, because next to a clear match
+# the weak ones are noise. On the PA5 seed the song of 030-002-02 scores 0.37 and the best unrelated song 0.32.
+LYRICS_MIN_SCORE = 0.33
+LYRICS_MIN_SHARE_OF_BEST = 0.6
+LYRICS_MIN_WORD_SHARE = 0.75
 METADATA_COLLECTION = "songs_metadata"
 LYRICS_COLLECTION = "songs_lyrics"
 DEFAULT_CHROMA_BATCH_SIZE = 500
@@ -460,8 +466,12 @@ class SemanticEngine:
         embeddings = self.model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
         return [emb.tolist() if hasattr(emb, "tolist") else list(emb) for emb in embeddings]
 
-    def _sync_lyrics_collection(self, catalog: list[dict[str, Any]], batch_size: int | None = None) -> int:
-        """Incrementally sync only the chunked lyrics collection without modifying metadata embeddings."""
+    def _sync_lyrics_collection(self, catalog: list[dict[str, Any]], batch_size: int | None = None, delete_missing: bool = True) -> int:
+        """Incrementally sync only the chunked lyrics collection without modifying metadata embeddings.
+
+        The lyrics route knows fewer songs than the semantic route. It passes delete_missing=False, so that the two
+        routes do not delete each other's songs. search_lyrics only scores the songs it was given.
+        """
         if not self.vector_enabled:
             return 0
         self._ensure_hashes_loaded()
@@ -485,7 +495,7 @@ class SemanticEngine:
             elif song_id in self._synced_lyrics_hashes:
                 lyrics_to_delete.append(song_id)
 
-        stale_lyrics_ids = [sid for sid in self._synced_lyrics_hashes if sid not in current_ids]
+        stale_lyrics_ids = [sid for sid in self._synced_lyrics_hashes if sid not in current_ids] if delete_missing else []
         for sid in set(stale_lyrics_ids + lyrics_to_delete):
             self.lyrics_collection.delete(where={"song_id": sid})
             self._synced_lyrics_hashes.pop(sid, None)
@@ -716,13 +726,13 @@ class SemanticEngine:
         use_vector = self.vector_enabled
         if use_vector:
             try:
-                self._sync_lyrics_collection(lyric_rows)
+                self._sync_lyrics_collection(lyric_rows, delete_missing=False)
                 lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
             except Exception as error:
                 print(f"Lyrics vector search error, attempting index recovery: {error!r}")
                 if self._recover_lyrics_index():
                     try:
-                        self._sync_lyrics_collection(lyric_rows)
+                        self._sync_lyrics_collection(lyric_rows, delete_missing=False)
                         lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
                     except Exception as retry_error:
                         print(f"Lyrics vector search recovery failed, falling back to keyword search: {retry_error!r}")
@@ -732,26 +742,30 @@ class SemanticEngine:
         self.last_lyrics_search_mode = "semantic" if use_vector else "keyword_fallback"
 
         scored: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
-        if use_vector:
-            for row in lyric_rows:
-                song_id = str(row["song_id"])
-                lyrics = row.get("lyrics") or ""
+        q_words = set(q_norm.split())
+        for row in lyric_rows:
+            song_id = str(row["song_id"])
+            lyrics = row.get("lyrics") or ""
+            lyric_norm = normalize(lyrics)
+            matched = len(q_words.intersection(lyric_norm.split()))
+            # The remembered words themselves come first, also without accents and in long lyrics (032 SC-001).
+            exact = q_norm in lyric_norm
+            if use_vector:
                 score = (
                     HYBRID_LYRICS_WEIGHTS["vector"] * lyrics_vec_scores.get(song_id, 0.0)
                     + HYBRID_LYRICS_WEIGHTS["lexical"] * lyrics_similarity(query, lyrics)
                 )
-                if score > 0:
-                    sort_key = (-score, *_play_count_key(row), _natural_id_key(song_id))
-                    scored.append((sort_key, {"id": song_id, "score": score}))
-        else:
-            q_words = set(q_norm.split())
-            for row in lyric_rows:
-                song_id = str(row["song_id"])
-                lyric_norm = normalize(row.get("lyrics") or "")
-                matched = len(q_words.intersection(lyric_norm.split()))
-                if matched:
-                    sort_key = (-int(q_norm in lyric_norm), -matched, *_play_count_key(row), _natural_id_key(song_id))
-                    scored.append((sort_key, {"id": song_id}))
+                sort_key = (not exact, -score, *_play_count_key(row), _natural_id_key(song_id))
+                scored.append((sort_key, {"id": song_id, "score": score, "words": matched / len(q_words)}))
+            elif matched:
+                sort_key = (not exact, -matched, *_play_count_key(row), _natural_id_key(song_id))
+                scored.append((sort_key, {"id": song_id}))
+        if use_vector:
+            floor = max(LYRICS_MIN_SCORE, LYRICS_MIN_SHARE_OF_BEST * max((item["score"] for _, item in scored), default=0.0))
+            scored = [
+                (key, {"id": item["id"], "score": item["score"]}) for key, item in scored
+                if item["score"] >= floor or item["words"] >= LYRICS_MIN_WORD_SHARE
+            ]  # an empty list is an answer too (032-FR-005)
 
         scored.sort(key=lambda entry: entry[0])
         results = [item for _, item in scored]

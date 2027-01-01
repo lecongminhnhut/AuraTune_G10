@@ -56,6 +56,17 @@ test('semantic mode rejects revoked, expired, deleted, and banned sessions via v
   }
 })
 
+test('a search that the browser cancels during the session check never reaches the AI service', async () => {
+  let called = false
+  const res = Object.assign(new EventEmitter(), response(), { writableEnded: false })
+  const loadProfile = async () => { res.emit('close'); return { profile: { name: 'Listener A' } } }
+  const controller = createSearchController({}, async () => { called = true }, { loadProfile })
+  await controller({ query: { q: 'rainy night', mode: 'semantic' } }, res)
+  assert.equal(called, false)
+  assert.equal(res.body, null)
+  assert.equal(res.listenerCount('close'), 0)
+})
+
 test('semanticAiClient defaults to 1500 ms timeout when env var is unset (DISC-03)', async () => {
   const previous = process.env.SEMANTIC_AI_TIMEOUT_MS
   delete process.env.SEMANTIC_AI_TIMEOUT_MS
