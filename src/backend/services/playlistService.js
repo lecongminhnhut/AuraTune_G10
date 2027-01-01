@@ -307,8 +307,11 @@ export async function inviteCollaborator(id, userId, email) {
   if (!playlist?.is_collaborative) throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
   const { data: target, error: lookupError } = await supabase.from('users').select('id, email, display_name, avatar_url').eq('email', normalizedEmail).maybeSingle();
   if (lookupError) throw lookupError;
-  if (!target) throw fail(404, 'NOT_FOUND', 'This email does not belong to a registered AuraTune user.');
+  if (!target) throw fail(404, 'NOT_FOUND', 'Không tìm thấy người dùng với email này.');
   if (target.id === userId) throw fail(400, 'VALIDATION_ERROR', 'The owner is already a playlist member.');
+  if (await repo.isCollaborator(id, target.id)) {
+    throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
+  }
   const token = randomBytes(32).toString('base64url');
   const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
   if (error) throw error;
@@ -359,11 +362,11 @@ export async function removeCollaborator(id, userId, targetId) {
   if (error) throw error;
 }
 
-export async function generatePlaylist(prompt) {
+export async function generatePlaylist(prompt, { managedMediaReady = false } = {}) {
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 200) throw fail(400, 'VALIDATION_ERROR', 'Prompt must be between 1 and 200 characters.');
   try {
     const response = await getPlaylistGeneration({ prompt: prompt.trim() });
-    return await normalizeAiPlaylistResponse(response, prompt);
+    return await normalizeAiPlaylistResponse(response, prompt, { managedMediaReady });
   } catch (error) {
     throw fail(503, 'AI_SERVICE_UNAVAILABLE', 'AI playlist generation is temporarily unavailable.');
   }
