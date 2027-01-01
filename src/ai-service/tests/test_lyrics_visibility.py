@@ -293,6 +293,53 @@ class LyricsVisibilityTests(unittest.TestCase):
         engine._sync_lyrics_collection([{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi"}])
         self.assertIn("9300052", deleted)
 
+    def test_concurrent_lyrics_searches_keep_independent_search_modes(self):
+        import threading
+
+        entered_fallback = threading.Event()
+        semantic_finished = threading.Event()
+
+        class ConcurrentEngine:
+            def __init__(self):
+                self.last_lyrics_search_mode = "semantic"
+
+            def search_lyrics(self, query, catalog, *, return_mode=False):
+                if query == "fallback query":
+                    self.last_lyrics_search_mode = "keyword_fallback"
+                    entered_fallback.set()
+                    semantic_finished.wait(timeout=2.0)
+                    result = [{"id": "9300015"}]
+                    mode = "keyword_fallback"
+                else:
+                    entered_fallback.wait(timeout=2.0)
+                    self.last_lyrics_search_mode = "semantic"
+                    result = [{"id": "9300015"}]
+                    mode = "semantic"
+                    semantic_finished.set()
+                return (result, mode) if return_mode else result
+
+        songs = [{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi trên khung cửa cũ", "total_plays": 920}]
+
+        def urlopen(request, timeout):
+            return FakeResponse(songs if urlparse(request.full_url).path.endswith("/songs") else [])
+
+        async def run_both():
+            headers = SimpleNamespace(headers={"X-Internal-Api-Key": "internal"})
+            return await asyncio.gather(
+                main.search_lyrics(main.LyricsSearchRequest(query="fallback query", limit=20, offset=0), headers),
+                main.search_lyrics(main.LyricsSearchRequest(query="semantic query", limit=20, offset=0), headers),
+            )
+
+        with patch.object(main.settings, "SUPABASE_URL", "http://localhost:3000"), \
+                patch.object(main.settings, "SUPABASE_SERVICE_ROLE_KEY", "test-key"), \
+                patch.object(main.settings, "INTERNAL_API_KEY", "internal"), \
+                patch.object(main, "semantic_engine", ConcurrentEngine()), \
+                patch.object(main, "urlopen", side_effect=urlopen):
+            fallback_res, semantic_res = asyncio.run(run_both())
+
+        self.assertEqual(fallback_res["meta"]["search_mode"], "keyword_fallback")
+        self.assertEqual(semantic_res["meta"]["search_mode"], "semantic")
+
 
 if __name__ == "__main__":
     unittest.main()

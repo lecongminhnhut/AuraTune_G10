@@ -21,7 +21,7 @@ test('semantic mode rejects unauthenticated guests with 401 before calling seman
 
 test('semantic mode rejects revoked, expired, deleted, and banned sessions via verifyBearerSession', async () => {
   const { loadSemanticProfile } = await import('../services/semanticProfileLoader.js')
-  const { verifyBearerSession } = await import('../middleware/authMiddleware.js')
+  const { authenticateToken, verifyBearerSession } = await import('../middleware/authMiddleware.js')
   const jwt = (await import('jsonwebtoken')).default
   const { JWT_SECRET } = await import('../utils/authHelpers.js')
   const { db: authDb } = await import('../repositories/authRepository.js')
@@ -29,13 +29,17 @@ test('semantic mode rejects revoked, expired, deleted, and banned sessions via v
   const origFindSession = authDb.findSessionById
   const origFindUser = authDb.findUserById
   const token = jwt.sign({ user_id: 'pa5-u1', session_id: 'pa5-s1' }, JWT_SECRET, { algorithm: 'HS256' })
+  const tokenWithoutSession = jwt.sign({ user_id: 'pa5-u1' }, JWT_SECRET, { algorithm: 'HS256' })
   const req = { headers: { authorization: `Bearer ${token}`, 'user-agent': 'PA5-Test' } }
+  const reqWithoutSession = { headers: { authorization: `Bearer ${tokenWithoutSession}`, 'user-agent': 'PA5-Test' } }
 
   const cases = [
-    { name: 'revoked', session: { user_id: 'pa5-u1', is_revoked: true, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
-    { name: 'expired', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2020-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
-    { name: 'banned', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: true } },
-    { name: 'deleted user', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: null },
+    { name: 'revoked', req, session: { user_id: 'pa5-u1', is_revoked: true, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'expired', req, session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2020-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'missing session row', req, session: null, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'jwt without session_id', req: reqWithoutSession, session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'banned', req, session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: true } },
+    { name: 'deleted user', req, session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: null },
   ]
 
   try {
@@ -45,11 +49,18 @@ test('semantic mode rejects revoked, expired, deleted, and banned sessions via v
       let called = false
       const controller = createSearchController({}, async () => { called = true; throw new Error('must not call') }, { loadProfile: (r) => loadSemanticProfile(r, { verifySession: verifyBearerSession }) })
       const result = response()
-      await controller({ ...req, query: { q: 'lofi chill', mode: 'semantic' } }, result)
+      await controller({ ...tc.req, query: { q: 'lofi chill', mode: 'semantic' } }, result)
       assert.equal(result.statusCode, 401, `${tc.name} should return 401`)
       assert.equal(result.body.error.code, 'UNAUTHORIZED', `${tc.name} should return UNAUTHORIZED`)
       assert.equal(called, false, `${tc.name} must not call semanticSearch`)
     }
+
+    // Shared authenticateToken keeps accepting legacy JWTs without session_id on other routes.
+    authDb.findSessionById = async () => null
+    authDb.findUserById = async () => ({ id: 'pa5-u1', role: 'listener', is_banned: false })
+    let nextCalled = false
+    await authenticateToken({ ...reqWithoutSession, originalUrl: '/api/v1/other', path: '/other' }, response(), () => { nextCalled = true })
+    assert.equal(nextCalled, true)
   } finally {
     authDb.findSessionById = origFindSession
     authDb.findUserById = origFindUser

@@ -55,7 +55,7 @@ export async function authenticateWorkflowToken(req, res, next) {
   return next();
 }
 
-export async function verifyBearerSession(req, { requireUser = false, allowMissingSession = false } = {}) {
+export async function verifyBearerSession(req, { requireUser = false, requireSession = false, allowMissingSession = false } = {}) {
   const authorization = req.headers?.authorization || '';
   const match = /^Bearer\s+(\S+)$/i.exec(authorization);
 
@@ -77,6 +77,10 @@ export async function verifyBearerSession(req, { requireUser = false, allowMissi
 
   if (!userId) {
     return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Invalid Access Token payload' };
+  }
+
+  if (requireSession && !sessionId) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Session is invalid, expired or revoked' };
   }
 
   let session;

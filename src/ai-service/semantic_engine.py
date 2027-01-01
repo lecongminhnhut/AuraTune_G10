@@ -714,13 +714,16 @@ class SemanticEngine:
         catalog: list[dict[str, Any]],
         limit: int | None = None,
         offset: int = 0,
-    ) -> list[dict[str, Any]]:
+        *,
+        return_mode: bool = False,
+    ) -> list[dict[str, Any]] | tuple[list[dict[str, Any]], str]:
         """Rank lyric-bearing catalog rows using songs_lyrics embeddings, with lexical fallback."""
         q_norm = normalize(query)
         lyric_rows = [row for row in catalog if str(row.get("lyrics") or "").strip()]
         if not q_norm or not lyric_rows:
-            self.last_lyrics_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
-            return []
+            search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
+            self.last_lyrics_search_mode = search_mode
+            return ([], search_mode) if return_mode else []
 
         lyrics_vec_scores: dict[str, float] = {}
         use_vector = self.vector_enabled
@@ -739,7 +742,8 @@ class SemanticEngine:
                         use_vector = False
                 else:
                     use_vector = False
-        self.last_lyrics_search_mode = "semantic" if use_vector else "keyword_fallback"
+        search_mode = "semantic" if use_vector else "keyword_fallback"
+        self.last_lyrics_search_mode = search_mode
 
         scored: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
         q_words = set(q_norm.split())
@@ -770,6 +774,5 @@ class SemanticEngine:
         scored.sort(key=lambda entry: entry[0])
         results = [item for _, item in scored]
         start = max(0, offset)
-        if limit is None:
-            return results[start:]
-        return results[start:start + limit]
+        page = results[start:] if limit is None else results[start:start + limit]
+        return (page, search_mode) if return_mode else page

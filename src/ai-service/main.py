@@ -292,8 +292,7 @@ async def search_lyrics(req: LyricsSearchRequest, request: Request):
         query = _normalize_lyrics(req.query)
         rows = await run_in_threadpool(_lyrics_catalog, req.managed_media_ready, set(req.legacy_managed_ids))
         by_id = {str(row["song_id"]): row for row in rows}
-        ranked = await run_in_threadpool(lambda: semantic_engine.search_lyrics(req.query, rows))
-        search_mode = getattr(semantic_engine, "last_lyrics_search_mode", "semantic")
+        ranked, search_mode = await run_in_threadpool(lambda: semantic_engine.search_lyrics(req.query, rows, return_mode=True))
         page = ranked[req.offset:req.offset + req.limit]
         data = [{"id": item["id"], "matched_lyric": _lyrics_text(by_id[item["id"]].get("lyrics") or "")} for item in page if item["id"] in by_id]
         next_offset = req.offset + len(data) if req.offset + len(data) < len(ranked) else None
