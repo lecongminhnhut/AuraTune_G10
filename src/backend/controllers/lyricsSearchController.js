@@ -25,7 +25,8 @@ export function createLyricsSearchController({ repository = defaultRepository, a
       }
       ai = await aiSearch(payload, { signal: req.signal })
     } catch (error) {
-      const unavailable = [502, 503, 504].includes(error?.status) || error?.code === 'AI_SERVICE_UNAVAILABLE'
+      const hasExplicitStatus = Number.isInteger(error?.status) && error.status >= 400
+      const unavailable = [502, 503, 504].includes(error?.status) || (!hasExplicitStatus && error?.code === 'AI_SERVICE_UNAVAILABLE')
       if (unavailable) {
         try {
           const fallback = await repository.searchFallback(payload)

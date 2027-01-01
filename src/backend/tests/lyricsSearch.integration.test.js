@@ -98,6 +98,26 @@ test('invalid query never reaches AI; auth errors and timeouts fall back, HTTP 5
   assert.equal(fallbackCalled, false)
 })
 
+test('HTTP 500 and 429 with AI_SERVICE_UNAVAILABLE code do not fall back to keyword search', async () => {
+  for (const [status, expectedCode] of [[500, 'INTERNAL_ERROR'], [429, 'RATE_LIMITED']]) {
+    let fallbackCalled = false
+    const controller = createLyricsSearchController({
+      repository: { searchFallback: async () => { fallbackCalled = true; return { data: [{ id: '22' }], pagination: null } } },
+      aiSearch: async () => {
+        const error = new Error('provider error')
+        error.status = status
+        error.code = 'AI_SERVICE_UNAVAILABLE'
+        throw error
+      },
+    })
+    const result = response()
+    await controller({ query: { q: 'mùa mưa trong ca khúc thử' } }, result)
+    assert.equal(result.statusCode, status)
+    assert.equal(result.body.error.code, expectedCode)
+    assert.equal(fallbackCalled, false)
+  }
+})
+
 test('fallback normalization and ranking use lyric text only', () => {
   assert.equal(normalizeLyricText('[00:15.20] Thành phố, ngủ!'), 'thanh pho ngu')
   const ranked = rankLyricRows([{ song_id: 2, total_plays: 1, lyrics: 'thanh pho ngu chi con tieng mua' }, { song_id: 1, total_plays: 99, lyrics: 'thanh pho ngu' }, { song_id: 3, total_plays: 999, lyrics: 'unrelated words' }], 'thành phố ngủ')

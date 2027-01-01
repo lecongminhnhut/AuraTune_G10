@@ -338,6 +338,28 @@ class SemanticEngine:
             self.metadata_collection = None
             self.lyrics_collection = None
 
+    def _recover_lyrics_index(self) -> bool:
+        """Reset only the lyrics collection so metadata embeddings remain intact."""
+        if self.model is None:
+            return False
+        self._synced_lyrics_hashes.clear()
+        if self.client is not None:
+            try:
+                self.client.delete_collection(name=LYRICS_COLLECTION)
+            except Exception:
+                pass
+            try:
+                self.lyrics_collection = self.client.get_or_create_collection(
+                    name=LYRICS_COLLECTION,
+                    metadata={"hnsw:space": "cosine"},
+                )
+                self.lyrics_collection.count()
+                return True
+            except Exception as error:
+                print(f"Lyrics ChromaDB recovery failed: {error!r}")
+                return False
+        return False
+
     def _recover_corrupted_index(self) -> bool:
         """Reset corrupted ChromaDB collections/storage so the next sync can rebuild the index."""
         if self.model is None:
@@ -698,7 +720,7 @@ class SemanticEngine:
                 lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
             except Exception as error:
                 print(f"Lyrics vector search error, attempting index recovery: {error!r}")
-                if self._recover_corrupted_index():
+                if self._recover_lyrics_index():
                     try:
                         self._sync_lyrics_collection(lyric_rows)
                         lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))

@@ -19,6 +19,43 @@ test('semantic mode rejects unauthenticated guests with 401 before calling seman
   assert.equal(called, false)
 })
 
+test('semantic mode rejects revoked, expired, deleted, and banned sessions via verifyBearerSession', async () => {
+  const { loadSemanticProfile } = await import('../services/semanticProfileLoader.js')
+  const { verifyBearerSession } = await import('../middleware/authMiddleware.js')
+  const jwt = (await import('jsonwebtoken')).default
+  const { JWT_SECRET } = await import('../utils/authHelpers.js')
+  const { db: authDb } = await import('../repositories/authRepository.js')
+
+  const origFindSession = authDb.findSessionById
+  const origFindUser = authDb.findUserById
+  const token = jwt.sign({ user_id: 'pa5-u1', session_id: 'pa5-s1' }, JWT_SECRET, { algorithm: 'HS256' })
+  const req = { headers: { authorization: `Bearer ${token}`, 'user-agent': 'PA5-Test' } }
+
+  const cases = [
+    { name: 'revoked', session: { user_id: 'pa5-u1', is_revoked: true, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'expired', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2020-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: false } },
+    { name: 'banned', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: { id: 'pa5-u1', is_banned: true } },
+    { name: 'deleted user', session: { user_id: 'pa5-u1', is_revoked: false, expires_at: '2099-01-01T00:00:00Z', inactive_at: '2099-01-01T00:00:00Z' }, user: null },
+  ]
+
+  try {
+    for (const tc of cases) {
+      authDb.findSessionById = async () => tc.session
+      authDb.findUserById = async () => tc.user
+      let called = false
+      const controller = createSearchController({}, async () => { called = true; throw new Error('must not call') }, { loadProfile: (r) => loadSemanticProfile(r, { verifySession: verifyBearerSession }) })
+      const result = response()
+      await controller({ ...req, query: { q: 'lofi chill', mode: 'semantic' } }, result)
+      assert.equal(result.statusCode, 401, `${tc.name} should return 401`)
+      assert.equal(result.body.error.code, 'UNAUTHORIZED', `${tc.name} should return UNAUTHORIZED`)
+      assert.equal(called, false, `${tc.name} must not call semanticSearch`)
+    }
+  } finally {
+    authDb.findSessionById = origFindSession
+    authDb.findUserById = origFindUser
+  }
+})
+
 test('semanticAiClient defaults to 1500 ms timeout when env var is unset (DISC-03)', async () => {
   const previous = process.env.SEMANTIC_AI_TIMEOUT_MS
   delete process.env.SEMANTIC_AI_TIMEOUT_MS

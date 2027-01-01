@@ -105,8 +105,11 @@ export function createSearchRepository(client = defaultSupabase) {
         let matches = filterItems(groups[group] ?? [], q, genre, releaseYear)
         if (group === 'artists' && matches.length) {
           const visibleIds = await readPublicArtistIds(client, matches.map(artist => artist.id))
-          const { byArtist } = await readArtistPlayStats(client, [...visibleIds])
-          matches = matches.map(artist => ({ ...artist, play_count: byArtist.get(artist.id)?.playCount ?? null }))
+          matches = matches.filter(artist => visibleIds.has(artist.id))
+          if (matches.length) {
+            const { byArtist } = await readArtistPlayStats(client, [...visibleIds])
+            matches = matches.map(artist => ({ ...artist, play_count: byArtist.get(artist.id)?.playCount ?? null }))
+          }
         }
         resultGroups[group] = sortItems(matches, sort)
       }

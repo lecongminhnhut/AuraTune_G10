@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, BookmarkCheck, Pause, Share2, Shuffle } from '../../components/icons/index.jsx'
+import { Bookmark, BookmarkCheck, Pause, RotateCcw, Share2, Shuffle } from '../../components/icons/index.jsx'
 import Icon from '../../components/common/Icon.jsx'
 import { AlbumArtwork, AlbumCard, albumArtworkSource } from '../../components/playlist/MediaCards.jsx'
 import SceneBanner from '../../components/visuals/SceneBanner.jsx'
@@ -168,6 +168,7 @@ export default function AlbumPage({ albumId }) {
           : !store.catalogLoaded && <p role="status" className="pt-4 text-xs text-zinc-400">Đang xác minh khả năng phát…</p>)}
         <div className="flex flex-wrap items-center gap-3 py-5">
           <button onClick={() => albumIsActive ? player.togglePlayback() : playWholeAlbum()} disabled={!playableAlbumTracks.length} aria-label={albumIsPlaying ? 'Tạm dừng album' : 'Phát album'} aria-pressed={albumIsPlaying} className="aura-play-button grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 disabled:opacity-40">{albumIsPlaying ? <Pause size={23} fill="currentColor" /> : <Icon name="play" size={23} />}</button>
+          {albumIsActive && <button type="button" onClick={playWholeAlbum} disabled={!playableAlbumTracks.length} aria-label="Phát lại từ đầu" className="flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/50 hover:text-white disabled:opacity-40"><RotateCcw size={15} />Phát lại từ đầu</button>}
           <button onClick={() => player.playCollection(playableAlbumTracks, { shuffle: true, openPlayer: false })} disabled={!playableAlbumTracks.length} aria-label="Phát album ngẫu nhiên" aria-pressed={albumShuffleActive} className={`rounded-full p-2 transition disabled:opacity-40 ${albumShuffleActive ? 'bg-violet-300/15 text-violet-200' : 'text-zinc-300 hover:bg-white/10 hover:text-white'}`}><Shuffle size={21} /></button>
           <button onClick={toggleSave} disabled={savePending || store.savedAlbumsLoading} aria-pressed={saved} aria-label={saved ? 'Bỏ lưu album' : 'Lưu album'} className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${saved ? 'border-violet-300/40 bg-violet-300/10 text-violet-200' : 'border-white/20 text-zinc-300 hover:border-white/50 hover:text-white'}`}>{savePending ? 'Đang lưu thay đổi…' : saved ? <><BookmarkCheck size={15} />Đã lưu</> : <><Bookmark size={15} />Lưu album</>}</button>
           <button onClick={shareAlbum} aria-label="Chia sẻ album" className="rounded-full p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white"><Share2 size={19} /></button>

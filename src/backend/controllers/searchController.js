@@ -22,8 +22,16 @@ export function createSearchController(repository = defaultRepository, semanticS
       const validationQuery = String(q).trim()
       if (!validationQuery || validationQuery.length > 150 || !/[\p{L}\p{N}]/u.test(validationQuery)) details.push({ field: 'q', issue: 'Must contain at least one meaningful alphanumeric token and be 150 characters or fewer after trimming' })
       if (details.length) return res.status(400).json({ success: false, message: 'Semantic search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
-      const profile = await loadProfile(req)
-      if (!profile) return res.status(401).json({ success: false, message: 'Sign in as a Listener to use semantic search.', data: null, pagination: null, meta: null, error: { code: 'UNAUTHORIZED', details: [] } })
+      const auth = await loadProfile(req)
+      if (!auth || auth.error) {
+        const status = auth?.error?.status === 503 ? 503 : 401
+        const code = auth?.error?.code === 'SERVICE_UNAVAILABLE' ? 'SERVICE_UNAVAILABLE' : 'UNAUTHORIZED'
+        const message = auth?.error?.status === 503
+          ? 'Authentication storage is unavailable.'
+          : 'Sign in as a Listener to use semantic search.'
+        return res.status(status).json({ success: false, message, data: null, pagination: null, meta: null, error: { code, details: [] } })
+      }
+      const profile = auth.profile ?? auth
       const controller = new AbortController()
       const onClose = () => { if (!res.writableEnded) controller.abort() }
       res.on?.('close', onClose)
