@@ -7,9 +7,40 @@ import { createSemanticCatalogRepository } from '../repositories/semanticCatalog
 import { searchSemanticWithAi } from '../services/semanticAiClient.js'
 
 const response = () => ({ statusCode: 200, body: null, status(code) { this.statusCode = code; return this }, json(body) { this.body = body; return this } })
+const listenerProfile = async () => ({ name: 'Listener A', display_name: 'Listener A', email: 'pa5-listener-a@example.test' })
+
+test('semantic mode rejects unauthenticated guests with 401 before calling semanticSearch (DG-2)', async () => {
+  let called = false
+  const controller = createSearchController({}, async () => { called = true; throw new Error('must not call') }, { loadProfile: async () => null })
+  const result = response()
+  await controller({ query: { q: 'lofi chill', mode: 'semantic' } }, result)
+  assert.equal(result.statusCode, 401)
+  assert.equal(result.body.error.code, 'UNAUTHORIZED')
+  assert.equal(called, false)
+})
+
+test('semanticAiClient defaults to 1500 ms timeout when env var is unset (DISC-03)', async () => {
+  const previous = process.env.SEMANTIC_AI_TIMEOUT_MS
+  delete process.env.SEMANTIC_AI_TIMEOUT_MS
+  const realSetTimeout = globalThis.setTimeout
+  let observedDelay = null
+  globalThis.setTimeout = (fn, delay, ...args) => {
+    observedDelay = delay
+    return realSetTimeout(fn, delay, ...args)
+  }
+  try {
+    await searchSemanticWithAi({ purpose: 'semantic_search', query: 'lofi' }, {
+      fetchImpl: async () => new Response(JSON.stringify({ success: true, data: [] }), { status: 200 }),
+    })
+  } finally {
+    globalThis.setTimeout = realSetTimeout
+    if (previous !== undefined) process.env.SEMANTIC_AI_TIMEOUT_MS = previous
+  }
+  assert.equal(observedDelay, 1500)
+})
 
 test('semantic mode uses the existing search route and approved envelope', async () => {
-  const controller = createSearchController({ search: async () => ({ data: [], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false } }) }, async () => ({ data: [{ id: '1' }], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false }, meta: { search_mode: 'semantic' }, message: 'Semantic search results retrieved' }))
+  const controller = createSearchController({ search: async () => ({ data: [], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false } }) }, async () => ({ data: [{ id: '1' }], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false }, meta: { search_mode: 'semantic' }, message: 'Semantic search results retrieved' }), { loadProfile: listenerProfile })
   const result = response(); await controller({ query: { q: 'rainy night music', mode: 'semantic' }, signal: undefined }, result)
   assert.equal(result.statusCode, 200); assert.equal(result.body.meta.search_mode, 'semantic'); assert.equal(result.body.data[0].id, '1')
 })
@@ -53,7 +84,7 @@ test('semantic mode paginates offset > 0 cleanly without double-slicing or redun
       ],
     }),
   })
-  const controller = createSearchController({}, orchestrator)
+  const controller = createSearchController({}, orchestrator, { loadProfile: listenerProfile })
 
   const page1 = response()
   await controller({ query: { q: 'rainy night', mode: 'semantic', limit: '2', offset: '0' } }, page1)
@@ -84,7 +115,7 @@ test('searchController aborts semantic search signal when client closes connecti
     signal.addEventListener('abort', () => { aborted = true }, { once: true })
     res.emit('close')
     return { data: [], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false }, meta: { search_mode: 'semantic' }, message: 'ok' }
-  })
+  }, { loadProfile: listenerProfile })
 
   await controller({ query: { q: 'rainy night', mode: 'semantic' } }, res)
   assert.ok(observedSignal instanceof AbortSignal)
@@ -260,7 +291,7 @@ test('public search endpoint propagates keyword_fallback when AI service falls b
       hydrate: async (items, limit, offset) => ({ data: items, pagination: { limit, offset, next_offset: null, has_more: false } }),
     },
   })
-  const controller = createSearchController({}, orchestrator)
+  const controller = createSearchController({}, orchestrator, { loadProfile: listenerProfile })
   const res = response()
   await controller({ query: { q: 'rain', mode: 'semantic' } }, res)
   assert.equal(res.statusCode, 200)

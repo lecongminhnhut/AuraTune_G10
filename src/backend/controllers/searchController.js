@@ -8,7 +8,7 @@ const sorts = new Set(['relevance', 'plays', 'newest', 'title'])
 
 const validation = (details) => ({ success: false, message: 'Search query is invalid', data: null, error: { code: 'VALIDATION_ERROR', details } })
 
-export function createSearchController(repository = defaultRepository, semanticSearch = createSemanticSearchOrchestrator()) {
+export function createSearchController(repository = defaultRepository, semanticSearch = createSemanticSearchOrchestrator(), { loadProfile = loadSemanticProfile } = {}) {
   return async (req, res) => {
     res.set?.('Cache-Control','no-store');
     if (req.query.mode === 'semantic') {
@@ -22,11 +22,13 @@ export function createSearchController(repository = defaultRepository, semanticS
       const validationQuery = String(q).trim()
       if (!validationQuery || validationQuery.length > 150 || !/[\p{L}\p{N}]/u.test(validationQuery)) details.push({ field: 'q', issue: 'Must contain at least one meaningful alphanumeric token and be 150 characters or fewer after trimming' })
       if (details.length) return res.status(400).json({ success: false, message: 'Semantic search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
+      const profile = await loadProfile(req)
+      if (!profile) return res.status(401).json({ success: false, message: 'Sign in as a Listener to use semantic search.', data: null, pagination: null, meta: null, error: { code: 'UNAUTHORIZED', details: [] } })
       const controller = new AbortController()
       const onClose = () => { if (!res.writableEnded) controller.abort() }
       res.on?.('close', onClose)
       try {
-        const result = await semanticSearch({ q, limit, offset, profile: await loadSemanticProfile(req), signal: controller.signal })
+        const result = await semanticSearch({ q, limit, offset, profile, signal: controller.signal })
         if (controller.signal.aborted || res.writableEnded) return undefined
         return res.status(200).json({ success: true, message: result.message, data: result.data, pagination: result.pagination, meta: result.meta, error: null })
       } catch (error) {

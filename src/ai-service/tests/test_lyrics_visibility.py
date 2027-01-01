@@ -38,6 +38,7 @@ class LyricsVisibilityTests(unittest.TestCase):
         with patch.object(main.settings, "SUPABASE_URL", "http://localhost:3000"), \
                 patch.object(main.settings, "SUPABASE_SERVICE_ROLE_KEY", "test-key"), \
                 patch.object(main.settings, "INTERNAL_API_KEY", "internal"), \
+                patch.object(main.semantic_engine, "model", None), \
                 patch.object(main, "urlopen", side_effect=urlopen):
             result = asyncio.run(main.search_lyrics(
                 main.LyricsSearchRequest(query="đúng lời", limit=limit, offset=offset,
@@ -74,8 +75,91 @@ class LyricsVisibilityTests(unittest.TestCase):
         ]
         result, _ = self.search(songs, [{"id": "11"}], managed_media_ready=True)
         self.assertEqual([item["id"] for item in result["data"]], ["2"])
+        self.assertEqual(result["meta"]["search_mode"], "keyword_fallback")
         disabled, _ = self.search(songs, [{"id": "11"}])
         self.assertEqual(disabled["data"], [])
+
+    def test_semantic_lyrics_uses_songs_lyrics_without_touching_metadata(self):
+        class FakeCollection:
+            def __init__(self, initial=None):
+                self.items = dict(initial or {})
+                self.deleted_ids = []
+
+            def get(self, include=None):
+                return {"ids": list(self.items.keys()), "metadatas": [v["meta"] for v in self.items.values()]}
+
+            def upsert(self, ids, documents, embeddings, metadatas):
+                for cid, doc, emb, meta in zip(ids, documents, embeddings, metadatas):
+                    self.items[cid] = {"doc": doc, "emb": emb, "meta": meta}
+
+            def delete(self, ids=None, where=None):
+                if ids is not None:
+                    for cid in ids:
+                        self.items.pop(cid, None)
+                        self.deleted_ids.append(cid)
+                elif where and "song_id" in where:
+                    target = where["song_id"]
+                    for cid in [k for k, v in self.items.items() if v["meta"].get("song_id") == target]:
+                        self.items.pop(cid, None)
+
+            def count(self):
+                return len(self.items)
+
+            def query(self, query_embeddings, n_results, include=None):
+                q = query_embeddings[0]
+                scored = []
+                for v in self.items.values():
+                    dot = sum(a * b for a, b in zip(q, v["emb"]))
+                    scored.append((1.0 - dot, v["meta"]))
+                scored.sort(key=lambda item: item[0])
+                top = scored[:n_results]
+                return {"distances": [[d for d, _ in top]], "metadatas": [[m for _, m in top]]}
+
+        class FakeModel:
+            def encode(self, texts, normalize_embeddings=True, show_progress_bar=False):
+                vectors = []
+                for text in texts:
+                    lowered = text.lower()
+                    if any(term in lowered for term in ("ô kính", "khung cửa", "giọt mưa")):
+                        vectors.append([1.0, 0.0])
+                    else:
+                        vectors.append([0.0, 1.0])
+                return vectors
+
+        from semantic_engine import SemanticEngine
+        engine = SemanticEngine.__new__(SemanticEngine)
+        engine.model = FakeModel()
+        engine.client = None
+        engine.metadata_collection = FakeCollection({"no-lyrics": {"doc": "ambient", "emb": [0.0, 1.0], "meta": {"song_id": "no-lyrics", "content_hash": "h0"}}})
+        engine.lyrics_collection = FakeCollection()
+        engine._synced_meta_hashes = {"no-lyrics": "h0"}
+        engine._synced_lyrics_hashes = {}
+        engine._hashes_loaded = True
+        engine.last_search_mode = "semantic"
+        engine.last_lyrics_search_mode = "semantic"
+
+        songs = [
+            {"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi trên khung cửa cũ", "total_plays": 920},
+            {"song_id": "9300027", "lyrics": "Hands up celebrating under neon skies", "total_plays": 1980},
+        ]
+
+        def urlopen(request, timeout):
+            return FakeResponse(songs if urlparse(request.full_url).path.endswith("/songs") else [])
+
+        with patch.object(main.settings, "SUPABASE_URL", "http://localhost:3000"), \
+                patch.object(main.settings, "SUPABASE_SERVICE_ROLE_KEY", "test-key"), \
+                patch.object(main.settings, "INTERNAL_API_KEY", "internal"), \
+                patch.object(main, "semantic_engine", engine), \
+                patch.object(main, "urlopen", side_effect=urlopen):
+            result = asyncio.run(main.search_lyrics(
+                main.LyricsSearchRequest(query="nước từ trời gõ nhẹ lên ô kính xưa", limit=20, offset=0),
+                SimpleNamespace(headers={"X-Internal-Api-Key": "internal"}),
+            ))
+
+        self.assertEqual(result["meta"]["search_mode"], "semantic")
+        self.assertEqual(result["data"][0]["id"], "9300015")
+        self.assertIn("no-lyrics", engine.metadata_collection.items)
+        self.assertEqual(engine.metadata_collection.deleted_ids, [])
 
 
 if __name__ == "__main__":

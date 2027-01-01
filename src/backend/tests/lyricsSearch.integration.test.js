@@ -37,11 +37,39 @@ test('429 does not activate fallback', async () => {
   assert.equal(result.statusCode, 429); assert.equal(result.body.error.code, 'RATE_LIMITED')
 })
 
-test('invalid query never reaches AI and AI auth errors, HTTP 500 and timeouts use keyword fallback', async () => {
+test('lyrics route passes through honest meta.search_mode from AI service', async () => {
+  for (const mode of ['semantic', 'keyword_fallback']) {
+    const controller = createLyricsSearchController({
+      aiSearch: async () => ({ data: [{ id: '1', matched_lyric: 'line' }], pagination: { limit: 20, offset: 0, next_offset: null, has_more: false }, meta: { search_mode: mode } }),
+      repository: { mapAiResults: async (data, pagination) => ({ data, pagination }) },
+    })
+    const result = response(); await controller({ query: { q: 'three lyric words' } }, result)
+    assert.equal(result.statusCode, 200)
+    assert.equal(result.body.meta.search_mode, mode)
+  }
+})
+
+test('lyricsAiClient defaults to 3000 ms timeout (DISC-02)', async () => {
+  const realSetTimeout = globalThis.setTimeout
+  let observedDelay = null
+  globalThis.setTimeout = (fn, delay, ...args) => {
+    observedDelay = delay
+    return realSetTimeout(fn, delay, ...args)
+  }
+  try {
+    await searchLyricsWithAi({ query: 'three lyric words', limit: 20, offset: 0 }, {
+      fetchImpl: async () => new Response(JSON.stringify({ success: true, data: [] }), { status: 200 }),
+    })
+  } finally {
+    globalThis.setTimeout = realSetTimeout
+  }
+  assert.equal(observedDelay, 3000)
+})
+
+test('invalid query never reaches AI; auth errors and timeouts fall back, HTTP 500 does not', async () => {
   const fallback = async () => ({ data: [{ id: '22' }], pagination: null })
   for (const fetchImpl of [
     async () => new Response('{}', { status: 401 }),
-    async () => new Response('{}', { status: 500 }),
     (_url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
   ]) {
     let attempts = 0
@@ -57,6 +85,17 @@ test('invalid query never reaches AI and AI auth errors, HTTP 500 and timeouts u
     assert.equal(result.body.meta.search_mode, 'keyword_fallback')
     assert.equal(result.body.data[0].id, '22')
   }
+
+  let fallbackCalled = false
+  const serverErrController = createLyricsSearchController({
+    repository: { searchFallback: async () => { fallbackCalled = true; return { data: [], pagination: null } } },
+    aiSearch: (payload) => searchLyricsWithAi(payload, { fetchImpl: async () => new Response('{}', { status: 500 }), timeoutMs: 10 }),
+  })
+  const errResult = response()
+  await serverErrController({ query: { q: 'mùa mưa trong ca khúc thử' } }, errResult)
+  assert.equal(errResult.statusCode, 500)
+  assert.equal(errResult.body.error.code, 'INTERNAL_ERROR')
+  assert.equal(fallbackCalled, false)
 })
 
 test('fallback normalization and ranking use lyric text only', () => {

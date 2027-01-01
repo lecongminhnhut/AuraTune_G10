@@ -318,6 +318,7 @@ class SemanticEngine:
         self._synced_lyrics_hashes: dict[str, str] = {}
         self._hashes_loaded = False
         self.last_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
+        self.last_lyrics_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
 
     def _init_collections(self) -> None:
         if self.client is None:
@@ -437,27 +438,19 @@ class SemanticEngine:
         embeddings = self.model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
         return [emb.tolist() if hasattr(emb, "tolist") else list(emb) for emb in embeddings]
 
-    def sync_catalog(self, catalog: list[dict[str, Any]]) -> dict[str, int]:
-        """Incrementally sync catalog metadata and chunked lyrics into ChromaDB."""
-        stats = {"indexed_metadata": 0, "indexed_lyrics_chunks": 0, "deleted": 0}
+    def _sync_lyrics_collection(self, catalog: list[dict[str, Any]], batch_size: int | None = None) -> int:
+        """Incrementally sync only the chunked lyrics collection without modifying metadata embeddings."""
         if not self.vector_enabled:
-            return stats
-
+            return 0
         self._ensure_hashes_loaded()
+        batch_size = batch_size or self._batch_size()
         current_ids: set[str] = set()
-        meta_to_upsert: list[tuple[str, str, str]] = []
         lyrics_to_upsert: list[tuple[str, str, list[str]]] = []
         lyrics_to_delete: list[str] = []
 
         for row in catalog:
             song_id = str(row["song_id"])
             current_ids.add(song_id)
-
-            meta_doc = _format_metadata_document(row)
-            meta_hash = _content_hash(meta_doc)
-            if self._synced_meta_hashes.get(song_id) != meta_hash:
-                meta_to_upsert.append((song_id, meta_doc or song_id, meta_hash))
-
             raw_lyrics = str(row.get("lyrics") or "").strip()
             if raw_lyrics:
                 lyrics_hash = _content_hash(raw_lyrics)
@@ -470,39 +463,18 @@ class SemanticEngine:
             elif song_id in self._synced_lyrics_hashes:
                 lyrics_to_delete.append(song_id)
 
-        batch_size = self._batch_size()
-
-        stale_meta_ids = [sid for sid in self._synced_meta_hashes if sid not in current_ids]
-        for start in range(0, len(stale_meta_ids), batch_size):
-            batch_ids = stale_meta_ids[start:start + batch_size]
-            self.metadata_collection.delete(ids=batch_ids)
-            for sid in batch_ids:
-                self._synced_meta_hashes.pop(sid, None)
-            stats["deleted"] += len(batch_ids)
-
         stale_lyrics_ids = [sid for sid in self._synced_lyrics_hashes if sid not in current_ids]
         for sid in set(stale_lyrics_ids + lyrics_to_delete):
             self.lyrics_collection.delete(where={"song_id": sid})
             self._synced_lyrics_hashes.pop(sid, None)
 
-        for start in range(0, len(meta_to_upsert), batch_size):
-            batch = meta_to_upsert[start:start + batch_size]
-            embeddings = self._encode_texts([doc for _, doc, _ in batch])
-            self.metadata_collection.upsert(
-                ids=[sid for sid, _, _ in batch],
-                documents=[doc for _, doc, _ in batch],
-                embeddings=embeddings,
-                metadatas=[{"song_id": sid, "content_hash": h} for sid, _, h in batch],
-            )
-            for sid, _, h in batch:
-                self._synced_meta_hashes[sid] = h
-            stats["indexed_metadata"] += len(batch)
-
+        indexed_chunks = 0
         if lyrics_to_upsert:
             pending_chunks: list[tuple[str, str, dict[str, Any]]] = []
             pending_songs: list[tuple[str, str]] = []
 
             def flush_lyrics_batch() -> None:
+                nonlocal indexed_chunks
                 if not pending_chunks:
                     return
                 chunk_embeddings = self._encode_texts([doc for _, doc, _ in pending_chunks])
@@ -512,7 +484,7 @@ class SemanticEngine:
                     embeddings=chunk_embeddings,
                     metadatas=[meta for _, _, meta in pending_chunks],
                 )
-                stats["indexed_lyrics_chunks"] += len(pending_chunks)
+                indexed_chunks += len(pending_chunks)
                 pending_chunks.clear()
 
             for sid, lhash, chunks in lyrics_to_upsert:
@@ -538,6 +510,69 @@ class SemanticEngine:
                     self._synced_lyrics_hashes[done_sid] = done_hash
                 pending_songs.clear()
 
+        return indexed_chunks
+
+    def _query_lyrics_scores(self, query: str, catalog_size: int) -> dict[str, float]:
+        query_embedding = self._encode_texts([query])[0]
+        lyrics_scores: dict[str, float] = {}
+        lyrics_count = self.lyrics_collection.count()
+        if lyrics_count > 0:
+            lyrics_res = self.lyrics_collection.query(
+                query_embeddings=[query_embedding],
+                n_results=min(lyrics_count, max(100, catalog_size * 4)),
+                include=["distances", "metadatas"],
+            )
+            for meta, dist in zip((lyrics_res.get("metadatas") or [[]])[0], (lyrics_res.get("distances") or [[]])[0]):
+                if meta and meta.get("song_id") is not None and dist is not None:
+                    sim = max(0.0, min(1.0, 1.0 - float(dist)))
+                    sid = str(meta["song_id"])
+                    if sim > lyrics_scores.get(sid, 0.0):
+                        lyrics_scores[sid] = sim
+        return lyrics_scores
+
+    def sync_catalog(self, catalog: list[dict[str, Any]]) -> dict[str, int]:
+        """Incrementally sync catalog metadata and chunked lyrics into ChromaDB."""
+        stats = {"indexed_metadata": 0, "indexed_lyrics_chunks": 0, "deleted": 0}
+        if not self.vector_enabled:
+            return stats
+
+        self._ensure_hashes_loaded()
+        current_ids: set[str] = set()
+        meta_to_upsert: list[tuple[str, str, str]] = []
+
+        for row in catalog:
+            song_id = str(row["song_id"])
+            current_ids.add(song_id)
+
+            meta_doc = _format_metadata_document(row)
+            meta_hash = _content_hash(meta_doc)
+            if self._synced_meta_hashes.get(song_id) != meta_hash:
+                meta_to_upsert.append((song_id, meta_doc or song_id, meta_hash))
+
+        batch_size = self._batch_size()
+
+        stale_meta_ids = [sid for sid in self._synced_meta_hashes if sid not in current_ids]
+        for start in range(0, len(stale_meta_ids), batch_size):
+            batch_ids = stale_meta_ids[start:start + batch_size]
+            self.metadata_collection.delete(ids=batch_ids)
+            for sid in batch_ids:
+                self._synced_meta_hashes.pop(sid, None)
+            stats["deleted"] += len(batch_ids)
+
+        for start in range(0, len(meta_to_upsert), batch_size):
+            batch = meta_to_upsert[start:start + batch_size]
+            embeddings = self._encode_texts([doc for _, doc, _ in batch])
+            self.metadata_collection.upsert(
+                ids=[sid for sid, _, _ in batch],
+                documents=[doc for _, doc, _ in batch],
+                embeddings=embeddings,
+                metadatas=[{"song_id": sid, "content_hash": h} for sid, _, h in batch],
+            )
+            for sid, _, h in batch:
+                self._synced_meta_hashes[sid] = h
+            stats["indexed_metadata"] += len(batch)
+
+        stats["indexed_lyrics_chunks"] = self._sync_lyrics_collection(catalog, batch_size=batch_size)
         return stats
 
     def _query_vector_scores(self, query: str, catalog_size: int) -> tuple[dict[str, float], dict[str, float]]:
@@ -633,6 +668,68 @@ class SemanticEngine:
             if score > 0:
                 sort_key = (-score, *_play_count_key(row), _natural_id_key(song_id))
                 scored.append((sort_key, {"id": song_id, "score": score, "ai_reason": None}))
+
+        scored.sort(key=lambda entry: entry[0])
+        results = [item for _, item in scored]
+        start = max(0, offset)
+        if limit is None:
+            return results[start:]
+        return results[start:start + limit]
+
+    def search_lyrics(
+        self,
+        query: str,
+        catalog: list[dict[str, Any]],
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Rank lyric-bearing catalog rows using songs_lyrics embeddings, with lexical fallback."""
+        q_norm = normalize(query)
+        lyric_rows = [row for row in catalog if str(row.get("lyrics") or "").strip()]
+        if not q_norm or not lyric_rows:
+            self.last_lyrics_search_mode = "semantic" if self.vector_enabled else "keyword_fallback"
+            return []
+
+        lyrics_vec_scores: dict[str, float] = {}
+        use_vector = self.vector_enabled
+        if use_vector:
+            try:
+                self._sync_lyrics_collection(lyric_rows)
+                lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
+            except Exception as error:
+                print(f"Lyrics vector search error, attempting index recovery: {error!r}")
+                if self._recover_corrupted_index():
+                    try:
+                        self._sync_lyrics_collection(lyric_rows)
+                        lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
+                    except Exception as retry_error:
+                        print(f"Lyrics vector search recovery failed, falling back to keyword search: {retry_error!r}")
+                        use_vector = False
+                else:
+                    use_vector = False
+        self.last_lyrics_search_mode = "semantic" if use_vector else "keyword_fallback"
+
+        scored: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+        if use_vector:
+            for row in lyric_rows:
+                song_id = str(row["song_id"])
+                lyrics = row.get("lyrics") or ""
+                score = (
+                    HYBRID_LYRICS_WEIGHTS["vector"] * lyrics_vec_scores.get(song_id, 0.0)
+                    + HYBRID_LYRICS_WEIGHTS["lexical"] * lyrics_similarity(query, lyrics)
+                )
+                if score > 0:
+                    sort_key = (-score, *_play_count_key(row), _natural_id_key(song_id))
+                    scored.append((sort_key, {"id": song_id, "score": score}))
+        else:
+            q_words = set(q_norm.split())
+            for row in lyric_rows:
+                song_id = str(row["song_id"])
+                lyric_norm = normalize(row.get("lyrics") or "")
+                matched = len(q_words.intersection(lyric_norm.split()))
+                if matched:
+                    sort_key = (-int(q_norm in lyric_norm), -matched, *_play_count_key(row), _natural_id_key(song_id))
+                    scored.append((sort_key, {"id": song_id}))
 
         scored.sort(key=lambda entry: entry[0])
         results = [item for _, item in scored]

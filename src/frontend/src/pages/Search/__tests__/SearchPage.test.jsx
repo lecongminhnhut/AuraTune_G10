@@ -15,3 +15,9 @@ test('search page keeps semantic playback and pagination controls', () => {
   assert.match(source, /player\.playTrack/)
   assert.match(source, /Load More/)
 })
+
+test('search page reports feedback when metadata query exceeds 100 characters (031-FR-003)', () => {
+  assert.match(source, /value\.length > 100/)
+  assert.match(source, /100 characters or fewer/)
+  assert.match(source, /role="alert"[^>]*>\{queryError\}/)
+})

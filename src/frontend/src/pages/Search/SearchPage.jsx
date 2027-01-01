@@ -24,9 +24,10 @@ export default function SearchPage() {
   const [draft, setDraft] = useState(query)
   const [history, setHistory] = useState(getSearchHistory)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [queryError, setQueryError] = useState('')
   const queryField = useRef(null)
   const [constraints, setConstraints] = useState({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' })
-  useEffect(() => setDraft(query), [query])
+  useEffect(() => { setDraft(query); setQueryError('') }, [query, tab, semanticMode])
   useEffect(() => setConstraints({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' }), [search])
   const effectiveType = tab === 'lyrics' ? 'all' : tab
   const visibleFilters = ['all', 'tracks', 'albums'].includes(tab)
@@ -44,11 +45,25 @@ export default function SearchPage() {
   const setParam = (next) => { const params = new URLSearchParams(search); if (Object.prototype.hasOwnProperty.call(next, 'type') && !Object.prototype.hasOwnProperty.call(next, 'mode')) params.delete('mode'); Object.entries(next).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key)); navigate(`/search?${params.toString()}`, { replace: true }) }
   const runSearch = (value) => {
     setSuggestionsOpen(false)
+    setQueryError('')
     setDraft(value)
     setHistory(addSearchHistory(value))
     setParam({ q: value, mode: semanticMode ? 'semantic' : '' })
   }
-  const submit = (event) => { event.preventDefault(); setSuggestionsOpen(false); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) runSearch(value) }
+  const submit = (event) => {
+    event.preventDefault()
+    setSuggestionsOpen(false)
+    const value = draft.trim()
+    if (!semanticMode && tab !== 'lyrics') {
+      if (value.length > 100) { setQueryError('Search query must be 100 characters or fewer.'); return }
+      setQueryError('')
+      if (value.length >= 2) runSearch(value)
+      return
+    }
+    setQueryError('')
+    const valid = semanticMode ? !validateSemanticQuery(value).error : value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3
+    if (valid) runSearch(value)
+  }
   const playAlbum = (album) => {
     const tracks = store.publicTracks.filter((track) => track.albumId === album.id)
     tracks.sort((a, b) => (a.trackNumber ?? Number.MAX_SAFE_INTEGER) - (b.trackNumber ?? Number.MAX_SAFE_INTEGER))
@@ -74,7 +89,7 @@ export default function SearchPage() {
         queryField.current?.focus()
         setSuggestionsOpen(false)
       }}>
-      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
+      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setQueryError(''); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
       <button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>
       {suggestionsOpen && history.length > 0 && <div role="group" aria-label="Search history" className="basis-full rounded-xl border border-white/10 bg-zinc-900 p-2">
         {history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1">
@@ -84,6 +99,7 @@ export default function SearchPage() {
         <button type="button" className="mt-1 w-full border-t border-white/10 pt-2 text-xs text-zinc-400" onClick={() => { queryField.current?.focus(); setHistory(clearSearchHistory()) }}>Clear all</button>
       </div>}
     </form>
+    {queryError && <p role="alert" className="mt-2 text-sm text-amber-200">{queryError}</p>}
     {!query ? <div className="mt-8"><EmptyState icon={SearchX} title={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Enter at least 3 words' : 'Enter at least 2 characters'} description={semanticMode ? 'Try a natural-language description such as music for a rainy night.' : tab === 'lyrics' ? 'Search the catalog by a remembered lyric fragment.' : 'Search the public catalog by metadata.'} /></div> : <>
       <div className="mt-4 space-y-3">
         <ExpandableChipList items={tabs} label="Loại kết quả tìm kiếm" optionRole="tab" selected={tab}
