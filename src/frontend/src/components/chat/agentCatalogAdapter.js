@@ -59,7 +59,8 @@ function responseItems(data) {
 async function ranked(input, offset) {
   const { args, signal } = input;
   const { query, mode, entityType = 'tracks' } = args;
-  const limit = args.instrumental || args.genre || args.artist ? 50 : args.limit;
+  const exactTitle = mode === 'metadata' && args.limit === 1 && entityType === 'tracks';
+  const limit = exactTitle || args.instrumental || args.genre || args.artist ? 50 : args.limit;
   let data;
   if (mode === 'semantic') {
     const params = new URLSearchParams({ mode, q: query, limit: String(limit) });
@@ -99,10 +100,21 @@ export function createAgentCatalogAdapter({ search = ranked, getTrack = workflow
           }));
           if (items.length) return { result: verified('Kết quả · ' + items.map(item => item.label).join(', '), { kind: 'catalog', items }) };
         }
-        if (args.mode === 'metadata' && args.limit === 1) {
+        const exactTitle = args.mode === 'metadata' && args.limit === 1;
+        if (exactTitle) {
           rows = rows.filter(row => foldMusicText(catalogLabel(row)) === foldMusicText(args.query));
         }
-        const tracks = await eligibleTracks(rows.filter(item => !item.type || item.type === 'track' || item.type === 'song'), args, input, getTrack);
+        const tracks = await eligibleTracks(rows.filter(item => !item.type || item.type === 'track' || item.type === 'song'),
+          exactTitle ? { ...args, limit: 50 } : args, input, getTrack);
+        if (exactTitle && (tracks.length > 1 || input.choiceId)) {
+          const selected = tracks.find(track => input.choiceId === 'track:' + track.id);
+          if (selected) return { result: trackResult([selected], 'Kết quả', 1) };
+          if (input.choiceId) throw workflowProblem('Bản đã chọn không còn khả dụng.', 'NO_CATALOG_MATCH');
+          return {
+            summary: 'Có nhiều bài cùng tên. Bạn chọn bản nào?',
+            choices: tracks.map(track => ({ choiceId: 'track:' + track.id, label: [track.title, track.artist, track.id].filter(Boolean).join(' · ') })),
+          };
+        }
         if (tracks.length) return { result: trackResult(tracks, 'Kết quả', args.limit) };
         if (!Number.isInteger(nextOffset) || nextOffset <= offset) break;
         offset = nextOffset;

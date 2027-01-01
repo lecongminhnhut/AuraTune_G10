@@ -231,3 +231,15 @@ test('only the service role may call create_playlist_with_songs', async () => {
     await db.exec('RESET ROLE');
   }
 });
+
+test('PA5-TC-050-007-09: a 503 during readback can follow a committed save', async (t) => {
+  const input = { title: 'Queue', requestKey: 'queue-readback-01', songIds: ['1', '3', '2'] };
+  const read = t.mock.method(repo, 'findById');
+  read.mock.mockImplementationOnce(async () => { throw new Error('readback unavailable'); });
+  await assert.rejects(service.createPlaylist('owner', input), { status: 503, code: 'PLAYLIST_NOT_SAVED' });
+  const id = read.mock.calls[0].arguments[0];
+  assert.deepEqual([await count('playlists'), await order(id)], [1, input.songIds]);
+  const retried = await service.createPlaylist('owner', input);
+  assert.deepEqual([retried.id, retried.trackIds, retried.deduplicated], [String(id), input.songIds, true]);
+  assert.deepEqual([await count('playlists'), await order(id)], [1, input.songIds]);
+});

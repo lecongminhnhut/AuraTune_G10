@@ -10,29 +10,31 @@
 //   --studio         switch on hide, unhide and delete in Studio
 //   --cloudinary     keep the CLOUDINARY_* values of the shell or src/.env and switch on Studio upload
 //   --supabase FILE  use an empty Supabase CLI stack on this computer instead of the built-in database
+//   --sql "SELECT …" run SQL, or a .sql file, on the built-in database of the stack that is running in another window
 //
 // Windows x64 needs nothing else: PostgreSQL 17 and PostgREST 14.1 are downloaded once to ~/.auratune-pa5.
-// Set PA5_STACK_DIR to use another folder, for example when the user name has Vietnamese letters.
+// Set PA5_STACK_DIR to use another new or empty folder, for example when the user name has Vietnamese letters.
+// The script deletes the data in its folder at every start without --keep, and refuses a folder it did not make.
 // On macOS and Linux run `supabase init` and `supabase start` in an empty folder, save the output of
 // `supabase status -o json` to a file and pass it with --supabase. Reset that stack for a new database.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { claimFolder, loadCatalog, loadData } from './prepare.mjs';
 
 const root = new URL('../../../../', import.meta.url);
 const at = (file) => fileURLToPath(new URL(file, root));
-const read = (file) => readFile(new URL(file, root), 'utf8');
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
-const home = process.env.PA5_STACK_DIR || path.join(homedir(), '.auratune-pa5');
+const home = path.resolve(process.env.PA5_STACK_DIR || path.join(homedir(), '.auratune-pa5'));
 const PORTS = { frontend: 5173, backend: 5000, rest: 54321, postgrest: 54331, database: 54322, ai: 8000 };
 const accountsFile = path.join(home, 'accounts.json');
 const POSTGREST = 'https://github.com/PostgREST/postgrest/releases/download/v14.1/postgrest-v14.1-windows-x86-64.zip';
@@ -70,7 +72,6 @@ async function portsFree(ports) {
 // ---- Database -------------------------------------------------------------------------------------
 
 async function installTools() {
-  await mkdir(home, { recursive: true });
   const marker = path.join(home, 'node_modules/@embedded-postgres/windows-x64');
   if (!existsSync(marker)) {
     await writeFile(path.join(home, 'package.json'), '{"private":true}');
@@ -182,24 +183,17 @@ async function clearIndex() {
   try { await rm(path.join(home, 'chroma'), { recursive: true, force: true }); } catch { throw new Error('Close the AI service of the last run first.'); }
 }
 
-async function loadCatalog(db) {
-  // The order comes from the PA5-11 suite, so there is one ledger.
-  const suite = await read('src/database/tests/pa5MigrationCatalog.test.mjs');
-  const listed = (name) => {
-    const body = suite.slice(suite.indexOf(`export const ${name} = [`));
-    return [...body.slice(0, body.indexOf('];')).matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  };
-  const steps = [...listed('INITIAL_UPGRADE_STEPS'), ...listed('UPGRADE_REMAINING_MIGRATIONS')];
-  assert.equal(steps.length, 42, '41 migrations and the baseline');
-  for (const step of steps) {
-    try {
-      await db.query(await read(step === '__BASELINE__' ? 'src/database/seeds/pa5/pa5-catalog-baseline.sql' : `src/database/migrations/${step}`));
-    } catch (error) { throw new Error(`${step}: ${error.message}`); }
+// Prepare or read rows for a case while the stack runs, for example a lockout time or the rows of one listener.
+async function runSql(text) {
+  if (!text) throw new Error('Pass the SQL or the name of a .sql file after --sql.');
+  if (!existsSync(accountsFile) || !(await answers(PORTS.database))) {
+    throw new Error(`No running stack in ${home}. Start it in another window first, and set the same PA5_STACK_DIR here if you use one.`);
   }
-  const seed = await read('src/database/seeds/pa5/pa5-catalog-seed.sql');
-  await db.query(seed);
-  await db.query(seed); // the first run counts its own history rows as plays, the second resets the totals
-  await db.query(await read('docs/test/pa5/local-stack/test-audio.sql'));
+  const { Client } = createRequire(path.join(home, 'package.json'))('pg');
+  const db = await connect(Client, `postgres://postgres:disposable@127.0.0.1:${PORTS.database}/app`);
+  const results = await db.query(text.endsWith('.sql') ? await readFile(text, 'utf8') : text);
+  for (const { command, rowCount, rows } of [results].flat()) rows.length ? console.table(rows) : console.log(`${command} ${rowCount ?? ''}`);
+  await db.end();
 }
 
 // ---- Application ----------------------------------------------------------------------------------
@@ -263,15 +257,6 @@ async function createAccounts(db) {
     accounts.push({ name, role, email, id });
   }
   await writeFile(accountsFile, JSON.stringify({ password, accounts }, null, 2));
-}
-
-// {{Listener A}} in the file stands for the ID of that account.
-async function loadData(db, name) {
-  const { accounts } = JSON.parse(await readFile(accountsFile, 'utf8'));
-  let sql = await read(`docs/test/pa5/local-stack/data-${name}.sql`);
-  for (const { name: person, id } of accounts) sql = sql.replaceAll(`{{${person}}}`, id);
-  await db.query(sql);
-  console.log(`ok  data-${name}.sql loaded`);
 }
 
 // ---- Read-back ------------------------------------------------------------------------------------
@@ -340,6 +325,8 @@ try {
   const value = (flag) => (has(flag) ? args[args.indexOf(flag) + 1] : undefined);
   const external = has('--supabase');
   if (/[^\x20-\x7e]/.test(home)) throw new Error(`PostgreSQL cannot use the folder ${home}. Set PA5_STACK_DIR to a path without accented letters, such as C:\\auratune-pa5.`);
+  if (has('--sql')) { await runSql(value('--sql')); process.exit(0); }
+  await claimFolder(home); // before anything in the folder is stopped, written or deleted
   for (const folder of ['src/database', 'src/backend', 'src/frontend']) {
     if (!existsSync(at(`${folder}/node_modules`))) throw new Error(`Run: npm --prefix ${folder} ci`);
   }
@@ -347,12 +334,12 @@ try {
   await portsFree([PORTS.frontend, PORTS.backend, PORTS.ai, ...(external ? [] : [PORTS.rest, PORTS.postgrest])]);
   if (!external) { stopLeftover(); await portsFree([PORTS.database]); }
   if (external && !existsSync(path.join(home, 'node_modules/pg'))) {
-    await mkdir(home, { recursive: true });
     await writeFile(path.join(home, 'package.json'), '{"private":true}');
     run('npm install --ignore-scripts --no-audit --no-fund --save-exact pg@8.23.1', [], { cwd: home, shell: true });
   }
   const { db, fresh, startRest, api, key } = external ? await supabaseCli(value('--supabase')) : await ownDatabase(has('--keep'));
-  if (fresh) await loadCatalog(db);
+  const sql = { exec: (text) => db.query(text), rows: async (text) => (await db.query(text)).rows };
+  if (fresh) await loadCatalog(sql);
   await startRest();
   const internalKey = application(api, key);
   await until(`http://localhost:${PORTS.backend}/api/v1/songs`);
@@ -362,7 +349,10 @@ try {
   assert.ok(served.some((song) => song.song_id === '9300001'), 'The backend does not use the local database');
   if (fresh) await createAccounts(db);
   await readBack(db, fresh);
-  if (has('--data')) await loadData(db, value('--data'));
+  if (has('--data')) {
+    await loadData(sql, value('--data'), JSON.parse(await readFile(accountsFile, 'utf8')).accounts);
+    console.log(`ok  data-${value('--data')}.sql loaded, and a second load gave the same play totals and row counts`);
+  }
   if (has('--check')) { await playInBrowser(); await stop(0); }
   const { password, accounts } = JSON.parse(await readFile(accountsFile, 'utf8'));
   console.log(`\nOpen http://localhost:${PORTS.frontend}. Press Ctrl+C to stop.\nAccounts on this computer only, password ${password}`);

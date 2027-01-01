@@ -267,7 +267,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
     }
   }
   const supports = (ops) => ops.every(op => Object.hasOwn(getAdapters(), op))
-  const options = workflowVersionEnabled && !sessionChanged && !running && input !== dismissed ? workflowSuggestions(input, supports) : []
+  const options = workflowVersionEnabled && available && !sessionChanged && !running && input !== dismissed ? workflowSuggestions(input, supports) : []
   const currentOption = options[Math.min(highlight, options.length - 1)]
   const workflowPending = entries.find(entry => entry.kind === 'workflow' && entry.pending)
   controlsRef.current = { input, pending: workflowPending ? { workflowId: workflowPending.id, ...workflowPending.pending } : null }
@@ -323,7 +323,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
   }
 
   async function runWorkflow(prompt) {
-    if (runningRef.current) return
+    if (!available || runningRef.current) return
     const parsed = parseWorkflowInput(prompt, supports)
     const error = parsed?.error ? parsed.error + (parsed.choices ? ' Bạn có thể dùng ' + parsed.choices + '.' : '') : null
     const session = currentAuthIdentity()
@@ -495,7 +495,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
           if (controller.signal.aborted) break
           updateEntry(runId, (entry) => ({ ...entry, retryPrompt: null }))
           updateItem(runId, event.id, { state: 'running' })
-          const result = executeTool(event, contextRef.current)
+          const result = await executeTool(event, contextRef.current)
           updateItem(runId, event.id, {
             state: result.ok ? 'ok' : 'error',
             output: result.output
@@ -548,7 +548,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
 
   const submit = (value) => {
     const prompt = value.trim()
-    if (!prompt || sessionChanged || runningRef.current || !workflowVersionEnabled && !available) return
+    if (!prompt || sessionChanged || runningRef.current || !available) return
 
     // Cap at 30 items for history ring buffer (FR-008)
     const history = historyRef.current
@@ -787,7 +787,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
               rows={1}
               maxLength={500}
               value={sessionChanged ? '' : input}
-              disabled={!workflowVersionEnabled && !available}
+              disabled={!available}
               aria-controls={options.length ? 'agent-workflow-suggestions' : undefined}
               aria-autocomplete={workflowVersionEnabled ? 'list' : undefined}
               aria-activedescendant={currentOption ? 'agent-workflow-option-' + Math.min(highlight, options.length - 1) : undefined}
@@ -800,7 +800,7 @@ export function AIHostChatInner({ isOpen, onClose, onPlayPlaylist, currentPlayli
               onKeyDown={onInputKeyDown}
               className="block max-h-28 min-h-[22px] w-full resize-none bg-transparent text-base leading-[22px] text-zinc-100 outline-none placeholder:text-zinc-600 disabled:cursor-not-allowed md:text-[12.5px]"
             />
-            {workflowVersionEnabled && <button type="submit" disabled={running || !input.trim()}
+            {workflowVersionEnabled && <button type="submit" disabled={!available || running || !input.trim()}
               className="text-sky-200 disabled:text-zinc-600">Gửi</button>}
           </form>
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 px-1 font-mono text-[9.5px] text-zinc-600">

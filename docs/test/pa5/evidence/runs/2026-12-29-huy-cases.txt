@@ -1,0 +1,293 @@
+PA5-23 trial run of the 220 cases, 29/12/2026 UTC+7. Source and tests 088e0ee.
+Windows 11, Node v24.22.1, Playwright 1.64.1, headless Chromium 156.0.8078.4. API answers and audio are fixtures.
+Each section: node --test --test-reporter=tap e2e/<file>.spec.js from src/frontend. Titles and outcomes only.
+"not ok ... # TODO" is a check that waits for a team decision; it does not fail the run.
+
+pa5-020-home.spec.js
+ok - PA5-TC-020-001-01 Mở trang chủ ở phiên khách
+ok - PA5-TC-020-001-02 Listener có lịch sử đăng nhập
+not ok - PA5-TC-020-001-02 chờ chốt: lời chào theo tên và vị trí lối tắt # TODO d518b27 bỏ lời chào theo tên và dời lối tắt, 021-FR-002/FR-003 chưa đổi. Chờ Nhựt chốt.
+ok - PA5-TC-020-001-03 Về trang chủ từ điều hướng chính khi đang phát
+ok - PA5-TC-020-001-04 Xem tất cả từ từng mục
+ok - PA5-TC-020-001-05 Khách bấm lối tắt cá nhân
+ok - PA5-TC-020-001-06 Bề rộng điện thoại và máy tính bảng
+ok - PA5-TC-020-001-07 Một nguồn dữ liệu rỗng
+ok - PA5-TC-020-001-08 Một mục tải lỗi
+ok - PA5-TC-020-001-09 Tất cả nguồn tải lỗi
+ok - PA5-TC-020-001-10 Đổi tài khoản trong lúc tải
+ok - PA5-TC-020-002-01 Gợi ý của listener có lịch sử
+ok - PA5-TC-020-002-02 Nút Play trên thẻ gợi ý
+ok - PA5-TC-020-002-03 Ảnh và tiêu đề mở chi tiết, khác nút Play
+ok - PA5-TC-020-002-04 Khách xem gợi ý
+ok - PA5-TC-020-002-05 Chọn Khám phá khi đang phát
+ok - PA5-TC-020-002-06 Playlist vượt giới hạn hàng chờ
+ok - PA5-TC-020-002-07 Playlist có bài bị ẩn
+ok - PA5-TC-020-002-08 Playlist không có bài phát được
+ok - PA5-TC-020-002-09 Dịch vụ gợi ý lỗi
+ok - PA5-TC-020-002-10 Phản hồi gợi ý đến chậm
+ok - PA5-TC-020-003-01 Bốn bài gần đây khác nhau
+ok - PA5-TC-020-003-02 Phát một bài gần đây
+ok - PA5-TC-020-003-03 Khách không thấy lịch sử của A
+ok - PA5-TC-020-003-04 Listener chưa có lịch sử
+ok - PA5-TC-020-003-05 Xem lịch sử đầy đủ
+ok - PA5-TC-020-003-06 Nghe bài mới rồi quay lại, sau đó xóa lịch sử
+ok - PA5-TC-020-003-07 Bài trong lịch sử bị ẩn
+ok - PA5-TC-020-003-08 API lịch sử lỗi
+not ok - PA5-TC-020-003-08 chờ chốt: Home còn báo lỗi lịch sử sau khi thông báo nổi ẩn # TODO UC-020-003 EF-01 chỉ yêu cầu lối tắt thay thế. Chờ Khoa chốt có cần trạng thái lỗi cố định.
+ok - PA5-TC-020-003-09 Phiên hết hạn trong lúc tải
+ok - PA5-TC-020-003-10 Đổi từ A sang B
+# tests 32
+# pass 30
+# fail 0
+# skipped 0
+# todo 2
+
+pa5-020-charts-albums-share.spec.js
+ok - PA5-TC-020-004-01 Mở bảng xếp hạng từ Home
+ok - PA5-TC-020-004-02 Mở URL Charts trực tiếp
+ok - PA5-TC-020-004-03 Chọn kỳ ngày
+ok - PA5-TC-020-004-04 Đổi tuần sang tháng
+ok - PA5-TC-020-004-05 Lọc theo thể loại có nhãn đối chứng
+ok - PA5-TC-020-004-06 Thể loại không có bài
+ok - PA5-TC-020-004-07 Phát một bài ở danh sách
+ok - PA5-TC-020-004-08 Thích bài bằng tài khoản thử
+ok - PA5-TC-020-004-09 Hòa điểm và kỳ không có lượt
+ok - PA5-TC-020-004-10 Tải bảng thất bại
+ok - PA5-TC-020-005-01 Mở mục album mới
+ok - PA5-TC-020-005-02 Mở thẻ album
+ok - PA5-TC-020-005-03 Chọn khám phá thêm
+ok - PA5-TC-020-005-04 Phát album hợp lệ từ thẻ
+ok - PA5-TC-020-005-05 Album có bài chưa khả dụng
+ok - PA5-TC-020-005-06 Album dài hơn 50 bài
+ok - PA5-TC-020-005-07 Album không còn bài khả dụng
+ok - PA5-TC-020-005-08 Catalog không có album mới
+ok - PA5-TC-020-005-09 Đổi album khi phản hồi cũ đến sau
+ok - PA5-TC-020-005-10 Tải mục album lỗi
+ok - PA5-TC-040-007-01 Chia sẻ từ trình phát đầy đủ
+ok - PA5-TC-040-007-02 Chia sẻ từ menu của bài chưa phát
+ok - PA5-TC-040-007-03 Mở liên kết ở phiên khách
+ok - PA5-TC-040-007-04 Tiêu đề có dấu và khoảng trắng
+ok - PA5-TC-040-007-05 Thiết bị có Share Sheet
+ok - PA5-TC-040-007-06 Hủy Share Sheet
+ok - PA5-TC-040-007-07 Trình duyệt thiếu Share Sheet
+ok - PA5-TC-040-007-08 Clipboard bị từ chối
+ok - PA5-TC-040-007-09 Bài không còn công khai khi mở liên kết
+ok - PA5-TC-040-007-10 Chuyển bài rồi chia sẻ
+# tests 30
+# pass 30
+# fail 0
+# skipped 0
+# todo 0
+
+pa5-040-controls.spec.js
+ok - PA5-TC-040-001-01 chọn phát bài mẫu từ Home
+ok - PA5-TC-040-001-02 tạm dừng rồi phát lại
+ok - PA5-TC-040-001-03 bấm tiếp theo khi có bài chờ
+ok - PA5-TC-040-001-04 bấm trước ở gần đầu bài
+ok - PA5-TC-040-001-05 bấm trước sau ngưỡng quy định
+ok - PA5-TC-040-001-06 đến cuối hàng chờ khi tắt lặp
+ok - PA5-TC-040-001-07 phát bài rồi di chuyển sang màn khác
+ok - PA5-TC-040-001-08 nghe dưới ngưỡng rồi dừng
+ok - PA5-TC-040-001-09 trình duyệt chặn autoplay
+ok - PA5-TC-040-001-10 lỗi stream hoặc không còn bài phát được
+ok - PA5-TC-040-002-01 kéo thanh âm lượng từ mức thấp sang cao
+ok - PA5-TC-040-002-02 kéo về 0
+ok - PA5-TC-040-002-03 kéo lên mức tối đa
+ok - PA5-TC-040-002-04 bấm tắt tiếng khi đang phát
+ok - PA5-TC-040-002-05 bấm bật lại
+ok - PA5-TC-040-002-06 chỉnh giá trị lúc đang tắt tiếng
+ok - PA5-TC-040-002-07 chuyển bài sau khi chỉnh
+ok - PA5-TC-040-002-08 tăng giảm bằng bàn phím
+ok - PA5-TC-040-002-09 thao tác cảm ứng ở màn nhỏ
+ok - PA5-TC-040-002-10 reload sau khi chỉnh
+ok - PA5-TC-040-003-01 tua về giữa bài khi phát
+ok - PA5-TC-040-003-02 tua lúc tạm dừng
+ok - PA5-TC-040-003-03 tua bằng phím
+ok - PA5-TC-040-003-04 tua về đầu
+ok - PA5-TC-040-003-05 tua sát cuối bài
+ok - PA5-TC-040-003-06 chọn một dòng lời đồng bộ
+ok - PA5-TC-040-003-07 tua tới đoạn chưa buffer
+ok - PA5-TC-040-003-08 tua nhanh vượt ngưỡng nghe
+ok - PA5-TC-040-003-09 không còn track khả dụng trong lúc tua
+ok - PA5-TC-040-003-10 range request lỗi
+# tests 30
+# pass 30
+# fail 0
+# skipped 0
+# todo 0
+
+pa5-040-modes-fullscreen.spec.js
+ok - PA5-TC-040-004-01 bật shuffle giữ bài và thứ tự, lượt sau chọn bài khác
+ok - PA5-TC-040-004-02 tắt shuffle rồi Next theo thứ tự
+ok - PA5-TC-040-004-03 chế độ lặp luân phiên ở hai giao diện
+ok - PA5-TC-040-004-04 Repeat One phát lại khi bài kết thúc
+ok - PA5-TC-040-004-05 Next thủ công trong Repeat One
+ok - PA5-TC-040-004-06 Repeat All quay về bài đầu hợp lệ
+ok - PA5-TC-040-004-07 Repeat One ưu tiên hơn shuffle
+ok - PA5-TC-040-004-08 Play Next được phát trước khi shuffle bật
+ok - PA5-TC-040-004-09 hàng chờ một bài với Repeat One
+ok - PA5-TC-040-004-10 ghi nhận mode sau khi tải lại
+ok - PA5-TC-040-006-01 mở trình phát đầy đủ từ thanh dưới
+ok - PA5-TC-040-006-02 thu lại, thanh phát giữ trạng thái
+ok - PA5-TC-040-006-03 đi sang trang khác khi đang nghe
+ok - PA5-TC-040-006-04 mở hàng chờ từ trình phát đầy đủ
+ok - PA5-TC-040-006-05 mở rồi đóng toàn màn hình trên điện thoại
+ok - PA5-TC-040-006-06 đóng bằng Escape và trả focus
+ok - PA5-TC-040-006-07 tải lại khi đang phát ở hai chính sách autoplay
+ok - PA5-TC-040-006-08 tải lại khi đang tạm dừng
+ok - PA5-TC-040-006-09 trạng thái đã lưu bị lỗi
+ok - PA5-TC-040-006-10 đăng xuất trong lúc phát
+# tests 20
+# pass 20
+# fail 0
+# skipped 0
+# todo 0
+
+pa5-040-lyrics-comments.spec.js
+ok - PA5-TC-040-005-01 dòng lời đổi đúng ở giây 10 và 25
+ok - PA5-TC-040-005-02 mở lời khi bài đang ở giữa
+ok - PA5-TC-040-005-03 chọn một dòng để nhảy tới
+ok - PA5-TC-040-005-04 tua bằng thanh tiến độ
+ok - PA5-TC-040-005-05 tạm dừng giữ nguyên dòng lời
+ok - PA5-TC-040-005-06 lời thường không gán thời gian
+ok - PA5-TC-040-005-07 bài không có lời
+ok - PA5-TC-040-005-08 đổi bài khi đang xem lời
+ok - PA5-TC-040-005-09 qua tab bình luận rồi trở lại
+ok - PA5-TC-040-005-10 tải lời lỗi vẫn nghe được và thử lại được
+ok - PA5-TC-040-008-01 mở tab bình luận của bài có dữ liệu
+ok - PA5-TC-040-008-02 khách đọc bình luận
+ok - PA5-TC-040-008-03 bài chưa có bình luận
+ok - PA5-TC-040-008-04 đổi bài khi tab bình luận đang mở
+ok - PA5-TC-040-008-05 phản hồi của bài trước đến sau
+ok - PA5-TC-040-008-06 mở trình soạn từ mục bình luận
+ok - PA5-TC-040-008-07 tải lại sau khi người khác bình luận
+ok - PA5-TC-040-008-08 đọc hết bài có nhiều bình luận
+ok - PA5-TC-040-008-09 bình luận đã xóa không còn hiện
+ok - PA5-TC-040-008-10 tải danh sách lỗi
+ok - PA5-TC-040-009-01 đăng bình luận hợp lệ
+ok - PA5-TC-040-009-02 bình luận còn sau khi tải lại
+ok - PA5-TC-040-009-03 gửi bằng phím Enter chỉ một lần
+ok - PA5-TC-040-009-04 khách phải đăng nhập để bình luận
+ok - PA5-TC-040-009-05 không gửi được nội dung rỗng
+ok - PA5-TC-040-009-06 giới hạn 300 ký tự
+ok - PA5-TC-040-009-07 đổi bài khi đang soạn
+ok - PA5-TC-040-009-08 phiên hết hạn trước khi gửi
+ok - PA5-TC-040-009-09 mất mạng trong lúc gửi
+ok - an older identical reply outside the preview does not confirm a failed POST
+ok - each lost send is remembered, and typing during a send is kept
+ok - a comment sent while the list is still loading stays when the list arrives
+ok - sending a reply again after the thread was read again leaves no gap
+ok - a comment sent while the list failed to load brings the whole list back
+ok - PA5-TC-040-009-10 nội dung tiếng Việt có dấu
+ok - PA5-TC-040-010-01 tác giả xóa bình luận của mình
+ok - PA5-TC-040-010-02 xóa bình luận cuối cùng
+ok - PA5-TC-040-010-03 hủy xác nhận xóa # SKIP Ứng dụng xóa ngay khi bấm, không có bước xác nhận để hủy; Basic Flow của UC-040-010 cũng không yêu cầu (ca 010-01 kiểm không có hộp thoại nào).
+ok - PA5-TC-040-010-04 listener B không xóa được bình luận của A
+ok - PA5-TC-040-010-05 khách không xóa được
+ok - PA5-TC-040-010-06 admin xóa bình luận của người khác
+ok - PA5-TC-040-010-07 phiên hết hạn trước khi xóa
+ok - PA5-TC-040-010-08 bình luận đã bị xóa ở cửa sổ khác
+ok - PA5-TC-040-010-09 máy chủ xóa lỗi
+ok - PA5-TC-040-010-10 chuyển bài khi đang xóa
+# tests 45
+# pass 44
+# fail 0
+# skipped 1
+# todo 0
+
+pa5-050-queue-add.spec.js
+ok - PA5-TC-050-001-01 mở hàng chờ khi đang phát, bấm ngoài vẫn giữ bảng
+not ok - PA5-TC-050-001-01 sai lệch: bấm ngoài đóng bảng # TODO PA5-BUG-050-006: bảng hàng chờ vẫn mở khi bấm ngoài, 051-FR-008 yêu cầu đóng.
+ok - PA5-TC-050-001-02 chỉ có bài đang phát
+ok - PA5-TC-050-001-03 bài chuyển trong lúc bảng mở
+ok - PA5-TC-050-001-04 chọn một bài sắp tới
+ok - PA5-TC-050-001-05 hàng chờ dài cuộn được tới cuối
+ok - PA5-TC-050-001-06 phát bộ sưu tập trên 50 bài
+ok - PA5-TC-050-001-07 tải lại trang
+ok - PA5-TC-050-001-08 hàng chờ đã lưu không đọc được
+ok - PA5-TC-050-001-09 bài sắp tới trở thành không khả dụng
+ok - PA5-TC-050-001-10 đóng rồi mở bảng khi đang nghe
+ok - PA5-TC-050-002-01 thêm một bài khác bài hiện tại
+ok - PA5-TC-050-002-02 thêm bài đang chơi
+ok - PA5-TC-050-002-03 thêm bài đã có trong phần sắp tới
+ok - PA5-TC-050-002-04 thêm lại bài đã phát trước đó
+ok - PA5-TC-050-002-05 thêm từ trình phát đầy đủ
+ok - PA5-TC-050-002-06 thêm một nhóm bài
+ok - PA5-TC-050-002-07 bài bị hạn chế hoặc thiếu nguồn
+ok - PA5-TC-050-002-08 từ 49 lên 50 mục
+ok - PA5-TC-050-002-09 thêm khi đã đủ 50 mục
+ok - PA5-TC-050-002-10 tải lại sau khi thêm
+ok - PA5-TC-050-003-01 Play Next cho bài mới
+ok - PA5-TC-050-003-02 Play Next cho bài đã có trong hàng
+ok - PA5-TC-050-003-03 Play Next cho bài đang phát
+ok - PA5-TC-050-003-04 Play Next liên tiếp cho hai bài
+ok - PA5-TC-050-003-05 Play Next khi phần sắp phát rỗng
+ok - PA5-TC-050-003-06 Play Next cho bài không khả dụng
+not ok - PA5-TC-050-003-06 chờ chốt: từ chối ngay bài vừa bị ẩn trên máy chủ # TODO 054-FR-008: app kiểm quyền phát khi tới lượt, không hỏi lại máy chủ lúc xếp hàng. Chờ Khoa duyệt mức kiểm.
+ok - PA5-TC-050-003-07 Play Next khi hàng chờ đã đầy
+ok - PA5-TC-050-003-08 Play Next khi shuffle đang bật
+ok - PA5-TC-050-003-09 đến cuối bài hiện tại
+ok - PA5-TC-050-003-10 tải lại trước lúc chuyển bài
+# tests 32
+# pass 30
+# fail 0
+# skipped 0
+# todo 2
+
+pa5-050-queue-edit-save.spec.js
+ok - PA5-TC-050-004-01 kéo bài lên đầu phần sắp phát
+ok - PA5-TC-050-004-02 nút lên/xuống bằng bàn phím
+ok - PA5-TC-050-004-03 thả vào cùng vị trí
+ok - PA5-TC-050-004-04 hủy kéo
+ok - PA5-TC-050-004-05 không di chuyển được bài đang phát
+ok - PA5-TC-050-004-06 Next sau khi đổi thứ tự
+ok - PA5-TC-050-004-07 hai lần xuất hiện của cùng một bài
+ok - PA5-TC-050-004-08 bài hiện tại kết thúc trong lúc kéo
+ok - PA5-TC-050-004-09 nút vượt biên ở đầu và cuối danh sách
+ok - PA5-TC-050-004-10 tải lại sau khi đổi thứ tự
+ok - PA5-TC-050-005-01 bỏ một bài ở giữa
+ok - PA5-TC-050-005-02 bỏ bài kế tiếp
+ok - PA5-TC-050-005-03 bỏ bài cuối của danh sách sắp phát
+ok - PA5-TC-050-005-04 không bỏ được bài đang phát
+ok - PA5-TC-050-005-05 bỏ một trong hai mục giống bài
+ok - PA5-TC-050-005-06 xóa trong lúc đang chuyển bài
+ok - PA5-TC-050-005-07 tải lại sau khi bỏ
+ok - PA5-TC-050-005-08 bấm bỏ một mục đã biến mất
+ok - PA5-TC-050-005-09 bỏ mục khi bật shuffle
+ok - PA5-TC-050-005-10 bỏ một mục khi hàng chờ đầy rồi thêm lại
+ok - PA5-TC-050-006-01 dọn hàng chờ đang có nhiều bài
+ok - PA5-TC-050-006-02 dọn khi chỉ có một bài sắp tới
+ok - PA5-TC-050-006-03 dọn ở danh sách đã rỗng
+ok - PA5-TC-050-006-04 đồng hồ tiếp tục khi dọn trong lúc phát
+ok - PA5-TC-050-006-05 dọn khi bài hiện tại đang dừng
+ok - PA5-TC-050-006-06 thêm bài mới sau khi dọn
+ok - PA5-TC-050-006-07 tải lại sau khi dọn
+ok - PA5-TC-050-006-08 dọn lúc bật shuffle
+ok - PA5-TC-050-006-09 bấm dọn liên tiếp
+ok - PA5-TC-050-006-10 kết thúc bài hiện tại sau khi dọn
+ok - PA5-TC-050-007-01 lưu bài đang phát và hai bài tiếp theo
+ok - PA5-TC-050-007-02 đổi thứ tự rồi lưu với tên PA5 Huy
+ok - PA5-TC-050-007-03 hủy hộp thoại lưu
+ok - PA5-TC-050-007-04 khách mở lưu, trở về rồi đăng nhập
+ok - PA5-TC-050-007-05 máy chủ từ chối quyền lưu
+ok - PA5-TC-050-007-06 tên playlist không hợp lệ
+ok - PA5-TC-050-007-07 lưu hàng chờ 50 bài
+ok - PA5-TC-050-007-08 bài bị ẩn trước lúc lưu
+ok - PA5-TC-050-007-09 mất phản hồi khi lưu rồi thử lại
+ok - PA5-TC-050-007-10 B không đọc được playlist riêng của A
+# tests 40
+# pass 40
+# fail 0
+# skipped 0
+# todo 0
+
+pa5-regressions.spec.js
+ok - PA5-BUG-060-001 a guest opens a public playlist by its address without a 10 second wait
+ok - a clicked album row is not a Play Next choice: the next album stays together
+ok - PA5-BUG-040-004 signing out while an album plays removes the waiting songs of the liked list
+ok - PA5-BUG-040-011 a comment is shown once when its answer arrives after the list was read again
+# tests 4
+# pass 4
+# fail 0
+# skipped 0
+# todo 0

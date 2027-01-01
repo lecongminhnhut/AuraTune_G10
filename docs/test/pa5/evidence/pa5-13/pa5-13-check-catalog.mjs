@@ -113,14 +113,18 @@ for (const mode of MODES) {
 }
 console.log('ok  test-plan.md owner, mode, schedule and appendix tables match the index');
 
-// Case sets that exist must cover their owner's IDs with the planned mode. Both forms are read: one table row
-// per case, or one record per case as in the template.
+// Case sets that exist must cover their owner's IDs with the planned mode. Each owner writes one table row per
+// case, or one record per case as in the template, in Vietnamese or English.
 const caseRows = (text) => {
   const rows = [...text.matchAll(/^\| (?:<a id="[^"]+"><\/a>)?`(PA5-TC-[\d-]+)` \| ([^|]+) \|/gm)].map(([, id, mode]) => [id, mode]);
-  const records = text.split(/^\| Mã ca \| /m).slice(1).map((record) => [record.match(/^`(PA5-TC-[\d-]+)`/)?.[1], record.match(/^\| Chế độ \| ([^|]+) \|/m)?.[1] ?? '']);
+  const records = text.split(/^\| (?:Mã ca|Case ID) \| /m).slice(1).map((record) => [record.match(/^`(PA5-TC-[\d-]+)`/)?.[1],
+    record.match(/^\| (?:Chế độ|Wave \/ planned mode) \| (?:\d \/ )?([^|]+) \|/m)?.[1] ?? '']);
   return [...rows, ...records.filter(([id]) => id)];
 };
-const LABELS = { 'Dịch vụ thật': ['Live service', 'Live provider', 'Live Gemini'], Fixture: ['Fixture'], Fallback: ['Fallback'] };
+// The first match counts. "Dịch vụ thật" alone does not say which live service, so it fits all three.
+const LABELS = [[/^Gemini thật/, ['Live Gemini']], [/^Dịch vụ ngoài thật|nhà cung cấp thật/, ['Live provider']],
+  [/^Dịch vụ thật/, ['Live service', 'Live provider', 'Live Gemini']], [/^Fixture/, ['Fixture']], [/^Fallback/, ['Fallback']],
+  [/^Awaiting approval|^Decision pending|^Chờ chốt/, ['Decision pending']]];
 for (const [file, owner] of [['huy', 'Nguyễn Thanh Huy'], ['khoa', 'Mai Đăng Khoa'], ['dang', 'Nguyễn Khánh Đăng'], ['hoang', 'Thái Hoàng'], ['nhut', 'Lê Công Minh Nhựt']]) {
   const path = `docs/test/pa5/cases/${file}.md`;
   if (!existsSync(fileURLToPath(new URL(path, root)))) { console.log(`--  ${path} is not in this build yet`); continue; }
@@ -129,7 +133,8 @@ for (const [file, owner] of [['huy', 'Nguyễn Thanh Huy'], ['khoa', 'Mai Đăng
   same(rows.map(([id]) => id), own.map((row) => row.case_id), `${path} against the index`);
   for (const [id, mode] of rows) {
     const planned = own.find((row) => row.case_id === id).planned_mode;
-    assert.ok((LABELS[mode.trim()] ?? [mode.trim()]).includes(planned), `${id}: ${mode} / ${planned}`);
+    const [, modes = []] = LABELS.find(([label]) => label.test(mode.trim())) ?? [];
+    assert.ok(modes.includes(planned), `${id}: "${mode}" in the case set, "${planned}" in the index`);
   }
 }
 console.log('All catalogue checks passed.');

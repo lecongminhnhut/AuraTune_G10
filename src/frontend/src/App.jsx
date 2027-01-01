@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import BottomPlayer from './components/player/BottomPlayer.jsx'
 import FullScreenPlayer from './components/player/FullScreenPlayer.jsx'
 import FullscreenPlayerRoot from './components/player/FullscreenPlayerRoot.jsx'
@@ -50,7 +50,8 @@ export default function App() {
 function AppShell() {
   const store = useStore()
   const catalogReady = store.catalogLoaded && !store.catalogError
-  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady })
+  const player = useAudioPlayer({ findTrack: store.findTrack, isPlayable: store.isPlayable, catalogTracks: store.publicTracks, catalogReady,
+    onUnavailable: (track) => store.toast(`“${track.title}” hiện không khả dụng.`, 'error') })
   const [catalogReadyForPlayback, setCatalogReadyForPlayback] = useState(false)
   useEffect(() => {
     // The player applies the catalog in its own effect. Publish readiness on the next render.
@@ -134,6 +135,20 @@ function AppShell() {
     }
   }, [playSessionKey, scope, userId, player.playCounted, player.listened, player.duration, player.track.id, recordPlay, updateListened])
 
+  // A queue that came from the listener's own playlist or liked songs must not stay for the next
+  // person who uses this browser. Such a list is known only while its owner is signed in.
+  const ownCollection = useRef(null)
+  const { queueSources = [], leaveCollection } = player
+  const known = userId ? queueSources.filter((id) => store.findPlaylistById(id)) : []
+  if (known.length && (ownCollection.current?.userId ?? userId) === userId) ownCollection.current = { userId, ids: known }
+  // Before the next paint: the guest never sees the songs of that list.
+  useLayoutEffect(() => {
+    const own = ownCollection.current
+    if (!own || own.userId === userId) return
+    ownCollection.current = null
+    if (own.ids.some((id) => queueSources.includes(id))) leaveCollection(own.ids)
+  }, [userId, queueSources, leaveCollection])
+
   // Bài từ danh mục Supabase (vd. phát từ Tìm kiếm) được ghi nhớ để Lịch sử và việc khôi phục trình phát nhận ra.
   useEffect(() => {
     if (player.track?.id && !store.findTrack(player.track.id)) rememberTracks([player.track])
@@ -163,28 +178,10 @@ function AppShell() {
   }
 
   // Playlist and album Play/Shuffle stay in the bottom player (see utils/collectionPlayback.js).
-  const { playCollection, playAlbum, playPlaylist } = createCollectionPlayback({
+  const { playCollection, playAlbum, playSelectedTrack, playPlaylist } = createCollectionPlayback({
     player, isPlayable: store.isPlayable, getPlaylistTracks: store.getPlaylistTracks, openFullScreen,
     toast: store.toast, maxQueueItems: MAX_QUEUE_ITEMS, trimmedMessage: QUEUE_TRIMMED_MESSAGE,
   })
-
-  const playSelectedTrack = (track, albumTracks = [], { openPlayer = true } = {}) => {
-    if (!track || !store.isPlayable(track.id)) {
-      store.toast('This track is currently unavailable.', 'error')
-      return false
-    }
-
-    const selectedIndex = albumTracks.findIndex((item) => item.id === track.id)
-    const laterPlayable = albumTracks
-      .slice(selectedIndex + 1)
-      .filter((item) => item.isPlayable !== false && store.isPlayable(item.id))
-      .slice(0, MAX_QUEUE_ITEMS - 1)
-
-    player.playTrack(track)
-    for (const laterTrack of [...laterPlayable].reverse()) player.playNext(laterTrack)
-    if (openPlayer) openFullScreen()
-    return true
-  }
 
   const toggleFromBottomPlayer = () => {
     player.togglePlayback()
@@ -210,14 +207,18 @@ function AppShell() {
     return status === 'added'
   }
 
-  const playNext = (track) => {
+  // The queue stays as it is until the server confirms the song (054-FR-008).
+  const playNext = async (track) => {
     if (!store.isPlayable(track.id)) {
       store.toast(UNAVAILABLE_MESSAGE, 'error')
       return false
     }
-    const status = player.playNext(track)
+    const status = await player.playNextVerified(track)
     if (status === 'queued') store.toast(`“${track.title}” sẽ phát tiếp theo.`)
     else if (status === 'playing') store.toast('Bài hát này đang được phát.')
+    else if (status === 'unavailable') store.toast(`“${track.title}” hiện không khả dụng.`, 'error')
+    else if (status === 'dropped') return false // the listener cleared the queue, started another list or signed out meanwhile
+    else if (status === 'unconfirmed') store.toast(`Chưa kiểm tra được “${track.title}”, danh sách chờ giữ nguyên. Hãy thử lại.`, 'error')
     else store.toast(QUEUE_FULL_MESSAGE, 'error')
     return status === 'queued'
   }

@@ -157,3 +157,25 @@ describe('Personalized Recommendations Service - Unit Tests (T010 - US1 MVP)', (
     });
   });
 });
+
+test('managed recommendations require a playback source even for public artists', (t) => {
+  const eligible = (row, artists, ready) => catalogRepo.recommendationSongs(
+    [{ ...row, catalog_id: row.song_id }], artists, new Map(), ready,
+  ).length === 1;
+  const artists = new Set(['91']);
+  const row = { song_id: '52', management_artist_id: '91', artist_preference: 'active', is_active: true };
+  const original = process.env.SUPABASE_URL;
+  t.after(() => {
+    if (original === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = original;
+  });
+  process.env.SUPABASE_URL = 'https://auratune-fixture.supabase.co';
+  const audio_url = process.env.SUPABASE_URL + '/storage/v1/object/public/music/track.mp3';
+  assert.equal(eligible({ ...row, audio_url }, artists, false), true);
+  assert.equal(eligible(row, artists, false), false);
+  assert.equal(eligible(row, artists, true), true);
+  assert.equal(eligible(row, new Set(), true), false);
+  assert.equal(eligible({ ...row, admin_restricted: true }, artists, true), false);
+  assert.equal(eligible({ ...row, management_artist_id: null }, artists, false), false);
+  assert.equal(eligible({ ...row, management_artist_id: null, audio_url }, artists, false), true);
+});

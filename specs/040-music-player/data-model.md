@@ -51,14 +51,17 @@ idle --play--> loading --canplay/playing--> ready --waiting/seek--> buffering --
 ## PlayerSnapshot (frontend, `localStorage['auratune:player']`)
 
 ```json
-{ "v": 1, "trackId": "t2", "queueIds": ["t1", "t2", "t3"], "playlistId": null,
-  "elapsed": 65, "shuffle": false, "repeatMode": "off", "pinnedNextIds": [] }
+{ "v": 2, "trackId": "102", "queueIds": ["101", "102", "103"], "queueOccurrences": ["o1", "o2", "o3"],
+  "currentOccurrenceId": "o2", "playlistId": null, "elapsed": 65, "pinnedNextIds": [],
+  "defaultQueue": false, "queueLists": [null, null, "liked"] }
 ```
+
+Shuffle and repeat are not stored: both start off after a reload (spec 043). `defaultQueue` is true while the queue is still the starting catalog that nobody has played or edited, so an album replaces it (`025-FR-008`). `queueLists` holds, for each song, the playlist it was started from. An album keeps the songs that were waiting and clears `playlistId`, so sign-out uses this mark to remove the songs of a private playlist (UC-040-006 EF-02).
 
 Validation on restore:
 - An unknown version or bad JSON discards the snapshot.
 - A missing or unplayable current track discards it.
-- Missing, duplicate or unplayable queue entries are dropped.
+- Missing or unplayable queue entries are dropped. A repeated song is kept, and a missing or repeated occurrence id is replaced. Version 1 snapshots are still read.
 - `elapsed` is clamped to the range from 0 to the duration minus 1.
 - The player restores paused, except after a reload (F5) of the same tab while a track was playing. `sessionStorage` then holds `auratune:resume-on-reload`, written on `pagehide` and removed when read, and playback continues. If the browser blocks autoplay, the player stays paused and shows "Nghe tiếp" (045-FR-012).
 

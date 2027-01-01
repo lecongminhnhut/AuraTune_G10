@@ -23,7 +23,7 @@
 - Q: Does the queue survive a browser page reload (F5)? → A: Yes, persisted in local browser storage (LocalStorage) and restored with the player. *(Updated 2026-12-28: a track that was playing continues after the reload, see `045-FR-012`.)*
 - Q: Can the listener save the current queue as a permanent playlist? → A: Yes, a "Save as Playlist" action is provided for signed-in listeners (connecting to Group 060).
 - Q: What is the maximum queue capacity? → A: Maximum 50 tracks.
-- Q: What visual format does the queue panel use? → A: Right-aligned slide-out drawer (Side Drawer) with backdrop overlay.
+- Q: What visual format does the queue panel use? → A: Right-aligned slide-out drawer (Side Drawer) next to the page, without a backdrop. *(Updated 2026-12-30: the page stays usable while the drawer is open, see FR-008.)*
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -38,7 +38,8 @@ As a listener, I want to open the queue from the player so that I can see what i
 **Acceptance Scenarios**:
 
 1. **Given** the player is visible, **When** I select the queue control, **Then** the queue panel opens.
-2. **Given** the panel is open, **When** I use close, the backdrop, or Escape, **Then** it closes and playback continues.
+2. **Given** the panel is open, **When** I use close, the queue control, or Escape, **Then** it closes and playback continues.
+3. **Given** the panel is open, **When** I click or tap the page outside it, **Then** the panel stays open and the page reacts as usual.
 
 ---
 
@@ -94,7 +95,7 @@ As a listener, I want a clear empty state and a way to clear the queue so that I
 - **FR-005**: The system MUST allow playing an upcoming track immediately.
 - **FR-006**: The system MUST allow clearing all upcoming tracks without stopping the current track.
 - **FR-007**: The system MUST show guidance when no tracks are upcoming and hide the clear action.
-- **FR-008**: The system MUST allow closing the panel by a control, the backdrop, and the Escape key.
+- **FR-008**: The system MUST allow closing the panel by its close control, the queue control in the player, and the Escape key. A click or tap outside the panel MUST NOT close it, so that the listener can browse and add tracks while watching the queue.
 - **FR-009**: The system MUST NOT interrupt playback when the panel opens or closes.
 - **FR-010**: The system MUST update the panel immediately when the current track changes.
 - **FR-011**: The system MUST persist the queue in local browser storage (LocalStorage), restoring current and upcoming tracks after a page reload. Whether playback continues follows `045-FR-012`.
@@ -148,7 +149,7 @@ These gaps do not change the requirements. They record where the current UI diff
 
 #### 2. Queue Panel Overview
 - **Path**: `ui/02-queue-panel-overview.png`
-- **State**: Queue panel open with darkened backdrop overlay (`bg-black/45 backdrop-blur-[2px]`).
+- **State**: Queue panel open. The screenshot shows an earlier version with a darkened backdrop, which is no longer used (FR-008).
 - **Description**: The right-aligned drawer presents the header "Danh sách chờ", close icon `X`, the "Đang phát" section containing the active track, and the "Tiếp theo · 9" header with "Xóa tất cả" action and upcoming list items.
 
 #### 3. Current Track & Upcoming Items Detail

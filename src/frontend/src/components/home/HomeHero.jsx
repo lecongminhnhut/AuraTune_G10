@@ -7,7 +7,7 @@ import { paletteStyle, useCoverPalette } from '../visuals/coverPalette.js'
 import { useVisualPreferences } from '../visuals/visualPreferences.js'
 import { Link } from '../../utils/navigation.jsx'
 
-export default function HomeHero({ track, catalogReady, canPlayMix, onPlayMix }) {
+export default function HomeHero({ listenerName, track, catalogReady, canPlayMix, onPlayMix }) {
   const { quality } = useVisualPreferences()
   const source = trackArtwork(track)
   const palette = useCoverPalette(quality === 'off' ? null : source)
@@ -19,7 +19,10 @@ export default function HomeHero({ track, catalogReady, canPlayMix, onPlayMix })
         <div className="home-hero-copy">
           <div data-cinematic-logo><Logo variant="feature" decorative /></div>
           <h1 id="home-hero-title" data-cinematic-title>Tối nay, <span>nghe gì?</span></h1>
-          <p>Phát Aura Mix để nghe liền mạch từ kho nhạc AuraTune, hoặc chọn bài bạn muốn nghe trong phần gợi ý bên dưới.</p>
+          <p>
+            <span className="block truncate font-semibold text-white">{listenerName?.trim() ? `Chào ${listenerName.trim()}!` : 'Xin chào!'}</span>
+            Phát Aura Mix để nghe liên tục hoặc chọn một bài trong phần gợi ý bên dưới.
+          </p>
           <div className="home-hero-actions">
             <button type="button" className="home-hero-play aura-play-button" disabled={!canPlayMix} onClick={onPlayMix}>
               <Play size={18} fill="currentColor" aria-hidden="true" />

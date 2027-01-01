@@ -5,6 +5,7 @@ import WaveformSeekBar from './WaveformSeekBar.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import TrackCover from '../song/TrackCover.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
+import { repeatLabels } from '../../utils/playback.js'
 
 export default function BottomPlayer({ player, playlistContext, liked, onToggleLike, onOpenChat, chatOpen, onExpand, fullScreenOpen, onTogglePlayback, onOpenQueue, queueOpen }) {
   const { track, isPlaying, elapsed, duration, shuffle, repeatMode, volume, muted, status, error, isBuffering } = player
@@ -18,7 +19,7 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
         <Icon name="play" size={16} /> Nghe tiếp
       </button>
     )}
-    <CompactPlayer onOpenQueue={onOpenQueue} queueOpen={queueOpen} track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={player.nextTrack} />
+    <CompactPlayer onOpenQueue={onOpenQueue} queueOpen={queueOpen} track={track} isPlaying={isPlaying} isBuffering={isBuffering} error={status === 'error' ? error : null} onRetry={player.retry} onExpand={onExpand} fullScreenOpen={fullScreenOpen} onTogglePlayback={player.togglePlayback} onNext={status === 'error' ? player.skipTrack : player.nextTrack} />
     <footer aria-label="Trình phát nhạc" className="aura-player-bar fixed inset-x-0 bottom-14 z-40 hidden h-[88px] border-t border-white/[0.08] px-3 sm:px-5 md:block lg:bottom-0">
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1.2fr)_minmax(0,1fr)] md:gap-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -40,14 +41,15 @@ export default function BottomPlayer({ player, playlistContext, liked, onToggleL
           <div className="flex items-center gap-3 sm:gap-5">
             <AuraIconButton icon="shuffle" size={18} onClick={player.toggleShuffle} label="Phát ngẫu nhiên" aria-pressed={shuffle} className="aura-player-toggle hidden sm:inline-flex" />
             <button onClick={player.previousTrack} aria-label="Bài trước" className="hidden text-zinc-400 transition hover:text-white sm:inline-flex"><Icon name="previous" size={19} /></button>
-            <AuraIconButton icon={playIcon} size={18} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'}
-              aria-busy={isBuffering || undefined} className="grid h-9 w-9 place-items-center rounded-full transition hover:scale-105" />
+            {/* Until the catalog arrives there is no song, and a press would do nothing. */}
+            <AuraIconButton icon={playIcon} size={18} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} disabled={!track.id}
+              aria-busy={isBuffering || undefined} className="grid h-9 w-9 place-items-center rounded-full transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-40" />
             <button onClick={player.nextTrack} aria-label="Bài tiếp theo" className="hidden text-zinc-400 transition hover:text-white sm:inline-flex"><Icon name="next" size={19} /></button>
-            <AuraIconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeat'} size={18} onClick={player.cycleRepeat} label="Lặp lại" aria-pressed={repeatMode !== 'off'} className="aura-player-toggle hidden sm:inline-flex" />
+            <AuraIconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeat'} size={18} onClick={player.cycleRepeat} label={repeatLabels[repeatMode]} aria-pressed={repeatMode !== 'off'} className="aura-player-toggle hidden sm:inline-flex" />
           </div>
           <div className="hidden w-full sm:block">
             {status === 'error'
-              ? <PlaybackAlert compact message={error} onRetry={player.retry} onSkip={player.nextTrack} />
+              ? <PlaybackAlert compact message={error} onRetry={player.retry} onSkip={player.skipTrack} />
               : <WaveformSeekBar compact track={track} elapsed={elapsed} duration={duration} buffering={isBuffering} onSeek={player.seek} />}
           </div>
         </div>
@@ -89,8 +91,8 @@ function CompactPlayer({ onOpenQueue, queueOpen, track, isPlaying, isBuffering, 
           <RotateCcw size={21} aria-hidden="true" />
         </button>
       ) : (
-        <AuraIconButton icon={playIcon} size={22} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'}
-          aria-busy={isBuffering || undefined} className="grid h-11 w-11 place-items-center rounded-full transition active:scale-95" />
+        <AuraIconButton icon={playIcon} size={22} variant="primary" onClick={onTogglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} disabled={!track.id}
+          aria-busy={isBuffering || undefined} className="grid h-11 w-11 place-items-center rounded-full transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40" />
       )}
       <button type="button" onClick={onOpenQueue} aria-controls="playback-queue" aria-expanded={queueOpen} aria-label="Danh sách chờ" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-zinc-300 aria-expanded:bg-violet-300/15 aria-expanded:text-violet-300">
         <Icon name="queue" size={20} />

@@ -8,11 +8,9 @@ import { QueueContent } from './QueuePanel.jsx'
 import PlaybackAlert from './PlaybackAlert.jsx'
 import ArtistCredits from '../song/ArtistCredits.jsx'
 import useTrackLyrics from '../../hooks/useTrackLyrics.js'
-import { formatTime, getDurationSeconds } from '../../utils/playback.js'
+import { formatTime, getDurationSeconds, repeatLabels } from '../../utils/playback.js'
 import { useStore } from '../../context/AppStore.jsx'
 import { getPersonalizedRecommendations } from '../../services/recommendationService.js'
-
-const repeatLabels = { off: 'Bật lặp lại', all: 'Lặp lại danh sách', one: 'Lặp lại một bài' }
 
 export default function FullScreenPlayer({ isOpen, inert, tracks = [], onClose, player, playlistContext, liked, onToggleLike, onAddToPlaylist, onAddToQueue, onSaveQueueAsPlaylist, onShare }) {
   const [panel, setPanel] = useState('lyrics')
@@ -66,12 +64,12 @@ export default function FullScreenPlayer({ isOpen, inert, tracks = [], onClose, 
               {playlistContext && <p className="mt-1 text-xs text-white/60">Đang phát từ {playlistContext}</p>}
             </div>
             <div className="now-playing-controls">
-              {status === 'error' && <div className="mb-2"><PlaybackAlert message={error} onRetry={player.retry} onSkip={player.nextTrack} /></div>}
+              {status === 'error' && <div className="mb-2"><PlaybackAlert message={error} onRetry={player.retry} onSkip={player.skipTrack} /></div>}
               <PlayerProgress track={track} elapsed={elapsed} duration={duration} buffering={isBuffering} onSeek={player.seek} />
               <div className="now-playing-transport mt-1 flex items-center justify-center gap-2.5 sm:gap-4">
                 <AuraIconButton icon="shuffle" onClick={player.toggleShuffle} label="Phát ngẫu nhiên" aria-pressed={shuffle} className="player-icon-button aura-player-toggle" />
                 <AuraIconButton icon="previous" size={22} onClick={player.previousTrack} label="Bài trước" className="player-icon-button" />
-                <AuraIconButton icon={playIcon} size={24} variant="primary" onClick={player.togglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} aria-busy={isBuffering || undefined} className="grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 active:scale-95" />
+                <AuraIconButton icon={playIcon} size={24} variant="primary" onClick={player.togglePlayback} label={isPlaying ? 'Tạm dừng' : 'Phát'} disabled={!track.id} aria-busy={isBuffering || undefined} className="grid h-14 w-14 place-items-center rounded-full transition hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40" />
                 <AuraIconButton icon="next" size={22} onClick={player.nextTrack} label="Bài tiếp theo" className="player-icon-button" />
                 <AuraIconButton icon={repeatMode === 'one' ? 'repeatOne' : 'repeat'} onClick={player.cycleRepeat} label={repeatLabels[repeatMode]} aria-pressed={repeatMode !== 'off'} className="player-icon-button aura-player-toggle" />
               </div>

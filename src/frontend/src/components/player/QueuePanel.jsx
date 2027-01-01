@@ -16,6 +16,20 @@ export default function QueuePanel({ isOpen, onClose, onAddToPlaylist, onSaveAsP
 
 // Nội dung bảng, tách riêng để kiểm thử mà không cần document.
 export function QueueDialog({ player, onClose, onAddToPlaylist, onSaveAsPlaylist }) {
+  // 051-FR-008: Escape closes the panel on a page. The full player handles its own Escape, and an open
+  // menu, another dialog or a text field keeps the key for itself.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open], [role="menu"]')) return
+      const inPanel = event.target.closest?.('#playback-queue')
+      if (!inPanel && event.target.closest?.('[role="dialog"], input, textarea, select')) return
+      onClose()
+      const toggles = [...document.querySelectorAll('[aria-controls="playback-queue"]')]
+      if (inPanel) toggles.find((button) => button.getClientRects().length)?.focus({ preventScroll: true })
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
   return (
     <section id="playback-queue" role="dialog" aria-labelledby="queue-title" className="playback-queue fixed flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#14151c] shadow-2xl shadow-black/40">
       <header className="flex shrink-0 items-center justify-between border-b border-white/[0.07] px-4 py-1 md:py-3">

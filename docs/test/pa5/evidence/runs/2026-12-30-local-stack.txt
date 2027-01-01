@@ -1,0 +1,73 @@
+30/12/2026 UTC+7 · Windows 11 · Node v24.22.1 · PA5-13 local stack E2 after the review of 30 December
+Application code 6dd50cf69abe11fc8997e07fe1e8b1168328ddb9 with the scripts of this commit. PostgreSQL 17, PostgREST 14.1, Chromium 156 headless.
+RC = process exit code. Every command starts in the repo root.
+
+$ node --test docs/test/pa5/local-stack/local-stack.test.mjs
+✔ start.mjs refuses a folder it did not make and leaves every file in it (161.8232ms)
+✔ a new or empty folder is marked once and accepted again with data in it (4.2898ms)
+✔ every data file gives the same state when it is loaded again (1065.7153ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+ℹ skipped 0
+The third test fails with the data file of 29 December: plays of 9300001 112, 9300002 122, 9300003 5042 after the second load.
+
+$ node docs/test/pa5/local-stack/start.mjs --data huy --check
+ok  GET /api/health: 200
+ok  stream of 9300001 with Range: 206
+ok  songs and playable songs in the database: 62, 56
+ok  songs listed by the application: 54
+ok  streams of 9300052, 9300053, 9300054 (managed, restricted, managed): 503, 410, 503
+ok  Listener A signs in as: true, user
+ok  Listener B signs in as: true, user
+ok  Artist signs in as: true, artist
+ok  Admin signs in as: true, admin
+ok  Lockout signs in as: true, user
+ok  playlists of Listener A: 9400002, 9400003
+ok  private playlist 9400002 for A and B: true, false
+ok  Studio for Artist and Listener A: 200, 403
+ok  Admin statistics for Admin and Listener A: 200, 403
+ok  plays of 9300001 and 9300002, plays left with an alias: 100, 100, 0
+ok  data-huy.sql loaded, and a second load gave the same play totals and row counts
+ok  Chromium, Listener A plays album 9200001: /api/v1/songs/9300001/stream, 155 seconds long, clock running
+RC=0
+
+$ node docs/test/pa5/local-stack/start.mjs --keep --data huy --check
+ok  GET /api/health: 200
+ok  stream of 9300001 with Range: 206
+ok  data-huy.sql loaded, and a second load gave the same play totals and row counts
+ok  Chromium, Listener A plays album 9200001: /api/v1/songs/9300001/stream, 155 seconds long, clock running
+RC=0
+
+$ (second window) start.mjs --sql "SELECT ..."
+┌─────────┬───────────┬─────────────┐
+│ (index) │ song_id   │ total_plays │
+├─────────┼───────────┼─────────────┤
+│ 0       │ '9300001' │ 105         │
+│ 1       │ '9300002' │ 109         │
+│ 2       │ '9300003' │ 5020        │
+└─────────┴───────────┴─────────────┘
+RC=0
+$ start.mjs --sql change.sql, one UPDATE and one SELECT on the Lockout account
+UPDATE 1
+┌─────────┬─────────────────────────────────┬──────────────┐
+│ (index) │ email                           │ lock_is_over │
+├─────────┼─────────────────────────────────┼──────────────┤
+│ 0       │ 'pa5-lockout-demo@example.test' │ true         │
+└─────────┴─────────────────────────────────┴──────────────┘
+RC=0
+$ a second start while one is running
+Port 5173 is in use. Close that program first, for example the windows of start-all.bat or another local stack.
+RC=1
+
+$ PA5_STACK_DIR=<a folder with data/keep.txt> start.mjs
+<folder> is not empty and has no .pa5-local-stack file, so this script did not make it. Nothing was changed.
+Set PA5_STACK_DIR to a new or empty folder. If the folder is from the version of 29 December, delete it yourself and start again.
+data/keep.txt: mine
+
+$ node docs/test/pa5/evidence/pa5-13/pa5-13-check-catalog.mjs, with the case sets of the open pull requests added one at a time
+ok  docs/test/pa5/cases/khoa.md against the index: 320   (#147, 50d1379)
+ok  docs/test/pa5/cases/dang.md against the index: 70    (#148, eb48129)
+ok  docs/test/pa5/cases/hoang.md against the index: 160  (#146, b1c8734)
+
+NOT RUN: macOS and Linux (--supabase), shared Supabase, real providers, speakers, touch devices.

@@ -48,13 +48,13 @@ The actor selects the queue control ("Danh sách chờ") in the mini player or t
 Performed by: Nguyễn Thanh Huy | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt
 
 1. **Actor:** Selects the queue control in the player (`051-FR-001`).
-2. **System:** Opens the queue panel as a right-aligned drawer with a backdrop, without interrupting playback (`051-FR-009`).
+2. **System:** Opens the queue panel as a right-aligned drawer next to the page, without interrupting playback (`051-FR-009`). The page stays usable, and a click or tap on it keeps the panel open (`051-FR-008`).
 3. **System:** Shows the current track in the "Đang phát" area with cover art, title, and artist (`051-FR-002`).
 4. **System:** Shows the upcoming tracks in playback order under "Tiếp theo" together with their count (`051-FR-003`).
 5. **Actor:** Reviews the upcoming tracks.
 6. **Actor:** Selects the play action on an upcoming track.
 7. **System:** Plays that track immediately and updates the panel to show it as the current track (`051-FR-005`, `051-FR-010`).
-8. **Actor:** Closes the panel with the close control, the backdrop, or the Escape key (`051-FR-008`).
+8. **Actor:** Closes the panel with the close control, the queue control, or the Escape key (`051-FR-008`).
 9. **System:** Closes the panel and keeps playback running (`051-FR-009`).
 
 ---

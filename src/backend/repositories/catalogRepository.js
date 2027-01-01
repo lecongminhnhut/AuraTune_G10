@@ -2,7 +2,7 @@ import { supabase } from '../../database/supabaseClient.js';
 import { normalizeSong } from './songRepository.js';
 import { addSongCredits } from './songCredits.js';
 import { fromPlaylistRow } from './playlistRepository.js';
-import { isCatalogItemAvailable as isAvailable } from '../utils/songPlayback.js';
+import { isCatalogItemAvailable as isAvailable, isCatalogPlaybackEligible } from '../utils/songPlayback.js';
 
 // Master catalog fixtures aligned with src/frontend/src/utils/mockData.js
 export const CATALOG_SONGS = [
@@ -99,8 +99,25 @@ async function readPublicArtists() {
   }
 }
 
+export function recommendationSongs(songRows, publicArtistIds, albumsById, managedMediaReady) {
+  return songRows.filter((row) => isPublicSong(row, publicArtistIds))
+    .map((row) => {
+      const album = albumsById.get(row.album_ref);
+      const song = normalizeSong({
+        manager_public: true,
+        ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
+        albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
+      });
+      if ((!song.managed && !song.audio_url) || !isCatalogPlaybackEligible(song, managedMediaReady)) return null;
+      return {
+        ...song, id: song.song_id, image_url: song.cover_url,
+        total_plays: Number(row.total_plays) || 0, mood_tags: row.mood_tags,
+      };
+    }).filter(Boolean);
+}
+
 /** Read a request-local snapshot of the public catalog. Keep bigint IDs lossless. */
-export async function loadCatalog() {
+export async function loadCatalog(managedMediaReady = false) {
   if (useInMemoryOnly) return indexCatalog(FIXTURES);
   if (!supabase) throw new Error('Supabase catalog is not configured');
 
@@ -119,19 +136,7 @@ export async function loadCatalog() {
 
   const publicArtistIds = new Set(artists.map((row) => row.id));
   const albumsById = new Map(albumRows.filter(isAvailable).map((row) => [row.catalog_id, row]));
-  const publicSongs = songRows.filter((row) => isPublicSong(row, publicArtistIds))
-    .map((row) => {
-      const album = albumsById.get(row.album_ref);
-      const song = normalizeSong({
-        manager_public: true,
-        ...row, song_id: row.catalog_id, album_id: album?.catalog_id ?? null,
-        albums: album && { ...album, artists: { ...album.artists, artist_id: album.artist_ref } },
-      });
-      return {
-        ...song, id: song.song_id, image_url: song.cover_url,
-        total_plays: Number(row.total_plays) || 0, mood_tags: row.mood_tags,
-      };
-    }).filter((song) => song.is_active);
+  const publicSongs = recommendationSongs(songRows, publicArtistIds, albumsById, managedMediaReady);
   const songs = await addSongCredits(supabase, publicSongs);
   const songsById = new Map(songs.map((song) => [song.id, song]));
   const albumTracks = new Map();

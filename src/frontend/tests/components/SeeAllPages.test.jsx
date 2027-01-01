@@ -35,7 +35,7 @@ const playlist = (id, title) => ({ id, title, description: '', cover: 'aurora', 
 
 describe('Home section links', () => {
   test('the see-all addresses are distinct pages, not Explore', () => {
-    assert.deepEqual(SEE_ALL_PATHS, { newAlbums: '/albums/new', forYouPlaylists: '/playlists/for-you', genres: '/genres' })
+    assert.deepEqual(SEE_ALL_PATHS, { newAlbums: '/albums/new', forYouPlaylists: '/playlists/for-you', genres: '/genres', artists: '/charts?view=artists' })
   })
 
   test('Home links each section heading to its own page', (t) => {

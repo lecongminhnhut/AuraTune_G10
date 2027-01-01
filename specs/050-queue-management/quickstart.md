@@ -19,7 +19,7 @@ npm test
 | # | Steps | Expected |
 | --- | --- | --- |
 | 1 | Bảng xếp hạng → Phát bảng xếp hạng → open Danh sách chờ | Current track, upcoming tracks with "Tiếp theo · n", "n/50 bài", Lưu thành playlist; music keeps playing |
-| 2 | Escape, the close button, the backdrop | Each closes the panel; playback continues |
+| 2 | Escape, the close button, the queue button; then click and tap the page outside the panel | Each of the three closes the panel; a click or tap outside keeps it open; playback continues |
 | 3 | Track menu "…" on an upcoming track → Thêm vào danh sách chờ; on the playing track; on a played track; Phát tiếp theo | "“…” đã có trong danh sách chờ."; "“…” đang được phát."; added to the end; "“…” sẽ phát tiếp theo." and it is placed right after the current track |
 | 4 | With the panel open, use Tab to reach the first track's down button, then press Enter twice | The track moves down two places; focus stays on its down button; the first track's up button is disabled |
 | 5 | Shift+Tab to its up button, press Enter until it is first, then close the panel and press Next | Focus moves to the down button when up becomes disabled; the moved track plays next |

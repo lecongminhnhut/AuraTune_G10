@@ -2,7 +2,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import CommentThread, { CommentAvatar, initialOf } from '../../src/components/player/CommentThread.jsx'
+import CommentThread, { CommentAvatar, initialOf, limitText } from '../../src/components/player/CommentThread.jsx'
 import LyricsPanel from '../../src/components/player/LyricsPanel.jsx'
 
 // Group 040: comment thread (Feature 046) and lyrics loading states (Feature 044, T031).
@@ -33,7 +33,17 @@ describe('CommentThread (Feature 046)', () => {
     const html = render({ comments, signedIn: true, canPost: true })
     assert.equal(html.match(/aria-label="Xóa bình luận"/g)?.length, 1)
     assert.match(html, /aria-label="Viết bình luận"/)
-    assert.match(html, /maxLength="300"/)
+  })
+
+  test('the input holds 300 characters, counting an emoji as one like the server does (FR-009)', () => {
+    const full = `${'a'.repeat(299)}🎧`
+    assert.equal(limitText(full), full)
+    assert.equal(limitText(`${full}b`), full)
+  })
+
+  test('older comments are offered only while there are some', () => {
+    assert.doesNotMatch(render({ comments }), /Xem bình luận cũ hơn/)
+    assert.match(render({ comments, onLoadOlder: () => {} }), /Xem bình luận cũ hơn/)
   })
 
   test('a signed-in account that cannot post here is told to use an AuraTune account', () => {

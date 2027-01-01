@@ -46,6 +46,20 @@ describe('song card play button', () => {
     assert.deepEqual(player.calls, [['togglePlayback']])
   })
 
+  test('a catalog song that was only preloaded starts with the queue of its list', () => {
+    const track = { id: '1' }
+    const calls = []
+    const onPlay = (...args) => calls.push(args)
+    const untouched = { ...fakePlayer('1'), playKey: 0, isPlaying: false, elapsed: 0 }
+    assert.equal(playCardTrackInBar(untouched, track, onPlay), 'play')
+    assert.deepEqual(calls, [[track, { openPlayer: false }]])
+    // Restored after F5 at 0:42, playing, or already started once: the button resumes or pauses it.
+    for (const used of [{ elapsed: 42 }, { isPlaying: true }, { playKey: 1 }]) {
+      assert.equal(playCardTrackInBar({ ...untouched, ...used }, track, onPlay), 'toggle')
+    }
+    assert.equal(calls.length, 1)
+  })
+
   test('treats the idle player and missing ids as no current song', () => {
     assert.equal(isCardTrackCurrent(fakePlayer(), ''), false)
     assert.equal(isCardTrackCurrent(null, '26'), false)

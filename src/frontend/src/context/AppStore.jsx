@@ -40,6 +40,16 @@ const createInitialState = () => ({
 })
 
 const MAX_KNOWN_TRACKS = 300
+
+// Signing out leaves nothing of the listener in this browser (UC-040-006 EF-02): the state is also
+// what goes to localStorage, so the profile and the personal library go with the session.
+export const withoutSession = (state) => {
+  const userId = state.session?.userId
+  if (!userId) return { ...state, session: null }
+  const { [userId]: _library, ...libraries } = state.libraries
+  return { ...state, session: null, users: state.users.filter((user) => user.id !== userId), libraries }
+}
+
 const FALLBACK_COVERS = ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet']
 const fallbackCoverFor = (id) => {
   let hash = 2166136261
@@ -163,6 +173,8 @@ export const formatTotalDuration = (seconds) => {
     const [remoteHistoryOwnerId, setRemoteHistoryOwnerId] = useState(null)
     const [remoteHistoryCursor, setRemoteHistoryCursor] = useState(null)
     const [remoteHistoryLoadingMore, setRemoteHistoryLoadingMore] = useState(false)
+    // Listener whose history could not be loaded; Home keeps saying so until a load succeeds (023-FR-010).
+    const [historyFailedFor, setHistoryFailedFor] = useState(null)
     const historyServerIds = useRef(new Map())
     const historyLoadSequence = useRef(0)
     const [albumDetailsById, setAlbumDetailsById] = useState({})
@@ -225,7 +237,7 @@ export const formatTotalDuration = (seconds) => {
           }
         },
         onSessionRevoked: () => {
-          setState((previous) => ({ ...previous, session: null }))
+          setState(withoutSession)
         },
       })
 
@@ -338,7 +350,7 @@ export const formatTotalDuration = (seconds) => {
             )
           )
         ) {
-          return { ...previous, session: null }
+          return withoutSession(previous)
         }
 
         return previous
@@ -508,10 +520,11 @@ export const formatTotalDuration = (seconds) => {
       rememberTracks((entries || []).map((entry) => entry.song).filter(Boolean))
       setRemoteHistory((entries || []).map(fromApiHistoryEntry))
       setRemoteHistoryCursor(page.nextCursor)
+      setHistoryFailedFor(null)
       return true
     } catch (error) {
       if (requestId !== historyLoadSequence.current || stateRef.current.session?.userId !== ownerId) return false
-      setRemoteHistory([])
+      setHistoryFailedFor(ownerId) // plays recorded since the page opened stay in the list
       setRemoteHistoryCursor(null)
       toast(error.message || 'Không tải được lịch sử nghe.', 'error')
       return false
@@ -532,7 +545,7 @@ export const formatTotalDuration = (seconds) => {
       return true
     } catch (error) {
       if (requestId !== historyLoadSequence.current || stateRef.current.session?.userId !== ownerId) return false
-      toast(error.message || 'KhÃ´ng táº£i thÃªm Ä‘Æ°á»£c lá»‹ch sá»­ nghe.', 'error')
+      toast(error.message || 'Không tải thêm được lịch sử nghe.', 'error')
       return false
     } finally {
       setRemoteHistoryLoadingMore(false)
@@ -542,6 +555,7 @@ export const formatTotalDuration = (seconds) => {
   useEffect(() => {
     historyLoadSequence.current += 1
     historyServerIds.current = new Map()
+    setHistoryFailedFor(null)
     if (state.session?.source !== 'backend' || !currentUser) {
       setRemoteHistory(null)
       setRemoteHistoryOwnerId(null)
@@ -748,7 +762,7 @@ export const formatTotalDuration = (seconds) => {
   }, [])
   const logout = useCallback(async () => {
     await Promise.allSettled([authApi.logout(), logoutFirebase()])
-    setState((previous) => ({ ...previous, session: null }))
+    setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
@@ -758,7 +772,7 @@ export const formatTotalDuration = (seconds) => {
       token ? authApi.logoutAll(token) : Promise.resolve(),
       logoutFirebase(),
     ])
-    setState((previous) => ({ ...previous, session: null }))
+    setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
@@ -973,7 +987,7 @@ export const formatTotalDuration = (seconds) => {
 
   // `requestKey` identifies one save, songs included: sending it again returns the playlist it
   // stored and changes nothing (backend createPlaylist).
-  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey }) => {
+  const createPlaylist = useCallback(async ({ title, description = '', trackIds = [], cover = 'aurora', isCollaborative = false, requestKey, onCreated }) => {
     if (stateRef.current.session?.source === 'backend') {
       // One request creates the playlist with its songs; it is never rolled back with DELETE,
       // because a lost response does not mean the save failed (see saveNewPlaylist).
@@ -991,6 +1005,7 @@ export const formatTotalDuration = (seconds) => {
       // Carry the requested track ids if the response lists no songs (051-FR-012 saves a whole queue).
       const created = trackIds.length && !playlist.trackIds.length ? { ...playlist, trackIds: trackIds.map(String) } : playlist
       setRemotePlaylists((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)])
+      onCreated?.(created)
       await refreshRemoteLibrary()
       // A list request can race with playlist creation and return a stale snapshot.
       // Prefer the refreshed copy (it has the songs); retain the created item only when the refresh missed it.
@@ -1291,7 +1306,7 @@ export const formatTotalDuration = (seconds) => {
   const clearHistory = useCallback(() => {
     if (stateRef.current.session?.source === 'backend') {
       return historyApi.clear()
-        .then(() => { historyServerIds.current = new Map(); setRemoteHistory([]); setRemoteHistoryCursor(null); return true })
+        .then(() => { historyLoadSequence.current += 1; historyServerIds.current = new Map(); setHistoryFailedFor(null); setRemoteHistory([]); setRemoteHistoryCursor(null); return true })
         .catch((error) => { toast(error.message, 'error'); return false })
     }
     updateLibrary((current) => ({ ...current, history: [] }))
@@ -1350,7 +1365,7 @@ export const formatTotalDuration = (seconds) => {
 
   const value = {
     state, currentUser, library, toasts, ui, toast,
-    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
+    artists, albums, getArtist, allTracks, publicTracks, catalogLoaded, catalogError, sessionRestoring, ensureCatalog, reloadCatalog, invalidateCatalog, findTrack, isPlayable, trackStatus,
     loadAlbumDetails, getAlbumDetailsCache, getAlbumDetailsStatus, loadArtistAlbums,
     likedPlaylist, userPlaylists: userPlaylistsVisible, findPlaylistById, getPlaylistTracks, playlistsStatus, refreshRemoteLibrary,
     register, login, loginWithFirebase, logout, logoutFromAllDevices, getActiveSessions, loginWithOAuth, linkFacebook, unlinkOAuthProvider, updateDisplayName,
@@ -1358,6 +1373,7 @@ export const formatTotalDuration = (seconds) => {
     saveAlbum, removeSavedAlbum, savedAlbumsLoading, savedAlbumsError, refreshSavedAlbums, isAlbumSaved, getAlbum,
     setFollow, isFollowing, followingList,
     recordPlay, updateListened, deleteHistoryEntry, clearHistory, refreshRemoteHistory, loadMoreRemoteHistory,
+    historyFailed: Boolean(currentUser) && historyFailedFor === currentUser.id,
     remoteHistoryHasMore: remoteHistoryOwnerId === currentUser?.id && Boolean(remoteHistoryCursor), remoteHistoryLoadingMore, rememberTracks,
     aiAvailable: state.aiAvailable,
     comments: state.comments, addComment, deleteComment,

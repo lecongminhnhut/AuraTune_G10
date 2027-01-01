@@ -1,13 +1,16 @@
 -- PA5 test data for Nguyễn Thanh Huy's cases (groups 020, 040 and 050) on the local stack.
 -- Loaded by `start.mjs --data huy` after the seed and the accounts. Disposable databases only.
--- Loading it again gives the same state. It changes lyrics and play counts, so never use it for SC-001.
+-- Loading it again gives the same state: start.mjs loads it twice and compares. It replaces the whole play ledger,
+-- also the plays of the tester, and changes lyrics and play totals, so never use it for SC-001.
 --
 -- Names in docs/test/pa5/cases/huy.md and the records behind them:
 --   T1 to T51   songs 9300001 to 9300051, in the 51-song album 9200001
 --   X           song 9300053, restricted
 --   T2          lasts 120 seconds and has synced lyrics (UC-040-001, UC-040-003)
---   UC-040-005  T1 synced lines at 0, 10 and 25 seconds. "T2 with plain lyrics" is 9300003, "T3 without lyrics" is 9300004
---   Album P     9200006, songs 9300101, 9300102 (hidden from listeners), 9300103. In UC-020-005 they stand for T3, X, T1
+--   UC-040-005  T1 has synced lines at 0, 10 and 25 seconds
+--   LT          song 9300003 (also T3), plain lyrics without times
+--   KL          song 9300004 (also T4), no lyrics
+--   Album P     9200006, songs P1 = 9300101, PX = 9300102 (hidden from listeners), P3 = 9300103
 --   Album Q     9200007, songs 9300104 and 9300105
 --   Album R     9200008, songs 9300106 and 9300107
 --   Empty album 9200003, album without a playable song 9200004
@@ -16,6 +19,10 @@
 --   Charts      Day: T1. Week: T2 first, T30 and T31 equal. Month: T3 first. Older than a month: T4.
 --               Periods are the last 1, 7 and 30 days, so load this file again each day.
 BEGIN;
+
+-- Normally made by test-audio.sql. This is for a database that was prepared without that file.
+CREATE SCHEMA IF NOT EXISTS pa5_local;
+CREATE TABLE IF NOT EXISTS pa5_local.seed_totals AS SELECT song_id, total_plays FROM public.songs;
 
 UPDATE public.songs SET title = 'Mưa đêm trên phố', duration = 120,
   lyrics = E'[00:00.00]Mưa rơi trên mái hiên\n[00:30.00]Đèn đường soi lối nhỏ\n[01:00.00]Phố khuya im tiếng xe\n[01:30.00]Sáng mai trời sẽ trong'
@@ -50,8 +57,11 @@ INSERT INTO public.listening_history (user_id, song_id, played_at, duration_list
 SELECT '{{Listener A}}', song, now() - hours * interval '1 hour', 60, gen_random_uuid()
 FROM (VALUES (9300002, 1), (9300001, 2), (9300002, 3), (9300053, 4), (9300003, 5), (9300004, 6), (9300005, 7)) AS play (song, hours);
 
--- The chart ledger replaces the plays that the history above has just recorded.
+-- The chart ledger replaces the plays that the history above has just recorded. The totals go back to the seed and
+-- the trigger adds the plays below, so total_plays = seed + the plays in this file after every load.
 DELETE FROM public.public_play_events;
+UPDATE public.songs AS song SET total_plays = seed.total_plays FROM pa5_local.seed_totals AS seed WHERE seed.song_id = song.song_id;
+UPDATE public.songs SET total_plays = 0 WHERE song_id BETWEEN 9300101 AND 9300107;
 INSERT INTO public.public_play_events (event_id, song_id, played_at, listener_id)
 SELECT gen_random_uuid(), song, now() - hours * interval '1 hour', '{{Listener B}}'
 FROM (VALUES (9300001, 2, 5), (9300002, 48, 9), (9300030, 50, 4), (9300031, 50, 4), (9300003, 480, 20), (9300004, 1440, 40)) AS play (song, hours, times),

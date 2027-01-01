@@ -13,7 +13,10 @@ export const isCardTrackCurrent = (player, trackId) => (
 
 export function playCardTrackInBar(player, track, onPlay) {
   if (!player || !track) return null
-  if (isCardTrackCurrent(player, track.id)) {
+  // On a first visit the player already holds the first catalog song. Nobody has played it, so Play
+  // starts it with the queue of this list (023-FR-006, 024-FR-010) instead of resuming it.
+  const untouched = player.playKey === 0 && !player.isPlaying && !player.elapsed
+  if (isCardTrackCurrent(player, track.id) && !(onPlay && untouched)) {
     player.togglePlayback?.()
     return 'toggle'
   }

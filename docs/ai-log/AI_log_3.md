@@ -50,6 +50,7 @@
 | 46 | 2026-12-17 | Chạy web AuraTune và kiểm thử thực tế Semantic Search (gõ từng ký tự vs dán câu, phân tích lỗi `keyword_fallback`) | 030 Search |
 | 47 | 2026-12-17 | Tối ưu hiệu năng và concurrency Semantic Search (debounce 350ms, hủy request Express bằng `AbortController`, TTL cache 45s) | 030 Search |
 | 48 | 2026-12-28 | Đọc kế hoạch PA5 của nhóm, trích xuất yêu cầu nhiệm vụ `PA5-07` | 030/080 |
+| 49 | 2026-12-30 | Đọc kế hoạch PA5 và rà soát chi tiết yêu cầu, đầu ra, lộ trình thực hiện nhiệm vụ `PA5-16` | 030/080 |
 
 ---
 
@@ -4326,3 +4327,44 @@ Hãy phân tích nội dung thư mục pa5 và rà soát chi tiết nhiệm vụ
 - [x] Đối chiếu lại các trường thông tin `PA5-07` (mã việc, deadline, rubric, phụ thuộc, reviewer, đầu ra) trực tiếp trong `pa5/pa5/ke-hoach/dang.md` và `pa5/pa5/ke-hoach.md`.
 - [x] Kiểm tra trực tiếp các tệp được trích dẫn tại commit `394a502`: `src/ai-service/main.py`, `src/ai-service/semantic_engine.py`, `src/backend/services/semanticAiClient.js`, `src/backend/repositories/albumRepository.js`, `src/backend/repositories/savedAlbumRepository.js`, `src/frontend/src/hooks/useAudioPlayer.js`, `src/frontend/src/pages/Album/AlbumPage.jsx`, và `src/database/migrations/`.
 - [x] Xác nhận `git show --stat` cho bốn PR liên quan (`#99` `9cf529e`, `#119` `c27a38c`, `#120` `17f228e`, `#121` `0f58c94`).
+
+---
+
+## Mục 49: Phân tích yêu cầu, đầu ra và lộ trình thực hiện nhiệm vụ PA5-16
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2026-12-30 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search (`031`–`033`) & 080 Album Interaction (`081`–`083`) · PA5-16 (M2) |
+| Công cụ AI | Gemini Helium (XHigh) |
+| Mục đích | Đọc kế hoạch PA5 của nhóm, rà soát chi tiết nhiệm vụ `PA5-16` (Nguyễn Khánh Đăng), đối chiếu với tài liệu đặc tả, các kết quả `PA5-07`/`PA5-11`/`PA5-12`/`PA5-13` và mã nguồn hiện hành tại commit `6dd50cf` để chốt phạm vi, đầu ra và lộ trình triển khai. |
+
+### Prompt đã dùng
+
+```text
+Hãy phân tích nội dung thư mục pa5 và rà soát chi tiết nhiệm vụ PA5-16 được phân công cho Nguyễn Khánh Đăng. Trên cơ sở đối chiếu với tài liệu đặc tả và mã nguồn hiện hành trong repository, hãy trình bày: (1) phạm vi và các công việc cụ thể cần thực hiện, (2) danh mục đầu ra và tiêu chí nghiệm thu bắt buộc, và (3) lộ trình giải quyết nhiệm vụ theo từng bước.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tổng hợp thông tin `PA5-16` từ `pa5/pa5/ke-hoach/dang.md`, `pa5/pa5/ke-hoach.md` và nhánh `docs/pa5-16` (`6dd50cf`): Milestone `M2`, ưu tiên `P0`, rubric `A2, A3, A4` (`D-30`), hạn `31/12/2026 · 18:00 (UTC+7)`, reviewer **Nguyễn Thanh Huy** (duyệt cuốn chiếu từng bộ UC); cả 3 phụ thuộc (`PA5-02`, `PA5-07` `#134`, `PA5-13` `#136`) cùng dữ liệu `PA5-11` (`#142`) và `PA5-12` (`#144`) đều đã hợp nhất trên nhánh.
+- Phân bổ chính xác **7 UC · 70 mã `PA5-TC-*` duy nhất** theo `docs/test/pa5/case-index.csv`: Đợt 1 (**30 ca**: `UC-030-001`, `UC-030-004`, `UC-080-001`) và Đợt 2 (**40 ca**: `UC-030-002`, `UC-030-003`, `UC-080-002`, `UC-080-003`), yêu cầu đủ trường theo mẫu `PA5-02` và bắt buộc thêm `Đầu vào AI`, `Tiêu chí đánh giá đầu ra` cho **20 ca AI** (`032`, `033`).
+- Đối chiếu chi tiết mã nguồn tại `6dd50cf`: `SearchPage.jsx` chỉ có 6 tab (chưa có tab semantic riêng — vào qua `?mode=semantic` hoặc `TopBar`), `LyricsResults` có nút `Dismiss` còn `SemanticResults` không có; `searchHistory.js` dùng key `auratune-search-history-v1` với trần `MAX_ENTRIES = 10`; `useLyricsSearch.js` (`>= 3` từ, `<= 200` ký tự, `limit: 20`, timeout mặc định đang lệch `3s` — `DISC-02`) và `useSemanticSearch.js` (debounce `350 ms`, validator `{ error }`/`{ details }`, timeout mặc định đang lệch `1500 ms` — `DISC-03`, chặn `Guest` theo `DG-2`); `AlbumPage.jsx` dòng 161 gọi `togglePlayback()` khi `albumIsActive` (`DG-3` / `PA4-D03`) và chỉ còn 1 nút Share duy nhất (PR `#121`, `savedAlbumRepository.js`).
+- Liệt kê các giới hạn dữ liệu cần kế thừa trung thực từ `PA5-11` (`media.fixture.invalid`, `166/166` bài khả dụng trên Supabase chung — `SUP-02`, `artist_preference='hidden'` chỉ áp dụng khi có `management_artist_id` — `SUP-05`) và `PA5-12` (`has_local_password = false` cho alias trong seed), tách riêng kế hoạch đo **`SC-001`** (≥ 100 truy vấn mood/context không PII, tách truy vấn âm tính, manifest JSON) khỏi 70 ca / 840 ca toàn nhóm.
+- Đề xuất **danh mục đầu ra** (`docs/test/pa5/cases/dang.md`, bảng đối chiếu Spec Kit, phụ lục `SC-001`, dấu vết duyệt & bàn giao), **checklist tiêu chí nghiệm thu** và **lộ trình 6 bước** thực hiện từ khóa khung ánh xạ ID, soạn Đợt 1 trước để duyệt sớm, soạn Đợt 2 (AI + Album), hoàn thiện đối chiếu/`SC-001` đến tự kiểm chéo và gửi Huy duyệt.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Tổng quan `PA5-16`, phân bổ 7 UC / 70 ca (Đợt 1: 30, Đợt 2: 40) và tiêu chí nghiệm thu | Dùng | Khớp chính xác `pa5/pa5/ke-hoach/dang.md`, `ke-hoach.md` và `docs/test/pa5/case-index.csv`. |
+| Các chi tiết mã nguồn (`SearchPage.jsx`, `searchHistory.js`, `useLyricsSearch.js`, `useSemanticSearch.js`, `AlbumPage.jsx`, `savedAlbumRepository.js`) và giới hạn `PA5-11`/`PA5-12` | Dùng | Giúp viết đúng bước chạy, kết quả mong đợi và điều kiện chặn thực tế mà không đánh đồng fixture với dịch vụ thật. |
+| Số dòng dẫn chiếu banner fallback `SemanticResults` trong `SearchPage.jsx` (`dòng 127`) | Sửa | Kiểm tra trực tiếp mã nguồn thấy `dòng 127` là `return <>`; thẻ banner fallback không có nút `Dismiss` nằm tại **`dòng 128`**. |
+| Kế hoạch `SC-001` tách riêng và lộ trình 6 bước thực hiện | Dùng | Đảm bảo không cộng 100 truy vấn `SC-001` vào tổng 840 ca và ưu tiên hoàn thành/gửi duyệt 3 UC Đợt 1 trước hạn `31/12/2026 · 18:00`. |
+
+### Cách kiểm chứng
+
+- [x] Đối chiếu lại 70 dòng `owner == "Nguyễn Khánh Đăng"` trong `docs/test/pa5/case-index.csv` (Đợt 1: 30 ca, Đợt 2: 40 ca, reviewer: `Nguyễn Thanh Huy` cho cả 70 dòng).
+- [x] Đọc trực tiếp các tệp mã nguồn và seed được trích dẫn (`SearchPage.jsx` dòng 18, 117, 128; `AlbumPage.jsx` dòng 128–133, 161, 164; `searchHistory.js`; `audioSource.js` dòng 63–65; `src/database/seeds/pa5/pa5-catalog-seed.sql`).
+- [x] Xác nhận đúng nội dung prompt gốc và tên mô hình (`Gemini Helium (XHigh)`) từ lịch sử phiên làm việc.
