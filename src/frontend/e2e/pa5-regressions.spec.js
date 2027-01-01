@@ -219,3 +219,33 @@ test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the 
   await app.full.getByRole('button', { name: 'Gửi bình luận' }).and(app.page.locator(':not(:has(.animate-spin))')).waitFor()
   assert.equal(await app.full.getByText('Chỉ một lần', { exact: true }).count(), 1)
 })
+
+test('PA5-BUG-050-008 a listener stays signed in when the access token ends after 15 minutes', async (t) => {
+  const app = await openApp(t, { who: 'A' })
+  let expired = false
+  app.state.override = async ({ path, json }) => {
+    if (path === '/auth/refresh') { expired = false; return false }
+    if (!expired || path.endsWith('/stream')) return false
+    await json(null, 401)
+    return true
+  }
+  await app.page.clock.install()
+  await app.seedQueue([T(1), T(3)])
+  await app.goto('/charts')
+  await app.signedIn('A')
+  await app.footer.getByRole('button', { name: 'Phát', exact: true }).click()
+  await app.playing(T(1))
+  if (await app.full.count()) await app.minimize.click()
+  // The queue only changes the page. It sends nothing that could renew the token.
+  await app.page.clock.fastForward('16:00')
+  expired = true
+  await app.footer.getByRole('button', { name: 'Danh sách chờ', exact: true }).filter({ visible: true }).first().click()
+  await app.queuePanel.waitFor()
+  await app.signedIn('A')
+  // The heart is refused once, the token is renewed and the same request goes through.
+  await app.page.getByRole('button', { name: `Thích ${titleOf(T(2))}`, exact: true }).first().click()
+  await app.page.getByRole('button', { name: `Bỏ thích ${titleOf(T(2))}`, exact: true }).first().waitFor()
+  await app.signedIn('A')
+  assert.deepEqual(app.state.liked.A, [T(2)])
+  assert.equal(expired, false, 'the page renewed its token')
+})

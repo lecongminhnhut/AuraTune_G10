@@ -50,6 +50,11 @@ export const withoutSession = (state) => {
   return { ...state, session: null, users: state.users.filter((user) => user.id !== userId), libraries }
 }
 
+// An access token lasts 15 minutes, and apiFetch renews it with the refresh cookie when the server answers 401
+// (013, User Story 1). So its end does not end a backend session. The server does that by refusing the renewal.
+export const sessionIsOpen = (session, now = Date.now()) =>
+  Boolean(session) && (session.source === 'backend' || new Date(session.expiresAt).getTime() > now)
+
 const FALLBACK_COVERS = ['aurora', 'night', 'ocean', 'rose', 'sunset', 'forest', 'violet']
 const fallbackCoverFor = (id) => {
   let hash = 2166136261
@@ -327,8 +332,7 @@ export const formatTotalDuration = (seconds) => {
     window.setTimeout(() => setToasts((previous) => previous.filter((item) => item.id !== id)), 3200)
   }, [])
 
-  const sessionValid = state.session && new Date(state.session.expiresAt).getTime() > Date.now()
-  const currentUser = sessionValid ? state.users.find((user) => user.id === state.session.userId && !user.banned) ?? null : null
+  const currentUser = sessionIsOpen(state.session) ? state.users.find((user) => user.id === state.session.userId && !user.banned) ?? null : null
   const followingList = useArtistFollowing(
   currentUser ? currentAuthIdentity() : null
   )
@@ -342,7 +346,7 @@ export const formatTotalDuration = (seconds) => {
         if (
           previous.session &&
           (
-            new Date(previous.session.expiresAt).getTime() <= Date.now() ||
+            !sessionIsOpen(previous.session) ||
             !previous.users.some(
               (user) =>
                 user.id === previous.session.userId &&
