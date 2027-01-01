@@ -6,8 +6,10 @@
 // those files for the first time in over an hour updates their access time, so the server
 // was restarted in the middle of that request and the frontend reported a connection error.
 // This runner ignores node_modules and restarts only when a file's mtime or size changes.
+// Changes to .env files, watched-root directory names, or this runner's configuration require
+// manually restarting the dev process.
 import { spawn } from 'node:child_process';
-import { readdirSync, statSync, watch } from 'node:fs';
+import { readdirSync, realpathSync, statSync, watch } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,6 +86,8 @@ function run() {
   let child = null;
   let restartTimer = null;
   let stopping = false;
+  let restartInProgress = false;
+  let restartQueued = false;
 
   const startServer = () => {
     const current = spawn(process.execPath, [entryFile, ...process.argv.slice(2)], {
@@ -111,11 +115,24 @@ function run() {
 
   const restart = async () => {
     restartTimer = null;
-    const changed = [...pendingChanges].map((file) => path.relative(sourceDirectory, file));
-    pendingChanges.clear();
-    console.log(`[dev-watch] Restarting 'server.js' (changed: ${changed.join(', ')})`);
-    await stopServer();
-    if (!stopping) startServer();
+    if (restartInProgress) {
+      restartQueued = true;
+      return;
+    }
+
+    restartInProgress = true;
+    try {
+      do {
+        restartQueued = false;
+        const changed = [...pendingChanges].map((file) => path.relative(sourceDirectory, file));
+        pendingChanges.clear();
+        console.log(`[dev-watch] Restarting 'server.js' (changed: ${changed.join(', ')})`);
+        await stopServer();
+        if (!stopping) startServer();
+      } while (restartQueued && !stopping);
+    } finally {
+      restartInProgress = false;
+    }
   };
 
   for (const root of WATCHED_ROOTS) {
@@ -151,4 +168,10 @@ function run() {
   startServer();
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run();
+if (process.argv[1]) {
+  try {
+    if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) run();
+  } catch {
+    // A missing or inaccessible argv path cannot be this module's executable entry point.
+  }
+}
