@@ -238,6 +238,61 @@ class LyricsVisibilityTests(unittest.TestCase):
         self.assertIn("no-lyrics", engine.metadata_collection.items)
         self.assertEqual(engine._synced_meta_hashes, {"no-lyrics": "h0"})
 
+    def test_semantic_lyrics_returns_nothing_for_an_unrelated_query(self):
+        from semantic_engine import SemanticEngine
+
+        class Collection:
+            """Cosine distances of three songs, in the order of a real query against the PA5 seed."""
+            def __init__(self, distances):
+                self.distances = distances
+
+            def count(self):
+                return len(self.distances)
+
+            def query(self, query_embeddings, n_results, include=None):
+                return {"distances": [list(self.distances.values())], "metadatas": [[{"song_id": song} for song in self.distances]]}
+
+        songs = [
+            {"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi trên khung cửa cũ", "total_plays": 920},
+            {"song_id": "9300018", "lyrics": "Chiều sương buông lơi bên bến vắng", "total_plays": 700},
+            {"song_id": "9300027", "lyrics": "Hands up celebrating under neon skies", "total_plays": 1980},
+        ]
+
+        def search(query, distances):
+            engine = SemanticEngine.__new__(SemanticEngine)
+            engine.model = type("Model", (), {"encode": lambda self, texts, **_: [[1.0] for _ in texts]})()
+            engine.client = engine.metadata_collection = object()
+            engine.lyrics_collection = Collection(distances)
+            engine._synced_meta_hashes, engine._synced_lyrics_hashes, engine._hashes_loaded = {}, {}, True
+            engine._sync_lyrics_collection = lambda catalog, **_: 0
+            return [item["id"] for item in engine.search_lyrics(query, songs)], engine.last_lyrics_search_mode
+
+        # 030-002-06 and 032-FR-005: every song has some similarity, none is a match.
+        self.assertEqual(search("zxcvb qwert asdfg", {"9300015": 0.84, "9300018": 0.80, "9300027": 0.89}), ([], "semantic"))
+        # 030-002-02: a paraphrase without a shared word still finds its song.
+        self.assertEqual(search("nước từ trời gõ nhẹ lên ô kính xưa", {"9300015": 0.57, "9300018": 0.70, "9300027": 0.90})[0], ["9300015"])
+        # Remembered words come first even when the vector prefers another song, also without accents (032 SC-001).
+        self.assertEqual(search("chieu suong buong loi", {"9300015": 0.30, "9300018": 0.95, "9300027": 0.99})[0], ["9300018", "9300015"])
+        # Next to a clear match, weak ones are noise (030-002-07).
+        self.assertEqual(search("under neon skies", {"9300015": 0.55, "9300018": 0.58, "9300027": 0.05})[0], ["9300027"])
+
+    def test_lyrics_and_semantic_search_keep_each_others_songs_in_the_index(self):
+        from semantic_engine import SemanticEngine
+
+        deleted = []
+        engine = SemanticEngine.__new__(SemanticEngine)
+        engine.model = type("Model", (), {"encode": lambda self, texts, **_: [[1.0] for _ in texts]})()
+        engine.client = engine.metadata_collection = object()
+        engine.lyrics_collection = type("Collection", (), {
+            "delete": lambda self, where: deleted.append(where["song_id"]), "upsert": lambda self, **_: None,
+            "count": lambda self: 0,
+        })()
+        engine._synced_meta_hashes, engine._synced_lyrics_hashes, engine._hashes_loaded = {}, {"9300052": "h"}, True
+        engine.search_lyrics("mưa đêm trên phố", [{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi", "total_plays": 1}])
+        self.assertNotIn("9300052", deleted)
+        engine._sync_lyrics_collection([{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi"}])
+        self.assertIn("9300052", deleted)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -84,7 +84,8 @@ export default function AlbumPage({ albumId }) {
 
   const visibleAlbumTracks = useMemo(() => albumTracks.slice(0, visibleTrackCount), [albumTracks, visibleTrackCount])
   const playableAlbumTracks = useMemo(() => albumTracks.filter((track) => track.isPlayable), [albumTracks])
-  const albumIsActive = player.playlistId == null && albumTracks.some((track) => track.id === player.track?.id)
+  // On a first visit the player already holds a song of the catalog. Nobody chose it, so its album is not playing yet.
+  const albumIsActive = !player.defaultQueue && player.playlistId == null && albumTracks.some((track) => track.id === player.track?.id)
   const albumIsPlaying = albumIsActive && player.isPlaying
   const albumShuffleActive = albumIsActive && player.shuffle
   const hasMoreTracks = visibleTrackCount < albumTracks.length
