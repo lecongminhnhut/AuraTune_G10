@@ -22,6 +22,7 @@ export default function AIPlaylistPage() {
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const [requestKeyFor] = useState(() => createRequestKeys('ai'))
+  const promptTooLong = prompt.length > 200
 
   if (!store.currentUser) return <LoginRequired description="Đăng nhập để tạo và lưu playlist bằng AI." />
 
@@ -75,11 +76,19 @@ export default function AIPlaylistPage() {
       <div className="px-5 sm:px-8">
         <form onSubmit={generate} className="rounded-2xl border border-sky-300/15 bg-gradient-to-br from-sky-300/[0.06] to-violet-400/[0.05] p-4 sm:p-5">
           <label className="block text-xs font-semibold text-sky-100">Bạn muốn playlist cho dịp nào?
-            <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={200} placeholder="VD: Nhạc nhẹ nhàng để học bài buổi tối" className={`${inputClass} h-auto resize-none py-2.5`} />
+            <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} placeholder="VD: Nhạc nhẹ nhàng để học bài buổi tối" aria-invalid={promptTooLong} className={`${inputClass} h-auto resize-none py-2.5`} />
           </label>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+            {promptTooLong ? (
+              <p role="alert" className="text-rose-300">Mô tả tối đa 200 ký tự.</p>
+            ) : (
+              <span />
+            )}
+            <span className={promptTooLong ? 'font-semibold text-rose-300' : 'text-zinc-500'}>{prompt.length}/200</span>
+          </div>
           <div className="mt-3 flex flex-wrap gap-1.5">{examples.map((example) => <button key={example} type="button" onClick={() => setPrompt(example)} className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-sky-300/30 hover:text-sky-100">{example}</button>)}</div>
           <div className="mt-4 flex justify-end">
-            <button type="submit" disabled={!prompt.trim() || status === 'loading'} className={primaryButton}>{status === 'loading' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {proposal ? 'Tạo lại' : 'Đề xuất playlist'}</button>
+            <button type="submit" disabled={!prompt.trim() || promptTooLong || status === 'loading'} className={primaryButton}>{status === 'loading' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {proposal ? 'Tạo lại' : 'Đề xuất playlist'}</button>
           </div>
         </form>
 

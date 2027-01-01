@@ -44,9 +44,15 @@ def test_catalog_reads_artist_through_album_and_keeps_only_playable_songs():
         {"song_id": 5, "title": "No audio", "audio_url": None},
         {"song_id": 6, "title": "Hidden", "audio_url": "https://x/b.mp3", "status": "hidden"},
         {"song_id": 7, "title": "Inactive", "audio_url": "https://x/c.mp3", "is_active": False},
+        {"song_id": 8, "title": "Restricted", "audio_url": "https://x/d.mp3", "admin_restricted": True},
+        {"song_id": 9, "title": "Managed Hidden", "audio_url": "https://x/e.mp3", "management_artist_id": 9100001, "artist_preference": "hidden"},
+        {"song_id": 10, "title": "Unmanaged Hidden Flag", "audio_url": "https://x/f.mp3", "management_artist_id": None, "artist_preference": "hidden"},
+        {"song_id": 11, "title": "Managed Active", "audio_url": "https://x/g.mp3", "management_artist_id": 9100001, "artist_preference": "active"},
     ]
     assert catalog_from_rows(rows) == [
-        {"song_id": "3", "title": "Morning Coffee", "artist": "HoliznaCC0", "album": "Lo-fi And Chill", "genre": "", "duration": 192}
+        {"song_id": "3", "title": "Morning Coffee", "artist": "HoliznaCC0", "album": "Lo-fi And Chill", "genre": "", "duration": 192},
+        {"song_id": "10", "title": "Unmanaged Hidden Flag", "artist": "", "album": "", "genre": "", "duration": None},
+        {"song_id": "11", "title": "Managed Active", "artist": "", "album": "", "genre": "", "duration": None},
     ]
 
 
