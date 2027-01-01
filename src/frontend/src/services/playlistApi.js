@@ -13,6 +13,7 @@ async function requestWithHeaders(path, options = {}) {
   return { data: payload?.data, etag: response.headers.get('ETag') };
 }
 
+export const WORKFLOW_UNAVAILABLE_CODE = 'PLAYLIST_WORKFLOW_UNAVAILABLE';
 const request = async (path, options) => (await requestWithHeaders(path, options)).data;
 const workflowPath = id => '/playlists/' + encodeURIComponent(id);
 const workflowWrite = (path, method, revision, body, signal) => request(path, {
@@ -40,8 +41,19 @@ export const playlistApi = {
   remove: (id) => request(`/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   addSongs: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs`, { method: 'POST', body: JSON.stringify({ songIds }) }),
   removeSong: (id, songId) => request(`/playlists/${encodeURIComponent(id)}/songs/${encodeURIComponent(songId)}`, { method: 'DELETE' }),
+  // Plain PUT without If-Match: the server merges the visible order into the full member list
+  // and answers 409 PLAYLIST_CHANGED when the membership no longer matches.
+  legacyReorder: (id, songIds) => request(`/playlists/${encodeURIComponent(id)}/songs/order`, { method: 'PUT', body: JSON.stringify({ songIds }) }),
   reorder: async (id, songIds) => {
-    const current = await playlistApi.workflowGet(id)
+    let current
+    try {
+      current = await playlistApi.workflowGet(id)
+    } catch (error) {
+      // Databases without migration 012_playlist_workflows.sql cannot serve the revision-checked
+      // workflow (503 PLAYLIST_WORKFLOW_UNAVAILABLE). Use the plain reorder endpoint instead.
+      if (error?.status === 503 && error?.code === WORKFLOW_UNAVAILABLE_CODE) return playlistApi.legacyReorder(id, songIds)
+      throw error
+    }
     try {
       return await playlistApi.workflowReorder(id, current.etag, songIds)
     } catch (error) {
