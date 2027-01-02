@@ -69,8 +69,8 @@ Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: L�
 - **Starting Step:** Step 3 of the Basic Flow.
 - **Condition:** The listener selects one of the pre-populated suggestion chips above the input bar (e.g., *"phát lofi chill để code"*, *"bài đang phát là gì?"*).
 1. **Actor:** Clicks on a suggestion chip.
-2. **System:** Automatically populates and submits the selected prompt without manual typing.
-- **Outcome:** Resumes at Step 4 of the Basic Flow.
+2. **System:** Fills the input with the selected prompt. The listener may edit it before sending.
+- **Outcome:** The listener submits the prompt at Step 3 of the Basic Flow.
 
 ### AF-02 – Command History Recall via Arrow Keys
 Performed by: Lê Công Minh Nhựt | Reviewed by: Group 10 team | Edited by: Lê Công Minh Nhựt

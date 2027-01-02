@@ -49,7 +49,7 @@ function makeToken(userId) {
 }
 
 export async function workflowApp(test, {
-  queue = ['Q'], initial = 'C', person = 'listener-a', setup, audio = true,
+  queue = ['Q'], initial = 'C', person = 'listener-a', setup, beforeLoad, audio = true,
 } = {}) {
   runtime ??= startRuntime();
   const { browser, url } = await runtime;
@@ -159,6 +159,7 @@ export async function workflowApp(test, {
     return reply([]);
   });
   try {
+    await beforeLoad?.(page);
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     if (person) await page.getByRole('button', { name: `Tài khoản: ${listenerDisplayName}`, exact: true }).waitFor();
     if (initial) await page.getByRole('button', { name: 'Mở trình phát toàn màn hình: ' + initial, exact: true }).filter({ visible: true }).waitFor();
