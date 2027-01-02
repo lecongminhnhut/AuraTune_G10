@@ -230,9 +230,11 @@ export const authApi = {
     const res = await apiFetch('/auth/refresh', {
       method: 'POST',
     });
-    // Only 401 and 403 say that the session has ended. Everything else can work again a moment later.
-    const payload = await res.json().catch(() => ({}));
-    return res.ok || [401, 403].includes(res.status) ? payload : { ...payload, temporary: true };
+    // Only 401 and 403 say that the session has ended. Everything else can work again a moment later,
+    // also a 2xx answer without a session in it, such as the HTML page of a proxy.
+    const payload = (await res.json().catch(() => null)) ?? {};
+    const renewed = res.ok && payload.status === 'success' && Boolean(payload.data?.access_token);
+    return renewed || [401, 403].includes(res.status) ? payload : { ...payload, temporary: true };
   },
 
   async restoreSession() {

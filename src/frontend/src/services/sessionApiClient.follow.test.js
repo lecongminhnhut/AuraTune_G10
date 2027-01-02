@@ -48,6 +48,10 @@ test('PA5-BUG-050-008 only a refused renewal ends the session, a failing service
   for (const [name, reply] of [
     ['HTTP 500', async () => Response.json({ status: 'error' }, { status: 500 })],
     ['a proxy page', async () => new Response('<html>', { status: 502 })],
+    ['HTTP 200 with a page', async () => new Response('<html>', { status: 200 })],
+    ['HTTP 200 with null', async () => Response.json(null)],
+    ['HTTP 200 without a token', async () => Response.json({ status: 'success', data: {} })],
+    ['HTTP 200 with a list', async () => Response.json([])],
     ['too many requests', async () => Response.json({}, { status: 429 })],
     ['no connection', async () => { throw new TypeError('Failed to fetch'); }],
   ]) {
