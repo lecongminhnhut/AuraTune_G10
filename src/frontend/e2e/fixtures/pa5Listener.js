@@ -303,6 +303,9 @@ function helpers(page, state) {
       await page.getByRole('button', { name: `Tài khoản: ${users[who].display_name}` }).click()
       await page.getByRole('menuitem', { name: 'Đăng xuất' }).click()
       await page.getByRole('button', { name: `Tài khoản: ${users[who].display_name}` }).waitFor({ state: 'detached' })
+      // Signing out leads to /login (UC-010-006), where the player is hidden (045-FR-001). Go on as a guest on Home.
+      await page.getByText(/^Bạn đã đăng xuất/).first().waitFor()
+      if (await page.evaluate(() => location.pathname === '/login')) await h.route('/')
     },
     async login(who) {
       await h.route('/login')
