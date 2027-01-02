@@ -3,14 +3,14 @@ import { AlertTriangle, SearchX } from '../../components/icons/index.jsx'
 import PlaylistCard from '../../components/playlist/PlaylistCard.jsx'
 import { AlbumCard, ArtistCard } from '../../components/playlist/MediaCards.jsx'
 import SongRow from '../../components/song/SongRow.jsx'
-import { EmptyState, PageHeader, SectionHeading } from '../../components/common/ui.jsx'
+import { EmptyState, LoginRequired, PageHeader, SectionHeading } from '../../components/common/ui.jsx'
 import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { fromApiPlaylist, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
 import { getQueryParam, navigate, useLocation } from '../../utils/navigation.jsx'
 import { addSearchHistory, clearSearchHistory, getSearchHistory, removeSearchHistory } from '../../utils/searchHistory.js'
 import useMetadataSearch from './useMetadataSearch.js'
-import useLyricsSearch from './useLyricsSearch.js'
+import useLyricsSearch, { validateLyricsQuery } from './useLyricsSearch.js'
 import useSemanticSearch from '../../hooks/useSemanticSearch.js'
 import { validateSemanticQuery } from '../../utils/semanticQuery.js'
 import { playlistApi } from '../../services/playlistApi.js'
@@ -24,9 +24,11 @@ export default function SearchPage() {
   const [draft, setDraft] = useState(query)
   const [history, setHistory] = useState(getSearchHistory)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [queryError, setQueryError] = useState('')
   const queryField = useRef(null)
   const [constraints, setConstraints] = useState({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' })
-  useEffect(() => setDraft(query), [query])
+  useEffect(() => setDraft(query), [query]) // a new tab keeps what is typed but not sent yet
+  useEffect(() => setQueryError(''), [query, tab, semanticMode])
   useEffect(() => setConstraints({ genre: getQueryParam(search, 'genre'), release_year: getQueryParam(search, 'release_year'), sort: getQueryParam(search, 'sort') || 'relevance' }), [search])
   const effectiveType = tab === 'lyrics' ? 'all' : tab
   const visibleFilters = ['all', 'tracks', 'albums'].includes(tab)
@@ -40,15 +42,30 @@ export default function SearchPage() {
   }, [constraints, visibleFilters, allowPlaySort])
   const metadataState = useMetadataSearch(semanticMode || tab === 'lyrics' ? '' : query, effectiveType, searchConstraints)
   const lyricsState = useLyricsSearch(!semanticMode && tab === 'lyrics' ? query : '')
-  const semanticState = useSemanticSearch(query, semanticMode)
+  // After a page load the session comes back a moment later. A request before that would be refused as a guest's.
+  const semanticState = useSemanticSearch(query, semanticMode && !store.sessionRestoring)
   const setParam = (next) => { const params = new URLSearchParams(search); if (Object.prototype.hasOwnProperty.call(next, 'type') && !Object.prototype.hasOwnProperty.call(next, 'mode')) params.delete('mode'); Object.entries(next).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key)); navigate(`/search?${params.toString()}`, { replace: true }) }
   const runSearch = (value) => {
     setSuggestionsOpen(false)
+    setQueryError('')
     setDraft(value)
     setHistory(addSearchHistory(value))
     setParam({ q: value, mode: semanticMode ? 'semantic' : '' })
   }
-  const submit = (event) => { event.preventDefault(); setSuggestionsOpen(false); const value = draft.trim(); const valid = semanticMode ? !validateSemanticQuery(value).error : tab === 'lyrics' ? value.replace(/\s+/g, ' ').trim().length <= 200 && value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length >= 3 : value.length >= 2 && value.length <= 100; if (valid) runSearch(value) }
+  const submit = (event) => {
+    event.preventDefault()
+    setSuggestionsOpen(false)
+    const value = draft.trim()
+    if (!semanticMode && tab !== 'lyrics') {
+      if (value.length > 100) { setQueryError('Search query must be 100 characters or fewer.'); return }
+      setQueryError('')
+      if (value.length >= 2) runSearch(value)
+      return
+    }
+    const { error } = semanticMode ? validateSemanticQuery(value) : validateLyricsQuery(value)
+    setQueryError(error ?? '')
+    if (!error) runSearch(value)
+  }
   const playAlbum = (album) => {
     const tracks = store.publicTracks.filter((track) => track.albumId === album.id)
     tracks.sort((a, b) => (a.trackNumber ?? Number.MAX_SAFE_INTEGER) - (b.trackNumber ?? Number.MAX_SAFE_INTEGER))
@@ -74,7 +91,7 @@ export default function SearchPage() {
         queryField.current?.focus()
         setSuggestionsOpen(false)
       }}>
-      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
+      <input ref={queryField} type="search" value={draft} onChange={(event) => { setDraft(event.target.value); setQueryError(''); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Search lyrics (at least 3 words)' : 'Search metadata'} aria-label="Search query" className="aura-focus h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-base text-white outline-none focus:border-sky-300/40" />
       <button type="submit" className="rounded-xl bg-sky-200 px-4 text-xs font-bold text-slate-950">Search</button>
       {suggestionsOpen && history.length > 0 && <div role="group" aria-label="Search history" className="basis-full rounded-xl border border-white/10 bg-zinc-900 p-2">
         {history.map((item) => <div key={item} className="flex items-center gap-2 px-2 py-1">
@@ -84,6 +101,7 @@ export default function SearchPage() {
         <button type="button" className="mt-1 w-full border-t border-white/10 pt-2 text-xs text-zinc-400" onClick={() => { queryField.current?.focus(); setHistory(clearSearchHistory()) }}>Clear all</button>
       </div>}
     </form>
+    {queryError && <p role="alert" className="mt-2 text-sm text-amber-200">{queryError}</p>}
     {!query ? <div className="mt-8"><EmptyState icon={SearchX} title={semanticMode ? 'Describe a mood or context' : tab === 'lyrics' ? 'Enter at least 3 words' : 'Enter at least 2 characters'} description={semanticMode ? 'Try a natural-language description such as music for a rainy night.' : tab === 'lyrics' ? 'Search the catalog by a remembered lyric fragment.' : 'Search the public catalog by metadata.'} /></div> : <>
       <div className="mt-4 space-y-3">
         <ExpandableChipList items={tabs} label="Loại kết quả tìm kiếm" optionRole="tab" selected={tab}
@@ -96,7 +114,7 @@ export default function SearchPage() {
           </select>
         </div>}
       </div>
-      {semanticMode ? <SemanticResults state={semanticState} onPlay={(track, options) => player.playTrack(track, semanticState.results, null, options)} /> : tab === 'lyrics' ? <LyricsResults state={lyricsState} onPlay={(track, options) => player.playTrack(track, lyricsState.results, null, options)} /> : metadataState.loading && total === 0 ? <p role="status" className="mt-8 text-sm text-zinc-400">Loading results…</p> : metadataState.error ? <ErrorState error={metadataState.error} retry={metadataState.retry} /> : total === 0 ? <div className="mt-8"><EmptyState icon={SearchX} title={`No results for “${query}”`} description="Try another title, artist, album, or playlist." /></div> : <>
+      {semanticMode ? <SemanticResults state={store.sessionRestoring && !semanticState.validationError ? { ...semanticState, loading: true } : semanticState} onPlay={(track, options) => player.playTrack(track, semanticState.results, null, options)} /> : tab === 'lyrics' ? <LyricsResults state={lyricsState} onPlay={(track, options) => player.playTrack(track, lyricsState.results, null, options)} /> : metadataState.loading && total === 0 ? <p role="status" className="mt-8 text-sm text-zinc-400">Loading results…</p> : metadataState.error ? <ErrorState error={metadataState.error} retry={metadataState.retry} /> : total === 0 ? <div className="mt-8"><EmptyState icon={SearchX} title={`No results for “${query}”`} description="Try another title, artist, album, or playlist." /></div> : <>
         {show('tracks') && tracks.length > 0 && <section className="mt-8"><SectionHeading title="Tracks" /><div className="mt-3 rounded-xl bg-white/[0.025] p-1 sm:p-2">{tracks.map((track, index) => <SongRow key={track.id} track={track} index={index} showPlays disabled={store.findTrack(track.id)?.isPlayable === false} onPlay={(item, options) => player.playTrack(item, tracks, null, options)} />)}</div></section>}
         {show('artists') && metadataState.results.artists.length > 0 && <section className="mt-8"><SectionHeading title="Artists" /><div data-cinematic-stagger className={grid}>{metadataState.results.artists.map((artist) => <ArtistCard key={artist.id} artist={{ ...artist, imageUrl: artist.avatar_url }} />)}</div></section>}
         {show('albums') && metadataState.results.albums.length > 0 && <section className="mt-8"><SectionHeading title="Albums" /><div data-cinematic-stagger className={grid}>{metadataState.results.albums.map((album) => <AlbumCard key={album.id} album={{ ...album, artistId: album.artist_id, releaseDate: album.release_date, coverArt: album.cover_url }} artistName={album.artist} onPlay={playAlbum} />)}</div></section>}
@@ -123,6 +141,7 @@ function LyricsResults({ state, onPlay }) {
 function SemanticResults({ state, onPlay }) {
   if (state.validationError) return <p role="alert" className="mt-8 text-sm text-amber-200">{state.validationError}</p>
   if (state.loading && state.results.length === 0) return <p role="status" className="mt-8 text-sm text-zinc-400">Searching by meaning…</p>
+  if (state.error?.status === 401) return <LoginRequired description="Đăng nhập để tìm nhạc theo tâm trạng hoặc ngữ cảnh." />
   if (state.error) return <ErrorState error={state.error} retry={state.retry} />
   return <>
     {state.searchMode === 'keyword_fallback' && <div role="status" className="mt-6 rounded-xl border border-amber-200/20 bg-amber-200/[0.08] p-3 text-sm text-amber-100">Semantic search is temporarily unavailable. Showing keyword results.</div>}

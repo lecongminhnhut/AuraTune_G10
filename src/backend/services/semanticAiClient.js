@@ -2,7 +2,7 @@ export class SemanticAiError extends Error {
   constructor(message, { status = 0, code = 'AI_SERVICE_UNAVAILABLE' } = {}) { super(message); this.name = 'SemanticAiError'; this.status = status; this.code = code }
 }
 
-export async function searchSemanticWithAi(payload, { fetchImpl = fetch, timeoutMs = Number(process.env.SEMANTIC_AI_TIMEOUT_MS) || 10000, signal } = {}) {
+export async function searchSemanticWithAi(payload, { fetchImpl = fetch, timeoutMs = Number(process.env.SEMANTIC_AI_TIMEOUT_MS) || 1500, signal } = {}) {
   if (signal?.aborted) {
     throw new SemanticAiError('Semantic request was aborted by client.', { status: 499, code: 'CLIENT_ABORTED' })
   }

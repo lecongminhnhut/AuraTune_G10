@@ -290,19 +290,13 @@ async def search_lyrics(req: LyricsSearchRequest, request: Request):
         return JSONResponse(status_code=401, content={"success": False, "message": "Internal API key is invalid", "data": None, "error": {"code": "UNAUTHORIZED", "details": []}})
     try:
         query = _normalize_lyrics(req.query)
-        words = set(query.split())
-        candidates = []
-        for row in await run_in_threadpool(_lyrics_catalog, req.managed_media_ready, set(req.legacy_managed_ids)):
-            text = _lyrics_text(row.get("lyrics") or "")
-            lyric = _normalize_lyrics(text)
-            matched = len(words.intersection(lyric.split()))
-            if matched:
-                candidates.append((int(query in lyric), matched, row, text))
-        candidates.sort(key=lambda item: (-item[0], -item[1], -int(item[2].get("total_plays") or 0), int(item[2]["song_id"])))
-        page = candidates[req.offset:req.offset + req.limit]
-        data = [{"id": str(row["song_id"]), "matched_lyric": text} for _, _, row, text in page]
-        next_offset = req.offset + len(data) if req.offset + len(data) < len(candidates) else None
-        return {"success": True, "message": "Lyrics search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": next_offset, "has_more": next_offset is not None}, "meta": {"search_mode": "ai"}, "error": None}
+        rows = await run_in_threadpool(_lyrics_catalog, req.managed_media_ready, set(req.legacy_managed_ids))
+        by_id = {str(row["song_id"]): row for row in rows}
+        ranked, search_mode = await run_in_threadpool(lambda: semantic_engine.search_lyrics(req.query, rows, return_mode=True))
+        page = ranked[req.offset:req.offset + req.limit]
+        data = [{"id": item["id"], "matched_lyric": _lyrics_text(by_id[item["id"]].get("lyrics") or "")} for item in page if item["id"] in by_id]
+        next_offset = req.offset + len(data) if req.offset + len(data) < len(ranked) else None
+        return {"success": True, "message": "Lyrics search results retrieved", "data": data, "pagination": {"limit": req.limit, "offset": req.offset, "next_offset": next_offset, "has_more": next_offset is not None}, "meta": {"search_mode": search_mode}, "error": None}
     except Exception as error:
         print(f"Lyrics search provider error: {error}")
         return JSONResponse(status_code=503, content={"success": False, "message": "AI lyrics search service is unavailable", "data": None, "error": {"code": "AI_SERVICE_UNAVAILABLE", "details": []}})

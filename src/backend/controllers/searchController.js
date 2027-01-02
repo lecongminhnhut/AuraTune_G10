@@ -8,7 +8,7 @@ const sorts = new Set(['relevance', 'plays', 'newest', 'title'])
 
 const validation = (details) => ({ success: false, message: 'Search query is invalid', data: null, error: { code: 'VALIDATION_ERROR', details } })
 
-export function createSearchController(repository = defaultRepository, semanticSearch = createSemanticSearchOrchestrator()) {
+export function createSearchController(repository = defaultRepository, semanticSearch = createSemanticSearchOrchestrator(), { loadProfile = loadSemanticProfile } = {}) {
   return async (req, res) => {
     res.set?.('Cache-Control','no-store');
     if (req.query.mode === 'semantic') {
@@ -22,11 +22,23 @@ export function createSearchController(repository = defaultRepository, semanticS
       const validationQuery = String(q).trim()
       if (!validationQuery || validationQuery.length > 150 || !/[\p{L}\p{N}]/u.test(validationQuery)) details.push({ field: 'q', issue: 'Must contain at least one meaningful alphanumeric token and be 150 characters or fewer after trimming' })
       if (details.length) return res.status(400).json({ success: false, message: 'Semantic search query is invalid', data: null, pagination: null, meta: null, error: { code: 'VALIDATION_ERROR', details } })
+      // The browser cancels a search when the listener types on. Listen for that before the session check as well.
       const controller = new AbortController()
       const onClose = () => { if (!res.writableEnded) controller.abort() }
       res.on?.('close', onClose)
       try {
-        const result = await semanticSearch({ q, limit, offset, profile: await loadSemanticProfile(req), signal: controller.signal })
+        const auth = await loadProfile(req)
+        if (controller.signal.aborted) return undefined
+        if (!auth || auth.error) {
+          const status = auth?.error?.status === 503 ? 503 : 401
+          const code = auth?.error?.code === 'SERVICE_UNAVAILABLE' ? 'SERVICE_UNAVAILABLE' : 'UNAUTHORIZED'
+          const message = auth?.error?.status === 503
+            ? 'Authentication storage is unavailable.'
+            : 'Sign in as a Listener to use semantic search.'
+          return res.status(status).json({ success: false, message, data: null, pagination: null, meta: null, error: { code, details: [] } })
+        }
+        const profile = auth.profile ?? auth
+        const result = await semanticSearch({ q, limit, offset, profile, signal: controller.signal })
         if (controller.signal.aborted || res.writableEnded) return undefined
         return res.status(200).json({ success: true, message: result.message, data: result.data, pagination: result.pagination, meta: result.meta, error: null })
       } catch (error) {

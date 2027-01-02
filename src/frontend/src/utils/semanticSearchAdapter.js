@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../services/sessionApiClient.js'
+import { API_BASE_URL, apiFetch } from '../services/sessionApiClient.js'
 
 export class SemanticSearchError extends Error {
   constructor(message, { status = 0, code = 'NETWORK_ERROR', details = [] } = {}) { super(message); this.name = 'SemanticSearchError'; this.status = status; this.code = code; this.details = details }
@@ -11,7 +11,12 @@ export function mapSemanticResult(item) {
 export async function searchSemantic({ q, limit = 20, offset = 0, token } = {}, { signal, fetchImpl = fetch } = {}) {
   const params = new URLSearchParams({ q, mode: 'semantic', limit: String(limit), offset: String(offset) })
   let response
-  try { response = await fetchImpl(`${API_BASE_URL}/search?${params}`, { signal, headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }) } catch (error) {
+  try {
+    const headers = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+    response = fetchImpl === fetch
+      ? await apiFetch(`/search?${params}`, { signal, headers })
+      : await fetchImpl(`${API_BASE_URL}/search?${params}`, { signal, headers })
+  } catch (error) {
     if (error.name === 'AbortError') throw error
     throw new SemanticSearchError('Semantic search is unavailable.', { status: 503, code: 'AI_SERVICE_UNAVAILABLE' })
   }

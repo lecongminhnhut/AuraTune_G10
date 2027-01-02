@@ -55,6 +55,77 @@ export async function authenticateWorkflowToken(req, res, next) {
   return next();
 }
 
+export async function verifyBearerSession(req, { requireUser = false, requireSession = false, allowMissingSession = false } = {}) {
+  const authorization = req.headers?.authorization || '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+
+  if (!match) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Access Token is required' };
+  }
+
+  let payload;
+  try {
+    payload = jwt.verify(match[1], JWT_SECRET, {
+      algorithms: ['HS256']
+    });
+  } catch {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Invalid or expired Access Token' };
+  }
+
+  const userId = payload.user_id || payload.id || payload.sub;
+  const sessionId = payload.session_id;
+
+  if (!userId) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Invalid Access Token payload' };
+  }
+
+  if (requireSession && !sessionId) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Session is invalid, expired or revoked' };
+  }
+
+  let session;
+  let user;
+  try {
+    if (sessionId) {
+      session = (await db.findSessionById(sessionId)) || memDb.findSessionById(sessionId);
+    }
+    user = (await db.findUserById(userId)) || memDb.findUserById(userId);
+  } catch (error) {
+    console.error('Authentication database lookup failed:', error.message);
+    if (sessionId) {
+      session = memDb.findSessionById(sessionId);
+    }
+    user = memDb.findUserById(userId);
+    if (!user) {
+      return { ok: false, status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Authentication storage is unavailable.' };
+    }
+  }
+
+  if (sessionId && session) {
+    if (
+      session.user_id !== (user?.id || userId) ||
+      session.is_revoked ||
+      (session.device_info && req.headers['user-agent'] && session.device_info !== req.headers['user-agent']) ||
+      Date.now() >= Date.parse(session.expires_at) ||
+      Date.now() >= Date.parse(session.inactive_at)
+    ) {
+      return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Session is invalid, expired or revoked' };
+    }
+  } else if (sessionId && !session && !allowMissingSession) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Session is invalid, expired or revoked' };
+  }
+
+  if (requireUser && !user) {
+    return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Account is unavailable' };
+  }
+
+  if (user && user.is_banned) {
+    return { ok: false, status: 401, code: 'ACCOUNT_BANNED', message: 'Account is unavailable' };
+  }
+
+  return { ok: true, payload, user, session };
+}
+
 export async function authenticateToken(req, res, next) {
   const isStatsRoute =
     req.baseUrl?.startsWith('/api/v1/users/me/stats') ||
@@ -139,64 +210,15 @@ export async function authenticateToken(req, res, next) {
     });
   };
 
-  const authorization = req.headers.authorization || '';
-  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+  const verification = await verifyBearerSession(req, {
+    allowMissingSession: isAgentRoute || isStatsRoute || isRecommendationRoute,
+  });
 
-  if (!match) {
-    return sendUnauthorized('Access Token is required');
-  }
-
-  let payload;
-  try {
-    payload = jwt.verify(match[1], JWT_SECRET, {
-      algorithms: ['HS256']
-    });
-  } catch {
-    return sendUnauthorized('Invalid or expired Access Token');
-  }
-
-  const userId = payload.user_id || payload.id || payload.sub;
-  const sessionId = payload.session_id;
-
-  if (!userId) {
-    return sendUnauthorized('Invalid Access Token payload');
-  }
-
-  let session;
-  let user;
-  try {
-    if (sessionId) {
-      session = (await db.findSessionById(sessionId)) || memDb.findSessionById(sessionId);
+  if (!verification.ok) {
+    if (verification.status === 503) {
+      return res.status(503).json({ status: 'error', message: verification.message });
     }
-    user = (await db.findUserById(userId)) || memDb.findUserById(userId);
-  } catch (error) {
-    console.error('Authentication database lookup failed:', error.message);
-    // Fallback to in-memory lookup during network/db issues
-    if (sessionId) {
-      session = memDb.findSessionById(sessionId);
-    }
-    user = memDb.findUserById(userId);
-    if (!user) {
-      return res.status(503).json({ status: 'error', message: 'Authentication storage is unavailable.' });
-    }
-  }
-
-  if (sessionId && session) {
-    if (
-      session.user_id !== (user?.id || userId) ||
-      session.is_revoked ||
-      (session.device_info && req.headers['user-agent'] && session.device_info !== req.headers['user-agent']) ||
-      Date.now() >= Date.parse(session.expires_at) ||
-      Date.now() >= Date.parse(session.inactive_at)
-    ) {
-      return sendUnauthorized('Session is invalid, expired or revoked');
-    }
-  } else if (sessionId && !session && !isAgentRoute && !isStatsRoute && !isRecommendationRoute) {
-    return sendUnauthorized('Session is invalid, expired or revoked');
-  }
-
-  if (user && user.is_banned) {
-    if (isRecommendationRoute) {
+    if (verification.code === 'ACCOUNT_BANNED' && isRecommendationRoute) {
       return res.status(403).json({
         success: false,
         message: 'Tài khoản của bạn đã bị khóa',
@@ -207,8 +229,11 @@ export async function authenticateToken(req, res, next) {
         }
       });
     }
-    return sendUnauthorized('Account is unavailable');
+    return sendUnauthorized(verification.message);
   }
+
+  const { payload, user } = verification;
+  const userId = payload.user_id || payload.id || payload.sub;
 
   req.user = {
     ...payload,

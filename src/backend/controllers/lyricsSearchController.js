@@ -25,7 +25,8 @@ export function createLyricsSearchController({ repository = defaultRepository, a
       }
       ai = await aiSearch(payload, { signal: req.signal })
     } catch (error) {
-      const unavailable = error?.status >= 500 || error?.code === 'AI_SERVICE_UNAVAILABLE'
+      const hasExplicitStatus = Number.isInteger(error?.status) && error.status >= 400
+      const unavailable = [502, 503, 504].includes(error?.status) || (!hasExplicitStatus && error?.code === 'AI_SERVICE_UNAVAILABLE')
       if (unavailable) {
         try {
           const fallback = await repository.searchFallback(payload)
@@ -42,7 +43,8 @@ export function createLyricsSearchController({ repository = defaultRepository, a
     }
     try {
       const mapped = await repository.mapAiResults(ai.data, ai.pagination)
-      return res.status(200).json({ success: true, message: ai.message || 'Lyrics search results retrieved', data: mapped.data, pagination: mapped.pagination, meta: { search_mode: 'ai' }, error: null })
+      const searchMode = ['semantic', 'keyword_fallback', 'ai'].includes(ai.meta?.search_mode) ? ai.meta.search_mode : 'ai'
+      return res.status(200).json({ success: true, message: ai.message || 'Lyrics search results retrieved', data: mapped.data, pagination: mapped.pagination, meta: { search_mode: searchMode }, error: null })
     } catch (error) {
       console.error('Lyrics catalog lookup failed:', error.message)
       return res.status(503).json({ success: false, message: 'Lyric search service is temporarily unavailable, please try again later', data: null, pagination: null, meta: null, error: { code: 'AI_SERVICE_UNAVAILABLE', details: [] } })

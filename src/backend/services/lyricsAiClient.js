@@ -4,7 +4,7 @@ export class LyricsAiError extends Error {
   }
 }
 
-export async function searchLyricsWithAi(payload, { signal, timeoutMs = 10000, fetchImpl = fetch } = {}) {
+export async function searchLyricsWithAi(payload, { signal, timeoutMs = 3000, fetchImpl = fetch } = {}) {
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), timeoutMs)
   const onAbort = () => timeout.abort()
@@ -16,7 +16,7 @@ export async function searchLyricsWithAi(payload, { signal, timeoutMs = 10000, f
     const response = await fetchImpl(`${serviceUrl}/ai/search/lyrics`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Internal-Api-Key': internalApiKey }, body: JSON.stringify(payload), signal: timeout.signal })
     let body = null
     try { body = await response.json() } catch { body = null }
-    if (response.status >= 500 || [401, 403, 404].includes(response.status) ||
+    if ([502, 503, 504, 401, 403, 404].includes(response.status) ||
         (response.ok && (body?.success !== true || !Array.isArray(body.data)))) {
       throw new LyricsAiError('AI lyrics search is unavailable.', { status: 503, code: 'AI_SERVICE_UNAVAILABLE' })
     }

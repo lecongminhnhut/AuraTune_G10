@@ -24,7 +24,7 @@ const mapAlbum = (row) => {
       id: String(track.song_id ?? track.id),
       title: track.title ?? '',
       duration: asNumberOrNull(track.duration ?? track.duration_seconds),
-      playCount: asNumberOrNull(track.total_plays ?? track.play_count) ?? 0,
+      playCount: asNumberOrNull(track.total_plays ?? track.play_count),
       trackNumber: asNumberOrNull(track.track_number),
       artist_credits: track.artist_credits ?? [],
     })),

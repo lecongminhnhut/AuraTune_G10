@@ -58,6 +58,39 @@ const invoke = async (controller, query) => {
   return response
 }
 
+test('artist search returns only public artists from artist_profile_public before pagination (030-001-02)', async () => {
+  const artists = [
+    { artist_id: '9100001', name: 'AuraTune Public Artist', image_url: null, users: { role: 'artist' } },
+    { artist_id: '9100002', name: 'AuraTune Hidden Artist', image_url: null, users: { role: 'artist' } },
+    { artist_id: '9100003', name: 'AuraTune Unreviewed Artist', image_url: null, users: { role: 'artist' } },
+    { artist_id: '9100004', name: 'AuraTune Banned Artist', image_url: null, users: { role: 'artist' } },
+  ]
+  const client = {
+    from(table) {
+      let filterIds = null
+      const q = {
+        select() { return q },
+        in(_col, ids) { filterIds = new Set(ids.map(String)); return q },
+        order() { return q },
+        range() { return q },
+        then(resolve) {
+          if (table === 'artists') return Promise.resolve({ data: artists, error: null }).then(resolve)
+          if (table === 'artist_profile_public') {
+            const data = filterIds?.has('9100001') ? [{ id: '9100001' }] : []
+            return Promise.resolve({ data, error: null }).then(resolve)
+          }
+          return Promise.resolve({ data: [], error: null }).then(resolve)
+        },
+      }
+      return q
+    },
+    async rpc() { return { data: [], error: null } },
+  }
+  const result = await createSearchRepository(client).search({ q: 'AuraTune', type: 'artists', limit: 20, offset: 0 })
+  assert.deepEqual(result.data.map((item) => item.id), ['9100001'])
+  assert.equal(result.pagination.has_more, false)
+})
+
 test('normalizes case, diacritics, punctuation, and whitespace', () => {
   assert.equal(normalizeSearchText('  CÓ-EM!  '), 'co em')
 })
