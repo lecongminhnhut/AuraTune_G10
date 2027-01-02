@@ -128,7 +128,7 @@ function pinnedHttpsRequest(url, pinned, { method = 'GET', headers = {}, signal 
   });
 }
 
-function pipeBoundedWebStream(responseBody, { start, end, isPartial, controller, output }) {
+function pipeBoundedWebStream(responseBody, { start, end, isPartial, controller, output, requireExactEnd = false }) {
   const expectedBytes = end - start + 1;
   const input = Readable.fromWeb(responseBody);
   let streamOffset = 0;
@@ -165,7 +165,7 @@ function pipeBoundedWebStream(responseBody, { start, end, isPartial, controller,
       }
       emittedBytes += chunk.length;
       if (!output.push(chunk)) input.pause();
-      if (emittedBytes === expectedBytes) {
+      if (emittedBytes === expectedBytes && !requireExactEnd) {
         stopUpstream();
         output.push(null);
       }
@@ -304,9 +304,12 @@ export function createManagedMediaAdapter({resolveObject,fetchImpl=fetch,cloudin
     if(!head.ok || !Number.isSafeInteger(size) || size<1 || size>52428800)throw Error('Media unavailable');
     return {type:'managed',size,contentType:'audio/mpeg',createReadStream({start,end}) {
       const controller=new AbortController();const output=new Readable({read(){},destroy(error,callback){controller.abort();callback(error);}});
-      fetchImpl(url,{headers:{Range:`bytes=${start}-${end}`},redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])}).then(response=>{
+      fetchImpl(url,{headers:{Range:`bytes=${start}-${end}`},redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])}).then(async response=>{
         if(response.status!==206 || response.headers.get('content-range')!==`bytes ${start}-${end}/${size}` || !response.body)throw Error('Media unavailable');
-        const input=Readable.fromWeb(response.body);input.on('error',error=>output.destroy(error));input.on('data',chunk=>{if(!output.push(chunk))input.pause();});output._read=()=>input.resume();input.on('end',()=>output.push(null));output.on('close',()=>input.destroy());
+        if (output.destroyed) { await response.body.cancel(); return; }
+        // A matching Content-Range alone does not prove the body length.
+        // Require an exact upstream EOF and use the existing bounded stream path.
+        pipeBoundedWebStream(response.body, {start,end,isPartial:true,controller,output,requireExactEnd:true});
       }).catch(error=>output.destroy(error));
       return output;
     }};

@@ -28,7 +28,10 @@ export function createStudioUploadService({repository,provider,validateAudio=val
     } catch(error) {
       // A failed response is not proof of rollback. Never delete the provider object here.
       const result=await repository.lookup({actor,operationId,fingerprint}).catch(()=>null);
-      if(result?.status==='committed')return {songId:result.songId,replayed:true};
+      // A malformed acknowledgement is not proof of a committed track.
+      if(result?.status==='committed' && typeof result.songId==='string' &&
+        /^[1-9][0-9]{0,18}$/.test(result.songId) && BigInt(result.songId)<=9223372036854775807n)
+        return {songId:result.songId,replayed:true};
       throw error;
     }
   }};
