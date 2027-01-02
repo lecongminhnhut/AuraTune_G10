@@ -1,5 +1,7 @@
 # PA5-22 — Studio, Admin and storage: targeted remediation and handoff
 
+> **Follow-up, 02 January 2027:** This file records the initial targeted remediation checkpoint. See [MacBook E2, Cloudinary and review handoff](operator-verification-2027-01-02.md) for subsequent CI and operator-reported results, open scope decisions, AI-use update and acceptance limits. The pending statements below describe the initial checkpoint, not the latest execution state.
+
 | Field | Value |
 | --- | --- |
 | Jira | [SCRUM-235 / PA5-22](https://student-team-ts7nsz9b.atlassian.net/browse/SCRUM-235) |
