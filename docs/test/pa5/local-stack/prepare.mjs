@@ -31,7 +31,7 @@ export async function loadCatalog(db) {
     return [...body.slice(0, body.indexOf('];')).matchAll(/'([^']+)'/g)].map((match) => match[1]);
   };
   const steps = [...listed('INITIAL_UPGRADE_STEPS'), ...listed('UPGRADE_REMAINING_MIGRATIONS')];
-  assert.equal(steps.length, 42, '41 migrations and the baseline');
+  assert.equal(steps.length, 43, '42 migrations and the baseline');
   for (const step of steps) {
     try {
       await db.exec(await read(step === '__BASELINE__' ? 'src/database/seeds/pa5/pa5-catalog-baseline.sql' : `src/database/migrations/${step}`));
