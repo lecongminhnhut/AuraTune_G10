@@ -99,6 +99,8 @@ python -m uvicorn main:app --app-dir src/ai-service --host 127.0.0.1 --port 8000
 
 > **Trong Cửa sổ 1, không gõ địa chỉ khi nhạc đang phát:** trang tải lại và nhạc dừng. Dùng nút trên trang: thanh bên, menu tài khoản, ô tìm kiếm.
 >
+> **Dựng lại dữ liệu sau buổi diễn tập cuối, trước khi demo.** Lượt nghe trong 7 ngày làm đổi danh sách ở Trang chủ, nên hàng chờ và số bài lưu sẽ khác kịch bản. Chạy lại lệnh ở bước 2, không kèm `--keep`, rồi khởi động lại FastAPI.
+>
 > **Kiểm trước khi mở cửa demo (10 phút trước giờ G):** `GET /api/health` (`5000`) trả `200`, `GET /ai/health` (`8000`) báo online + có khóa, **Cửa sổ 1–4** đã đăng nhập đúng vai trò (hoặc **Cửa sổ 1** đang ở `/login` sẵn sàng cho `01:30`), `ffmpeg -version` và `ffprobe -version` chạy được, kiểm loa/âm lượng, tab tài liệu `system-architecture.md` + `033` + PR `#99` đã mở sẵn ở cửa sổ trình duyệt riêng.
 
 ### Lưu ý kỹ thuật và cảnh báo từ mã nguồn (`33406e7`)
