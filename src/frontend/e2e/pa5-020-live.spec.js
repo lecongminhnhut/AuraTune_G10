@@ -353,7 +353,7 @@ test('PA5-TC-020-003-03 Khách không thấy lịch sử của A', async (t) => 
   await app.logout('A')
   for (const reload of [false, true]) {
     const sent = state.calls.length
-    if (reload) await home(app)
+    await (reload ? home(app) : ready(app))
     await absent(app, RECENT)
     await absent(app, PERSONAL)
     await showsSuggestions(app)
