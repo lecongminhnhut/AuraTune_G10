@@ -15,6 +15,22 @@ test('a reorder may send the whole playlist even past 100 songs, guarded by the 
   await assert.rejects(mutateWorkflowPlaylist(principal, '7', 'reorder', undefined, { songIds: ids(101) }), { status: 428 });
 });
 
+test('a database without the workflow migration answers 503 PLAYLIST_WORKFLOW_UNAVAILABLE, not 500', async t => {
+  const missing = [
+    { code: '42883', message: 'function public.playlist_workflow_check_session(text, text, text) does not exist' },
+    { code: 'PGRST202', message: 'Could not find the function public.playlist_workflow_access' },
+    { code: '42703', message: 'column playlists.workflow_revision does not exist' },
+  ];
+  for (const error of missing) {
+    const access = mock.method(playlistRepository, 'workflowAccess', async () => { throw error; });
+    await assert.rejects(mutateWorkflowPlaylist(principal, '7', 'reorder', '"playlist-3"', { songIds: ['1'] }), { status: 503, code: 'PLAYLIST_WORKFLOW_UNAVAILABLE' });
+    access.mock.restore();
+  }
+  const other = mock.method(playlistRepository, 'workflowAccess', async () => { throw { code: '42703', message: 'column foo does not exist' }; });
+  t.after(() => other.mock.restore());
+  await assert.rejects(mutateWorkflowPlaylist(principal, '7', 'reorder', '"playlist-3"', { songIds: ['1'] }), error => error.code === '42703');
+});
+
 test('add and remove keep their 100-song limit and reorders keep an upper bound', async t => {
   const access = mock.method(playlistRepository, 'workflowAccess', async () => ({}));
   t.after(() => access.mock.restore());

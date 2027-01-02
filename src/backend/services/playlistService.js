@@ -31,9 +31,20 @@ async function workflowError(action) {
       throw fail(Number(status), ...messages[status]);
     }
     if (error.code === '22023') throw invalidWorkflowInput();
+    // The If-Match workflow needs migrations 012_playlist_workflows.sql and 024 (RPCs plus the
+    // playlists.workflow_revision column). Without them the RPC fails with "function does not
+    // exist" (42883 / PGRST202) or "column does not exist" (42703), which used to surface as a
+    // plain 500. Report it as 503 with a code the client can recognise and fall back on.
+    if (isWorkflowSchemaMissing(error)) throw workflowUnavailable();
     throw error;
   }
 }
+
+export const WORKFLOW_UNAVAILABLE_CODE = 'PLAYLIST_WORKFLOW_UNAVAILABLE';
+const isWorkflowSchemaMissing = (error) => ['42883', 'PGRST202'].includes(error?.code) ||
+  (['42703', 'PGRST204'].includes(error?.code) && /workflow_revision/u.test(String(error?.message ?? '')));
+const workflowUnavailable = () => fail(503, WORKFLOW_UNAVAILABLE_CODE,
+  'Playlist workflow is not installed. Apply migrations 012_playlist_workflows.sql and 024_playlist_invitation_and_history_retry_fixes.sql.');
 
 export function playlistEtag(revision) {
   return '"playlist-' + revision + '"';
