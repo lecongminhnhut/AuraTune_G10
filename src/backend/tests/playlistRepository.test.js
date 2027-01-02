@@ -90,7 +90,7 @@ test('workflow playlist RPCs atomically create one identity, recheck rights and 
         ('sb','b','browser',now()+interval '1 hour',now()+interval '1 hour');
       INSERT INTO songs (song_id) VALUES (1),(2),(3),(4),(5),(6);
     `);
-    for (const name of ['008_playlist_schema_alignment.sql', '009_playlist_collaboration_preserve_visibility.sql', '012_playlist_collaboration_reorder_serialization.sql', '012_playlist_workflows.sql', '016_playlist_rpc_text_ids.sql', '023_playlist_invitations.sql', '024_playlist_invitation_and_history_retry_fixes.sql']) {
+    for (const name of ['008_playlist_schema_alignment.sql', '009_playlist_collaboration_preserve_visibility.sql', '012_playlist_collaboration_reorder_serialization.sql', '012_playlist_workflows.sql', '016_playlist_rpc_text_ids.sql', '023_playlist_invitations.sql', '024_playlist_invitation_and_history_retry_fixes.sql', '031_playlist_invitation_one_pending.sql']) {
       const sql = await readFile(new URL('../../database/migrations/' + name, import.meta.url), 'utf8');
       await db.exec(sql);
     }

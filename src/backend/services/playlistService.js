@@ -326,9 +326,14 @@ export async function inviteCollaborator(id, userId, email) {
   // UC-060-012 EX-02. A second open invitation would also let a member back in after being removed.
   const { data: waiting, error: waitingError } = await supabase.from('playlist_invitations').select('invitation_id').eq('playlist_id', id).eq('invited_user_id', target.id).eq('status', 'pending').gt('expires_at', new Date().toISOString()).limit(1);
   if (waitingError) throw waitingError;
-  if (waiting?.length) throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+  const alreadyInvited = () => fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+  if (waiting?.length) throw alreadyInvited();
+  // An expired invitation is still 'pending' in the table. Close it, or the unique index of migration 031 refuses the new one.
+  const { error: expiredError } = await supabase.from('playlist_invitations').update({ status: 'revoked' }).eq('playlist_id', id).eq('invited_user_id', target.id).eq('status', 'pending').lte('expires_at', new Date().toISOString());
+  if (expiredError) throw expiredError;
   const token = randomBytes(32).toString('base64url');
   const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
+  if (error?.code === '23505') throw alreadyInvited(); // another request was first
   if (error) throw error;
   return { id: target.id, displayName: target.display_name, email: target.email, status: 'pending' };
 }
