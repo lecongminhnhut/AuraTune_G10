@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
 import { checkResetToken, forgotPassword, getSessions, login, logoutAll, register } from '../controllers/authController.js';
 import { firebaseExchange } from '../controllers/firebaseExchangeController.js';
 import { createHistoryController } from '../controllers/historyController.js';
@@ -211,13 +213,13 @@ test('PA5-20 firebaseExchange Facebook handles linked, unverified, existing-emai
 });
 
 test('PA5-20 inviteCollaborator rejects an existing collaborator with 409 without inserting invitation', async (t) => {
-  let inviteInserted = false;
+  let rpcCalled = false;
   t.mock.method(playlistRepository, 'findById', async () => ({
     id: '9400103', playlist_id: '9400103', user_id_creator: 'owner-a', is_official: false, is_collaborative: true,
   }));
   t.mock.method(playlistRepository, 'isCollaborator', async (_id, uid) => uid === 'member-b');
-  if (supabase) {
-    t.mock.method(supabase, 'from', (table) => {
+  const fakeClient = {
+    from(table) {
       if (table === 'users') {
         return {
           select() { return this; },
@@ -227,23 +229,114 @@ test('PA5-20 inviteCollaborator rejects an existing collaborator with 409 withou
           },
         };
       }
-      if (table === 'playlist_invitations') {
+      throw new Error(`Unexpected table ${table}`);
+    },
+    async rpc() {
+      rpcCalled = true;
+      return { data: { invitation_id: 'inv-1' }, error: null };
+    },
+  };
+
+  await assert.rejects(
+    inviteCollaborator('9400103', 'owner-a', 'b@example.test', { client: fakeClient }),
+    (error) => error.status === 409 && error.code === 'ALREADY_COLLABORATOR',
+  );
+  assert.equal(rpcCalled, false);
+});
+
+test('PA5-20 inviteCollaborator serializes concurrent invites and enforces single pending invitation via migration 031', async (t) => {
+  const pg = new PGlite();
+  t.after(() => pg.close());
+  await pg.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;');
+  const readMig = (name) => readFile(new URL(`../../database/migrations/${name}`, import.meta.url), 'utf8');
+  await pg.exec(await readMig('001_auth_tables.sql'));
+  await pg.exec(await readFile(new URL('../../database/seeds/pa5/pa5-catalog-baseline.sql', import.meta.url), 'utf8'));
+  await pg.exec(await readMig('008_playlist_schema_alignment.sql'));
+  await pg.exec(await readMig('023_playlist_invitations.sql'));
+  await pg.exec(await readMig('031_playlist_unique_pending_invitation.sql'));
+
+  await pg.exec(`
+    INSERT INTO public.users (id, user_id, email, display_name, role)
+    VALUES ('owner-a', 'owner-a', 'owner@example.test', 'Owner A', 'user'),
+           ('member-b', 'member-b', 'b@example.test', 'Listener B', 'user');
+    INSERT INTO public.playlists (playlist_id, user_id_creator, name, status, is_collaborative, is_official)
+    VALUES (9400103, 'owner-a', 'Collab List', 'Public', true, false);
+  `);
+
+  t.mock.method(playlistRepository, 'findById', async () => ({
+    id: '9400103', playlist_id: '9400103', user_id_creator: 'owner-a', is_official: false, is_collaborative: true,
+  }));
+  t.mock.method(playlistRepository, 'isCollaborator', async () => false);
+
+  const pgClient = {
+    from(table) {
+      if (table === 'users') {
         return {
-          async insert() { inviteInserted = true; return { error: null }; },
+          select() { return this; },
+          eq() { return this; },
+          async maybeSingle() {
+            return { data: { id: 'member-b', email: 'b@example.test', display_name: 'Listener B' }, error: null };
+          },
         };
       }
       throw new Error(`Unexpected table ${table}`);
-    });
-  } else {
-    t.skip('supabase client not initialized in this env');
-    return;
-  }
+    },
+    async rpc(fnName, params) {
+      assert.equal(fnName, 'create_playlist_invitation');
+      const res = await pg.query(
+        'SELECT public.create_playlist_invitation($1::bigint, $2::text, $3::text, $4::text, $5::text, $6::text) AS data',
+        [
+          params.p_playlist_id,
+          params.p_invited_by,
+          params.p_invited_user_id,
+          params.p_invited_email,
+          params.p_invite_token,
+          params.p_token_hash,
+        ],
+      );
+      return { data: res.rows[0].data, error: null };
+    },
+  };
 
-  await assert.rejects(
-    inviteCollaborator('9400103', 'owner-a', 'b@example.test'),
-    (error) => error.status === 409 && error.code === 'ALREADY_COLLABORATOR',
+  // Fire two concurrent invitations for the same user on the same playlist.
+  const results = await Promise.allSettled([
+    inviteCollaborator('9400103', 'owner-a', 'b@example.test', { client: pgClient }),
+    inviteCollaborator('9400103', 'owner-a', 'b@example.test', { client: pgClient }),
+  ]);
+  const fulfilled = results.filter((r) => r.status === 'fulfilled');
+  const rejected = results.filter((r) => r.status === 'rejected');
+  assert.equal(fulfilled.length, 1, 'exactly one concurrent invite succeeds');
+  assert.equal(rejected.length, 1, 'the second concurrent invite fails');
+  assert.equal(rejected[0].reason.status, 409);
+  assert.equal(rejected[0].reason.code, 'ALREADY_INVITED');
+
+  const pendingCount = await pg.query(
+    "SELECT count(*)::int AS n FROM public.playlist_invitations WHERE playlist_id = 9400103 AND invited_user_id = 'member-b' AND status = 'pending'",
   );
-  assert.equal(inviteInserted, false);
+  assert.equal(pendingCount.rows[0].n, 1);
+
+  // Direct duplicate insert is also blocked by the DB partial unique index (23505).
+  await assert.rejects(
+    pg.query(
+      `INSERT INTO public.playlist_invitations (playlist_id, invited_by, invited_user_id, invited_email, invite_token, token_hash)
+       VALUES (9400103, 'owner-a', 'member-b', 'b@example.test', 'dup-token', 'dup-hash')`,
+    ),
+    (err) => err.code === '23505',
+  );
+
+  // Once the pending invitation expires, a new invite revokes the expired row and creates a fresh pending one.
+  await pg.exec(
+    "UPDATE public.playlist_invitations SET expires_at = now() - interval '1 minute' WHERE playlist_id = 9400103 AND invited_user_id = 'member-b'",
+  );
+  const reInvited = await inviteCollaborator('9400103', 'owner-a', 'b@example.test', { client: pgClient });
+  assert.equal(reInvited.status, 'pending');
+  const statuses = await pg.query(
+    "SELECT status, count(*)::int AS n FROM public.playlist_invitations WHERE playlist_id = 9400103 AND invited_user_id = 'member-b' GROUP BY status ORDER BY status",
+  );
+  assert.deepEqual(statuses.rows, [
+    { status: 'pending', n: 1 },
+    { status: 'revoked', n: 1 },
+  ]);
 });
 
 test('PA5-20 normalizeAiPlaylistResponse filters out unplayable managed songs when adapter is absent', async () => {

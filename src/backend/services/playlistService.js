@@ -309,27 +309,47 @@ export async function setCollaboration(id, userId, enabled) {
   return normalize(data, await repo.getSongs(id), await loadOwner(userId));
 }
 
-export async function inviteCollaborator(id, userId, email) {
+export async function inviteCollaborator(id, userId, email, { client = supabase } = {}) {
   await owned(id, userId);
   if (typeof email !== 'string') throw fail(400, 'VALIDATION_ERROR', 'Enter a valid email address.');
   const normalizedEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail)) throw fail(400, 'VALIDATION_ERROR', 'Enter a valid email address.');
   const playlist = await repo.findById(id);
   if (!playlist?.is_collaborative) throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
-  const { data: target, error: lookupError } = await supabase.from('users').select('id, email, display_name, avatar_url').eq('email', normalizedEmail).maybeSingle();
+  const { data: target, error: lookupError } = await client.from('users').select('id, email, display_name, avatar_url').eq('email', normalizedEmail).maybeSingle();
   if (lookupError) throw lookupError;
   if (!target) throw fail(404, 'NOT_FOUND', 'Không tìm thấy người dùng với email này.');
   if (target.id === userId) throw fail(400, 'VALIDATION_ERROR', 'The owner is already a playlist member.');
   if (await repo.isCollaborator(id, target.id)) {
     throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
   }
-  // UC-060-012 EX-02. A second open invitation would also let a member back in after being removed.
-  const { data: waiting, error: waitingError } = await supabase.from('playlist_invitations').select('invitation_id').eq('playlist_id', id).eq('invited_user_id', target.id).eq('status', 'pending').gt('expires_at', new Date().toISOString()).limit(1);
-  if (waitingError) throw waitingError;
-  if (waiting?.length) throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+  // UC-060-012 EX-02: check + insert atomically inside create_playlist_invitation (migration 031)
+  // so concurrent invites cannot create duplicate pending rows.
   const token = randomBytes(32).toString('base64url');
-  const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
-  if (error) throw error;
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { data, error } = await client.rpc('create_playlist_invitation', {
+    p_playlist_id: Number(id),
+    p_invited_by: userId,
+    p_invited_user_id: target.id,
+    p_invited_email: normalizedEmail,
+    p_invite_token: token,
+    p_token_hash: tokenHash,
+  });
+  if (error) {
+    if (error.code === '23505') {
+      throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+    }
+    throw error;
+  }
+  if (data?.error === 'not_found') throw fail(404, 'NOT_FOUND', 'Không tìm thấy playlist.');
+  if (data?.error === 'forbidden') throw fail(403, 'FORBIDDEN', 'Only the playlist owner can invite collaborators.');
+  if (data?.error === 'not_collaborative') throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
+  if (data?.error === 'already_collaborator') {
+    throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
+  }
+  if (data?.error === 'already_invited') {
+    throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+  }
   return { id: target.id, displayName: target.display_name, email: target.email, status: 'pending' };
 }
 
