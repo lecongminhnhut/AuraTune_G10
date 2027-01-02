@@ -217,7 +217,7 @@ export const formatTotalDuration = (seconds) => {
             const response = await authApi.refresh()
             const accessToken = response.data?.access_token
             if (response.status !== 'success' || !accessToken) {
-              return { ok: false, code: response.code, message: response.message }
+              return { ok: false, code: response.code, message: response.message, temporary: Boolean(response.temporary) }
             }
 
             if (previousIdentity && sessionIdentity({ ...previousSession, token: accessToken }) !== previousIdentity) {
@@ -238,7 +238,7 @@ export const formatTotalDuration = (seconds) => {
 
             return { ok: true, accessToken }
           } catch (error) {
-            return { ok: false, code: error.code, message: error.message }
+            return { ok: false, code: error.code, message: error.message, temporary: true } // no answer at all
           }
         },
         onSessionRevoked: () => {

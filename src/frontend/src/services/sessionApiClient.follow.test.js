@@ -31,6 +31,39 @@ test('one refresh for same origin may replay; 500 mutations are not replayed',as
   } finally {globalThis.fetch=oldFetch;configureAuthContext({});}
 });
 
+test('PA5-BUG-050-008 only a refused renewal ends the session, a failing service does not', async (t) => {
+  let answer;
+  let revoked = 0;
+  t.mock.method(globalThis, 'fetch', async url => (url.endsWith('/auth/refresh') ? answer() : new Response('{}', { status: 401 })));
+  t.after(() => configureAuthContext());
+  configureAuthContext({
+    getAccessToken: () => 'old',
+    getSessionIdentity: () => 'same-session',
+    refreshSession: async () => {
+      const result = await authApi.refresh().catch(() => ({ temporary: true }));
+      return { ok: false, temporary: Boolean(result.temporary) };
+    },
+    onSessionRevoked: () => { revoked += 1; },
+  });
+  for (const [name, reply] of [
+    ['HTTP 500', async () => Response.json({ status: 'error' }, { status: 500 })],
+    ['a proxy page', async () => new Response('<html>', { status: 502 })],
+    ['too many requests', async () => Response.json({}, { status: 429 })],
+    ['no connection', async () => { throw new TypeError('Failed to fetch'); }],
+  ]) {
+    answer = reply;
+    const response = await apiFetch('/users/me/history');
+    assert.equal(response.status, 503, name);
+    assert.match((await response.json()).message, /Vui lòng thử lại/, name);
+    assert.equal(revoked, 0, name);
+  }
+  for (const [index, status] of [401, 403].entries()) {
+    answer = async () => Response.json({ status: 'error' }, { status });
+    assert.equal((await apiFetch('/users/me/history')).status, 401);
+    assert.equal(revoked, index + 1);
+  }
+});
+
 test('concurrent requests share one retry after a refresh-token rotation conflict', async () => {
   const oldFetch = globalThis.fetch;
   try {

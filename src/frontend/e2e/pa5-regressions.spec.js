@@ -222,8 +222,9 @@ test('PA5-BUG-040-011 a comment is shown once when its answer arrives after the 
 
 test('PA5-BUG-050-008 a listener stays signed in when the access token ends after 15 minutes', async (t) => {
   const app = await openApp(t, { who: 'A' })
-  let expired = false
+  let [expired, broken, ended] = [false, false, false]
   app.state.override = async ({ path, json }) => {
+    if (path === '/auth/refresh' && (broken || ended)) { await json(null, broken ? 503 : 401); return true }
     if (path === '/auth/refresh') { expired = false; return false }
     if (!expired || path.endsWith('/stream')) return false
     await json(null, 401)
@@ -248,4 +249,18 @@ test('PA5-BUG-050-008 a listener stays signed in when the access token ends afte
   await app.signedIn('A')
   assert.deepEqual(app.state.liked.A, [T(2)])
   assert.equal(expired, false, 'the page renewed its token')
+  // The renewal itself fails. The listener stays signed in and the next try works.
+  expired = broken = true
+  const heart = app.page.getByRole('button', { name: `Thích ${titleOf(T(4))}`, exact: true }).first()
+  await heart.click()
+  await app.toast('Chưa làm mới được phiên đăng nhập. Vui lòng thử lại.').waitFor()
+  await app.signedIn('A')
+  broken = false
+  await heart.click()
+  await app.page.getByRole('button', { name: `Bỏ thích ${titleOf(T(4))}`, exact: true }).first().waitFor()
+  await app.signedIn('A')
+  // The server says that the session is over.
+  expired = ended = true
+  await app.page.getByRole('button', { name: `Thích ${titleOf(T(5))}`, exact: true }).first().click()
+  await app.page.getByRole('button', { name: `Tài khoản: ${users.A.display_name}` }).waitFor({ state: 'detached' })
 })

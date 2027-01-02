@@ -112,6 +112,13 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
         headers.set('Authorization', `Bearer ${refreshResult.accessToken}`);
         response = await fetch(fullUrl, { ...fetchOptions, headers });
         assertRequest();
+      } else if (refreshResult?.temporary) {
+        // Nobody said that the session has ended. A 401 would send the listener to the login page, so the
+        // caller gets an error that it can retry.
+        return new Response(JSON.stringify({
+          success: false, message: 'Chưa làm mới được phiên đăng nhập. Vui lòng thử lại.', data: null,
+          error: { code: 'SESSION_REFRESH_UNAVAILABLE', details: [] },
+        }), { status: 503, headers: { 'Content-Type': 'application/json' } });
       } else {
         if (onSessionRevoked) {
           onSessionRevoked(refreshResult?.message || 'Phiên làm việc hết hạn. Vui lòng đăng nhập lại.');
@@ -223,7 +230,9 @@ export const authApi = {
     const res = await apiFetch('/auth/refresh', {
       method: 'POST',
     });
-    return res.json();
+    // Only 401 and 403 say that the session has ended. Everything else can work again a moment later.
+    const payload = await res.json().catch(() => ({}));
+    return res.ok || [401, 403].includes(res.status) ? payload : { ...payload, temporary: true };
   },
 
   async restoreSession() {
