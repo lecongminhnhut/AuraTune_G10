@@ -2,6 +2,17 @@
 
 Nguyễn Thanh Huy thực hiện, Lê Công Minh Nhựt duyệt. Dự kiến 03/01/2027 trước 15:00 UTC+7 sau PA5-13, PA5-24 và PA5-26. Chưa có kết luận về ứng viên.
 
+## Chạy bằng một lệnh
+
+```sh
+node docs/test/pa5/local-stack/start.mjs            # cửa sổ 1. Máy demo thêm --studio --cloudinary --data demo
+# cửa sổ 2: dịch vụ AI với các giá trị start.mjs in ra, thêm khóa Gemini cho nhóm 120
+node src/frontend/e2e/pa5-smoke.spec.js             # cửa sổ 3, khoảng 40 giây
+node src/frontend/e2e/pa5-smoke.spec.js --record    # ghi bằng chứng và cột kết quả của bảng dưới
+```
+
+Lệnh đi luồng chính của 12 nhóm trên trình duyệt thật. Với `--record`, lệnh từ chối ghi nếu `src` có thay đổi chưa commit hoặc hệ thống đang chạy từ thư mục khác. Nhóm 120 chỉ tính **Đạt** khi Gemini thật trả lời. Loa, màn hình cảm ứng, đăng nhập Google và Facebook, email, tải lên Cloudinary vẫn kiểm tay.
+
 ## Trước khi chạy
 
 1. Ghi SHA ứng viên, SHA triển khai thực tế của từng dịch vụ và SHA main nếu dùng staging. Ghi ngày giờ, máy, OS, trình duyệt, đầu ra âm thanh, cấu hình autoplay, seed, catalog, index, model và trạng thái nhà cung cấp. Đối chiếu `git diff --name-only <sha-dot-1> <sha-ung-vien>` cùng thay đổi cấu hình, lần lượt với SHA của từng đợt nhỏ trong đợt 1.
