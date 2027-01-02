@@ -38,6 +38,7 @@ export async function getPersonalizedRecommendations(req, res) {
     }
 
     const result = await fetchRecommendations(userId, {
+      managedMediaReady: req.app?.locals?.managedMediaReady,
       type,
       limit: parsedLimit,
     });

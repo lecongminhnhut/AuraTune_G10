@@ -106,6 +106,7 @@ app.use('/api/v1/agent/assistance', assistanceRoutes);
 app.use('/api/v1', albumRoutes);
 // Group 100 AI Recommendations: Feature 101 (Listening History Analysis)
 app.use('/api/v1/users/me/stats', statsRoutes);
+app.locals.managedMediaReady = hasManagedMediaAdapter((localRuntime || managedRuntime)?.managedMedia);
 // Group 100 AI Recommendations: Feature 102 (Personalized Recommendations)
 app.use('/api/v1/recommendations/mood-context', moodRecommendationRoutes);
 app.use('/api/v1/recommendations', recommendationRoutes);
@@ -116,7 +117,7 @@ app.use('/api/v1', playlistRoutes);
 app.use('/api/v1/users/me/history', historyRoutes);
 // Group 090 Artist Profile & Studio: Features 091-093
 app.use('/api/v1/artists', createArtistRouter(createArtistRepository({
-  managedMediaReady: hasManagedMediaAdapter((localRuntime || managedRuntime)?.managedMedia),
+  managedMediaReady: app.locals.managedMediaReady,
 })));
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/studio', localRuntime || managedRuntime ? createStudioRouter(undefined,{uploadService:(localRuntime || managedRuntime).uploadService}) : studioRoutes);

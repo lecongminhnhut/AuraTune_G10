@@ -51,6 +51,7 @@
 | 47 | 2026-12-17 | Tối ưu hiệu năng và concurrency Semantic Search (debounce 350ms, hủy request Express bằng `AbortController`, TTL cache 45s) | 030 Search |
 | 48 | 2026-12-28 | Đọc kế hoạch PA5 của nhóm, trích xuất yêu cầu nhiệm vụ `PA5-07` | 030/080 |
 | 49 | 2026-12-30 | Đọc kế hoạch PA5 và rà soát chi tiết yêu cầu, đầu ra, lộ trình thực hiện nhiệm vụ `PA5-16` | 030/080 |
+| 50 | 2027-01-01 | Đọc kế hoạch PA5 và rà soát chi tiết phạm vi, đầu ra, lộ trình thực hiện nhiệm vụ `PA5-21` trên commit `33406e7` | 030/080 |
 
 ---
 
@@ -4368,3 +4369,44 @@ Hãy phân tích nội dung thư mục pa5 và rà soát chi tiết nhiệm vụ
 - [x] Đối chiếu lại 70 dòng `owner == "Nguyễn Khánh Đăng"` trong `docs/test/pa5/case-index.csv` (Đợt 1: 30 ca, Đợt 2: 40 ca, reviewer: `Nguyễn Thanh Huy` cho cả 70 dòng).
 - [x] Đọc trực tiếp các tệp mã nguồn và seed được trích dẫn (`SearchPage.jsx` dòng 18, 117, 128; `AlbumPage.jsx` dòng 128–133, 161, 164; `searchHistory.js`; `audioSource.js` dòng 63–65; `src/database/seeds/pa5/pa5-catalog-seed.sql`).
 - [x] Xác nhận đúng nội dung prompt gốc và tên mô hình (`Gemini Helium (XHigh)`) từ lịch sử phiên làm việc.
+
+---
+
+## Mục 50: Phân tích phạm vi, đầu ra và lộ trình thực hiện nhiệm vụ PA5-21
+
+| Trường | Nội dung |
+|---|---|
+| Ngày | 2027-01-01 |
+| Người thực hiện | Nguyễn Khánh Đăng |
+| Nhóm tính năng liên quan | 030 Search (`031`–`033`) & 080 Album Interaction (`081`–`083`) · PA5-21 (M2) |
+| Công cụ AI | Gemini Helium (XHigh) |
+| Mục đích | Đọc kế hoạch PA5 của nhóm, rà soát chi tiết nhiệm vụ `PA5-21` (Nguyễn Khánh Đăng), đối chiếu trực tiếp đặc tả, báo cáo `PA5-07`, `test-plan.md` và mã nguồn hiện hành tại commit `33406e7` (nhánh `docs/pa5-21`, đã hợp nhất PR `#140`, `#151`, `#152`) để chốt phạm vi sửa lỗi, đầu ra bắt buộc và lộ trình triển khai. |
+
+### Prompt đã dùng
+
+```text
+Hãy phân tích nội dung thư mục pa5 và rà soát chi tiết nhiệm vụ PA5-21 được phân công cho Nguyễn Khánh Đăng. Trên cơ sở đối chiếu với tài liệu đặc tả và mã nguồn hiện hành trong repository, hãy trình bày: (1) phạm vi và các công việc cụ thể cần thực hiện, (2) danh mục đầu ra và tiêu chí nghiệm thu bắt buộc, và (3) lộ trình giải quyết nhiệm vụ theo từng bước.
+```
+
+### Tóm tắt phản hồi của AI
+
+- Tổng hợp thông tin `PA5-21` từ `pa5/pa5/ke-hoach/dang.md` và `pa5/pa5/ke-hoach.md`: Milestone `M2`, ưu tiên `P0`, rubric `A4, B1 (D-32)`, reviewer **Lê Công Minh Nhựt**, hạn bàn giao **`02/01/2027 · 18:00 (UTC+7)`** (lưu ý M2 yêu cầu mở PR trước **`12:00` ngày `02/01/2027`**). Phụ thuộc `PA5-07` và `PA5-11` đã hoàn thành; **`PA5-10`** (PR `#143` chốt nhánh `develop` & integrator) vẫn cần xác nhận theo `test-plan.md` dòng 352.
+- Xác minh trực tiếp hiện trạng từng lỗi trên `33406e7`:
+  - **Đã đóng trước `PA5-21`:** `DISC-09` (`createCollectionPlayback` có mặc định tham số), và phần **phát album liền mạch + giữ bài ngoài album phía sau (`PA4-D03`)** trong `useAudioPlayer.js` dòng 292–313 (đã hợp nhất qua PR `#140` `173ecd8`).
+  - **Lỗi nhóm `030` còn mở (bắt buộc xử lý / chốt):** `DISC-01` (`DG-1` Hướng A — `src/ai-service/main.py` dòng 290–305 còn xếp hạng lexical nhưng trả `meta.search_mode: "ai"`, cần tái sử dụng index `songs_lyrics` trong `semantic_engine.py` với `HYBRID_LYRICS_WEIGHTS = {"vector": 0.85, "lexical": 0.15}`), `DISC-02` (`lyricsAiClient.js` dòng 7 mặc định `10000 ms` thay vì `3000 ms`), `DISC-03` (`semanticAiClient.js` dòng 5 mặc định `10000 ms` thay vì `1500 ms`), `DISC-04` (`DG-2` — `searchController.js` dòng 14–37 chưa chặn `Guest` trước Privacy Guard/AI Service), lỗi `lyricsAiClient.js` dòng 19 & `lyricsSearchController.js` dòng 28 chuyển HTTP `500` thành `503` kích hoạt fallback, lỗi `SearchPage.jsx` dòng 51 bỏ qua im lặng truy vấn `> 100` ký tự (`031-FR-003`), và `searchRepository.js` dòng 100 chưa lọc `artist_profile_public` (đang chờ chốt).
+  - **Lỗi nhóm `080` còn mở (bắt buộc xử lý / chốt):** phần còn lại của `DISC-07` tại `AlbumPage.jsx` **dòng 168** (vẫn gọi `player.togglePlayback()` thay vì khởi động lại từ bài đầu theo `082-FR-012`), lỗi `albumRepository.js` dòng 27 ép `playCount` `null → 0` (`081-FR-009`, trong khi `SongRow.jsx` dòng 15 đã định dạng `null` thành `—`), cùng 2 mục chờ quyết định **`DISC-08`** (khách phát album) và **`DISC-10`** (`083-FR-011` vs 1 nút Share PR `#121`).
+- Trình bày danh mục đầu ra bắt buộc (PR 030/080 đã duyệt hoặc kết quả hồi quy, bằng chứng xếp hạng kèm `search_mode`, readback API/DB + migration `011`, ảnh/kiểm chứng hàng chờ, ghi chú catalog/schema bàn giao Nhựt sửa C4 và Huy kiểm thử `PA5-30`), checklist nghiệm thu và **lộ trình 6 bước** ưu tiên các lỗi P0 độc lập trước khi xử lý các mục chờ chốt.
+
+### Phần đã sử dụng / chỉnh sửa / bỏ
+
+| Phần | Quyết định | Lý do |
+|---|---|---|
+| Tổng quan `PA5-21`, hạn mở PR (`02/01 · 12:00`), deadline (`02/01 · 18:00`) và phụ thuộc `PA5-10` | Dùng | Khớp đúng `pa5/pa5/ke-hoach/dang.md`, `ke-hoach.md` và `docs/test/pa5/test-plan.md`. |
+| Phát hiện mã nguồn mới tại `33406e7`: `AlbumPage.jsx` dòng `168` (thay số dòng cũ `161`), PR `#140` đã xong phần `useAudioPlayer.js` (`292–313`), nguyên nhân gốc `albumRepository.js` dòng `27` (`?? 0`), `lyricsAiClient.js` dòng `19` đổi `500 → 503`, `SearchPage.jsx` dòng `51`, và `searchRepository.js` dòng `100` | Dùng | Giúp khoanh đúng phạm vi sửa tối thiểu, tránh sửa trùng phần PR `#140` đã làm và không bỏ sót lỗi thật từ đối chiếu `PA5-16`. |
+| Chưa tự ý sửa mã nguồn 030/080 trong lượt này | Dùng | Đúng yêu cầu hiện tại (mới phân tích, rà soát và cập nhật `AI_log_3.md`). |
+
+### Cách kiểm chứng
+
+- [x] Đọc trực tiếp `pa5/pa5/ke-hoach/dang.md`, `pa5/pa5/ke-hoach.md` (dòng 1033–1085), `docs/test/pa5/audit/pa5-07-search-album-schema.md`, và `docs/test/pa5/test-plan.md` (dòng 331–352).
+- [x] Đối chiếu trực tiếp mã nguồn tại commit `33406e7`: `src/ai-service/main.py` (250–380), `src/ai-service/semantic_engine.py` (1–100, 575–642), `src/backend/services/lyricsAiClient.js`, `src/backend/services/semanticAiClient.js`, `src/backend/controllers/lyricsSearchController.js` (grep), `src/backend/controllers/searchController.js`, `src/backend/repositories/searchRepository.js`, `src/backend/repositories/albumRepository.js`, `src/frontend/src/pages/Search/SearchPage.jsx` (1–70), `src/frontend/src/pages/Album/AlbumPage.jsx` (1–190), `src/frontend/src/hooks/useAudioPlayer.js` (230–350), và `src/frontend/src/components/song/SongRow.jsx` (1–100).
+- [x] Xác nhận commit HEAD `33406e7`, PR `#140` (`173ecd8`) đã hợp nhất, đúng nội dung prompt gốc và tên mô hình (`Gemini Helium (XHigh)`).

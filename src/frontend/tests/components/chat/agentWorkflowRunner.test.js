@@ -140,3 +140,29 @@ test('retry uses the same journal and ignores already verified steps', async () 
   assert.equal(reads, 1);
   assert.equal(events.at(-1).outcome, 'completed');
 });
+
+test('a duplicate title waits for a choice and resolves the selected artist only', async () => {
+  const songs = ['X', 'Y'].map((artist, i) => ({ id: String(i + 1), title: 'Bản thử', artist }));
+  const played = [];
+  const events = [];
+  const adapters = {
+    ...createAgentCatalogAdapter({ search: async () => songs, getTrack: async id => songs.find(track => track.id === id) }),
+    'player.play': ({ args }) => {
+      played.push(args.track);
+      return { result: verified('Đã phát', { kind: 'tracks', trackIds: [args.track] }) };
+    },
+  };
+  const runner = createWorkflowRunner({
+    sessionIdentity: () => 'A', authorize: async () => {}, getAdapters: () => adapters, onEvent: event => events.push(event),
+  });
+  const prompt = 'Phát Bản thử';
+  const workflowId = 'w-duplicate';
+  await runner.start({ prompt, turn: await readTurn(workflowPlan(workflowId, resolveMusicIntent(prompt))) });
+  const pending = events.at(-1).result;
+  assert.equal(pending.status, 'waiting_for_clarification');
+  assert.deepEqual(played, []);
+  assert.deepEqual(pending.choices.map(x => x.choiceId), ['track:1', 'track:2']);
+  await runner.control({ workflowId, stepId: 's1', decision: 'resolve', choiceId: pending.choices[1].choiceId });
+  assert.deepEqual(played, ['2']);
+  assert.equal(events.at(-1).outcome, 'completed');
+});

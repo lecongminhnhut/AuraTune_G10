@@ -13,6 +13,7 @@ export async function getMoodRecommendationsService({
   type = 'all',
   limit = 20,
   userId = null,
+  managedMediaReady = false,
   aiClient = defaultAiClient,
 } = {}) {
   const normalizedTag = (tag || '').trim().toLowerCase();
@@ -33,7 +34,7 @@ export async function getMoodRecommendationsService({
   let isServiceDegraded = false;
 
   try {
-    catalog = await loadMoodCatalog();
+    catalog = await loadMoodCatalog(managedMediaReady);
     localMatches = getMoodCandidates(catalog, normalizedTag, types);
     const response = await aiClient.getMoodRecommendations({
       tag: normalizedTag, type, limit: safeLimit, userId, matches: localMatches,

@@ -7,11 +7,11 @@ const outageMessage = 'Hiển thị nội dung thịnh hành do hệ thống g�
 
 export async function getPersonalizedRecommendations(
   userId,
-  { type = 'all', limit = 20, aiClient = fetchAiRecommendations, usePopularFallback = false } = {},
+  { type = 'all', limit = 20, aiClient = fetchAiRecommendations, usePopularFallback = false, managedMediaReady = false } = {},
 ) {
   if (!userId) throw new Error('User ID is required for recommendations');
 
-  const [signals, catalog] = await Promise.all([getUserPreferenceSignals(userId), loadCatalog()]);
+  const [signals, catalog] = await Promise.all([getUserPreferenceSignals(userId), loadCatalog(managedMediaReady)]);
   const requestedTypes = type === 'all' ? CATALOG_TYPES : [type];
   const { history_count, qualifying_plays_count, liked_song_ids, followed_artist_ids } = signals;
   const isColdStart = usePopularFallback || history_count === 0 ||

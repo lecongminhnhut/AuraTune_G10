@@ -41,6 +41,7 @@ export async function getMoodContextRecommendations(req, res) {
 
   try {
     const serviceResult = await getMoodRecommendationsService({
+      managedMediaReady: req.app?.locals?.managedMediaReady,
       tag: rawTag,
       type,
       limit,
