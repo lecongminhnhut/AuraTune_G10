@@ -132,7 +132,7 @@ test('fresh install applies all 42 migrations in canonical order cleanly', async
   assert.equal(rpcs.rows.length, 11);
 });
 
-test('upgrade install from 12-migration baseline through 012..030 succeeds cleanly', async (t) => {
+test('upgrade install from 12-migration baseline through 012..031 succeeds cleanly', async (t) => {
   const db = await createDb(t);
   await applySteps(db, INITIAL_UPGRADE_STEPS);
   await applySteps(db, UPGRADE_REMAINING_MIGRATIONS);

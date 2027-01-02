@@ -328,7 +328,7 @@ export async function inviteCollaborator(id, userId, email, { client = supabase 
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const { data, error } = await client.rpc('create_playlist_invitation', {
-    p_playlist_id: Number(id),
+    p_playlist_id: String(id), // bigint: Number would round a large ID
     p_invited_by: userId,
     p_invited_user_id: target.id,
     p_invited_email: normalizedEmail,

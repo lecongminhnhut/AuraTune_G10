@@ -283,6 +283,7 @@ test('PA5-20 inviteCollaborator serializes concurrent invites and enforces singl
     },
     async rpc(fnName, params) {
       assert.equal(fnName, 'create_playlist_invitation');
+      assert.equal(params.p_playlist_id, '9400103'); // text, so a large bigint keeps every digit
       const res = await pg.query(
         'SELECT public.create_playlist_invitation($1::bigint, $2::text, $3::text, $4::text, $5::text, $6::text) AS data',
         [
