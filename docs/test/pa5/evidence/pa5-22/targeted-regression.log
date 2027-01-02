@@ -1,0 +1,53 @@
+PA5-22 targeted regression · 2027-01-02
+Node v24.24.0
+Baseline main: 6dbd74bedff136011f18aea30b8fc42bd2bd431f
+The seven copied dependency/source blobs matched the GitHub tree SHA. Tests inject provider, repository and audio validator.
+Only local module imports for Cloudinary configuration and file-type were replaced by fail-on-use placeholders. No actual provider or decoder was exercised.
+RED: node --import ./local-test-imports.mjs --test --test-reporter=tap baseline/src/backend/tests/pa5-22-regression.test.js (exit 1)
+ok 1 - managed media returns exactly the requested bytes
+not ok 2 - managed media rejects a truncated 206 body despite a matching header
+not ok 3 - managed media rejects an oversized 206 body despite a matching header
+not ok 4 - managed media rejects extra bytes in a later upstream chunk
+ok 5 - managed media accepts an exact chunked response
+ok 6 - managed media still rejects a mismatched Content-Range
+ok 7 - upload reconciliation accepts a confirmed committed song ID
+not ok 8 - upload reconciliation rejects a committed status without a valid song ID
+ok 9 - upload reconciliation never treats an operation still pending as success
+ok 10 - admin moderation accepts a matching persisted restriction and duplicate response
+not ok 11 - admin moderation rejects malformed, foreign, or contradictory mutation acknowledgements
+not ok 12 - admin restore requires a cleared restriction and reason, independent of artist visibility
+not ok 13 - admin authorization error is preserved and terminal delete cannot claim success
+# tests 13
+# pass 6
+# fail 7
+# skipped 0
+GREEN: node --import ./local-test-imports.mjs --test --test-reporter=tap src/backend/tests/pa5-22-regression.test.js (exit 0)
+ok 1 - managed media returns exactly the requested bytes
+ok 2 - managed media rejects a truncated 206 body despite a matching header
+ok 3 - managed media rejects an oversized 206 body despite a matching header
+ok 4 - managed media rejects extra bytes in a later upstream chunk
+ok 5 - managed media accepts an exact chunked response
+ok 6 - managed media still rejects a mismatched Content-Range
+ok 7 - upload reconciliation accepts a confirmed committed song ID
+ok 8 - upload reconciliation rejects a committed status without a valid song ID
+ok 9 - upload reconciliation never treats an operation still pending as success
+ok 10 - admin moderation accepts a matching persisted restriction and duplicate response
+ok 11 - admin moderation rejects malformed, foreign, or contradictory mutation acknowledgements
+ok 12 - admin restore requires a cleared restriction and reason, independent of artist visibility
+ok 13 - admin authorization error is preserved and terminal delete cannot claim success
+# tests 13
+# pass 13
+# fail 0
+# skipped 0
+Existing unchanged Studio metadata validation test, no import shim (exit 0)
+ok 1 - duration exact full string
+ok 2 - title Unicode limits apply only to edits
+ok 3 - genre and preference exact values
+ok 4 - album ID syntax is lossless
+ok 5 - metadata adapter rejects protected and unknown fields
+ok 6 - rights confirmation is explicit
+ok 7 - recorded rights cases require explicit declarations
+# tests 7
+# pass 7
+# fail 0
+# skipped 0

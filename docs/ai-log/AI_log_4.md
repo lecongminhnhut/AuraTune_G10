@@ -747,3 +747,150 @@ AI retrieved Đăng's [second review](https://github.com/lecongminhnhut/AuraTune
 - Verify 88 source V rows and anchor links retained, each Keep / Refine / Add row has accurate R/A counts from the individual refinement notes, and all three Appendix B AI-log anchors exist. Verify both AI-input/oracle fields remain.
 - Verify quickstart only changes V16 and SC-002 wording, preserving line numbers and matching approved spec/accepted design. Verify pre-PA5-17 AI log bytes remain unchanged and only the two model fields in existing PA5-17 entries were clarified before appending this entry.
 - Check `git diff --cached --check` against a local reconstruction of main's relevant paths and verify remote updated blobs against the checked files. No actual functional/real-service test execution, direct human edit, final per-UC approval, or merge is claimed by this note. Keep PA5-17 In Review pending reviewer/plan decisions.
+
+
+---
+
+<a id="pa5-22-ai-initial"></a>
+
+# AI Usage Note: PA5-22 — Reproduce and remediate Studio, Admin and storage defects
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (reviewed original PR; revision pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2027-01-02 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 / 093 – Artist Studio; 110 / 112 – Admin; controlled storage; PA5-22 / SCRUM-235 |
+| AI Tool | ChatGPT (GPT-6.2) |
+| Purpose | Diagnose reproducible defects using current main, prepare narrow fixes and targeted regression evidence. |
+
+### Prompt Used
+
+```text
+ở PA5-17 tôi đã được merged vào github tôi muốn bạn đến với task ngày 2/1 đó chính là sửa lỗi studio, admin, storage
+```
+
+### AI Response Summary
+
+AI inspected the baseline main `6dbd74b`, earlier PA5 audit, migration/catalog/persona ledger and test plan/cases. Fault injection identified mismatched managed range body lengths, invalid committed lookup ID and contradictory Admin moderation acknowledgements. AI proposed three bounded code changes, regression cases and a handoff. No general production activation or new moderation policy was assumed.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Managed range exact length; upload reconciliation; Admin ack checks | Modify | Reject false success with bounded delivery and fail-closed acknowledgement checks; preserve existing authorization and product behavior. |
+| Targeted red/green cases and evidence README | Use | Establish reproducible failure and limits. |
+| Unverified incidents, shared DB migration/application, physical deletion, rollout | Discard | No authority or sufficient evidence; open issues remain. |
+
+### Validation Method
+
+Compared source blobs to baseline; isolated tests 6 pass/7 fail before, 13/13 pass after; unchanged metadata 7/7. Isolated imports used fail-on-use placeholders for unavailable dependencies; real GitHub [CI run 264](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/53236621744) passed all four jobs on implementation `cebd1a7`. See [evidence](../test/pa5/evidence/pa5-22/README.md). The operator later executed application tests; human source/doc editing not confirmed. Latest review identified further gaps; see below.
+
+---
+
+<a id="pa5-22-ai-e2"></a>
+
+# AI Usage Note: PA5-22 — Guide and record isolated E2 and provider verification
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (reviewed original evidence; revision pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2027-01-02 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 / 093; 110 / 112; managed storage; PA5-22 / SCRUM-235 |
+| AI Tool | ChatGPT (GPT-6.2) |
+| Purpose | Guide MacBook local stack setup, isolated provider capability probe, Studio upload and Admin/follow/lockout readback; document what was and was not evidenced. |
+
+### Prompt Used
+
+Relevant operator prompts / responses reproduced verbatim (non-sensitive excerpts of the dialogue; credential-bearing CLI output is deliberately excluded):
+
+```text
+hình như chưa có mở http cổng 5773 được bạn hãy cho tôi câu lệnh
+```
+
+```text
+hình như tôi không có hay sao á tôi chỉ có mỗi cái cloudinary cho dự án thật thôi
+```
+
+```text
+Đã thực hiện cả hai, kết quả đúng mong đợi
+```
+
+```text
+Đã tự kiểm thử ứng dụng, chưa tự rà soát code/tài liệu PR
+```
+
+```text
+Chưa có quyết định mới, ghi rõ là mục mở để Đăng/Nhựt duyệt
+```
+
+### AI Response Summary
+
+AI gave checkout, local Supabase/Docker, dedicated test Cloudinary and Studio/Admin verification guidance. Hoàng personally executed tests and provided sanitized numeric status/SQL results, plus confirmations for steps without raw traces. AI consolidated these with independently checked CI. No credentials, access tokens, user passwords, raw signed URLs or private provider identifiers are reproduced.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Operator regression, startup assertions, provider capability JSON and SQL values | Use | Preserve provenance as operator-provided evidence. |
+| Manual follow, lockout, restoration and cross-feature playback | Modify | Record operator confirmation distinctly; no claim of raw HTTP or SQL transcript. |
+| Raw sensitive output, invented screenshots, shared service changes or human editing claims | Discard | Protect credentials and report actual actions only. |
+
+### Validation Method
+
+Cross-check MacBook output: 13/13 at `cebd1a7`; E2 readiness 15 assertions; provider test unauthorized 401, signed range 206, probe cleaned; managed test song 1 linked to artist 9100001 (initial hidden). See [operator ledger](../test/pa5/evidence/pa5-22/operator-verification-2027-01-02.md). The real environment was operated by Hoàng, not independently accessible to AI. The later review requires additional raw evidence and provider cleanup for song 1, not the already-cleaned probe. Do not close SCRUM-235.
+
+---
+
+<a id="pa5-22-ai-review"></a>
+
+# AI Usage Note: PA5-22 — Address Đăng and Nhựt PR #164 reviews
+
+_Performed by: Thái Hoàng, Reviewed by: Nguyễn Khánh Đăng (prior review; revision pending), Edited by: []_
+
+| Field | Content |
+| --- | --- |
+| Date | 2027-01-02 |
+| Performed by | Thái Hoàng (Member D) |
+| Related Feature Group | 090 / 093; 110 / 112; managed storage; PA5-22 / SCRUM-235 |
+| AI Tool | ChatGPT (GPT-6.2) |
+| Purpose | Resolve latest peer-review findings on canonical upload IDs, body cancellation and HTTP exact-EOF completion; fill official D6 documentation and produce an actionable E2 evidence runbook. |
+
+### Prompt Used
+
+```text
+Sửa theo review mới nhất của Đăng trên @GitHub
+```
+
+Exact owner answers to follow-up questions in this session:
+
+```text
+Chưa có trace, để OPEN
+```
+
+```text
+Chưa, để OPEN chờ Đăng/Nhựt
+```
+
+### AI Response Summary
+
+AI read Đăng's review (02 Jan, 10:14 UTC) and Nhựt's earlier HTTP-route finding in [PR #164](https://github.com/lecongminhnhut/AuraTune_G10/pull/164) on reviewed head `7ccb693`. Reused one canonical positive signed-bigint ID predicate for reserve, finalize and reconciliation. Added cancellation for invalid upstream status/range and held the last byte until correct EOF, preserving bounded streaming and authorization. Added six targeted regression checks and two actual HTTP-route cases; wrote evidence/AI log and a guarded operator-only capture runbook, not actual E2 executions.
+
+### Parts Used / Modified / Discarded
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| Canonical string ID for reserve/finalize/lookup | Modify | Reject missing/malformed/out-of-range IDs without false success or unsafe numeric conversion; reconcile uncertain finalize only when valid commit confirmed. |
+| Managed upstream body, cancellation and exact EOF | Modify | Stop invalid upstream bodies, prevent complete Content-Length prior to validated end; retain one terminal byte and existing legacy behavior. |
+| HTTP route and focused regression tests | Use | Reproduce delayed extra chunk at client boundary, verify exact response, cancellation, singleton bytes and ID boundary cases. |
+| D6 credits, raw E2 runbook and official log | Use | Preserve history and transparent attribution; design safe evidence capture without publishing credentials. |
+| Unconfirmed self-review/editing, raw operator traces, shared migration/policy approval or cleanup | Discard | Owner and reviewer must confirm actual actions. D08 and incident trace remain OPEN. |
+
+### Validation Method
+
+- Local isolated negative control on reviewed source: 15 pass / 4 fail; green 19/19 targeted and 7/7 metadata, zero skips. See [review summary](../test/pa5/evidence/pa5-22/review-regression-summary.log).
+- [Installed-dependency CI run 269](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/53290038223) on `c6da506`: 4/4 jobs successful, Backend 595 pass / 25 skip / 0 fail, 8/8 migration step. Both actual HTTP route tests passed. End-of-string controls and documentation follow-up require current-head CI check.
+- E2 collector syntax-check only; no local MacBook, live provider, shared database or new owner self-review accessed/claimed. Preserve old log exactly, leave Edited by empty pending actual human edits. Follow [remaining verification](../test/pa5/evidence/pa5-22/review-e2-runbook.md) and keep PR Draft / Jira In Progress until operator, reviewer and team decisions are recorded.

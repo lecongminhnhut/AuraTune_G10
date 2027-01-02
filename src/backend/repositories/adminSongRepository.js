@@ -11,6 +11,18 @@ export function createAdminSongRepository({getClient=async()=>(await import('../
   }
   return {
     list:(actor,{q,restricted,page})=>rpc('admin_song_list',actor,{p_q:q,p_restricted:restricted,p_page:page}),
-    moderate:(actor,id,action,reason=null)=>rpc('admin_song_moderate',actor,{p_song_id:id,p_action:action,p_reason:reason}),
+    async moderate(actor,id,action,reason=null) {
+      const data=await rpc('admin_song_moderate',actor,{p_song_id:id,p_action:action,p_reason:reason});
+      // The RPC is the current authority. Do not report success for another
+      // target, contradictory flags, or a malformed mutation acknowledgement.
+      // An existing legacy restriction can have no reason; a new one cannot.
+      if(!['restrict','restore'].includes(action)||data.id!==id||typeof data.changed!=='boolean'||
+        data.adminRestricted!==(action==='restrict')||!['active','hidden'].includes(data.artistPreference)||
+        (action==='restore'?data.moderationReason!==null:
+          !(typeof data.moderationReason==='string'&&data.moderationReason.trim()||
+            !data.changed&&data.moderationReason===null)))
+        throw new AdminUserError(500,'INTERNAL_ERROR');
+      return data;
+    },
   };
 }
