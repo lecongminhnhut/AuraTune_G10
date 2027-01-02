@@ -777,7 +777,8 @@ export const formatTotalDuration = (seconds) => {
       } catch (error) {
         return {
           ok: false,
-          error: error.message || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.',
+          // Only the server's own failure has a sentence for the listener. A lost connection says "Failed to fetch".
+          error: (error.status >= 500 && error.message) || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.',
         }
       }
     }

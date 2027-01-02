@@ -323,6 +323,10 @@ export async function inviteCollaborator(id, userId, email) {
   if (await repo.isCollaborator(id, target.id)) {
     throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
   }
+  // UC-060-012 EX-02. A second open invitation would also let a member back in after being removed.
+  const { data: waiting, error: waitingError } = await supabase.from('playlist_invitations').select('invitation_id').eq('playlist_id', id).eq('invited_user_id', target.id).eq('status', 'pending').gt('expires_at', new Date().toISOString()).limit(1);
+  if (waitingError) throw waitingError;
+  if (waiting?.length) throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
   const token = randomBytes(32).toString('base64url');
   const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
   if (error) throw error;
@@ -369,6 +373,8 @@ export async function respondToPlaylistInvitation(token, user, accept) {
 }
 export async function removeCollaborator(id, userId, targetId) {
   await owned(id, userId);
+  const { error: invitationError } = await supabase.from('playlist_invitations').update({ status: 'revoked' }).eq('playlist_id', id).eq('invited_user_id', targetId).eq('status', 'pending');
+  if (invitationError) throw invitationError;
   const { error } = await supabase.from('playlist_shared_users').delete().eq('playlist_id', id).eq('shared_with_user_id', targetId);
   if (error) throw error;
 }

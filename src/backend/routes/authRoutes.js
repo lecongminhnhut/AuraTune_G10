@@ -12,7 +12,8 @@ import {
   oauthUnlink,
   refreshSession,
   register,
-  resetPassword
+  resetPassword,
+  checkResetToken
 } from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { linkFacebook } from '../controllers/firebaseExchangeController.js';
@@ -33,6 +34,12 @@ router.post('/reset-password', passwordRecoveryRateLimit({
   windowMs: 15 * 60 * 1000,
   message: 'Bạn đã thử đặt lại mật khẩu quá nhiều lần. Hãy đợi một lúc rồi thử lại.'
 }), resetPassword);
+
+router.post('/reset-password/check', passwordRecoveryRateLimit({
+  maxRequests: 20,
+  windowMs: 15 * 60 * 1000,
+  message: 'Bạn đã mở quá nhiều liên kết đặt lại mật khẩu. Hãy đợi một lúc rồi thử lại.'
+}), checkResetToken);
 
 // OAuth Auth Endpoints (012)
 router.post('/oauth/login', oauthLogin);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { forgotPassword, getSessions, login, logoutAll, register } from '../controllers/authController.js';
+import { checkResetToken, forgotPassword, getSessions, login, logoutAll, register } from '../controllers/authController.js';
 import { firebaseExchange } from '../controllers/firebaseExchangeController.js';
 import { createHistoryController } from '../controllers/historyController.js';
 import { adminAuth } from '../config/firebaseAdmin.js';
@@ -91,7 +91,7 @@ test('PA5-20 logoutAll revokes atomically and preserves cookie on failure', asyn
   assert.equal(failRes.body.message, 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.');
 });
 
-test('PA5-20 forgotPassword keeps 200 for unknown email and returns 503 when Resend fails', async (t) => {
+test('PA5-20 forgotPassword keeps 200 for unknown email and answers the same when Resend fails', async (t) => {
   const origKey = process.env.RESEND_API_KEY;
   const origFrom = process.env.MAIL_FROM;
   process.env.RESEND_API_KEY = 'test-resend-key';
@@ -117,32 +117,53 @@ test('PA5-20 forgotPassword keeps 200 for unknown email and returns 503 when Res
 
   const failRes = createRes();
   await forgotPassword({ body: { email: 'local@example.test' } }, failRes);
-  assert.equal(failRes.statusCode, 503);
-  assert.equal(failRes.body.code, 'EMAIL_DELIVERY_FAILED');
+  assert.deepEqual([failRes.statusCode, failRes.body], [unknownRes.statusCode, unknownRes.body], 'the answer does not tell known addresses apart');
   assert.ok(cleanedHash, 'undelivered reset token must be cleaned up');
+
+  // UC-010-009 AF-01: an account that only has Google or Facebook sets its first password by the same mail.
+  let mails = 0;
+  db.findUserByEmail.mock.mockImplementation(async () => ({ id: 'u-google', email: 'google@example.test', password_hash: null }));
+  globalThis.fetch.mock.mockImplementation(async () => { mails += 1; return new Response('{}', { status: 200 }); });
+  await forgotPassword({ body: { email: 'google@example.test' } }, createRes());
+  assert.equal(mails, 1);
+});
+
+test('PA5-20 checkResetToken reports a link without using it up', async (t) => {
+  let row = { expires_at: new Date(Date.now() + 60_000).toISOString() };
+  t.mock.method(db, 'findPasswordResetToken', async () => row);
+  const consume = t.mock.method(db, 'consumePasswordResetToken', async () => null);
+  const valid = async (body) => { const res = createRes(); await checkResetToken({ body }, res); return res.body.data.valid; };
+  assert.equal(await valid({ token: 'x' }), true);
+  row = { expires_at: new Date(Date.now() - 1).toISOString() };
+  assert.equal(await valid({ token: 'x' }), false);
+  row = null;
+  assert.equal(await valid({ token: 'x' }), false);
+  assert.equal(await valid({}), false);
+  assert.equal(consume.mock.callCount(), 0);
 });
 
 test('PA5-20 firebaseExchange Facebook handles linked, unverified, existing-email, and new accounts', async (t) => {
-  const existingUser = { id: 'u-existing', user_id: 'u-existing', email: 'existing@example.test', display_name: 'Existing', role: 'user' };
+  const existingUser = { id: 'u-existing', user_id: 'u-existing', email: 'existing@example.test', display_name: 'Existing', role: 'user', password_hash: 'hash' };
   const createdUsers = [];
   const addedLinks = [];
   let verifyClaims = null;
+  let linkFails = false;
 
   t.mock.method(adminAuth, 'verifyIdToken', async () => verifyClaims);
   t.mock.method(db, 'findOAuthLink', async (_provider, uid) => (uid === 'fb-linked' ? { user_id: existingUser.id, provider: 'facebook' } : null));
   t.mock.method(db, 'findUserById', async (id) => (id === existingUser.id ? existingUser : createdUsers.find((u) => u.id === id) || null));
-  t.mock.method(db, 'findUserByEmail', async (email) => (email === existingUser.email ? existingUser : null));
+  t.mock.method(db, 'findUserByEmail', async (email) => [existingUser, ...createdUsers].find((u) => u.email === email) || null);
   t.mock.method(db, 'createUser', async (row) => { createdUsers.push(row); return row; });
-  t.mock.method(db, 'addOAuthLink', async (userId, provider, uid) => { addedLinks.push({ userId, provider, uid }); });
+  t.mock.method(db, 'addOAuthLink', async (userId, provider, uid) => { if (linkFails) throw new Error('link failed'); addedLinks.push({ userId, provider, uid }); });
   t.mock.method(db, 'getOAuthLinksForUser', async (userId) => addedLinks.filter((l) => l.userId === userId).map((l) => ({ provider: l.provider })));
   t.mock.method(db, 'getActiveUserSessions', async () => []);
   t.mock.method(db, 'createSession', async (session) => session);
   t.mock.method(db, 'updateUser', async (id, patch) => ({ ...createdUsers.find((u) => u.id === id), ...patch }));
 
-  const call = async (claims) => {
+  const call = async (claims, body = {}) => {
     verifyClaims = claims;
     const res = createRes();
-    await firebaseExchange({ headers: { authorization: 'Bearer fb.token', 'user-agent': 'pa5-20-test' }, body: {} }, res);
+    await firebaseExchange({ headers: { authorization: 'Bearer fb.token', 'user-agent': 'pa5-20-test' }, body }, res);
     return res;
   };
 
@@ -166,13 +187,27 @@ test('PA5-20 firebaseExchange Facebook handles linked, unverified, existing-emai
   assert.equal(conflict.body.code, 'FACEBOOK_ACCOUNT_NOT_LINKED');
   assert.equal(addedLinks.length, 0);
 
-  // 4. Unlinked verified brand-new email -> 201 creates user and links facebook
-  const created = await call({ uid: 'fb-brand-new', email: 'brandnew@example.test', email_verified: true, name: 'FB New', firebase: { sign_in_provider: 'facebook.com' } });
+  // 4. Unlinked verified brand-new email -> no account without consent, like Google
+  const fresh = { uid: 'fb-brand-new', email: 'brandnew@example.test', email_verified: true, name: 'FB New', firebase: { sign_in_provider: 'facebook.com' } };
+  const noConsent = await call(fresh, { terms_accepted: false });
+  assert.deepEqual([noConsent.statusCode, noConsent.body.code, createdUsers.length], [404, 'FACEBOOK_ACCOUNT_NOT_REGISTERED', 0]);
+
+  // 5. With consent -> 201 creates user and links facebook
+  const created = await call(fresh, { terms_accepted: true });
   assert.equal(created.statusCode, 201);
   assert.equal(createdUsers.length, 1);
   assert.equal(createdUsers[0].email, 'brandnew@example.test');
   assert.equal(createdUsers[0].role, 'user');
   assert.deepEqual(addedLinks, [{ userId: createdUsers[0].id, provider: 'facebook', uid: 'fb-brand-new' }]);
+
+  // 6. The link could not be saved: the next try finishes the same account instead of locking the person out
+  const half = { ...fresh, uid: 'fb-half', email: 'half@example.test' };
+  linkFails = true;
+  assert.equal((await call(half, { terms_accepted: true })).statusCode, 500);
+  linkFails = false;
+  assert.equal((await call(half, { terms_accepted: false })).statusCode, 200);
+  assert.equal(createdUsers.length, 2);
+  assert.equal(addedLinks.at(-1).userId, createdUsers[1].id);
 });
 
 test('PA5-20 inviteCollaborator rejects an existing collaborator with 409 without inserting invitation', async (t) => {

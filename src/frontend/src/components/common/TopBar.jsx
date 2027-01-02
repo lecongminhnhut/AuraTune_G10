@@ -96,11 +96,11 @@ function UserMenu() {
     user.role === 'admin' && { label: 'Quản trị', icon: LayoutDashboard, href: '/admin' },
   ].filter(Boolean)
 
-  const logout = () => {
+  const logout = async () => {
     setOpen(false)
-    store.logout()
-    store.toast('Bạn đã đăng xuất.')
-    navigate('/')
+    await store.logout()
+    store.toast('Bạn đã đăng xuất thành công.')
+    navigate('/login')
   }
 
   return (

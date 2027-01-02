@@ -24,7 +24,7 @@ const passwordChecks = (value) => [
 ]
 
 const safeNext = (value) => (value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/login') && !value.startsWith('/register') ? value : '/')
-const isGoogleFirebaseUser = (user) => user?.providerData?.some(({ providerId }) => providerId === 'google.com')
+const isOAuthFirebaseUser = (user) => user?.providerData?.some(({ providerId }) => ['google.com', 'facebook.com'].includes(providerId))
 
 export default function AuthPage({ mode }) {
   const store = useStore()
@@ -90,7 +90,7 @@ export default function AuthPage({ mode }) {
     const nextErrors = {}
     if (!EMAIL_PATTERN.test(form.email.trim())) nextErrors.email = 'Email không đúng định dạng (ví dụ: ten@email.com).'
     if (isRegister) {
-      const hasOAuthIdentity = isGoogleFirebaseUser(auth.currentUser) && auth.currentUser.email?.toLowerCase() === form.email.trim().toLowerCase()
+      const hasOAuthIdentity = isOAuthFirebaseUser(auth.currentUser) && auth.currentUser.email?.toLowerCase() === form.email.trim().toLowerCase()
       if (!form.displayName.trim()) nextErrors.displayName = 'Vui lòng nhập tên hiển thị.'
       if (!hasOAuthIdentity && !form.password) {
         nextErrors.password = 'Vui lòng nhập mật khẩu.'
@@ -114,7 +114,7 @@ export default function AuthPage({ mode }) {
 
       if (!validate()) return
 
-      if (isRegister && isGoogleFirebaseUser(auth.currentUser) && auth.currentUser.email?.toLowerCase() === form.email.trim().toLowerCase()) {
+      if (isRegister && isOAuthFirebaseUser(auth.currentUser) && auth.currentUser.email?.toLowerCase() === form.email.trim().toLowerCase()) {
         const result = await store.loginWithFirebase({ firebaseUser: auth.currentUser, termsAccepted: form.consent && form.termsConsent, displayName: form.displayName })
         if (!result.ok) {
           setFormError(result.error || 'Không thể hoàn tất đăng ký.')
@@ -139,34 +139,33 @@ export default function AuthPage({ mode }) {
       navigate(next, { replace: true })
     }
 
+    // The listener still has to tick both consents before the account is created.
+    const fillFromProvider = (firebaseUser, name) => {
+      if (!firebaseUser.email) {
+        setFormError(`Tài khoản ${name} của bạn chưa liên kết email hoặc chưa được xác minh. Vui lòng cập nhật email trên ${name} hoặc sử dụng phương thức đăng ký bằng Email.`)
+        return
+      }
+      setForm((previous) => ({
+        ...previous,
+        displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+        email: firebaseUser.email
+      }))
+      setNotice(`Đã xác thực bằng ${name}. Hãy xác nhận các lựa chọn đồng ý rồi bấm Tạo tài khoản.`)
+    }
+
     const handleOAuthClick = async (provider) => {
       if (oauthInFlight.current) return
       oauthInFlight.current = true
       setOauthLoading(provider)
       setFormError('')
+      setNotice('')
 
       try {
         // Google Authentication through Firebase
         if (provider === 'google') {
           const firebaseUser = await loginWithGoogle()
 
-          if (isRegister) {
-            if (!firebaseUser.email) {
-              setFormError(
-                'Tài khoản Google của bạn chưa liên kết email hoặc chưa được xác minh. Vui lòng cập nhật email trên Google hoặc sử dụng phương thức đăng ký bằng Email.'
-              )
-              return
-            }
-            setForm((previous) => ({
-              ...previous,
-              displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || '',
-              email: firebaseUser.email || ''
-            }))
-            setNotice(
-              'Đã xác thực bằng Google. Hãy xác nhận các lựa chọn đồng ý rồi bấm Tạo tài khoản.'
-            )
-            return
-          }
+          if (isRegister) { fillFromProvider(firebaseUser, 'Google'); return }
 
           const result = await store.loginWithFirebase({
             firebaseUser,
@@ -197,12 +196,8 @@ export default function AuthPage({ mode }) {
 
         // Facebook Authentication through Firebase
         if (provider === 'facebook') {
-          if (isRegister) {
-            setFormError('Facebook không dùng để tạo tài khoản mới. Hãy đăng ký bằng Email hoặc Google, sau đó liên kết Facebook trong Cài đặt tài khoản.')
-            return
-          }
-
           const firebaseUser = await loginWithFacebook()
+          if (isRegister) { fillFromProvider(firebaseUser, 'Facebook'); return }
 
           const result = await store.loginWithFirebase({
             firebaseUser,
@@ -214,7 +209,7 @@ export default function AuthPage({ mode }) {
               setFormError('Facebook chưa được liên kết với AuraTune. Hãy đăng nhập bằng Email hoặc Google rồi liên kết Facebook trong Cài đặt tài khoản.')
               return
             }
-            if (!isRegister && (result.code === 'TERMS_ACCEPTANCE_REQUIRED' || result.error?.includes('terms'))) {
+            if (!isRegister && ['FACEBOOK_ACCOUNT_NOT_REGISTERED', 'TERMS_ACCEPTANCE_REQUIRED'].includes(result.code)) {
               setShowNotFoundModal(true)
               return
             }
@@ -233,6 +228,7 @@ export default function AuthPage({ mode }) {
         setFormError('Nhà cung cấp đăng nhập này chưa được hỗ trợ.')
       } catch (error) {
         if (isOAuthPopupCancellation(error)) {
+          setNotice(`Đã hủy đăng nhập ${provider === 'facebook' ? 'Facebook' : 'Google'}. Bạn có thể thử lại.`)
           return
         }
 
@@ -274,7 +270,7 @@ export default function AuthPage({ mode }) {
           <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-[#1e1e24] p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white">Không tìm thấy tài khoản</h3>
             <p className="mt-3 text-sm leading-6 text-zinc-300">
-              Gmail này chưa có tài khoản AuraTune. Hãy đăng ký để tạo tài khoản mới.
+              Tài khoản này chưa có trong AuraTune. Hãy đăng ký để tạo tài khoản mới.
             </p>
             
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -311,16 +307,14 @@ export default function AuthPage({ mode }) {
         </div>
 
         <div className="mt-7 grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => handleOAuthClick('google')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'google'} className={`flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm ${isRegister ? 'col-span-2' : ''}`}>
+          <button type="button" onClick={() => handleOAuthClick('google')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'google'} className={`flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm`}>
             <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-xs font-bold text-zinc-900">G</span>
             {oauthLoading === 'google' || !firebaseAuthReady ? 'Đang kết nối...' : 'Google'}
           </button>
-          {!isRegister && (
-            <button type="button" onClick={() => handleOAuthClick('facebook')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'facebook'} className="flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm">
-              <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1877f2] text-sm font-bold text-white">f</span>
-              {oauthLoading === 'facebook' || !firebaseAuthReady ? 'Đang kết nối...' : 'Facebook'}
-            </button>
-          )}
+          <button type="button" onClick={() => handleOAuthClick('facebook')} disabled={!firebaseAuthReady || Boolean(oauthLoading)} aria-busy={!firebaseAuthReady || oauthLoading === 'facebook'} className="flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 text-xs font-semibold text-white transition hover:border-white/35 hover:bg-white/[0.04] disabled:cursor-wait disabled:opacity-60 sm:text-sm">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1877f2] text-sm font-bold text-white">f</span>
+            {oauthLoading === 'facebook' || !firebaseAuthReady ? 'Đang kết nối...' : 'Facebook'}
+          </button>
         </div>
 
         <div className="my-6 flex items-center gap-3 text-[10px] uppercase tracking-[0.15em] text-zinc-600">

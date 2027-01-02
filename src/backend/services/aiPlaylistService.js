@@ -43,6 +43,7 @@ export async function normalizeAiPlaylistResponse(response, prompt, { findSongs 
   const catalog = await findSongs(ids);
   // Filter out inactive, restricted, soft-deleted, and unplayable managed songs.
   const eligible = ids.map((id) => catalog.get(id)).filter((song) => isCatalogPlaybackEligible(song, managedMediaReady));
-  if (eligible.length < MIN_PROPOSAL_TRACKS) return { title, reason, tracks: [], noMatch: true };
+  // The AI praised a list that is not shown, so its reason would mislead. The page has its own text for this.
+  if (eligible.length < MIN_PROPOSAL_TRACKS) return { title, reason: '', tracks: [], noMatch: true };
   return { title, reason, tracks: eligible.slice(0, MAX_PROPOSAL_TRACKS).map(toProposalTrack) };
 }

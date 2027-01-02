@@ -163,6 +163,7 @@ export default function HistoryPage() {
             )
           ) : (
             <div className="mt-6 space-y-7">
+              {store.historyFailed && <ErrorState compact title="Không tải được lịch sử nghe" description="Danh sách dưới đây chưa đầy đủ." onRetry={() => store.refreshRemoteHistory?.()} />}
               {grouped.map((group) => (
                 <section key={group.label}>
                   <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{group.label}</h2>

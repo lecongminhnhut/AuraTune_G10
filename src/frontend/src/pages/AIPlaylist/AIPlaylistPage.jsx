@@ -39,7 +39,7 @@ export default function AIPlaylistPage() {
         ...song, id: String(song.song_id), artist: song.artist || song.artist_name || '',
         duration: typeof (song.duration ?? song.duration_seconds) === 'number' ? formatTime(song.duration ?? song.duration_seconds) : (song.duration ?? song.duration_seconds), cover: 'aurora',
       }))
-      setProposal({ title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
+      setProposal({ prompt: prompt.trim(), title: result.title || prompt.trim().slice(0, 80), reason: result.reason || '', tracks: proposedTracks })
       setStatus('ready')
     } catch (error) {
       setStatus(error.status === 503 ? 'unavailable' : 'error')
@@ -53,7 +53,7 @@ export default function AIPlaylistPage() {
     setSaving(true)
     try {
       // Saving the same proposal again returns the playlist saved first; an edited one is a new save.
-      const content = { title: proposal.title, description: `Tạo bởi AI từ mô tả: “${prompt.trim()}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet' }
+      const content = { title: proposal.title, description: `Tạo bởi AI từ mô tả: “${proposal.prompt}”`, trackIds: proposal.tracks.map((track) => track.id), cover: 'violet' }
       const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content) })
       store.toast('Đã lưu playlist AI vào thư viện.')
       navigate(`/playlist/${id}`)

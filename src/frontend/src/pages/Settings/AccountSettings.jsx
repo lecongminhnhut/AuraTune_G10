@@ -371,7 +371,10 @@ export default function AccountSettings() {
       {confirmUnlinkProvider && (
         <Modal
           title={`Hủy liên kết ${confirmUnlinkProvider === 'google' ? 'Google' : 'Facebook'}?`}
-          description={`Bạn sẽ không thể dùng tài khoản ${confirmUnlinkProvider === 'google' ? 'Google' : 'Facebook'} này để đăng nhập vào AuraTune sau khi hủy liên kết.`}
+          // Google is still linked again by its e-mail at the next sign-in (decision 4 of #147 is open), so nothing more is promised.
+          description={confirmUnlinkProvider === 'google'
+            ? 'Liên kết với tài khoản Google này sẽ bị gỡ khỏi tài khoản AuraTune của bạn.'
+            : 'Bạn sẽ không thể dùng tài khoản Facebook này để đăng nhập vào AuraTune sau khi hủy liên kết.'}
           onClose={() => setConfirmUnlinkProvider(null)}
           labelledBy="confirm-unlink-provider-title"
         >

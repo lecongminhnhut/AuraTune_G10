@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { authApi } from '../../services/sessionApiClient.js'
 import { getQueryParam, Link, navigate, useLocation } from '../../utils/navigation.jsx'
 import AuraIcon from '../../components/icons/AuraIcon.jsx'
@@ -22,6 +22,15 @@ export default function PasswordRecoveryPage({ mode }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [linkEnded, setLinkEnded] = useState(false)
+  useEffect(() => {
+    setLinkEnded(false)
+    if (!isReset || !token) return undefined
+    let active = true
+    // When the check itself fails, the form stays: the server checks the link again when it is sent.
+    authApi.checkResetToken(token).then((result) => { if (active) setLinkEnded(result?.data?.valid === false) }).catch(() => {})
+    return () => { active = false }
+  }, [isReset, token])
   const passwordChecks = passwordRules.map((rule) => ({ ...rule, passed: rule.test(password) }))
   const passwordIsValid = passwordChecks.every((rule) => rule.passed)
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword
@@ -47,7 +56,7 @@ export default function PasswordRecoveryPage({ mode }) {
       if (!result.success) throw new Error(result.message || 'Yêu cầu không thành công.')
       setMessage(result.message || (isReset
         ? 'Đặt lại mật khẩu thành công. Đang chuyển tới trang đăng nhập…'
-        : 'Nếu tài khoản có mật khẩu AuraTune và email hợp lệ, hướng dẫn đặt lại sẽ được gửi đến hộp thư.'))
+        : 'Nếu email này có tài khoản AuraTune, hướng dẫn đặt mật khẩu sẽ được gửi đến hộp thư. Nếu chưa nhận được, hãy thử lại sau.'))
       if (isReset) window.setTimeout(() => navigate('/login'), 1800)
     } catch (requestError) {
       setError(requestError instanceof TypeError
@@ -64,8 +73,8 @@ export default function PasswordRecoveryPage({ mode }) {
       <h1 className="mt-6 text-2xl font-bold text-white">{isReset ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'}</h1>
       <p className="mt-2 text-sm leading-6 text-zinc-400">{isReset
         ? 'Chọn mật khẩu mới cho tài khoản AuraTune của bạn.'
-        : 'Nhập email đã đăng ký. Nếu tài khoản có mật khẩu AuraTune và email hợp lệ, hướng dẫn đặt lại sẽ được gửi đến hộp thư.'}</p>
-      <form onSubmit={submit} className="mt-6 space-y-4">
+        : 'Nhập email đã đăng ký để nhận hướng dẫn đặt mật khẩu.'}</p>
+      {!linkEnded && <form onSubmit={submit} className="mt-6 space-y-4">
         {isReset ? <>
           <label className="block text-xs font-semibold text-zinc-200">Mật khẩu mới
             <input required type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} className={inputClass} />
@@ -92,10 +101,10 @@ export default function PasswordRecoveryPage({ mode }) {
         )}
         {message && <p role="status" className="text-xs leading-5 text-emerald-200">{message}</p>}
         <button type="submit" disabled={busy || (isReset && (!token || !passwordIsValid || !passwordsMatch))} className="h-12 w-full rounded-full bg-violet-300 text-sm font-bold text-zinc-950 disabled:opacity-50">{busy ? 'Đang xử lý…' : isReset ? 'Cập nhật mật khẩu' : 'Gửi liên kết đặt lại'}</button>
-      </form>
-      {isReset && !token && (
-        <p className="mt-3 text-xs text-rose-300">
-          Liên kết không hợp lệ hoặc thiếu mã đặt lại.{' '}
+      </form>}
+      {isReset && (!token || linkEnded) && (
+        <p role="alert" className="mt-3 text-xs text-rose-300">
+          Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.{' '}
           <Link to="/forgot-password" className="text-violet-300 underline hover:text-violet-200">
             Yêu cầu liên kết mới
           </Link>

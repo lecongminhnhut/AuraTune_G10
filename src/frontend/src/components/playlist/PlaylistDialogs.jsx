@@ -26,13 +26,14 @@ export function PlaylistFormDialog() {
   // server return the same playlist if the same form is still submitted twice.
   const submittingRef = useRef(false)
   const [requestKeyFor] = useState(() => createRequestKeys('create'))
+  const descriptionTooLong = description.trim().length > 300
 
   const submit = async (event) => {
     event.preventDefault()
     if (submitting || submittingRef.current) return
     if (!title.trim()) { setError('Vui lòng đặt tên cho playlist.'); return }
     if (title.trim().length > 80) { setError('Tên playlist tối đa 80 ký tự.'); return }
-    if (description.trim().length > 300) { setError('Mô tả playlist tối đa 300 ký tự.'); return }
+    if (descriptionTooLong) { setError('Mô tả playlist tối đa 300 ký tự.'); return }
     submittingRef.current = true
     setSubmitting(true)
     try {
@@ -51,7 +52,7 @@ export function PlaylistFormDialog() {
       } catch (submitError) { setError(submitError.message); return }
     } else {
       try {
-        const content = { title, description, cover, trackIds: initialTrackIds }
+        const content = { title: title.trim(), description: description.trim(), cover, trackIds: initialTrackIds }
         // The server leaves out songs that were withdrawn meanwhile: report what it stored (UC-050-007 EF-04).
         let saved = initialTrackIds.length
         const id = await store.createPlaylist({ ...content, requestKey: requestKeyFor(content), onCreated: (playlist) => { saved = playlist.trackIds.length } })
@@ -75,11 +76,11 @@ export function PlaylistFormDialog() {
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-xs font-semibold text-zinc-200">
           Tên playlist
-          <input value={title} onChange={(event) => { setTitle(event.target.value); setError('') }} placeholder="VD: Nhạc học bài cuối tuần" className={inputClass} aria-invalid={Boolean(error)} />
+          <input value={title} onChange={(event) => { setTitle(event.target.value); setError('') }} placeholder="VD: Nhạc học bài cuối tuần" className={inputClass} aria-invalid={Boolean(error) && !descriptionTooLong} />
         </label>
         <label className="block text-xs font-semibold text-zinc-200">
           Mô tả <span className="font-normal text-zinc-500">(không bắt buộc)</span>
-          <textarea value={description} onChange={(event) => { setDescription(event.target.value); setError('') }} rows={3} placeholder="Playlist này dành cho…" className={`${inputClass} h-auto resize-none py-2.5`} />
+          <textarea value={description} onChange={(event) => { setDescription(event.target.value); setError('') }} rows={3} aria-invalid={Boolean(error) && descriptionTooLong} placeholder="Playlist này dành cho…" className={`${inputClass} h-auto resize-none py-2.5`} />
         </label>
         {editing && <label className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-200">
           <span><span className="block font-semibold">Công khai playlist</span><span className="mt-0.5 block text-xs font-normal text-zinc-500">{status === 'Public' ? 'Mọi người có thể xem playlist.' : 'Chỉ bạn và cộng tác viên có thể xem.'}</span></span>
