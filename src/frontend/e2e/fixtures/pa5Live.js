@@ -68,7 +68,7 @@ export const songIds = [...titles.keys()]
 export const titleOf = id => titles.get(id) ?? id
 // PA5_LIVE_A lets a second process use its own listener, so that two processes do not change the same rows.
 const person = name => { const { id, email } = accounts.find(account => account.name === name); return { id, email, display_name: name, password } }
-export const users = { A: person(process.env.PA5_LIVE_A || 'Listener A'), B: person('Listener B'), Admin: person('Admin') }
+export const users = { A: person(process.env.PA5_LIVE_A || 'Listener A'), B: person('Listener B'), Artist: person('Artist'), Admin: person('Admin') }
 const keyOf = id => Object.keys(users).find(key => users[key].id === id) ?? id
 export const albums = {
   P: { album_id: '9200006', title: 'Album P', tracks: ['9300101', '9300102', '9300103'] },

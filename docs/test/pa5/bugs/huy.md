@@ -468,6 +468,21 @@ Nguyễn Thanh Huy · 28/12/2026, cập nhật 31/12/2026 · Chờ Mai Đăng Kh
 | Trạng thái | Đã sửa |
 | Phần sửa | `useAudioPlayer.js`, `agentQueueAdapter.js`. Trợ lý chat cũng phân biệt dọn hàng chờ với bỏ từng bài. |
 
+<a id="pa5-bug-050-008"></a>
+
+## PA5-BUG-050-008 · Mở hàng chờ sau 15 phút làm người nghe bị đưa về khách
+
+| Trường | Nội dung |
+| --- | --- |
+| Mã ca | Ngoài bộ ca. Tìm ra ngày 01/01/2027 khi rà #160 và kịch bản demo |
+| Bước tái hiện | A đăng nhập, phát một bài. Sau 15 phút, mở hàng chờ hoặc bấm tim. |
+| Kết quả mong đợi | A vẫn đăng nhập. Token được làm mới khi cần. |
+| Căn cứ | 013 User Story 1, kịch bản 1 |
+| Kết quả thực tế | Trang về trạng thái khách. Phiên trên máy chủ vẫn còn hiệu lực. |
+| Mức độ | High |
+| Trạng thái | Đã sửa, chờ duyệt ở [#162](https://github.com/lecongminhnhut/AuraTune_G10/pull/162) |
+| Phần sửa | `AppStore.jsx`, `sessionApiClient.js`. Phiên chỉ kết thúc khi máy chủ từ chối làm mới. |
+
 <a id="pa5-bug-060-001"></a>
 
 ## PA5-BUG-060-001 · Khách mở thẳng link playlist công khai phải chờ khoảng 10 giây
