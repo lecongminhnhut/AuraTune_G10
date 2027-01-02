@@ -85,8 +85,17 @@ class LyricsVisibilityTests(unittest.TestCase):
                 self.items = dict(initial or {})
                 self.deleted_ids = []
 
-            def get(self, include=None):
-                return {"ids": list(self.items.keys()), "metadatas": [v["meta"] for v in self.items.values()]}
+            def get(self, where=None, include=None):
+                entries = list(self.items.items())
+                if where and "song_id" in where:
+                    cond = where["song_id"]
+                    wanted = set(cond["$in"]) if isinstance(cond, dict) and "$in" in cond else {str(cond)}
+                    entries = [(k, v) for k, v in entries if str(v["meta"].get("song_id")) in wanted]
+                return {
+                    "ids": [k for k, _ in entries],
+                    "metadatas": [v["meta"] for _, v in entries],
+                    "embeddings": [v["emb"] for _, v in entries],
+                }
 
             def upsert(self, ids, documents, embeddings, metadatas):
                 for cid, doc, emb, meta in zip(ids, documents, embeddings, metadatas):
@@ -167,8 +176,20 @@ class LyricsVisibilityTests(unittest.TestCase):
                 self.items = dict(initial or {})
                 self.fail_first_query = fail_first_query
 
-            def get(self, include=None):
-                return {"ids": list(self.items.keys()), "metadatas": [v["meta"] for v in self.items.values()]}
+            def get(self, where=None, include=None):
+                if where is not None and self.fail_first_query:
+                    self.fail_first_query = False
+                    raise RuntimeError("corrupted lyrics index")
+                entries = list(self.items.items())
+                if where and "song_id" in where:
+                    cond = where["song_id"]
+                    wanted = set(cond["$in"]) if isinstance(cond, dict) and "$in" in cond else {str(cond)}
+                    entries = [(k, v) for k, v in entries if str(v["meta"].get("song_id")) in wanted]
+                return {
+                    "ids": [k for k, _ in entries],
+                    "metadatas": [v["meta"] for _, v in entries],
+                    "embeddings": [v["emb"] for _, v in entries],
+                }
 
             def upsert(self, ids, documents, embeddings, metadatas):
                 for cid, doc, emb, meta in zip(ids, documents, embeddings, metadatas):
@@ -249,8 +270,22 @@ class LyricsVisibilityTests(unittest.TestCase):
             def count(self):
                 return len(self.distances)
 
-            def query(self, query_embeddings, n_results, include=None):
-                return {"distances": [list(self.distances.values())], "metadatas": [[{"song_id": song} for song in self.distances]]}
+            def get(self, where=None, include=None):
+                import math
+                ids = list(self.distances.keys())
+                if where and "song_id" in where:
+                    cond = where["song_id"]
+                    wanted = set(cond["$in"]) if isinstance(cond, dict) and "$in" in cond else {str(cond)}
+                    ids = [sid for sid in ids if sid in wanted]
+                embeddings = []
+                for sid in ids:
+                    cos = max(-1.0, min(1.0, 1.0 - self.distances[sid]))
+                    embeddings.append([cos, math.sqrt(max(0.0, 1.0 - cos * cos))])
+                return {
+                    "ids": ids,
+                    "metadatas": [{"song_id": sid} for sid in ids],
+                    "embeddings": embeddings,
+                }
 
         songs = [
             {"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi trên khung cửa cũ", "total_plays": 920},
@@ -260,7 +295,7 @@ class LyricsVisibilityTests(unittest.TestCase):
 
         def search(query, distances):
             engine = SemanticEngine.__new__(SemanticEngine)
-            engine.model = type("Model", (), {"encode": lambda self, texts, **_: [[1.0] for _ in texts]})()
+            engine.model = type("Model", (), {"encode": lambda self, texts, **_: [[1.0, 0.0] for _ in texts]})()
             engine.client = engine.metadata_collection = object()
             engine.lyrics_collection = Collection(distances)
             engine._synced_meta_hashes, engine._synced_lyrics_hashes, engine._hashes_loaded = {}, {}, True
@@ -286,6 +321,7 @@ class LyricsVisibilityTests(unittest.TestCase):
         engine.lyrics_collection = type("Collection", (), {
             "delete": lambda self, where: deleted.append(where["song_id"]), "upsert": lambda self, **_: None,
             "count": lambda self: 0,
+            "get": lambda self, where=None, include=None: {"ids": [], "metadatas": [], "embeddings": []},
         })()
         engine._synced_meta_hashes, engine._synced_lyrics_hashes, engine._hashes_loaded = {}, {"9300052": "h"}, True
         engine.search_lyrics("mưa đêm trên phố", [{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi", "total_plays": 1}])
@@ -339,6 +375,56 @@ class LyricsVisibilityTests(unittest.TestCase):
 
         self.assertEqual(fallback_res["meta"]["search_mode"], "keyword_fallback")
         self.assertEqual(semantic_res["meta"]["search_mode"], "semantic")
+
+    def test_lyrics_query_filters_catalog_before_top_n_with_chromadb(self):
+        import uuid
+        import chromadb
+        from semantic_engine import SemanticEngine
+
+        class FakeModel:
+            def encode(self, texts, normalize_embeddings=True, show_progress_bar=False):
+                return [[0.8, 0.6] if "giọt mưa" in text.lower() else [1.0, 0.0] for text in texts]
+
+        client = chromadb.EphemeralClient()
+        collection_name = f"songs_lyrics_{uuid.uuid4().hex}"
+        col = client.get_or_create_collection(name=collection_name, metadata={"hnsw:space": "cosine"})
+        try:
+            out_ids = [f"out-{index:03d}::chunk::0" for index in range(100)]
+            col.upsert(
+                ids=out_ids,
+                documents=["nước từ trời gõ nhẹ lên ô kính xưa"] * 100,
+                embeddings=[[1.0, 0.0]] * 100,
+                metadatas=[{"song_id": f"out-{index:03d}"} for index in range(100)],
+            )
+
+            engine = SemanticEngine.__new__(SemanticEngine)
+            engine.model = FakeModel()
+            engine.client = client
+            engine.metadata_collection = object()
+            engine.lyrics_collection = col
+            engine._synced_meta_hashes = {}
+            engine._synced_lyrics_hashes = {}
+            engine._hashes_loaded = True
+            engine.last_search_mode = "semantic"
+            engine.last_lyrics_search_mode = "semantic"
+
+            results, mode = engine.search_lyrics(
+                "nước từ trời gõ nhẹ lên ô kính xưa",
+                [{"song_id": "9300015", "lyrics": "Giọt mưa khẽ rơi trên khung cửa cũ", "total_plays": 920}],
+                return_mode=True,
+            )
+
+            # Confirm unfiltered top-100 is completely saturated by out-of-catalog chunks.
+            unfiltered = col.query(query_embeddings=[[1.0, 0.0]], n_results=100, include=["metadatas"])
+            unfiltered_song_ids = {meta["song_id"] for meta in unfiltered["metadatas"][0]}
+            self.assertNotIn("9300015", unfiltered_song_ids)
+
+            self.assertEqual(mode, "semantic")
+            self.assertEqual([item["id"] for item in results], ["9300015"])
+            self.assertEqual(col.count(), 101)
+            self.assertIn("9300015", engine._synced_lyrics_hashes)
+        finally:
+            client.delete_collection(collection_name)
 
 
 if __name__ == "__main__":

@@ -544,11 +544,37 @@ class SemanticEngine:
 
         return indexed_chunks
 
-    def _query_lyrics_scores(self, query: str, catalog_size: int) -> dict[str, float]:
-        query_embedding = self._encode_texts([query])[0]
+    @staticmethod
+    def _cosine_similarity(query_vec: Any, doc_vec: Any) -> float:
+        q_norm = sum(float(a) * float(a) for a in query_vec) ** 0.5
+        d_norm = sum(float(b) * float(b) for b in doc_vec) ** 0.5
+        if q_norm <= 0.0 or d_norm <= 0.0:
+            return 0.0
+        dot = sum(float(a) * float(b) for a, b in zip(query_vec, doc_vec))
+        return max(0.0, min(1.0, dot / (q_norm * d_norm)))
+
+    def _query_lyrics_scores(
+        self,
+        query: str,
+        catalog_size: int,
+        allowed_song_ids: set[str] | list[str] | None = None,
+    ) -> dict[str, float]:
+        if allowed_song_ids is not None:
+            ids = list(dict.fromkeys(str(sid) for sid in allowed_song_ids))
+            if not ids:
+                return {}
+            allowed_set: set[str] | None = set(ids)
+        else:
+            ids = None
+            allowed_set = None
+
         lyrics_scores: dict[str, float] = {}
         lyrics_count = self.lyrics_collection.count()
-        if lyrics_count > 0:
+        if lyrics_count <= 0:
+            return lyrics_scores
+
+        query_embedding = self._encode_texts([query])[0]
+        if ids is None:
             lyrics_res = self.lyrics_collection.query(
                 query_embeddings=[query_embedding],
                 n_results=min(lyrics_count, max(100, catalog_size * 4)),
@@ -556,8 +582,29 @@ class SemanticEngine:
             )
             for meta, dist in zip((lyrics_res.get("metadatas") or [[]])[0], (lyrics_res.get("distances") or [[]])[0]):
                 if meta and meta.get("song_id") is not None and dist is not None:
-                    sim = max(0.0, min(1.0, 1.0 - float(dist)))
                     sid = str(meta["song_id"])
+                    sim = max(0.0, min(1.0, 1.0 - float(dist)))
+                    if sim > lyrics_scores.get(sid, 0.0):
+                        lyrics_scores[sid] = sim
+            return lyrics_scores
+
+        # Filter by catalog song_id before scoring via get(); ChromaDB's HNSW query(where=...)
+        # can return [] when many closer out-of-catalog chunks occupy the candidate pool.
+        batch_size = max(1, min(self._batch_size(), 500))
+        for start in range(0, len(ids), batch_size):
+            chunk_ids = ids[start:start + batch_size]
+            where = {"song_id": chunk_ids[0]} if len(chunk_ids) == 1 else {"song_id": {"$in": chunk_ids}}
+            lyrics_res = self.lyrics_collection.get(where=where, include=["embeddings", "metadatas"])
+            metadatas = lyrics_res.get("metadatas")
+            embeddings = lyrics_res.get("embeddings")
+            if metadatas is None or embeddings is None:
+                continue
+            for meta, emb in zip(metadatas, embeddings):
+                if meta and meta.get("song_id") is not None and emb is not None:
+                    sid = str(meta["song_id"])
+                    if allowed_set is not None and sid not in allowed_set:
+                        continue
+                    sim = self._cosine_similarity(query_embedding, emb)
                     if sim > lyrics_scores.get(sid, 0.0):
                         lyrics_scores[sid] = sim
         return lyrics_scores
@@ -727,16 +774,17 @@ class SemanticEngine:
 
         lyrics_vec_scores: dict[str, float] = {}
         use_vector = self.vector_enabled
+        allowed_song_ids = [str(row["song_id"]) for row in lyric_rows]
         if use_vector:
             try:
                 self._sync_lyrics_collection(lyric_rows, delete_missing=False)
-                lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
+                lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows), allowed_song_ids)
             except Exception as error:
                 print(f"Lyrics vector search error, attempting index recovery: {error!r}")
                 if self._recover_lyrics_index():
                     try:
                         self._sync_lyrics_collection(lyric_rows, delete_missing=False)
-                        lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows))
+                        lyrics_vec_scores = self._query_lyrics_scores(query, len(lyric_rows), allowed_song_ids)
                     except Exception as retry_error:
                         print(f"Lyrics vector search recovery failed, falling back to keyword search: {retry_error!r}")
                         use_vector = False
