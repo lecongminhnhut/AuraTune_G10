@@ -5,6 +5,7 @@
 //   node docs/test/pa5/local-stack/start.mjs                  build a new database and start everything
 //
 //   --data huy       also load data-huy.sql from this folder (each owner can add data-<name>.sql)
+//   --data demo      the database of the demo, needed together with --cloudinary (see data-demo.sql)
 //   --keep           start again with the data of the last run
 //   --check          start, check everything including playback in Chromium, stop
 //   --studio         switch on hide, unhide and delete in Studio
@@ -274,7 +275,8 @@ async function readBack(db, fresh) {
   if (!fresh) return; // the tester may have changed everything else
   const { rows: [count] } = await db.query('SELECT (SELECT count(*)::int FROM songs) AS songs, (SELECT count(*)::int FROM playable_catalog_songs) AS playable');
   equal('songs and playable songs in the database', [count.songs, count.playable], [62, 56]);
-  equal('songs listed by the application', (await (await call('/v1/songs')).json()).data.length, 54);
+  // With --cloudinary the application also lists the two managed songs of the seed, 9300052 and 9300054.
+  equal('songs listed by the application', (await (await call('/v1/songs')).json()).data.length, has('--cloudinary') ? 56 : 54);
   equal('streams of 9300052, 9300053, 9300054 (managed, restricted, managed)',
     [await status('/v1/songs/9300052/stream', range), await status('/v1/songs/9300053/stream', range), await status('/v1/songs/9300054/stream', range)], [503, 410, 503]);
 
