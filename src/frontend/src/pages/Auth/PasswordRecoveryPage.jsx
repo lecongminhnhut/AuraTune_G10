@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useOptionalStore } from '../../context/AppStore.jsx'
 import { authApi } from '../../services/sessionApiClient.js'
 import { getQueryParam, Link, navigate, useLocation } from '../../utils/navigation.jsx'
 import AuraIcon from '../../components/icons/AuraIcon.jsx'
@@ -23,14 +24,16 @@ export default function PasswordRecoveryPage({ mode }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [linkEnded, setLinkEnded] = useState(false)
+  // A session that comes back while the check is on its way would cancel it.
+  const restoring = Boolean(useOptionalStore()?.sessionRestoring)
   useEffect(() => {
     setLinkEnded(false)
-    if (!isReset || !token) return undefined
+    if (!isReset || !token || restoring) return undefined
     let active = true
     // When the check itself fails, the form stays: the server checks the link again when it is sent.
     authApi.checkResetToken(token).then((result) => { if (active) setLinkEnded(result?.data?.valid === false) }).catch(() => {})
     return () => { active = false }
-  }, [isReset, token])
+  }, [isReset, token, restoring])
   const passwordChecks = passwordRules.map((rule) => ({ ...rule, passed: rule.test(password) }))
   const passwordIsValid = passwordChecks.every((rule) => rule.passed)
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword
