@@ -2,6 +2,18 @@ import {createHash} from 'node:crypto';
 import {parseDuration,validateAlbumId,validateGenre,validateRightsDeclaration,validateTitle} from '../utils/artistTrackValidation.js';
 import {validateMp3Audio} from '../utils/mp3Validation.js';
 
+function isCanonicalSongId(songId) {
+  return typeof songId === 'string' && /^[1-9][0-9]{0,18}$/.test(songId)
+    && BigInt(songId) <= 9223372036854775807n;
+}
+
+function requireCommittedSongId(songId) {
+  if (!isCanonicalSongId(songId)) {
+    throw Object.assign(new Error('Invalid committed song ID'), {status:500,code:'INTERNAL_ERROR'});
+  }
+  return songId;
+}
+
 // Repository methods must perform authorization and ownership checks in their own transactions.
 // This service is disabled unless a caller supplies those methods and a controlled provider.
 export function createStudioUploadService({repository,provider,validateAudio=validateMp3Audio}) {
@@ -19,18 +31,17 @@ export function createStudioUploadService({repository,provider,validateAudio=val
     const digest=createHash('sha256').update(audio).digest('hex');
     const fingerprint=createHash('sha256').update(JSON.stringify({declaration,digest})).digest('hex');
     const reservation=await repository.reserve({actor,operationId,fingerprint,albumId:declaration.albumId});
-    if(reservation.status==='committed')return {songId:reservation.songId,replayed:true};
+    if(reservation.status==='committed')return {songId:requireCommittedSongId(reservation.songId),replayed:true};
     if(reservation.status!=='acquired')throw Object.assign(new Error('Operation in progress'),{status:409});
     try {
       await provider.upload({objectId:reservation.objectId,audio,signal});
       const songId=await repository.finalize({actor,operationId,fingerprint,token:reservation.token,declaration,digest,size:audio.length});
-      return {songId,replayed:false};
+      return {songId:requireCommittedSongId(songId),replayed:false};
     } catch(error) {
       // A failed response is not proof of rollback. Never delete the provider object here.
       const result=await repository.lookup({actor,operationId,fingerprint}).catch(()=>null);
       // A malformed acknowledgement is not proof of a committed track.
-      if(result?.status==='committed' && typeof result.songId==='string' &&
-        /^[1-9][0-9]{0,18}$/.test(result.songId) && BigInt(result.songId)<=9223372036854775807n)
+      if(result?.status==='committed' && isCanonicalSongId(result.songId))
         return {songId:result.songId,replayed:true};
       throw error;
     }

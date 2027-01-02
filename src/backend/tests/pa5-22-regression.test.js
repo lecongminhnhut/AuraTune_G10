@@ -8,13 +8,13 @@ const fakeCloud = {
   config: () => ({ cloud_name: 'fixture' }),
   url: () => 'https://res.cloudinary.com/fixture/video/authenticated/s--fixture--/track.mp3',
 };
-async function streamFixture(payload, range = 'bytes 1-3/5') {
+async function streamFixture(payload, range = 'bytes 1-3/5', status = 206) {
   const adapter = createManagedMediaAdapter({
     resolveObject: async () => 'fixture/track',
     cloudinary: fakeCloud,
     fetchImpl: async (_url, options) => options.method === 'HEAD'
       ? new Response(null, { headers: { 'content-length': '5' } })
-      : new Response(payload, { status: 206, headers: { 'content-range': range } }),
+      : new Response(payload, { status, headers: { 'content-range': range } }),
   });
   const source = await adapter.open('1');
   const chunks = [];
@@ -54,6 +54,61 @@ test('managed media still rejects a mismatched Content-Range', async () => {
   await assert.rejects(streamFixture('bcd', 'bytes 0-2/5'), /Media unavailable/);
 });
 
+test('managed media cancels rejected upstream status and mismatched range bodies', async () => {
+  for (const [status, range] of [[200, 'bytes 1-3/5'], [206, 'bytes 0-2/5']]) {
+    let cancelled = false;
+    const body = new ReadableStream({ cancel() { cancelled = true; } });
+    await assert.rejects(streamFixture(body, range, status), /Media unavailable/);
+    assert.equal(cancelled, true);
+  }
+});
+test('managed media withholds the terminal byte until exact upstream EOF', async () => {
+  let finish;
+  const payload = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Buffer.from('bcd'));
+      finish = () => controller.close();
+    },
+  });
+  const adapter = createManagedMediaAdapter({
+    resolveObject: async () => 'fixture/track', cloudinary: fakeCloud,
+    fetchImpl: async (_url, options) => options.method === 'HEAD'
+      ? new Response(null, { headers: { 'content-length': '5' } })
+      : new Response(payload, { status: 206, headers: { 'content-range': 'bytes 1-3/5' } }),
+  });
+  const source = await adapter.open('1');
+  const iterator = source.createReadStream({ start: 1, end: 3 })[Symbol.asyncIterator]();
+  try {
+    const first = await iterator.next();
+    assert.equal(first.value.toString(), 'bc');
+    finish();
+    finish = null;
+    assert.equal((await iterator.next()).value.toString(), 'd');
+    assert.equal((await iterator.next()).done, true);
+  } finally {
+    finish?.();
+    await iterator.return();
+  }
+});
+test('managed media correctly handles a one-byte range', async () => {
+  for (const [payload, valid] of [['b', true], ['be', false], ['', false]]) {
+    const adapter = createManagedMediaAdapter({
+      resolveObject: async () => 'fixture/track', cloudinary: fakeCloud,
+      fetchImpl: async (_url, options) => options.method === 'HEAD'
+        ? new Response(null, { headers: { 'content-length': '5' } })
+        : new Response(payload, { status: 206, headers: { 'content-range': 'bytes 1-1/5' } }),
+    });
+    const source = await adapter.open('1');
+    const read = async () => {
+      const chunks = [];
+      for await (const chunk of source.createReadStream({ start: 1, end: 1 })) chunks.push(chunk);
+      return Buffer.concat(chunks).toString();
+    };
+    if (valid) assert.equal(await read(), 'b');
+    else await assert.rejects(read(), /Media unavailable/);
+  }
+});
+
 const uploadInput = {
   actor: { userId: 'fixture-artist', sessionId: 'fixture-session' },
   operationId: '11111111-1111-4111-8111-111111111111',
@@ -78,12 +133,63 @@ test('upload reconciliation accepts a confirmed committed song ID', async () => 
     { songId: '42', replayed: true });
 });
 test('upload reconciliation rejects a committed status without a valid song ID', async () => {
-  for (const songId of [undefined, null, '', 'abc', 42, '0', '9223372036854775808']) {
+  for (const songId of malformedSongIds) {
     await assert.rejects(uploadFixture({ status: 'committed', songId }).upload(uploadInput), /commit not acknowledged/);
   }
 });
 test('upload reconciliation never treats an operation still pending as success', async () => {
   await assert.rejects(uploadFixture({ status: 'pending', songId: null }).upload(uploadInput), /commit not acknowledged/);
+});
+
+const malformedSongIds = [undefined, null, '', 'abc', 42, 42n, '0', '-1', '01', ' 1', '1.0', '9223372036854775808'];
+function acknowledgementFixture({ reservation, finalized, lookup }) {
+  let uploads = 0;
+  let lookups = 0;
+  let cleanups = 0;
+  const service = createStudioUploadService({
+    repository: {
+      reserve: async () => reservation ?? { status: 'acquired', objectId: 'fixture/track', token: 'fixture' },
+      finalize: async () => finalized,
+      lookup: async () => { lookups++; return lookup; },
+    },
+    provider: {
+      upload: async () => { uploads++; },
+      remove: async () => { cleanups++; },
+    },
+    validateAudio: async () => {},
+  });
+  return { service, counts: () => ({ uploads, lookups, cleanups }) };
+}
+test('upload accepts only a canonical committed reservation ID and never uploads on replay', async () => {
+  for (const songId of malformedSongIds) {
+    const fixture = acknowledgementFixture({ reservation: { status: 'committed', songId } });
+    await assert.rejects(fixture.service.upload(uploadInput),
+      error => error.status === 500 && error.code === 'INTERNAL_ERROR');
+    assert.deepEqual(fixture.counts(), { uploads: 0, lookups: 0, cleanups: 0 });
+  }
+  for (const songId of ['1', '9223372036854775807']) {
+    const fixture = acknowledgementFixture({ reservation: { status: 'committed', songId } });
+    assert.deepEqual(await fixture.service.upload(uploadInput), { songId, replayed: true });
+    assert.deepEqual(fixture.counts(), { uploads: 0, lookups: 0, cleanups: 0 });
+  }
+});
+test('upload rejects malformed finalize acknowledgements unless lookup proves a valid commit', async () => {
+  for (const finalized of malformedSongIds) {
+    const fixture = acknowledgementFixture({ finalized, lookup: { status: 'committed', songId: '01' } });
+    await assert.rejects(fixture.service.upload(uploadInput),
+      error => error.status === 500 && error.code === 'INTERNAL_ERROR');
+    assert.deepEqual(fixture.counts(), { uploads: 1, lookups: 1, cleanups: 0 });
+  }
+  const recovered = acknowledgementFixture({ finalized: null, lookup: { status: 'committed', songId: '42' } });
+  assert.deepEqual(await recovered.service.upload(uploadInput), { songId: '42', replayed: true });
+  assert.deepEqual(recovered.counts(), { uploads: 1, lookups: 1, cleanups: 0 });
+});
+test('upload returns valid finalize IDs without reconciliation or precision loss', async () => {
+  for (const songId of ['1', '9223372036854775807']) {
+    const fixture = acknowledgementFixture({ finalized: songId });
+    assert.deepEqual(await fixture.service.upload(uploadInput), { songId, replayed: false });
+    assert.deepEqual(fixture.counts(), { uploads: 1, lookups: 0, cleanups: 0 });
+  }
 });
 
 const actor = { userId: 'fixture-admin', sessionId: 'fixture-session' };
