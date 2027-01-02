@@ -151,7 +151,9 @@ export function createHistoryController({ repository, findSong, findSongs }) {
         const removed = await repository.clear(userIdOf(req));
         return res.json({ success: true, data: { removed } });
       } catch (error) {
-        return fail(res, error);
+        if (error instanceof HistoryStorageUnavailableError) return fail(res, error);
+        console.error('Listening history error:', error?.message ?? error);
+        return sendError(res, 503, 'history_storage_failed', 'Không thể xóa sạch lịch sử. Vui lòng thử lại sau.');
       }
     },
 

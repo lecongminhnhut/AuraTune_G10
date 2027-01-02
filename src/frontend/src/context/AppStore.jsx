@@ -761,19 +761,31 @@ export const formatTotalDuration = (seconds) => {
     }
   }, [])
   const logout = useCallback(async () => {
-    await Promise.allSettled([authApi.logout(), logoutFirebase()])
+    await Promise.race([
+      Promise.allSettled([authApi.logout(), logoutFirebase()]),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ])
     setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
   }, [])
 
   const logoutFromAllDevices = useCallback(async () => {
     const token = stateRef.current.session?.token
-    await Promise.allSettled([
-      token ? authApi.logoutAll(token) : Promise.resolve(),
-      logoutFirebase(),
-    ])
+    if (token) {
+      try {
+        await authApi.logoutAll(token)
+      } catch (error) {
+        return {
+          ok: false,
+          // Only the server's own failure has a sentence for the listener. A lost connection says "Failed to fetch".
+          error: (error.status >= 500 && error.message) || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.',
+        }
+      }
+    }
+    await Promise.allSettled([logoutFirebase()])
     setState(withoutSession)
     setUi(previous => ({ ...previous, playlistDialog: null, addToPlaylistTrack: null }))
+    return { ok: true }
   }, [])
 
   const getActiveSessions = useCallback(async () => {
@@ -1251,9 +1263,8 @@ export const formatTotalDuration = (seconds) => {
           setRemoteHistory((current) => (current ?? []).map((item) => item.id === id ? { ...fromApiHistoryEntry(saved), listened: Math.max(item.listened, saved.listened_duration) } : item))
           return String(saved.id)
         })
-        .catch((error) => {
+        .catch(() => {
           setRemoteHistory((current) => (current ?? []).filter((item) => item.id !== id))
-          toast(error.message, 'error')
           return null
         })
       historyServerIds.current.set(id, pending)

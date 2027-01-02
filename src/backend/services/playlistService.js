@@ -309,20 +309,47 @@ export async function setCollaboration(id, userId, enabled) {
   return normalize(data, await repo.getSongs(id), await loadOwner(userId));
 }
 
-export async function inviteCollaborator(id, userId, email) {
+export async function inviteCollaborator(id, userId, email, { client = supabase } = {}) {
   await owned(id, userId);
   if (typeof email !== 'string') throw fail(400, 'VALIDATION_ERROR', 'Enter a valid email address.');
   const normalizedEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail)) throw fail(400, 'VALIDATION_ERROR', 'Enter a valid email address.');
   const playlist = await repo.findById(id);
   if (!playlist?.is_collaborative) throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
-  const { data: target, error: lookupError } = await supabase.from('users').select('id, email, display_name, avatar_url').eq('email', normalizedEmail).maybeSingle();
+  const { data: target, error: lookupError } = await client.from('users').select('id, email, display_name, avatar_url').eq('email', normalizedEmail).maybeSingle();
   if (lookupError) throw lookupError;
-  if (!target) throw fail(404, 'NOT_FOUND', 'This email does not belong to a registered AuraTune user.');
+  if (!target) throw fail(404, 'NOT_FOUND', 'Không tìm thấy người dùng với email này.');
   if (target.id === userId) throw fail(400, 'VALIDATION_ERROR', 'The owner is already a playlist member.');
+  if (await repo.isCollaborator(id, target.id)) {
+    throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
+  }
+  // UC-060-012 EX-02: check + insert atomically inside create_playlist_invitation (migration 031)
+  // so concurrent invites cannot create duplicate pending rows.
   const token = randomBytes(32).toString('base64url');
-  const { error } = await supabase.from('playlist_invitations').insert({ playlist_id: String(id), invited_by: userId, invited_user_id: target.id, invited_email: normalizedEmail, invite_token: token, token_hash: createHash('sha256').update(token).digest('hex') });
-  if (error) throw error;
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const { data, error } = await client.rpc('create_playlist_invitation', {
+    p_playlist_id: String(id), // bigint: Number would round a large ID
+    p_invited_by: userId,
+    p_invited_user_id: target.id,
+    p_invited_email: normalizedEmail,
+    p_invite_token: token,
+    p_token_hash: tokenHash,
+  });
+  if (error) {
+    if (error.code === '23505') {
+      throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+    }
+    throw error;
+  }
+  if (data?.error === 'not_found') throw fail(404, 'NOT_FOUND', 'Không tìm thấy playlist.');
+  if (data?.error === 'forbidden') throw fail(403, 'FORBIDDEN', 'Only the playlist owner can invite collaborators.');
+  if (data?.error === 'not_collaborative') throw fail(400, 'VALIDATION_ERROR', 'Enable collaboration before inviting members.');
+  if (data?.error === 'already_collaborator') {
+    throw fail(409, 'ALREADY_COLLABORATOR', 'Người dùng này đã là cộng tác viên của playlist.');
+  }
+  if (data?.error === 'already_invited') {
+    throw fail(409, 'ALREADY_INVITED', 'Người dùng này đã được mời và chưa trả lời.');
+  }
   return { id: target.id, displayName: target.display_name, email: target.email, status: 'pending' };
 }
 
@@ -366,15 +393,17 @@ export async function respondToPlaylistInvitation(token, user, accept) {
 }
 export async function removeCollaborator(id, userId, targetId) {
   await owned(id, userId);
+  const { error: invitationError } = await supabase.from('playlist_invitations').update({ status: 'revoked' }).eq('playlist_id', id).eq('invited_user_id', targetId).eq('status', 'pending');
+  if (invitationError) throw invitationError;
   const { error } = await supabase.from('playlist_shared_users').delete().eq('playlist_id', id).eq('shared_with_user_id', targetId);
   if (error) throw error;
 }
 
-export async function generatePlaylist(prompt) {
+export async function generatePlaylist(prompt, { managedMediaReady = false } = {}) {
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 200) throw fail(400, 'VALIDATION_ERROR', 'Prompt must be between 1 and 200 characters.');
   try {
     const response = await getPlaylistGeneration({ prompt: prompt.trim() });
-    return await normalizeAiPlaylistResponse(response, prompt);
+    return await normalizeAiPlaylistResponse(response, prompt, { managedMediaReady });
   } catch (error) {
     throw fail(503, 'AI_SERVICE_UNAVAILABLE', 'AI playlist generation is temporarily unavailable.');
   }

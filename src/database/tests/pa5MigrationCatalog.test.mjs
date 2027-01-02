@@ -34,7 +34,7 @@ export const INITIAL_UPGRADE_STEPS = [
   '011_saved_albums.sql',
 ];
 
-// Remaining 29 active migrations in strict dependency order (41 SQL migrations total + baseline).
+// Remaining 30 active migrations in strict dependency order (42 SQL migrations total + baseline).
 export const UPGRADE_REMAINING_MIGRATIONS = [
   '012_artist_studio_metadata.sql',
   '012_playlist_collaboration_reorder_serialization.sql',
@@ -65,6 +65,7 @@ export const UPGRADE_REMAINING_MIGRATIONS = [
   '028_chart_artist_listener_counts.sql',
   '029_song_total_plays.sql',
   '030_playlist_save_with_songs.sql',
+  '031_playlist_unique_pending_invitation.sql',
 ];
 
 export const CANONICAL_FRESH_STEPS = [...INITIAL_UPGRADE_STEPS, ...UPGRADE_REMAINING_MIGRATIONS];
@@ -100,14 +101,14 @@ async function applySteps(db, steps) {
   }
 }
 
-test('canonical chain covers exactly 41 active migrations and excludes legacy 003_playlist_management.sql', () => {
+test('canonical chain covers exactly 42 active migrations and excludes legacy 003_playlist_management.sql', () => {
   const sqlSteps = CANONICAL_FRESH_STEPS.filter((step) => step !== '__BASELINE__');
-  assert.equal(sqlSteps.length, 41);
-  assert.equal(new Set(sqlSteps).size, 41);
+  assert.equal(sqlSteps.length, 42);
+  assert.equal(new Set(sqlSteps).size, 42);
   assert.ok(!sqlSteps.includes('003_playlist_management.sql'));
 });
 
-test('fresh install applies all 41 migrations in canonical order cleanly', async (t) => {
+test('fresh install applies all 42 migrations in canonical order cleanly', async (t) => {
   const db = await createDb(t);
   await applySteps(db, CANONICAL_FRESH_STEPS);
 
@@ -124,14 +125,14 @@ test('fresh install applies all 41 migrations in canonical order cleanly', async
       'admin_platform_stats', 'admin_song_list', 'admin_song_moderate',
       'admin_user_list', 'admin_user_set_ban',
       'artist_studio_lifecycle', 'artist_studio_read', 'artist_studio_update_metadata',
-      'catalog_song_artist_credit_roles', 'create_playlist_with_songs'
+      'catalog_song_artist_credit_roles', 'create_playlist_invitation', 'create_playlist_with_songs'
     )
     ORDER BY proname
   `);
-  assert.equal(rpcs.rows.length, 10);
+  assert.equal(rpcs.rows.length, 11);
 });
 
-test('upgrade install from 12-migration baseline through 012..030 succeeds cleanly', async (t) => {
+test('upgrade install from 12-migration baseline through 012..031 succeeds cleanly', async (t) => {
   const db = await createDb(t);
   await applySteps(db, INITIAL_UPGRADE_STEPS);
   await applySteps(db, UPGRADE_REMAINING_MIGRATIONS);

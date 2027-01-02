@@ -78,8 +78,17 @@ export async function register(req, res) {
       }
     });
   } catch (error) {
+    if (error?.code === '23505') {
+      return res.status(400).json({
+        success: false,
+        message: 'Email đã được sử dụng.'
+      });
+    }
     console.error('Register error:', error);
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng ký.' });
+    return res.status(503).json({
+      success: false,
+      message: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -185,7 +194,10 @@ export async function login(req, res) {
       return res.status(error.code === 'P0403' ? 403 : 401).json({success:false,message:'Account or session is unavailable.',data:null,error:{code:error.code === 'P0403' ? 'USER_BANNED' : 'UNAUTHORIZED',details:[]}});
     }
     console.error('Login error:', error.code || 'INTERNAL_ERROR');
-    return res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng nhập.' });
+    return res.status(503).json({
+      success: false,
+      message: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -253,7 +265,7 @@ export async function oauthUnlink(req, res) {
     await db.removeOAuthLink(user.id, provider);
     return res.status(200).json({
       success: true,
-      message: `Đã hủy liên kết nhà cung cấp ${provider} thành công.`
+      message: 'Đã hủy liên kết tài khoản.'
     });
   } catch (error) {
     return res.status(500).json({ error: 'server_error', message: 'Lỗi xử lý hủy liên kết provider.' });
@@ -424,12 +436,7 @@ export async function logoutAll(req, res) {
       return res.status(401).json({ status: 'error', message: 'Unauthorized' });
     }
 
-    const activeSessions = await db.getActiveUserSessions(userId);
-    let count = 0;
-    for (const s of activeSessions) {
-      await db.updateSession(s.session_id, { is_revoked: true });
-      count++;
-    }
+    const count = await db.revokeAllActiveUserSessions(userId);
 
     clearRefreshTokenCookie(res);
 
@@ -439,7 +446,10 @@ export async function logoutAll(req, res) {
       revoked_count: count
     });
   } catch (error) {
-    return res.status(500).json({ status: 'error', message: 'Lỗi đăng xuất tất cả thiết bị.' });
+    return res.status(500).json({
+      status: 'error',
+      message: 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.'
+    });
   }
 }
 
@@ -468,7 +478,10 @@ export async function getSessions(req, res) {
       data: sessions
     });
   } catch (error) {
-    return res.status(500).json({ status: 'error', message: 'Lỗi truy xuất danh sách phiên.' });
+    return res.status(500).json({
+      status: 'error',
+      message: 'Không thể tải danh sách phiên làm việc. Vui lòng thử lại sau.'
+    });
   }
 }
 
@@ -550,12 +563,13 @@ export async function forgotPassword(req, res) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ email hợp lệ.' });
   }
-  // Keep the response identical for known and unknown addresses to prevent account discovery.
-  const accepted = { success: true, message: 'Nếu tài khoản có mật khẩu AuraTune và email hợp lệ, hướng dẫn đặt lại sẽ được gửi đến hộp thư.' };
+  // Keep the response identical for known and unknown addresses, also when the mail cannot be sent, to prevent account discovery.
+  const accepted = { success: true, message: 'Nếu email này có tài khoản AuraTune, hướng dẫn đặt mật khẩu sẽ được gửi đến hộp thư. Nếu chưa nhận được, hãy thử lại sau.' };
   let pendingTokenHash = null;
   try {
     const user = await db.findUserByEmail(email);
-    if (!user?.password_hash || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return res.status(200).json(accepted);
+    // An account that only has Google or Facebook sets its first password this way (UC-010-009 AF-01).
+    if (!user || !process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return res.status(200).json(accepted);
     const token = crypto.randomBytes(32).toString('base64url');
     const tokenHash = hashToken(token);
     await db.deletePasswordResetTokensForUser(user.id);
@@ -586,6 +600,18 @@ export async function forgotPassword(req, res) {
     console.error('Password recovery request failed:', error.message);
   }
   return res.status(200).json(accepted);
+}
+
+// POST /api/v1/auth/reset-password/check: says whether a link still works, without using it up (UC-010-003 step 7)
+export async function checkResetToken(req, res) {
+  try {
+    const { token } = req.body || {};
+    const reset = typeof token === 'string' && token ? await db.findPasswordResetToken(hashToken(token)) : null;
+    return res.status(200).json({ success: true, data: { valid: Boolean(reset) && new Date(reset.expires_at).getTime() > Date.now() } });
+  } catch (error) {
+    console.error('Password reset link check failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.' });
+  }
 }
 
 // POST /api/v1/auth/reset-password (Spec 011)

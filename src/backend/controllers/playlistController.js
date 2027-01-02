@@ -60,5 +60,5 @@ export const operations = {
   invitationPreview: (req) => service.getPlaylistInvitationPreview(req.params.token, req.user),
   respondInvitation: (req) => service.respondToPlaylistInvitation(req.params.token, req.user, req.body?.accept === true),
   removeCollaborator: async (req) => { await service.removeCollaborator(req.params.id, req.user.id, req.params.userId); return { removed: true }; },
-  generate: (req) => service.generatePlaylist(req.body?.prompt),
+  generate: (req) => service.generatePlaylist(req.body?.prompt, { managedMediaReady: Boolean(req.app?.locals?.managedMediaReady) }),
 };

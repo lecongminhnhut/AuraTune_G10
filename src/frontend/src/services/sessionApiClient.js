@@ -125,9 +125,31 @@ export async function apiFetch(url, options = {}, authContext = sharedAuthContex
   }
 }
 
+// The refresh cookie is HttpOnly, so only the server can remove it. Until it confirms a sign-out, this mark keeps the
+// next page load from restoring the session (UC-010-006 EF-01).
+const SIGNED_OUT_KEY = 'auratune-signed-out';
+const signedOutMark = {
+  get: () => { try { return localStorage.getItem(SIGNED_OUT_KEY) !== null; } catch { return false; } },
+  set: () => { try { localStorage.setItem(SIGNED_OUT_KEY, '1'); } catch { /* private mode */ } },
+  clear: () => { try { localStorage.removeItem(SIGNED_OUT_KEY); } catch { /* private mode */ } },
+};
+let pendingLogout = null;
+// A late answer to an earlier sign-out would delete the cookie of this sign-in, so the browser stops waiting for it.
+const signIn = async (request) => {
+  pendingLogout?.abort();
+  const result = await request();
+  if (result?.success) signedOutMark.clear();
+  return result;
+};
+
 export const authApi = {
   async forgotPassword(email) {
     const res = await apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+    return res.json();
+  },
+
+  async checkResetToken(token) {
+    const res = await apiFetch('/auth/reset-password/check', { method: 'POST', body: JSON.stringify({ token }) });
     return res.json();
   },
 
@@ -141,6 +163,7 @@ export const authApi = {
       throw new Error('Firebase ID Token is required');
     }
 
+    return signIn(async () => {
     const response = await apiFetch('/auth/firebase/exchange', {
       method: 'POST',
       headers: {
@@ -165,22 +188,15 @@ export const authApi = {
     }
 
     return result;
+    });
   },
 
   async register(data) {
-    const res = await apiFetch('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return res.json();
+    return signIn(async () => (await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) })).json());
   },
 
   async login(data) {
-    const res = await apiFetch('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return res.json();
+    return signIn(async () => (await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(data) })).json());
   },
 
   async oauthLogin(provider, redirectUrl) {
@@ -227,15 +243,20 @@ export const authApi = {
   },
 
   async restoreSession() {
+    if (signedOutMark.get()) { await authApi.logout(); return { status: 'signed-out' }; }
     const { assertOrigin } = captureAuthOrigin(sharedAuthContext);
     return refreshWithConflictRetry(authApi.refresh, assertOrigin);
   },
 
   async logout() {
-    const res = await apiFetch('/auth/logout', {
-      method: 'POST',
-    });
-    return res.json();
+    const controller = new AbortController();
+    pendingLogout = controller;
+    signedOutMark.set();
+    try {
+      const res = await apiFetch('/auth/logout', { method: 'POST', signal: controller.signal });
+      if (res.ok && !controller.signal.aborted) signedOutMark.clear();
+      return await res.json();
+    } finally { if (pendingLogout === controller) pendingLogout = null; }
   },
 
   async logoutAll(token) {
@@ -243,7 +264,14 @@ export const authApi = {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
-    return res.json();
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const error = new Error(payload?.message || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.');
+      error.status = res.status;
+      error.code = payload?.code;
+      throw error;
+    }
+    return payload;
   },
 
   async getSessions(token) {

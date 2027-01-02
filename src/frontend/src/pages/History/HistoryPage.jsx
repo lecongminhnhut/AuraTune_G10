@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BarChart3, Clock3, History, RefreshCw, Trash2 } from '../../components/icons/index.jsx'
 import TrackCover from '../../components/song/TrackCover.jsx'
-import { EmptyState, LoginRequired, Modal, PageHeader, secondaryButton } from '../../components/common/ui.jsx'
+import { EmptyState, ErrorState, LoginRequired, Modal, PageHeader, secondaryButton } from '../../components/common/ui.jsx'
 import ExpandableChipList from '../../components/common/ExpandableChipList.jsx'
 import { formatTotalDuration, useStore } from '../../context/AppStore.jsx'
 import { usePlayer } from '../../context/PlayerContext.jsx'
@@ -140,6 +140,15 @@ export default function HistoryPage() {
 
         {tab === 'history' ? (
           eligibleHistory.length === 0 ? (
+            store.historyFailed ? (
+              <div className="mt-8">
+                <ErrorState
+                  title="Không tải được lịch sử nghe"
+                  description="Không thể kết nối tới dịch vụ lịch sử nghe lúc này. Vui lòng thử lại."
+                  onRetry={() => store.refreshRemoteHistory?.()}
+                />
+              </div>
+            ) : (
             <div className="mt-8">
               <EmptyState
                 icon={Clock3}
@@ -151,8 +160,10 @@ export default function HistoryPage() {
                 </Link>
               </EmptyState>
             </div>
+            )
           ) : (
             <div className="mt-6 space-y-7">
+              {store.historyFailed && <ErrorState compact title="Không tải được lịch sử nghe" description="Danh sách dưới đây chưa đầy đủ." onRetry={() => store.refreshRemoteHistory?.()} />}
               {grouped.map((group) => (
                 <section key={group.label}>
                   <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{group.label}</h2>

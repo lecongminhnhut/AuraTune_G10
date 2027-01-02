@@ -146,7 +146,7 @@ npm --prefix src/frontend ci
 node docs/test/pa5/local-stack/start.mjs
 ```
 
-[The script](local-stack/start.mjs) builds a new database, applies the 41 migrations and the baseline in the [PA5-11 order](database/pa5-11-migration-and-catalog.md#3-complete-42-file-migration-ledger-canonical-order), loads the seed and [test audio](local-stack/test-audio.sql), starts the backend and the frontend, and creates the accounts. It stops with an error if a read-back is wrong or another program uses one of its ports. Then it prints the address and a password that is valid on that computer only.
+[The script](local-stack/start.mjs) builds a new database, applies the 42 migrations and the baseline in the [PA5-11 order](database/pa5-11-migration-and-catalog.md#3-complete-42-file-migration-ledger-canonical-order), loads the seed and [test audio](local-stack/test-audio.sql), starts the backend and the frontend, and creates the accounts. It stops with an error if a read-back is wrong or another program uses one of its ports. Then it prints the address and a password that is valid on that computer only.
 
 - **Windows x64** needs Node 24 and no Docker. If the Windows user name has Vietnamese letters, set `PA5_STACK_DIR` to a plain path such as `C:\auratune-pa5`. The script keeps everything in one folder of its own and refuses a folder that has files in it and that it did not make. A folder from the version of 29 December has to be deleted once by hand.
 - **macOS and Linux** run on top of an empty Supabase CLI stack, as described at the top of the script. That path has not been tried yet. Reset the stack for a new database.

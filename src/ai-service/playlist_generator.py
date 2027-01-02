@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any, Awaitable, Callable, Iterable
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request as UrlRequest, urlopen
 
@@ -54,12 +55,15 @@ def _relation(value: Any) -> dict[str, Any]:
 
 
 def _is_playable(row: dict[str, Any]) -> bool:
-    # Same rule as the backend's normalizeSong: not deleted, active, and with an audio file.
     if row.get("deleted_at") or not row.get("audio_url"):
+        return False
+    if row.get("admin_restricted"):
+        return False
+    if row.get("management_artist_id") is not None and row.get("artist_preference") != "active":
         return False
     if row.get("is_active") is not None:
         return bool(row.get("is_active"))
-    return row.get("status") in (None, "active")
+    return str(row.get("status") or "").lower() not in ("hidden", "inactive", "deleted")
 
 
 def catalog_from_rows(rows: Iterable[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -87,12 +91,18 @@ def load_supabase_catalog(supabase_url: str, service_key: str, timeout: float = 
     base = supabase_url.rstrip("/")
     endpoint = base if base.endswith("/rest/v1") else f"{base}/rest/v1"
     select = quote("*,albums(title,artists(name))")
-    request = UrlRequest(
-        f"{endpoint}/songs?select={select}&order=song_id&limit=1000",
-        headers={"apikey": service_key, "Authorization": f"Bearer {service_key}"},
-    )
-    with urlopen(request, timeout=timeout) as response:
-        rows = json.loads(response.read().decode("utf-8"))
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    rows = None
+    for index, table in enumerate(("playable_catalog_songs", "songs")):
+        request = UrlRequest(f"{endpoint}/{table}?select={select}&order=song_id&limit=1000", headers=headers)
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                rows = json.loads(response.read().decode("utf-8"))
+            break
+        except HTTPError as error:
+            if index == 0 and error.code in (400, 404):
+                continue
+            raise
     return catalog_from_rows(rows)
 
 

@@ -4,7 +4,7 @@
 
 const CANCELLED_CODES = new Set(['auth/popup-closed-by-user', 'auth/user-cancelled'])
 
-/** The user closed or cancelled the provider popup: show nothing. */
+/** The user closed or cancelled the provider popup: a notice is enough, nothing went wrong. */
 export const isOAuthPopupCancellation = (error) => CANCELLED_CODES.has(error?.code)
 
 const NETWORK_TEXT = /failed to fetch|networkerror|network request failed|load failed/
@@ -45,7 +45,7 @@ export const getFirebaseAuthErrorMessage = (error, provider = 'google') => {
   if (error?.code === 'ACCOUNT_DISABLED') return 'Tài khoản AuraTune này đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.'
   if (error?.code === 'ACCOUNT_TEMPORARILY_LOCKED') return 'Tài khoản AuraTune này đang bị khóa tạm thời. Hãy thử lại sau.'
   if (error?.code === 'FIREBASE_ADMIN_CONFIGURATION_ERROR') return 'Máy chủ AuraTune chưa được cấu hình Firebase Admin (FIREBASE_PROJECT_ID và service account). Hãy báo quản trị viên.'
-  if (error?.code === 'EMAIL_VERIFICATION_REQUIRED') return `Tài khoản ${providerName} cần có email đã xác minh mới đăng nhập được.`
+  if (error?.code === 'EMAIL_VERIFICATION_REQUIRED') return provider === 'facebook' && error.message ? error.message : `Tài khoản ${providerName} cần có email đã xác minh mới đăng nhập được.`
   if (error?.code === 'GOOGLE_IDENTITY_LINK_CONFLICT') return 'Tài khoản Google này đang được liên kết với tài khoản AuraTune khác.'
   if (error?.code === 'UNSUPPORTED_IDENTITY_PROVIDER') return `Máy chủ AuraTune không chấp nhận phương thức đăng nhập ${providerName} này.`
   // A fetch that never reached the backend (server down, wrong VITE_API_BASE_URL or

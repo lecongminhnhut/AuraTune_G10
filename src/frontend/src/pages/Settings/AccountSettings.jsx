@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Check, KeyRound, Link2, Loader2, Pencil, Unlink, X } from '../../components/icons/index.jsx'
 import { useStore } from '../../context/AppStore.jsx'
 import UserAvatar from '../../components/common/UserAvatar.jsx'
+import { Modal, secondaryButton } from '../../components/common/ui.jsx'
 import { validateDisplayName } from '../../utils/profile.js'
-import { navigate } from '../../utils/navigation.jsx'
+import { Link, navigate } from '../../utils/navigation.jsx'
 import { linkFacebookForAccount } from '../../services/firebaseAuth.js'
 import { VisualSettings } from '../../components/visuals/VisualSettings.jsx'
 
@@ -115,8 +116,11 @@ export default function AccountSettings() {
   const store = useStore()
   const user = store.currentUser
   const [errorMsg, setErrorMsg] = useState('')
+  const [unlinkNeedsPassword, setUnlinkNeedsPassword] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   const [providerAction, setProviderAction] = useState(null)
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
+  const [confirmUnlinkProvider, setConfirmUnlinkProvider] = useState(null)
 
   if (!user) {
     return (
@@ -135,7 +139,9 @@ export default function AccountSettings() {
   const hasLocalPassword = !!user.hasLocalPassword || !!user.passwordHash
 
   const handleUnlink = async (provider) => {
+    setConfirmUnlinkProvider(null)
     setErrorMsg('')
+    setUnlinkNeedsPassword(false)
     setSuccessMsg('')
     setProviderAction(`unlink-${provider}`)
     try {
@@ -145,6 +151,8 @@ export default function AccountSettings() {
         store.toast(res.message, 'success')
       } else {
         setErrorMsg(res.error)
+        const onlyMethod = !hasLocalPassword && linkedProviders.length <= 1
+        setUnlinkNeedsPassword(onlyMethod || /phương thức đăng nhập duy nhất|thiết lập mật khẩu/i.test(res.error || ''))
         store.toast(res.error, 'error')
       }
     } finally {
@@ -185,9 +193,17 @@ export default function AccountSettings() {
   }
 
   const handleLogoutAll = async () => {
+    setConfirmLogoutAll(false)
     setErrorMsg('')
+    setUnlinkNeedsPassword(false)
     setSuccessMsg('')
-    await store.logoutFromAllDevices()
+    const result = await store.logoutFromAllDevices()
+    if (!result?.ok) {
+      const message = result?.error || 'Không thể đăng xuất khỏi tất cả thiết bị lúc này. Vui lòng thử lại.'
+      setErrorMsg(message)
+      store.toast(message, 'error')
+      return
+    }
     store.toast('Đã đăng xuất khỏi tất cả thiết bị thành công.', 'info')
     navigate('/login')
   }
@@ -219,7 +235,17 @@ export default function AccountSettings() {
         </div>
       </div>
 
-      {errorMsg && <div role="alert" className="mb-4 flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-xs leading-5 text-rose-200"><X size={16} /> {errorMsg}</div>}
+      {errorMsg && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-xs leading-5 text-rose-200">
+          <X size={16} className="shrink-0" />
+          <span>{errorMsg}</span>
+          {unlinkNeedsPassword && (
+            <Link to="/forgot-password" className="ml-auto font-semibold text-violet-300 underline hover:text-violet-200">
+              Thiết lập mật khẩu
+            </Link>
+          )}
+        </div>
+      )}
       {successMsg && <div role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs leading-5 text-emerald-200"><Check size={16} /> {successMsg}</div>}
 
       <section className="mb-6 rounded-2xl border border-white/[0.08] bg-[#17171b]/80 p-5 backdrop-blur-md sm:p-6">
@@ -262,7 +288,7 @@ export default function AccountSettings() {
                 {hasGoogle && <Check size={13} />}{hasGoogle ? 'Đã liên kết' : 'Chưa liên kết'}
               </span>
               {hasGoogle && (
-                <button type="button" disabled={Boolean(providerAction)} onClick={() => handleUnlink('google')} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-400/25 px-3 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/10 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" disabled={Boolean(providerAction)} onClick={() => setConfirmUnlinkProvider('google')} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-400/25 px-3 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/10 disabled:cursor-not-allowed disabled:opacity-50">
                   {providerAction === 'unlink-google' ? <Loader2 size={14} className="animate-spin" /> : <Unlink size={14} />}
                   {providerAction === 'unlink-google' ? 'Đang hủy…' : 'Hủy liên kết'}
                 </button>
@@ -286,7 +312,7 @@ export default function AccountSettings() {
                 {hasFacebook && <Check size={13} />}{hasFacebook ? 'Đã liên kết' : 'Chưa liên kết'}
               </span>
               {hasFacebook ? (
-                <button type="button" disabled={Boolean(providerAction)} onClick={() => handleUnlink('facebook')} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-400/25 px-3 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/10 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" disabled={Boolean(providerAction)} onClick={() => setConfirmUnlinkProvider('facebook')} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-rose-400/25 px-3 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/10 disabled:cursor-not-allowed disabled:opacity-50">
                   {providerAction === 'unlink-facebook' ? <Loader2 size={14} className="animate-spin" /> : <Unlink size={14} />}
                   {providerAction === 'unlink-facebook' ? 'Đang hủy…' : 'Hủy liên kết'}
                 </button>
@@ -312,13 +338,60 @@ export default function AccountSettings() {
           </div>
           <button
             type="button"
-            onClick={handleLogoutAll}
+            onClick={() => setConfirmLogoutAll(true)}
             className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
           >
             Đăng xuất khỏi tất cả thiết bị
           </button>
         </div>
       </div>
+
+      {confirmLogoutAll && (
+        <Modal
+          title="Đăng xuất khỏi tất cả thiết bị?"
+          description="Tất cả các phiên đăng nhập trên mọi trình duyệt và thiết bị sẽ kết thúc ngay lập tức."
+          onClose={() => setConfirmLogoutAll(false)}
+          labelledBy="confirm-logout-all-title"
+        >
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setConfirmLogoutAll(false)} className={secondaryButton}>
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={handleLogoutAll}
+              className="inline-flex h-10 items-center rounded-full bg-rose-400 px-5 text-xs font-bold text-zinc-950 transition hover:bg-rose-300"
+            >
+              Đăng xuất tất cả
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmUnlinkProvider && (
+        <Modal
+          title={`Hủy liên kết ${confirmUnlinkProvider === 'google' ? 'Google' : 'Facebook'}?`}
+          // Google is still linked again by its e-mail at the next sign-in (decision 4 of #147 is open), so nothing more is promised.
+          description={confirmUnlinkProvider === 'google'
+            ? 'Liên kết với tài khoản Google này sẽ bị gỡ khỏi tài khoản AuraTune của bạn.'
+            : 'Bạn sẽ không thể dùng tài khoản Facebook này để đăng nhập vào AuraTune sau khi hủy liên kết.'}
+          onClose={() => setConfirmUnlinkProvider(null)}
+          labelledBy="confirm-unlink-provider-title"
+        >
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setConfirmUnlinkProvider(null)} className={secondaryButton}>
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={() => handleUnlink(confirmUnlinkProvider)}
+              className="inline-flex h-10 items-center rounded-full bg-rose-400 px-5 text-xs font-bold text-zinc-950 transition hover:bg-rose-300"
+            >
+              Hủy liên kết
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
