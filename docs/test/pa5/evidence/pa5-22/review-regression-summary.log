@@ -1,0 +1,66 @@
+Node 24.24.0; isolated fixture run; no npm deps installed; same fail-on-use import hook as initial checkpoint.
+
+RED: reviewer base 7ccb693 + revised targeted tests
+✔ managed media returns exactly the requested bytes (8.410727ms)
+✔ managed media rejects a truncated 206 body despite a matching header (5.288988ms)
+✔ managed media rejects an oversized 206 body despite a matching header (1.371502ms)
+✔ managed media rejects extra bytes in a later upstream chunk (1.877557ms)
+✔ managed media accepts an exact chunked response (1.628926ms)
+✔ managed media still rejects a mismatched Content-Range (0.785712ms)
+✖ managed media cancels rejected upstream status and mismatched range bodies (1.806965ms)
+✖ managed media withholds the terminal byte until exact upstream EOF (1.393444ms)
+✔ managed media correctly handles a one-byte range (2.776332ms)
+✔ upload reconciliation accepts a confirmed committed song ID (2.226004ms)
+✔ upload reconciliation rejects a committed status without a valid song ID (1.544703ms)
+✔ upload reconciliation never treats an operation still pending as success (0.194533ms)
+✖ upload accepts only a canonical committed reservation ID and never uploads on replay (0.40612ms)
+✖ upload rejects malformed finalize acknowledgements unless lookup proves a valid commit (0.288699ms)
+✔ upload returns valid finalize IDs without reconciliation or precision loss (0.283883ms)
+✔ admin moderation accepts a matching persisted restriction and duplicate response (0.515899ms)
+✔ admin moderation rejects malformed, foreign, or contradictory mutation acknowledgements (0.330801ms)
+✔ admin restore requires a cleared restriction and reason, independent of artist visibility (0.225778ms)
+✔ admin authorization error is preserved and terminal delete cannot claim success (0.228722ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 15
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 168.717306
+
+GREEN: revised targeted and metadata tests
+✔ managed media returns exactly the requested bytes (7.719922ms)
+✔ managed media rejects a truncated 206 body despite a matching header (2.38211ms)
+✔ managed media rejects an oversized 206 body despite a matching header (1.540493ms)
+✔ managed media rejects extra bytes in a later upstream chunk (3.451662ms)
+✔ managed media accepts an exact chunked response (1.516578ms)
+✔ managed media still rejects a mismatched Content-Range (0.665848ms)
+✔ managed media cancels rejected upstream status and mismatched range bodies (1.118464ms)
+✔ managed media withholds the terminal byte until exact upstream EOF (1.317486ms)
+✔ managed media correctly handles a one-byte range (2.57248ms)
+✔ upload reconciliation accepts a confirmed committed song ID (1.899591ms)
+✔ upload reconciliation rejects a committed status without a valid song ID (1.463821ms)
+✔ upload reconciliation never treats an operation still pending as success (0.198602ms)
+✔ upload accepts only a canonical committed reservation ID and never uploads on replay (1.188657ms)
+✔ upload rejects malformed finalize acknowledgements unless lookup proves a valid commit (2.983764ms)
+✔ upload returns valid finalize IDs without reconciliation or precision loss (0.157341ms)
+✔ admin moderation accepts a matching persisted restriction and duplicate response (0.295444ms)
+✔ admin moderation rejects malformed, foreign, or contradictory mutation acknowledgements (0.203539ms)
+✔ admin restore requires a cleared restriction and reason, independent of artist visibility (0.14273ms)
+✔ admin authorization error is preserved and terminal delete cannot claim success (0.114338ms)
+✔ duration exact full string (1.228756ms)
+✔ title Unicode limits apply only to edits (0.413267ms)
+✔ genre and preference exact values (0.411274ms)
+✔ album ID syntax is lossless (0.488849ms)
+✔ metadata adapter rejects protected and unknown fields (0.866092ms)
+✔ rights confirmation is explicit (0.21092ms)
+✔ recorded rights cases require explicit declarations (0.345748ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 159.722863

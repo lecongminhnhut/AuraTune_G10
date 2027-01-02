@@ -1,5 +1,9 @@
 # PA5-22 — E2 MacBook, Cloudinary and review handoff
 
+_Performed by: Thái Hoàng (AI-assisted), Reviewed by: Nguyễn Khánh Đăng (review on 02 Jan 2027; revised version pending), Edited by: []_
+
+> **Historical snapshot:** the original MacBook runs below were on `cebd1a7`. See [§5](#5-review-follow-up--02-january-2027) for the reviewed implementation and latest verification. PR is now Draft.
+
 | Field | Value |
 | --- | --- |
 | Date | 02 January 2027 (ICT) |
@@ -78,7 +82,7 @@ Hoàng confirmed on 02 January that the team has **not** made additional decisio
 
 160-case execution stays separate in PA5-31. These targeted checks are not a pass count for all PA5-17 cases.
 
-## 4. AI usage addendum (operator confirmation recorded)
+## 4. AI usage addendum (historical; official entries now appended)
 
 | Field | Value |
 | --- | --- |
@@ -97,3 +101,25 @@ Hoàng confirmed on 02 January that the team has **not** made additional decisio
 - [ ] Independent reviewer confirmation, outstanding scope decisions, full acceptance.
 
 **Handoff:** review-ready evidence, not full acceptance. No secrets, login tokens, raw provider URLs or shared DB credentials included.
+
+
+## 5. Review follow-up — 02 January 2027
+
+Reviewed base: `7ccb693`. Nguyễn Khánh Đăng (`24120171`) reviewed at 10:14 UTC; Nhựt reviewed the HTTP defect earlier at 04:32 UTC. Both reviews are in [PR #164](https://github.com/lecongminhnhut/AuraTune_G10/pull/164). PR returned to Draft as requested. Keep SCRUM-235 In Progress, not Done.
+
+| Review point | Disposition / evidence |
+| --- | --- |
+| Đăng (1): canonical song ID only checked in lookup | Shared `isCanonicalSongId` predicate for committed reserve, finalize and reconciliation lookup. Invalid reserve returns INTERNAL_ERROR before provider upload; invalid finalize enters existing reconciliation and succeeds only with a valid committed lookup, otherwise preserves error. No destructive cleanup/retry policy. Valid ID boundaries 1 and signed-bigint max preserve string precision. |
+| Đăng (2): cancel rejected upstream body | Await cancellation for rejected status / Content-Range; handle cancellation rejection without exposing upstream details. Valid exact range, legacy path and cancellation behavior preserved. |
+| Đăng (2) / Nhựt: late excess bytes after Content-Length already delivered | Managed exact-end path holds **one terminal byte** until correctly sized EOF; earlier bytes stream with existing backpressure. Delayed excess destroys the response before a client can receive full Content-Length. No change to legacy 200/206 behavior or client eligibility policy. Two real Express song-route tests gate upstream EOF/extra on client receipt: malformed late excess fails body consumption; exact completion yields full bytes. |
+| Đăng (3): official AI log and D6 credit | Append official entries under [AI log 4](../../../../ai-log/AI_log_4.md#pa5-22-ai-initial), [E2](../../../../ai-log/AI_log_4.md#pa5-22-ai-e2), [review](../../../../ai-log/AI_log_4.md#pa5-22-ai-review); add attribution in both evidence docs. Hoàng has reported hands-on E2 execution but has not confirmed direct code/document editing or updated self-review; leave Edited by empty and final review pending. |
+| Raw follow/lockout HTTP+SQL, managed range and moderation on song 1 | Still OPEN for raw operator evidence on updated checkout. Existing operator confirmations/SQL above are preserved, not promoted to raw trace. [Runbook and safe collector](review-e2-runbook.md) prepare capture on existing disposable MacBook stack. |
+| Foreign owner write, Studio delete, transfer progress, test song 1 cleanup | OPEN, not yet evidenced through E2. Code/fixture coverage is not E2 execution. Runbook covers negative write/readback, UI upload progress, cancel/confirm deletion, precise test-object cleanup. Collector is syntax-checked only and not executed against actual E2. |
+| Incident-specific trace | Owner confirmed on 02 Jan after review: no trace yet; leave OPEN. |
+| 7 shared migrations and D08-01, D08-03–07, initial hidden rule | Owner confirmed no decisions/recheck yet; OPEN pending Đăng/Nhựt. See exact 7 migration markers in [runbook](review-e2-runbook.md#d-shared-db-migration-confirmation-đăngnhựt-authorization-required). Local stack is not shared DB evidence; no production/shared mutations. |
+
+### Review regression verification
+
+- Baseline `7ccb693` source + new targeted tests: **15 pass / 4 fail** (19 total), using isolated Node 24.24.0 and fail-on-use import placeholders. Final implementation: **19/19 targeted regression + 7/7 existing metadata = 26/26 PASS**, no skips. [Sanitized local summary](review-regression-summary.log).
+- Installed-dependency [CI run 269](https://github.com/lecongminhnhut/AuraTune_G10/actions/runs/53290038223) on code commit `c6da506945bdf123c2c158fa755aebb4337102b8`: 4/4 jobs successful, Backend **620 tests / 595 pass / 0 fail / 25 skipped**, artist visibility migration 8/8. Both HTTP route tests and six added targeted tests appear as passing in the Backend job log. This is fixture/CI, not new raw E2 real-provider evidence. Recheck CI for latest head (strict regexp/end-of-string tests and documentation follow-up).
+- No new test-provider access, deletion, shared DB mutations or individual scope approval was performed by AI. Hoàng must personally review the new code/docs and execute the raw evidence runbook before final sign-off.

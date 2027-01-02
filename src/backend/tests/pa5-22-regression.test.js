@@ -141,7 +141,7 @@ test('upload reconciliation never treats an operation still pending as success',
   await assert.rejects(uploadFixture({ status: 'pending', songId: null }).upload(uploadInput), /commit not acknowledged/);
 });
 
-const malformedSongIds = [undefined, null, '', 'abc', 42, 42n, '0', '-1', '01', ' 1', '1.0', '9223372036854775808'];
+const malformedSongIds = [undefined, null, '', 'abc', 42, 42n, '0', '-1', '01', ' 1', '1.0', '1\n', '1\r', '1\r\n', '1\t', '9223372036854775808'];
 function acknowledgementFixture({ reservation, finalized, lookup }) {
   let uploads = 0;
   let lookups = 0;

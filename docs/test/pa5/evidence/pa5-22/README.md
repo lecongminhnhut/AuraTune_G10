@@ -1,5 +1,9 @@
 # PA5-22 — Studio, Admin and storage: targeted remediation and handoff
 
+_Performed by: Thái Hoàng (AI-assisted), Reviewed by: Nguyễn Khánh Đăng (review on 02 Jan 2027; revised version pending), Edited by: []_
+
+> **Review revision, 02 January 2027:** Đăng's latest review and Nhựt's delayed-chunk HTTP counterexample are addressed in the code follow-up below. See [review status and evidence](operator-verification-2027-01-02.md#5-review-follow-up--02-january-2027), [remaining E2 runbook](review-e2-runbook.md), and [official AI usage](../../../../ai-log/AI_log_4.md#pa5-22-ai-review). PR #164 remains Draft; historical results below are not acceptance of this revision.
+
 > **Follow-up, 02 January 2027:** This file records the initial targeted remediation checkpoint. See [MacBook E2, Cloudinary and review handoff](operator-verification-2027-01-02.md) for subsequent CI and operator-reported results, open scope decisions, AI-use update and acceptance limits. The pending statements below describe the initial checkpoint, not the latest execution state.
 
 | Field | Value |
@@ -62,7 +66,7 @@ References: [PA5-08 audit](../pa5-08/PA5-08-Hoang-Audit.md), [PA5-11 ledger](../
 
 **Handoff:** Đăng reviews source, test results and migration/role policy; Huy verifies cross-feature public playback; Nhựt confirms controlled Cloudinary boundary and integrates approved code into the candidate. Keep SCRUM-235 In Progress until real evidence and reviewer confirmation meet the complete task criteria.
 
-## 4. AI usage (draft entry; owner review pending)
+## 4. AI usage (historical draft; superseded by official entry)
 
 | Field | Value |
 | --- | --- |
@@ -71,6 +75,8 @@ References: [PA5-08 audit](../pa5-08/PA5-08-Hoang-Audit.md), [PA5-11 ledger](../
 | AI tool and model | ChatGPT, GPT-6.2 |
 | Groups | 090 / 110 and storage |
 | Purpose | Source review, regression reproduction, bounded fixes, evidence and handoff |
+
+Official entries: [initial PA5-22 implementation](../../../../ai-log/AI_log_4.md#pa5-22-ai-initial), [E2 operator guidance](../../../../ai-log/AI_log_4.md#pa5-22-ai-e2), [review follow-up](../../../../ai-log/AI_log_4.md#pa5-22-ai-review). The original draft is retained below as a historical checkpoint.
 
 Original user prompt:
 

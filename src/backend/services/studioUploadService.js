@@ -3,7 +3,7 @@ import {parseDuration,validateAlbumId,validateGenre,validateRightsDeclaration,va
 import {validateMp3Audio} from '../utils/mp3Validation.js';
 
 function isCanonicalSongId(songId) {
-  return typeof songId === 'string' && /^[1-9][0-9]{0,18}$/.test(songId)
+  return typeof songId === 'string' && /^[1-9][0-9]{0,18}$(?![\s\S])/.test(songId)
     && BigInt(songId) <= 9223372036854775807n;
 }
 
