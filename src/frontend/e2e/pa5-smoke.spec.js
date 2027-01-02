@@ -205,11 +205,19 @@ group('070', 'Khoa', 'một lượt nghe đủ 30 giây', async (t, seen) => {
   const count = async who => (await sql('SELECT count(*)::int AS n FROM listening_history WHERE user_id = $1 AND song_id = $2', [users[who].id, T(6)]))[0].n
   const before = [await count('A'), await count('B')]
   // Leave no play behind: the lists on Home are ranked by the plays of the last seven days.
-  const [{ total }] = await sql('SELECT total_plays AS total FROM songs WHERE song_id = $1', [T(6)])
+  // Only the rows of this run go, by their IDs. What B heard before stays.
+  const plays = async () => ({
+    history: (await sql('SELECT history_id::text AS id FROM listening_history WHERE user_id = $1 AND song_id = $2 ORDER BY 1', [users.B.id, T(6)])).map(row => row.id),
+    events: (await sql('SELECT event_id::text AS id FROM public_play_events WHERE listener_id = $1 AND song_id = $2 ORDER BY 1', [users.B.id, T(6)])).map(row => row.id),
+  })
+  const old = await plays()
   app.undo(async () => {
-    await sql('DELETE FROM listening_history WHERE user_id = $1 AND song_id = $2', [users.B.id, T(6)])
-    await sql("DELETE FROM public_play_events WHERE listener_id = $1 AND song_id = $2 AND played_at > now() - interval '5 minutes'", [users.B.id, T(6)])
-    await sql('UPDATE songs SET total_plays = $2 WHERE song_id = $1', [T(6), total])
+    const now = await plays()
+    const added = { history: now.history.filter(id => !old.history.includes(id)), events: now.events.filter(id => !old.events.includes(id)) }
+    await sql('DELETE FROM listening_history WHERE history_id::text = ANY($1)', [added.history])
+    await sql('DELETE FROM public_play_events WHERE event_id::text = ANY($1)', [added.events])
+    await sql('UPDATE songs SET total_plays = total_plays - $2 WHERE song_id = $1', [T(6), added.events.length])
+    assert.deepEqual(await plays(), old, 'the earlier plays of B are still there')
   })
   await app.goto('/charts')
   await app.signedIn('B')
