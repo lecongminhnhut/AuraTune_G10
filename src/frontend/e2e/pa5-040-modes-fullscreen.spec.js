@@ -2,7 +2,7 @@
 // Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, X, openApp, titleOf, users } from './fixtures/pa5Listener.js'
+import { T, X, albums, openApp, titleOf, users } from './fixtures/pa5Listener.js'
 
 const FIVE = [T(1), T(2), T(3), T(4), T(5)]
 const titles = ids => ids.map(titleOf)
@@ -68,7 +68,7 @@ const focused = page => page.evaluate(() => document.activeElement?.getAttribute
 async function onAlbum(t, options = {}) {
   const app = await openApp(t, options)
   await app.seedQueue([T(1), T(2)])
-  await app.goto('/album/32')
+  await app.goto(`/album/${albums.long.album_id}`)
   await button(app.page, 'Phát album').click()
   await app.playing(T(1))
   await app.page.locator('#page-content').evaluate((node) => { node.scrollTop = 700 })
@@ -193,7 +193,7 @@ test('PA5-TC-040-004-05 Next thủ công trong Repeat One', async (t) => {
 
 test('PA5-TC-040-004-06 Repeat All quay về bài đầu hợp lệ', async (t) => {
   const app = await listen(t, [T(1), T(2), T(3)])
-  const { full, state } = app
+  const { full } = app
   const toLast = async (from) => {
     for (const id of from) { await button(full, 'Bài tiếp theo').click(); await app.playing(id) }
   }
@@ -205,7 +205,7 @@ test('PA5-TC-040-004-06 Repeat All quay về bài đầu hợp lệ', async (t) 
   assert.deepEqual(await shownQueue(app), titles([T(1), T(2), T(3)]))
   // "Hợp lệ": T1 is hidden meanwhile, so the next round starts with T2.
   await toLast([T(2), T(3)])
-  state.songs.find(row => row.song_id === T(1)).is_active = false
+  await app.hide(T(1))
   await finish(app)
   await app.playing(T(2))
 })
@@ -224,7 +224,7 @@ test('PA5-TC-040-004-07 Repeat One ưu tiên hơn shuffle', async (t) => {
 })
 
 test('PA5-TC-040-004-08 Play Next được phát trước khi shuffle bật', async (t) => {
-  const app = await listen(t, FIVE, { path: '/album/32' })
+  const app = await listen(t, FIVE, { path: `/album/${albums.long.album_id}` })
   const { page, full, footer } = app
   const playNext = async (id) => {
     await page.locator('#page-content').getByText(titleOf(id), { exact: true }).hover()
@@ -483,6 +483,7 @@ test('PA5-TC-040-006-07 tải lại khi đang phát ở hai chính sách autopla
     } else {
       await resume.waitFor()
       assert.ok(await button(footer, 'Phát').isVisible())
+      await page.waitForFunction(() => window.pa5Audio.currentTime > 0) // the position is set once the length is known
       const { time } = await app.stopped()
       near(time, 31, 3, 'restored position')
       await resume.click()
@@ -556,7 +557,7 @@ test('PA5-TC-040-006-09 trạng thái đã lưu bị lỗi', async (t) => {
 test('PA5-TC-040-006-10 đăng xuất trong lúc phát', async (t) => {
   const app = await openApp(t, { who: 'A' })
   const { page, state, footer } = app
-  state.liked.A = [T(1), T(2), T(3)]
+  await app.like('A', [T(1), T(2), T(3)])
   await app.goto('/playlist/liked')
   await app.signedIn('A')
   await button(page, 'Phát playlist').click()

@@ -2,7 +2,7 @@
 // Cases: docs/test/pa5/cases/huy.md. All API answers come from the pa5Listener fixture.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { T, openApp, titleOf } from './fixtures/pa5Listener.js'
+import { LIVE, T, artistName, lyricLines, openApp, titleOf } from './fixtures/pa5Listener.js'
 
 const BYTES_PER_SECOND = 16000 // fixture media: 8 kHz, mono, 16 bit, 44-byte header
 const WAVE_BYTES = 44 + 120 * BYTES_PER_SECOND
@@ -172,9 +172,10 @@ async function failed(app) {
 }
 /** 042 SC-004: shown time and slider stay within one second of the media clock (all read in one step). */
 async function shownPosition(app, ui = app.ui) {
-  const shown = await ui.seek.evaluate(input => ({ value: Number(input.value), text: input.getAttribute('aria-valuetext'), time: window.pa5Audio.currentTime }))
+  const shown = await ui.seek.evaluate(input => ({ value: Number(input.value), text: input.getAttribute('aria-valuetext'), time: window.pa5Audio.currentTime, length: window.pa5Audio.duration }))
   near(shown.value, shown.time, 1.3, 'slider against the media clock') // 1 s plus one timeupdate step
-  assert.equal(shown.text, `${Math.floor(shown.value / 60)}:${String(shown.value % 60).padStart(2, '0')} trên 2:00`)
+  const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`
+  assert.equal(shown.text, `${clock(shown.value)} trên ${clock(shown.length)}`)
   return shown
 }
 
@@ -195,7 +196,7 @@ test('PA5-TC-040-001-01 chọn phát bài mẫu từ Home', async (t) => {
   await app.minimize.click()
   await app.mini.pause.waitFor()
   await app.footer.getByText(titleOf(T(2)), { exact: true }).waitFor()
-  await app.footer.getByText('Nghệ sĩ Mẫu').waitFor()
+  await app.footer.getByText(artistName).waitFor()
   await app.footer.getByText('2:00', { exact: true }).waitFor()
   await app.playing(T(2))
 })
@@ -273,9 +274,9 @@ test('PA5-TC-040-001-06 đến cuối hàng chờ khi tắt lặp', async (t) =>
   await app.page.waitForTimeout(1500)
   const end = await app.stopped()
   assert.equal(end.id, T(3))
-  near(end.time, 120, 0.5, 'end position')
+  near(end.time, end.duration, 0.5, 'end position')
   assert.equal(app.streams(T(1)).length, 0, 'T1 never starts')
-  assert.equal(await valueOf(app.ui.seek), 120)
+  near(await valueOf(app.ui.seek), end.duration, 0.5, 'slider at the end')
   await app.ui.play.click() // AF-03: Play starts the last song again
   await app.page.waitForFunction(() => window.pa5Audio.currentTime < 5)
   await app.playing(T(3))
@@ -643,7 +644,7 @@ test('PA5-TC-040-003-05 tua sát cuối bài', async (t) => {
 test('PA5-TC-040-003-06 chọn một dòng lời đồng bộ', async (t) => {
   const app = await ready(t, { at: 10 })
   await app.start()
-  const line = app.full.getByRole('button', { name: 'Phút thứ nhất' })
+  const line = app.full.getByRole('button', { name: lyricLines.minute })
   await line.click()
   await app.page.waitForFunction(() => window.pa5Events.filter(event => event.type === 'seeked').length === 2)
   near((await app.events('seeked')).at(-1).time, 60, 0.3, 'time of the line')
@@ -653,12 +654,57 @@ test('PA5-TC-040-003-06 chọn một dòng lời đồng bộ', async (t) => {
   // While paused, choosing the first line goes to 0 and plays (044-FR-012).
   await app.ui.pause.click()
   await app.stopped()
-  await app.full.getByRole('button', { name: 'Mưa rơi' }).click()
+  await app.full.getByRole('button', { name: lyricLines.start }).click()
   await app.page.waitForFunction(() => window.pa5Audio.currentTime < 10)
   assert.ok((await app.playing(T(2))).time < 5)
 })
 
+// The same case on the real server. A slow line replaces the held answer of the fixture; every byte is the server's.
+async function seekOnSlowConnection(t) {
+  for (const pausedFirst of [false, true]) {
+    const app = await ready(t, { at: 10 })
+    const answers = []
+    app.page.on('response', response => { if (response.url().includes(`/songs/${T(2)}/stream`)) answers.push(response) })
+    const line = await app.context.newCDPSession(app.page)
+    await line.send('Network.enable')
+    await line.send('Network.setCacheDisabled', { cacheDisabled: true })
+    const speed = bytes => line.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: bytes, uploadThroughput: bytes })
+    await speed(120_000)
+    await app.start()
+    await speed(34_000) // hardly more than the 32,000 bytes a second of the song, so second 110 stays far away
+    if (pausedFirst) await app.ui.pause.click()
+    const loaded = await app.page.evaluate(() => { const { buffered } = window.pa5Audio; return buffered.length ? buffered.end(buffered.length - 1) : 0 })
+    assert.ok(loaded < 100, `second 110 is not loaded yet, only up to ${loaded}`)
+    await app.page.evaluate(() => {
+      const full = document.querySelector('#full-screen-player')
+      window.pa5Busy = []
+      const look = () => { if (full.querySelector('[aria-valuetext$=", đang tải"]')) window.pa5Busy.push(performance.now()); requestAnimationFrame(look) }
+      look()
+    })
+    await speed(60_000)
+    await clickAt(app.page, app.ui.seek, 110)
+    await app.page.waitForFunction(() => window.pa5Audio.seeking && window.pa5Audio.readyState < 3)
+    await app.page.waitForFunction(() => window.pa5Busy.length > 0)
+    const waiting = await app.audio()
+    near(waiting.time, 110, 1, 'requested position')
+    await app.page.waitForFunction(() => !window.pa5Audio.seeking && window.pa5Audio.readyState >= 3, null, { timeout: 25000 })
+    const media = pausedFirst ? await app.stopped() : await app.playing(T(2))
+    near(media.time, 110, 3, 'position when the data arrives')
+    await (pausedFirst ? app.ui.play : app.ui.pause).waitFor()
+    await shownPosition(app)
+    const parts = answers.map(response => ({ status: response.status(), asked: rangeStart(response.request().headers().range), range: response.headers()['content-range'] }))
+    t.diagnostic(`stream answers: ${JSON.stringify(parts)}`)
+    for (const part of parts) {
+      assert.equal(part.status, 206)
+      assert.match(part.range, new RegExp(`^bytes ${part.asked}-\\d+/\\d+$`))
+    }
+    const size = Number(parts[0].range.split('/')[1])
+    assert.ok(parts.some(part => part.asked > size * 0.8 && part.asked <= size * 0.92), 'the browser asked for the bytes around second 110')
+  }
+}
+
 test('PA5-TC-040-003-07 tua tới đoạn chưa buffer', { timeout: 60000 }, async (t) => {
+  if (LIVE) return seekOnSlowConnection(t)
   for (const pausedFirst of [false, true]) {
     const app = await seekPastBuffer(t, { pausedFirst })
     await app.page.waitForTimeout(1000)

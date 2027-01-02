@@ -1,0 +1,226 @@
+Đối chiếu bổ sung HUY-1 đến HUY-4 · 01/01/2027 · 02:04 đến 02:12 UTC+7
+Mã ứng dụng develop 33406e75c3d6d3e11f8398d748fc5f2c1393d232 · Windows 11 · Node 24.22.1 · Chromium của Playwright không cửa sổ
+Công cụ và ca từ PR #154 (786499c). Hệ thống trên máy dựng mới bằng start.mjs --data huy, có dịch vụ AI cục bộ không khóa Gemini.
+Lệnh: node src/frontend/e2e/pa5-run.mjs HUY-1 HUY-2 HUY-3 HUY-4. Không ghi vào sổ PA5. Chờ ứng viên PA5-26 và PA5-27.
+HUY-1, HUY-2, HUY-3, HUY-4: 220 cases, Pass 215, Chờ thiết bị 5, 443 s. Không có truy vấn quá hạn.
+
+PA5-TC-020-001-01 Pass Live service
+PA5-TC-020-001-02 Pass Live service
+PA5-TC-020-001-03 Pass Live service
+PA5-TC-020-001-04 Pass Live service
+PA5-TC-020-001-05 Pass Live service
+PA5-TC-020-001-06 Chờ thiết bị Live service
+PA5-TC-020-001-07 Pass Fixture
+PA5-TC-020-001-08 Pass Fallback
+PA5-TC-020-001-09 Pass Fallback
+PA5-TC-020-001-10 Pass Fixture
+PA5-TC-020-002-01 Pass Live service
+PA5-TC-020-002-02 Pass Live service
+PA5-TC-020-002-03 Pass Live service
+PA5-TC-020-002-04 Pass Live service
+PA5-TC-020-002-05 Pass Live service
+PA5-TC-020-002-06 Pass Live service
+PA5-TC-020-002-07 Pass Fixture
+PA5-TC-020-002-08 Pass Fixture
+PA5-TC-020-002-09 Pass Fallback
+PA5-TC-020-002-10 Pass Fixture
+PA5-TC-020-003-01 Pass Live service
+PA5-TC-020-003-02 Pass Live service
+PA5-TC-020-003-03 Pass Live service
+PA5-TC-020-003-04 Pass Live service
+PA5-TC-020-003-05 Pass Live service
+PA5-TC-020-003-06 Pass Live service
+PA5-TC-020-003-07 Pass Fixture
+PA5-TC-020-003-08 Pass Fallback
+PA5-TC-020-003-09 Pass Fixture
+PA5-TC-020-003-10 Pass Live service
+PA5-TC-020-004-01 Pass Live service
+PA5-TC-020-004-02 Pass Live service
+PA5-TC-020-004-03 Pass Live service
+PA5-TC-020-004-04 Pass Live service
+PA5-TC-020-004-05 Pass Live service
+PA5-TC-020-004-06 Pass Live service
+PA5-TC-020-004-07 Pass Live service
+PA5-TC-020-004-08 Pass Live service
+PA5-TC-020-004-09 Pass Fixture
+PA5-TC-020-004-10 Pass Fallback
+PA5-TC-020-005-01 Pass Live service
+PA5-TC-020-005-02 Pass Live service
+PA5-TC-020-005-03 Pass Live service
+PA5-TC-020-005-04 Pass Live service
+PA5-TC-020-005-05 Pass Live service
+PA5-TC-020-005-06 Pass Live service
+PA5-TC-020-005-07 Pass Live service
+PA5-TC-020-005-08 Pass Fixture
+PA5-TC-020-005-09 Pass Fixture
+PA5-TC-020-005-10 Pass Fallback
+PA5-TC-040-001-01 Pass Live service
+PA5-TC-040-001-02 Pass Live service
+PA5-TC-040-001-03 Pass Live service
+PA5-TC-040-001-04 Pass Live service
+PA5-TC-040-001-05 Pass Live service
+PA5-TC-040-001-06 Pass Live service
+PA5-TC-040-001-07 Pass Live service
+PA5-TC-040-001-08 Pass Fixture
+PA5-TC-040-001-09 Pass Fixture
+PA5-TC-040-001-10 Pass Fallback
+PA5-TC-040-002-01 Pass Live service
+PA5-TC-040-002-02 Pass Live service
+PA5-TC-040-002-03 Pass Live service
+PA5-TC-040-002-04 Pass Live service
+PA5-TC-040-002-05 Pass Live service
+PA5-TC-040-002-06 Pass Live service
+PA5-TC-040-002-07 Pass Live service
+PA5-TC-040-002-08 Pass Live service
+PA5-TC-040-002-09 Chờ thiết bị Live service
+PA5-TC-040-002-10 Pass Live service
+PA5-TC-040-003-01 Pass Live service
+PA5-TC-040-003-02 Pass Live service
+PA5-TC-040-003-03 Pass Live service
+PA5-TC-040-003-04 Pass Live service
+PA5-TC-040-003-05 Pass Live service
+PA5-TC-040-003-06 Pass Live service
+PA5-TC-040-003-07 Pass Live service
+PA5-TC-040-003-08 Pass Fixture
+PA5-TC-040-003-09 Pass Fixture
+PA5-TC-040-003-10 Pass Fallback
+PA5-TC-040-004-01 Pass Live service
+PA5-TC-040-004-02 Pass Live service
+PA5-TC-040-004-03 Pass Live service
+PA5-TC-040-004-04 Pass Live service
+PA5-TC-040-004-05 Pass Live service
+PA5-TC-040-004-06 Pass Live service
+PA5-TC-040-004-07 Pass Live service
+PA5-TC-040-004-08 Pass Live service
+PA5-TC-040-004-09 Pass Live service
+PA5-TC-040-004-10 Pass Live service
+PA5-TC-040-005-01 Pass Live service
+PA5-TC-040-005-02 Pass Live service
+PA5-TC-040-005-03 Pass Live service
+PA5-TC-040-005-04 Pass Live service
+PA5-TC-040-005-05 Pass Live service
+PA5-TC-040-005-06 Pass Live service
+PA5-TC-040-005-07 Pass Live service
+PA5-TC-040-005-08 Pass Live service
+PA5-TC-040-005-09 Pass Live service
+PA5-TC-040-005-10 Pass Fallback
+PA5-TC-040-006-01 Pass Live service
+PA5-TC-040-006-02 Pass Live service
+PA5-TC-040-006-03 Pass Live service
+PA5-TC-040-006-04 Pass Live service
+PA5-TC-040-006-05 Chờ thiết bị Live service
+PA5-TC-040-006-06 Pass Live service
+PA5-TC-040-006-07 Pass Live service
+PA5-TC-040-006-08 Pass Live service
+PA5-TC-040-006-09 Pass Fixture
+PA5-TC-040-006-10 Pass Live service
+PA5-TC-040-007-01 Pass Live service
+PA5-TC-040-007-02 Pass Live service
+PA5-TC-040-007-03 Pass Live service
+PA5-TC-040-007-04 Pass Live service
+PA5-TC-040-007-05 Chờ thiết bị Live service
+PA5-TC-040-007-06 Chờ thiết bị Live service
+PA5-TC-040-007-07 Pass Live service
+PA5-TC-040-007-08 Pass Fallback
+PA5-TC-040-007-09 Pass Fixture
+PA5-TC-040-007-10 Pass Live service
+PA5-TC-040-008-01 Pass Live service
+PA5-TC-040-008-02 Pass Live service
+PA5-TC-040-008-03 Pass Live service
+PA5-TC-040-008-04 Pass Live service
+PA5-TC-040-008-05 Pass Fixture
+PA5-TC-040-008-06 Pass Live service
+PA5-TC-040-008-07 Pass Live service
+PA5-TC-040-008-08 Pass Live service
+PA5-TC-040-008-09 Pass Fixture
+PA5-TC-040-008-10 Pass Fallback
+PA5-TC-040-009-01 Pass Live service
+PA5-TC-040-009-02 Pass Live service
+PA5-TC-040-009-03 Pass Live service
+PA5-TC-040-009-04 Pass Live service
+PA5-TC-040-009-05 Pass Live service
+PA5-TC-040-009-06 Pass Fixture
+PA5-TC-040-009-07 Pass Live service
+PA5-TC-040-009-08 Pass Fixture
+PA5-TC-040-009-09 Pass Fallback
+PA5-TC-040-009-10 Pass Live service
+PA5-TC-040-010-01 Pass Live service
+PA5-TC-040-010-02 Pass Live service
+PA5-TC-040-010-03 Pass Live service
+PA5-TC-040-010-04 Pass Live service
+PA5-TC-040-010-05 Pass Live service
+PA5-TC-040-010-06 Pass Live service
+PA5-TC-040-010-07 Pass Fixture
+PA5-TC-040-010-08 Pass Fixture
+PA5-TC-040-010-09 Pass Fallback
+PA5-TC-040-010-10 Pass Live service
+PA5-TC-050-001-01 Pass Live service
+PA5-TC-050-001-02 Pass Live service
+PA5-TC-050-001-03 Pass Live service
+PA5-TC-050-001-04 Pass Live service
+PA5-TC-050-001-05 Pass Live service
+PA5-TC-050-001-06 Pass Live service
+PA5-TC-050-001-07 Pass Live service
+PA5-TC-050-001-08 Pass Fixture
+PA5-TC-050-001-09 Pass Fixture
+PA5-TC-050-001-10 Pass Live service
+PA5-TC-050-002-01 Pass Live service
+PA5-TC-050-002-02 Pass Live service
+PA5-TC-050-002-03 Pass Live service
+PA5-TC-050-002-04 Pass Live service
+PA5-TC-050-002-05 Pass Live service
+PA5-TC-050-002-06 Pass Live service
+PA5-TC-050-002-07 Pass Fixture
+PA5-TC-050-002-08 Pass Live service
+PA5-TC-050-002-09 Pass Live service
+PA5-TC-050-002-10 Pass Live service
+PA5-TC-050-003-01 Pass Live service
+PA5-TC-050-003-02 Pass Live service
+PA5-TC-050-003-03 Pass Live service
+PA5-TC-050-003-04 Pass Live service
+PA5-TC-050-003-05 Pass Live service
+PA5-TC-050-003-06 Pass Fixture
+PA5-TC-050-003-07 Pass Live service
+PA5-TC-050-003-08 Pass Live service
+PA5-TC-050-003-09 Pass Live service
+PA5-TC-050-003-10 Pass Live service
+PA5-TC-050-004-01 Pass Live service
+PA5-TC-050-004-02 Pass Live service
+PA5-TC-050-004-03 Pass Live service
+PA5-TC-050-004-04 Pass Live service
+PA5-TC-050-004-05 Pass Live service
+PA5-TC-050-004-06 Pass Live service
+PA5-TC-050-004-07 Pass Live service
+PA5-TC-050-004-08 Pass Fixture
+PA5-TC-050-004-09 Pass Live service
+PA5-TC-050-004-10 Pass Live service
+PA5-TC-050-005-01 Pass Live service
+PA5-TC-050-005-02 Pass Live service
+PA5-TC-050-005-03 Pass Live service
+PA5-TC-050-005-04 Pass Live service
+PA5-TC-050-005-05 Pass Live service
+PA5-TC-050-005-06 Pass Fixture
+PA5-TC-050-005-07 Pass Live service
+PA5-TC-050-005-08 Pass Live service
+PA5-TC-050-005-09 Pass Live service
+PA5-TC-050-005-10 Pass Live service
+PA5-TC-050-006-01 Pass Live service
+PA5-TC-050-006-02 Pass Live service
+PA5-TC-050-006-03 Pass Live service
+PA5-TC-050-006-04 Pass Live service
+PA5-TC-050-006-05 Pass Live service
+PA5-TC-050-006-06 Pass Live service
+PA5-TC-050-006-07 Pass Live service
+PA5-TC-050-006-08 Pass Live service
+PA5-TC-050-006-09 Pass Live service
+PA5-TC-050-006-10 Pass Live service
+PA5-TC-050-007-01 Pass Live service
+PA5-TC-050-007-02 Pass Live service
+PA5-TC-050-007-03 Pass Fixture
+PA5-TC-050-007-04 Pass Live service
+PA5-TC-050-007-05 Pass Fixture
+PA5-TC-050-007-06 Pass Fixture
+PA5-TC-050-007-07 Pass Live service
+PA5-TC-050-007-08 Pass Fixture
+PA5-TC-050-007-09 Pass Fixture
+PA5-TC-050-007-10 Pass Live service

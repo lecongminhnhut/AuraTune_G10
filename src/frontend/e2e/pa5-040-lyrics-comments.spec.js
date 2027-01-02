@@ -1,10 +1,11 @@
 // PA5 (Group 10): UC-040-005 synchronized lyrics, UC-040-008/009/010 read, post and delete comments.
 // Cases: docs/test/pa5/cases/huy.md. All API answers come from the fixture and from the comment table
 // below, so a passing permission case proves how the UI reacts, not the rule of the real server.
+// With PA5_LIVE=1 the live cases run on the real server, and the table is the one of its database.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isDeepStrictEqual } from 'node:util'
-import { T, openApp, titleOf, users } from './fixtures/pa5Listener.js'
+import { API, LIVE, T, liveComments, liveLyrics, openApp, titleOf, users } from './fixtures/pa5Listener.js'
 
 const [T1, T2, T3] = [T(1), T(2), T(3)]
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
@@ -43,16 +44,17 @@ async function listen(app, ids) {
 
 // ---------- UC-040-005 ----------
 
-const [FIRST, SECOND, LAST] = ['Dòng mở đầu', 'Dòng thứ hai', 'Dòng cuối'] // 0, 10 and 25 seconds
-const PLAIN = 'Lời thường câu một\nLời thường câu hai\n\nLời thường đoạn sau'
+const [FIRST, SECOND, LAST] = liveLyrics?.timed ?? ['Dòng mở đầu', 'Dòng thứ hai', 'Dòng cuối'] // 0, 10 and 25 seconds
+const [LT, KL] = [liveLyrics?.LT ?? T2, liveLyrics?.KL ?? T3] // plain text, no lyrics
+const PLAIN = liveLyrics?.plain ?? 'Lời thường câu một\nLời thường câu hai\n\nLời thường đoạn sau'
 const NO_LYRICS = 'Bài hát này chưa có lời.'
 const linesOf = app => app.full.locator('[data-lyric-line]')
 const line = (app, text) => linesOf(app).filter({ hasText: text })
 const current = app => app.full.locator('[data-lyric-line][aria-current="true"]').allInnerTexts()
 const slider = app => app.full.getByRole('slider', { name: 'Tua bài hát' })
-const lyricsApp = async (t, ids = [T1, T2, T3], setup) => {
+const lyricsApp = async (t, ids = [T1, LT, KL], setup) => {
   const app = await openApp(t)
-  app.state.lyrics.set(T2, { synced: [], plain: PLAIN })
+  if (!LIVE) app.state.lyrics.set(LT, { synced: [], plain: PLAIN })
   await setup?.(app)
   return listen(app, ids)
 }
@@ -132,8 +134,9 @@ test('PA5-TC-040-005-03 chọn một dòng để nhảy tới', async (t) => {
 test('PA5-TC-040-005-04 tua bằng thanh tiến độ', async (t) => {
   const app = await lyricsApp(t)
   const box = await slider(app).boundingBox()
-  for (const [second, text] of [[60, LAST], [16, SECOND], [3, FIRST]]) {
-    await app.page.mouse.click(box.x + box.width * second / 120, box.y + box.height / 2)
+  const { duration } = await app.audio()
+  for (const [second, text] of [[60, LAST], [16, SECOND], [7, FIRST]]) {
+    await app.page.mouse.click(box.x + box.width * second / duration, box.y + box.height / 2)
     await until(() => current(app), [text], `line after seeking to ${second}`)
     near((await app.audio()).time, second, 4, 'media clock')
   }
@@ -158,26 +161,26 @@ test('PA5-TC-040-005-05 tạm dừng giữ nguyên dòng lời', async (t) => {
 })
 
 test('PA5-TC-040-005-06 lời thường không gán thời gian', async (t) => {
-  const app = await lyricsApp(t, [T2, T1])
-  const plain = panelOf(app).getByText('Lời thường câu một')
+  const app = await lyricsApp(t, [LT, T1])
+  const plain = panelOf(app).getByText(PLAIN.split('\n')[0])
   await until(() => plain.innerText(), PLAIN)
   assert.equal(await linesOf(app).count(), 0)
   assert.equal(await panelOf(app).locator('[aria-current], [title^="Phát từ"], button').count(), 0)
   await slider(app).fill('30')
-  await app.playing(T2)
+  await app.playing(LT)
   assert.equal((await panelOf(app).innerText()).trim(), PLAIN, 'text only: no clock, nothing emphasized')
   await plain.click()
-  inside((await app.playing(T2)).time, 30, 40, 'plain text does not seek')
+  inside((await app.playing(LT)).time, 30, 40, 'plain text does not seek')
 })
 
 test('PA5-TC-040-005-07 bài không có lời', async (t) => {
-  const app = await lyricsApp(t, [T1, T3])
+  const app = await lyricsApp(t, [T1, KL])
   await until(() => current(app), [FIRST])
-  await change(app, 'Bài tiếp theo', T3)
+  await change(app, 'Bài tiếp theo', KL)
   await panelOf(app).getByText(NO_LYRICS).waitFor()
   assert.equal(await linesOf(app).count(), 0)
   assert.equal(await panelOf(app).getByText(FIRST).count(), 0)
-  await app.playing(T3)
+  await app.playing(KL)
   assert.equal(await panelOf(app).getByText(NO_LYRICS).isVisible(), true)
 })
 
@@ -186,23 +189,23 @@ test('PA5-TC-040-005-08 đổi bài khi đang xem lời', async (t) => {
   const app = await lyricsApp(t, undefined, ({ state }) => { release = state.hold(`/songs/${T1}/lyrics`) })
   await release.started
   await panelOf(app).getByText('Đang tải lời bài hát…').waitFor()
-  await change(app, 'Bài tiếp theo', T2)
+  await change(app, 'Bài tiếp theo', LT)
   await until(() => panelOf(app).innerText(), PLAIN)
   release()
   await settle(app)
   assert.equal(await panelOf(app).innerText(), PLAIN, 'the late lyrics of T1 are dropped')
   assert.equal(await linesOf(app).count(), 0)
-  // The other way round: the lines of T1 are on screen and T2 answers slowly.
+  // The other way round: the lines of T1 are on screen and the next song answers slowly.
   await slider(app).fill('0')
   await change(app, 'Bài trước', T1)
   await until(() => linesOf(app).allInnerTexts(), [FIRST, SECOND, LAST])
-  const slow = app.state.hold(`/songs/${T2}/lyrics`)
-  await change(app, 'Bài tiếp theo', T2)
+  const slow = app.state.hold(`/songs/${LT}/lyrics`)
+  await change(app, 'Bài tiếp theo', LT)
   await slow.started
-  await until(() => linesOf(app).count(), 0, 'no line of T1 under the title of T2')
+  await until(() => linesOf(app).count(), 0, 'no line of T1 under the title of the next song')
   slow()
   await until(() => panelOf(app).innerText(), PLAIN)
-  await app.playing(T2)
+  await app.playing(LT)
 })
 
 test('PA5-TC-040-005-09 qua tab bình luận rồi trở lại', async (t) => {
@@ -215,11 +218,11 @@ test('PA5-TC-040-005-09 qua tab bình luận rồi trở lại', async (t) => {
   await until(() => current(app), [SECOND])
   inside((await app.playing(T1)).time, 10, 25, 'media clock')
   await tab(app, 'Bình luận').click()
-  await change(app, 'Bài tiếp theo', T2)
+  await change(app, 'Bài tiếp theo', LT)
   await tab(app, 'Lời bài hát').click()
   await until(() => panelOf(app).innerText(), PLAIN)
   assert.equal(await linesOf(app).count(), 0)
-  await app.playing(T2)
+  await app.playing(LT)
 })
 
 test('PA5-TC-040-005-10 tải lời lỗi vẫn nghe được và thử lại được', async (t) => {
@@ -250,6 +253,7 @@ const MAYBE_STORED = 'Bình luận này có thể đã được lưu: bạn đã
 const tokenOf = who => `fixture.${Buffer.from(JSON.stringify({ user_id: users[who].id, session_id: `${users[who].id}-session` })).toString('base64url')}.fixture`
 
 function commentTable() {
+  if (LIVE) return liveComments()
   const table = {
     rows: [],
     nextId: 1,
@@ -339,7 +343,10 @@ const read = (app, { replies = true } = {}) => listOf(app).locator(':scope > div
     return { author: head.querySelector('span').textContent, time: time.textContent, text: head.nextElementSibling.textContent }
   })), replies)
 /** The same as ids: every text of the table is unique. */
-const idsOf = async (app, options) => (await read(app, options)).map(item => app.table.rows.find(row => row.content === item.text)?.id ?? `? ${item.text}`)
+const idsOf = async (app, options) => {
+  const [shown, { rows }] = [await read(app, options), app.table]
+  return shown.map(item => rows.find(row => row.content === item.text)?.id ?? `? ${item.text}`)
+}
 const shows = (app, ids, what) => until(() => idsOf(app), ids, what)
 const input = app => panelOf(app).getByRole('textbox', { name: 'Viết bình luận' })
 const send = app => button(panelOf(app), 'Gửi bình luận')
@@ -373,17 +380,17 @@ async function signInFromPanel(app, who, id) {
   await signIn(app).click()
   await app.page.waitForURL(/\/login\?next=%2Fcharts$/)
   await app.page.locator('main input[type="email"]').fill(users[who].email)
-  await app.page.locator('main input[type="password"]').fill('Fixture-Only-1!')
+  await app.page.locator('main input[type="password"]').fill(users[who].password ?? 'Fixture-Only-1!')
   await app.page.locator('main button[type="submit"]').click()
   await app.signedIn(who)
   await app.page.waitForURL(/\/charts$/)
   await openPanel(app, id)
 }
 /** Call the API without the interface, as `who` or as a guest. */
-const direct = (app, method, path, who, body) => app.page.evaluate(async ({ method, path, token, body }) => {
-  const response = await fetch(`/api/v1${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+const direct = (app, method, path, who, body) => app.page.evaluate(async ({ api, method, path, authorization, body }) => {
+  const response = await fetch(api + path, { method, headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
   return { status: response.status, ...await response.json() }
-}, { method, path, body, token: who && tokenOf(who) })
+}, { api: API, method, path, body, authorization: who && (LIVE ? app.state.calls.findLast(call => call.who === who).headers.authorization : `Bearer ${tokenOf(who)}`) })
 
 // ---------- UC-040-008 ----------
 
@@ -405,7 +412,7 @@ test('PA5-TC-040-008-02 khách đọc bình luận', async (t) => {
   const table = seeded(6)
   const app = await commentsApp(t, table, { who: null })
   await shows(app, table.threads(T1))
-  assert.deepEqual((await read(app)).slice(0, 2).map(({ author, text }) => [author, text]), [['Listener A', 'Cảm nhận bài một, mục 1.'], ['Listener B', 'Cảm nhận bài một, mục 2.']])
+  assert.deepEqual((await read(app)).slice(0, 2).map(({ author, text }) => [author, text]), [[users.A.display_name, 'Cảm nhận bài một, mục 1.'], [users.B.display_name, 'Cảm nhận bài một, mục 2.']])
   await signIn(app).waitFor()
   assert.match(await panelOf(app).innerText(), /Đăng nhập để bình luận\.$/)
   assert.equal(await panelOf(app).getByRole('textbox').count(), 0)
@@ -461,9 +468,9 @@ test('PA5-TC-040-008-06 mở trình soạn từ mục bình luận', async (t) =
   assert.equal(await input(app).evaluate(node => node === document.activeElement), true)
   await app.page.keyboard.insertText('Soạn từ mục bình luận của bài ba')
   await send(app).click()
+  await until(() => table.threads(T3).length, 3)
   await shows(app, table.threads(T3))
   assert.equal(table.rows.at(-1).content, 'Soạn từ mục bình luận của bài ba')
-  assert.equal(table.threads(T3).length, 3)
   assert.deepEqual(posts(app).map(call => call.path), [`/songs/${T3}/comments`])
   assert.deepEqual(table.songOf(T1), other)
 })
@@ -555,12 +562,12 @@ test('PA5-TC-040-009-01 đăng bình luận hợp lệ', async (t) => {
   assert.deepEqual(rest, before)
   assert.deepEqual([table.find(id).who, table.find(id).song, table.find(id).content], ['A', T1, 'Giai điệu này hợp với buổi tối'])
   await shows(app, [id, ...before])
-  assert.deepEqual((await read(app))[0], { author: 'Listener A', time: 'Vừa xong', text: 'Giai điệu này hợp với buổi tối' })
+  assert.deepEqual((await read(app))[0], { author: users.A.display_name, time: 'Vừa xong', text: 'Giai điệu này hợp với buổi tối' })
   await until(() => input(app).inputValue(), '')
   assert.deepEqual(posts(app).map(({ path, who, body }) => ({ path, who, body })), [{ path: `/songs/${T1}/comments`, who: 'A', body: { content: 'Giai điệu này hợp với buổi tối' } }])
   const other = await commentsApp(t, table, { who: 'B' })
   await shows(other, [id, ...before], 'B reads the same thread')
-  assert.equal((await read(other))[0].author, 'Listener A')
+  assert.equal((await read(other))[0].author, users.A.display_name)
 })
 
 test('PA5-TC-040-009-02 bình luận còn sau khi tải lại', async (t) => {
@@ -575,7 +582,7 @@ test('PA5-TC-040-009-02 bình luận còn sau khi tải lại', async (t) => {
   await reload(app, T1)
   await shows(app, table.threads(T1))
   assert.equal((await idsOf(app))[0], id)
-  assert.equal((await read(app))[0].author, 'Listener A')
+  assert.equal((await read(app))[0].author, users.A.display_name)
   assert.equal(await trash(app, 'Nghe lại vẫn thấy hay').count(), 1, 'still recognised as A\'s own')
   assert.equal(await input(app).inputValue(), '')
 })
@@ -751,7 +758,7 @@ test('PA5-TC-040-009-08 phiên hết hạn trước khi gửi', async (t) => {
   await until(() => table.threads(T1).length, 5)
   await shows(app, table.threads(T1))
   assert.deepEqual([table.rows.at(-1).who, table.rows.at(-1).content], ['A', draft])
-  assert.equal((await read(app))[0].author, 'Listener A')
+  assert.equal((await read(app))[0].author, users.A.display_name)
   // B signs in on this device instead: the words of A must not wait there to be sent in B's name.
   const shared = await expired(null)
   await signInFromPanel(shared, 'B', T1)
@@ -1042,7 +1049,7 @@ test('PA5-TC-040-010-05 khách không xóa được', async (t) => {
 
 test('PA5-TC-040-010-06 admin xóa bình luận của người khác', async (t) => {
   const { table, a, b, control } = disposable()
-  const admin = await commentsApp(t, table, { who: 'B', admins: ['B'] })
+  const admin = await commentsApp(t, table, LIVE ? { who: 'Admin' } : { who: 'B', admins: ['B'] })
   const last = table.add('A', T1, 'Của A được giữ lại')
   await reload(admin, T1)
   await shows(admin, [last.id, a.id, b.id])
